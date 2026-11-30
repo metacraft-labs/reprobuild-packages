@@ -49,10 +49,40 @@ package reprobuildPackages:
     "mktemp"
     "realpath"
 
+  # The sibling checkouts `config.nims` puts on the compile path: the tests
+  # and tools compile against reprobuild's DSL (`../reprobuild/libs/*/src`)
+  # and the libraries it imports. Naming them here makes `repro lock refresh`
+  # pin each one in `repro.lock`, which is where CI's `clone-siblings` takes
+  # the revision of every bare name in `.github/sibling-repos`; it refuses a
+  # name the lock does not pin. `pinned:` records only the sibling's commit,
+  # not its recipe's dependencies, because this repository compiles their
+  # sources and does not build them (reprobuild
+  # docs/user-guide/workspace-locking.md, "A sibling that CI only clones
+  # belongs in `pinned:`"). Keep this list, config.nims and
+  # .github/sibling-repos in step; scripts/test_ci_workflow.py checks it.
+  pinned:
+    "reprobuild"
+    "nim-shm-queue"
+    "nim-shm-gset"
+    "nim-stackable-hooks"
+    "reprobuild-test-adapters"
+    "nim-cli-spec"
+    "nim-confutils"
+
   devEnv:
-    # Reuse the workspace toolchain until native provisioning replaces the flake.
+    # Reuse the workspace toolchain until native provisioning replaces the
+    # flake. The flake is the WORKSPACE ROOT's, outside this repository, so
+    # it exists only when this checkout sits in a workspace. A lone clone,
+    # such as the one CI makes beside its siblings, has none there, and an
+    # unconditional activation failed every `repro exec` with "could not
+    # find a flake.nix file" before any command ran; the declared tools
+    # above are then the environment. The file is recorded as an evaluation
+    # input either way (a missing one with the digest `missing`), so a
+    # workspace flake appearing or disappearing re-derives the environment.
     when not defined(windows):
-      useFlakeDevShell("..")
+      providerFileInput(".." / "flake.nix")
+      if fileExists(getCurrentDir() / ".." / "flake.nix"):
+        useFlakeDevShell("..")
     task("refresh-source-tests",
       "python3 scripts/source_test_catalog.py --write",
       description = "Refresh the source recipe test inventory")
@@ -82,6 +112,19 @@ package reprobuildPackages:
       inputs = ["scripts/audit_catalog_consumers.py",
                 "scripts/test_audit_catalog_consumers.py"],
       toolIdentityRefs = ["python3", "git"],
+      dependencyPolicy = automaticMonitorPolicy(),
+      cacheable = false)
+    ## Pull requests into `dev` are gated by this repository's own CI: the
+    ## workflow exists, triggers there and never on `agents`, runs the lint
+    ## gate and the test collection, and clones every sibling config.nims
+    ## reads at a revision repro.lock pins.
+    let ciWorkflowTests = buildAction(
+      id = "packages.test-ci-workflow",
+      call = inlineExecCall(["python3", "scripts/test_ci_workflow.py"]),
+      inputs = ["scripts/test_ci_workflow.py", ".github/workflows/ci.yml",
+                ".github/sibling-repos", "config.nims", "repro.lock",
+                "repro.nim"],
+      toolIdentityRefs = ["python3"],
       dependencyPolicy = automaticMonitorPolicy(),
       cacheable = false)
     let inventory = buildAction(
@@ -317,6 +360,7 @@ package reprobuildPackages:
     discard target("check-catalog", catalog)
     discard target("test-catalog", catalogTests)
     discard target("test-consumer-audit", consumerAuditTests)
+    discard target("test-ci-workflow", ciWorkflowTests)
     discard target("check-source-tests", inventory)
     discard target("test-source-inventory", inventoryTests)
     discard target("test-source-graph", graphTestRun)
@@ -328,7 +372,7 @@ package reprobuildPackages:
     discard collect("test-source-recipes", actions = sourceTests)
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
-      @[catalogTests, inventoryTests, graphTestRun, tierTestRun,
+      @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
         coverageTestRun, lintInterfacesTestRun, macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)

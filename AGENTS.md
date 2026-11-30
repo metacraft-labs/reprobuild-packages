@@ -12,3 +12,14 @@ every package part of every provider compile.
 Changes land on `dev`. Keep the public commit history user-facing and avoid
 workspace-specific implementation details.
 
+
+## Gates
+
+`repro lint` (the managed pre-commit hook) and `repro test` (the `test`
+collection in `repro.nim`) are the gates. `.github/workflows/ci.yml` runs both
+on pull requests into `dev` and `stable`, with the engine the fleet pins and
+the siblings in `.github/sibling-repos` at the revisions `repro.lock` pins. No
+workflow runs on `agents`, so run both locally before landing there. When
+`config.nims` gains a sibling, add it to the `pinned:` block of `repro.nim` and
+to `.github/sibling-repos`, then run `repro lock refresh`;
+`scripts/test_ci_workflow.py` fails until the three agree.

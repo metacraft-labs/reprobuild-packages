@@ -1,0 +1,205 @@
+name: CI
+
+# The catalog's own gate on pull requests into its mainline. Until this file
+# existed the repository had no workflow at all, so a pull request into `dev`
+# reported "no checks" and was merged on its author's local verification.
+#
+# What runs is what a commit here is held to locally: `repro lint` is the
+# managed pre-commit hook (.pre-commit-config.yaml), and `repro test` runs the
+# `test` collection declared in repro.nim. Both run through the engine the
+# fleet pins (`setup-dev-env` installs `pins/reprobuild.json` of
+# metacraft-github-actions when no revision is passed), never one this
+# repository names.
+#
+# No trigger names `agents`: that integration branch runs no CI, and its gate
+# is the local pre-commit check set (metacraft-dev-guidelines
+# policies/ci-workflow-standards.md, "No CI on `agents`").
+# scripts/test_ci_workflow.py holds this file to those triggers and gates.
+
+on:
+  push:
+    branches: [dev, stable]
+  pull_request:
+    branches: [dev, stable]
+  workflow_dispatch:
+
+# Cancel superseded pull-request runs only: a new push makes the previous run
+# moot, and a stale run holds a scarce self-hosted runner. Every other event
+# gets a group unique to its run, so it is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    # The catalog's structural checks (`check-catalog`, `check-source-tests`)
+    # read recipe text and the test inventory; they do not depend on the
+    # host, so one leg runs them.
+    name: lint (linux-x64)
+    runs-on: [self-hosted, linux, x64]
+    timeout-minutes: 90
+    env:
+      REPRO_TOOL_PROVISIONING: nix
+    steps:
+      - uses: actions/checkout@v4
+
+      # setup-dev-env clones the siblings in .github/sibling-repos, which the
+      # GitHub token of this public repository cannot read when one of them is
+      # private, so mint an installation token of the CI token provider App.
+      - name: Mint installation token for the sibling clones
+        id: ci_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          owner: metacraft-labs
+
+      - name: Setup dev env (reprobuild flavor)
+        # Clones each sibling at the revision this commit's repro.lock pins
+        # (the `pinned:` block of repro.nim) and installs the fleet's engine.
+        id: dev-env
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
+        with:
+          env-flavor: reprobuild
+          gh-token: ${{ steps.ci_token.outputs.token }}
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          app-private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          substituters: ${{ vars.ATTIC_SUBSTITUTER }}
+          trusted-public-keys: ${{ vars.ATTIC_TRUSTED_PUBLIC_KEY }}
+          attic-token: ${{ secrets.ATTIC_PULL_TOKEN || secrets.ATTIC_TOKEN }}
+          attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
+
+      - name: Name the engine
+        shell: bash
+        run: |
+          echo "repro ${{ steps.dev-env.outputs.repro-commit }} (origin ${{ steps.dev-env.outputs.repro-origin }}, ${{ steps.dev-env.outputs.repro-install-source }})"
+
+      - name: repro lint
+        # `shell: bash` is `bash -eo pipefail`; the default `run` shell has no
+        # pipefail, and `cmd | tee` would then report tee's status.
+        shell: bash
+        run: |
+          mkdir -p ci-logs
+          repro lint --daemon=off 2>&1 | tee ci-logs/lint.log
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-logs
+          path: |
+            ci-logs/
+            .repro/build/*/build-failure-report.json
+            .repro/build/*/build-engine-cache/actions/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Mirror logs to S3 (non-blocking)
+        if: always()
+        continue-on-error: true
+        uses: metacraft-labs/metacraft-github-actions/mirror-artifacts-s3@648b34cb917967a71048b7486f5f1ed0a2726dd6
+        with:
+          path: ci-logs
+          prefix: lint-logs/${{ github.run_id }}
+          endpoint: ${{ vars.MCL_S3_ARTIFACTS_ENDPOINT }}
+          bucket: ${{ vars.MCL_S3_ARTIFACTS_BUCKET }}
+          region: ${{ vars.MCL_S3_ARTIFACTS_REGION }}
+          access-key-id: ${{ secrets.MCL_S3_ARTIFACTS_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.MCL_S3_ARTIFACTS_SECRET_ACCESS_KEY }}
+
+  test:
+    # The recipes are evaluated by the host's engine, and several tests branch
+    # on the host (the Rustup contribution realizes its Windows binary only
+    # on Windows x64; the macOS application definitions resolve per
+    # platform), so the test collection runs on all five legs.
+    name: test (${{ matrix.os }}-${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: x64, runner: [self-hosted, linux, x64] }
+          - { os: linux, arch: arm64, runner: [self-hosted, linux, arm64] }
+          - { os: macos, arch: arm64, runner: [self-hosted, macos, arm64] }
+          - { os: windows, arch: x64, runner: [self-hosted, windows, x64] }
+          - { os: windows, arch: arm64, runner: [self-hosted, windows, arm64] }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    env:
+      # Windows has no Nix: the declared tools come from release archives.
+      REPRO_TOOL_PROVISIONING: ${{ matrix.os == 'windows' && 'tarball' || 'nix' }}
+      # Reprobuild targets x64 on Windows; the ARM64 host runs the leg under
+      # x64 emulation, which the engine's Windows bootstrap honours.
+      WINDOWS_DIY_ARCH_OVERRIDE: ${{ matrix.os == 'windows' && matrix.arch == 'arm64' && 'x64' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mint installation token for the sibling clones
+        id: ci_token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          owner: metacraft-labs
+
+      - name: Setup dev env (reprobuild flavor)
+        id: dev-env
+        uses: metacraft-labs/metacraft-github-actions/setup-dev-env@dev
+        with:
+          env-flavor: reprobuild
+          gh-token: ${{ steps.ci_token.outputs.token }}
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          app-private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          substituters: ${{ vars.ATTIC_SUBSTITUTER }}
+          trusted-public-keys: ${{ vars.ATTIC_TRUSTED_PUBLIC_KEY }}
+          attic-token: ${{ secrets.ATTIC_PULL_TOKEN || secrets.ATTIC_TOKEN }}
+          attic-endpoint: ${{ vars.ATTIC_ENDPOINT }}
+
+      - name: Name the engine
+        shell: bash
+        run: |
+          echo "repro ${{ steps.dev-env.outputs.repro-commit }} (origin ${{ steps.dev-env.outputs.repro-origin }}, ${{ steps.dev-env.outputs.repro-install-source }})"
+
+      # The installation token lasts an hour; the engine install and sibling
+      # clones can outlive it, and a later fetch then fails with HTTP 401.
+      - name: Refresh authentication before repro test
+        uses: metacraft-labs/metacraft-github-actions/refresh-build-auth@dev
+        with:
+          app-id: ${{ vars.CI_TOKEN_PROVIDER_APP_ID }}
+          private-key: ${{ secrets.CI_TOKEN_PROVIDER_PRIVATE_KEY }}
+          owner: metacraft-labs
+
+      - name: repro test
+        shell: bash
+        run: |
+          mkdir -p ci-logs
+          repro test --daemon=off 2>&1 | tee ci-logs/test.log
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            ci-logs/
+            .repro/build/*/build-failure-report.json
+            .repro/build/*/build-engine-cache/actions/
+          include-hidden-files: true
+          retention-days: 7
+          if-no-files-found: warn
+
+      - name: Mirror logs to S3 (non-blocking)
+        if: always()
+        continue-on-error: true
+        uses: metacraft-labs/metacraft-github-actions/mirror-artifacts-s3@648b34cb917967a71048b7486f5f1ed0a2726dd6
+        with:
+          path: ci-logs
+          prefix: test-logs-${{ matrix.os }}-${{ matrix.arch }}/${{ github.run_id }}
+          endpoint: ${{ vars.MCL_S3_ARTIFACTS_ENDPOINT }}
+          bucket: ${{ vars.MCL_S3_ARTIFACTS_BUCKET }}
+          region: ${{ vars.MCL_S3_ARTIFACTS_REGION }}
+          access-key-id: ${{ secrets.MCL_S3_ARTIFACTS_ACCESS_KEY_ID }}
+          secret-access-key: ${{ secrets.MCL_S3_ARTIFACTS_SECRET_ACCESS_KEY }}

@@ -1,0 +1,19 @@
+# Cross-repo siblings that setup-dev-env clones beside this checkout before
+# CI runs (.github/workflows/ci.yml).
+#
+# They are the checkouts config.nims puts on the compile path: every test and
+# tool here compiles against reprobuild's DSL (`../reprobuild/libs/*/src`) and
+# the libraries it imports. A missing one fails every recipe compile.
+#
+# Every entry is a bare name: `clone-siblings` takes its revision from this
+# commit's committed repro.lock, which pins each one because repro.nim names
+# them in its `pinned:` block, and it refuses a name the lock does not pin.
+# Keep this file, the `pinned:` block and config.nims in step;
+# scripts/test_ci_workflow.py fails when they drift.
+reprobuild
+nim-shm-queue
+nim-shm-gset
+nim-stackable-hooks
+reprobuild-test-adapters
+nim-cli-spec
+nim-confutils
