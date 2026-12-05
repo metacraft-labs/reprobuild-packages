@@ -62,7 +62,6 @@ package reprobuildPackages:
   # .github/sibling-repos in step; scripts/test_ci_workflow.py checks it.
   pinned:
     "reprobuild"
-    "nim-shm-queue"
     "nim-shm-gset"
     "nim-stackable-hooks"
     "reprobuild-test-adapters"

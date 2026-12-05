@@ -22,7 +22,6 @@ proc addDependencyPath(envName, siblingName: string) =
   if dirExists(sourcePath):
     switch("path", sourcePath)
 
-addDependencyPath("SHM_QUEUE_SRC", "nim-shm-queue")
 addDependencyPath("SHM_GSET_SRC", "nim-shm-gset")
 addDependencyPath("STACKABLE_HOOKS_SRC", "nim-stackable-hooks")
 addDependencyPath("REPRO_TEST_ADAPTERS_SRC", "reprobuild-test-adapters")
