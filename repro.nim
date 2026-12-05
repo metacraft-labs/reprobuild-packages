@@ -245,6 +245,24 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
+    ## The catalog entries of `repro` and `ct` place their completion files
+    ## where `repro home apply` finds them. Downloading the host's release
+    ## archive is opt-in (`REPRO_PACKAGES_VERIFY_DOWNLOADS=1`).
+    let completionEntriesTest = buildNimUnittest.build(
+      source = "tests/test_catalog_entries_place_completion.nim",
+      binary = "build" / "test-bin" /
+        ("build-test-catalog-entries-place-completion" & ExeExt),
+      actionId = "packages.build.catalog-entries-place-completion",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(completionEntriesTest.action.id,
+      ["gcc"])
+    let completionEntriesTestRun = completionEntriesTest.testBinary.run(
+      actionId = "packages.test-catalog-entries-place-completion",
+      after = @[completionEntriesTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
     ## The macOS application definitions: every one pins a vendor artifact
     ## and the identity of the bundle it delivers, and resolves the way a
     ## home profile resolves it. Installing them for real downloads every
@@ -367,11 +385,14 @@ package reprobuildPackages:
     discard target("test-platform-coverage", coverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
     discard target("test-macos-app-contributions", macosAppsTestRun)
+    discard target("test-catalog-entries-place-completion",
+      completionEntriesTestRun)
     discard collect("lint", actions = @[catalog, inventory])
     discard collect("test-source-recipes", actions = sourceTests)
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, lintInterfacesTestRun, macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
+        coverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
+        macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)
