@@ -47,13 +47,13 @@ import repro_dsl_stdlib/types/package_result
 import ../source_recipe_paths
 
 const
-  NimForkRevision* = "1bfa820689c03ec10c4a266a421cb7d46a3d2979"
+  NimForkRevision* = "7f04ee8e5fc51e1f532845fec2a81be584965b16"
     ## reprobuild `flake.lock`, input `nim-fork-src`.
   NimForkVersion* = "2.3.1"
   NimForkSource* = PinnedArchive(name: "nim",
     url: "https://github.com/metacraft-labs/nim/archive/" & NimForkRevision &
       ".tar.gz",
-    sha256: "e13e794c9d2efa95cebffe80a55b4b03b37417214316198e2c34ac992d088564",
+    sha256: "d97b0f52adafe6ddb7daca8fbe6df9be8495982bff9f9a959dc7fb284b830074",
     kind: pakTarball, stripComponents: 1)
   NimForkDist* = [
     ## `(dist/<directory>, archive)`: the trees the fork compiler imports,
