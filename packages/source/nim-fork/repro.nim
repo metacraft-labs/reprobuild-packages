@@ -16,9 +16,14 @@
 ## from the sources. No csources stage 0: the build host's fork already is a
 ## compiler of this revision. No ``nimpretty``: an appliance formats nothing.
 ##
-## The sources are the revisions reprobuild's ``flake.lock`` pins
-## (``nim-fork-src`` and the five ``dist/`` inputs), as GitHub archives
-## hashed when this recipe was written (2026-11-03). The prefix that bundles
+## The sources are the trees reprobuild's own fork derivation builds from,
+## as GitHub archives pinned by sha256: ``flake.lock``'s ``nim-fork-src``,
+## ``nim-stew-src``, ``nim-results-src``, ``nim-checksums-src`` and
+## ``nim-nimony-src``, and the codetracer-trace-format-nim revision that the
+## CodeTracer pin's ``repro.lock`` names (reprobuild's flake derives that one
+## rather than locking it as an input; ``nix/codetracer-pin.nix``). Reprobuild
+## ``t_catalog_nim_fork_pin_matches_flake`` fails while any of the six
+## differs. The prefix that bundles
 ## this recipe's output refuses it when its recorded revision is not the one
 ## reprobuild's ``flake.lock`` pins for ``nim-fork-src``: the fork binary
 ## records no revision of its own, and that pin is the fork the dev shell
@@ -42,13 +47,13 @@ import repro_dsl_stdlib/types/package_result
 import ../source_recipe_paths
 
 const
-  NimForkRevision* = "54a7a12831797deef21128d9883ae07d767568bf"
+  NimForkRevision* = "1bfa820689c03ec10c4a266a421cb7d46a3d2979"
     ## reprobuild `flake.lock`, input `nim-fork-src`.
   NimForkVersion* = "2.3.1"
   NimForkSource* = PinnedArchive(name: "nim",
     url: "https://github.com/metacraft-labs/nim/archive/" & NimForkRevision &
       ".tar.gz",
-    sha256: "8750517490ef4fed45b30aa56a1537482c9b2f0a40f822132bba245b9874c469",
+    sha256: "e13e794c9d2efa95cebffe80a55b4b03b37417214316198e2c34ac992d088564",
     kind: pakTarball, stripComponents: 1)
   NimForkDist* = [
     ## `(dist/<directory>, archive)`: the trees the fork compiler imports,
@@ -56,8 +61,8 @@ const
     ("codetracer-trace-format-nim", PinnedArchive(
       name: "codetracer-trace-format-nim",
       url: "https://github.com/metacraft-labs/codetracer-trace-format-nim/" &
-        "archive/31be9a10007c007af429951616c13bc275587c76.tar.gz",
-      sha256: "c24e190d914d633ac90b29f4a6b4c663419c85c0a5e396eb86d7e464598c08ac",
+        "archive/4c67a4507b1fe64752f71f287e62e8c4a3953b61.tar.gz",
+      sha256: "014eff369af363f4ac9e2e83c99efaf2ac42ff1dabc66f2e65c2c9612273d596",
       kind: pakTarball, stripComponents: 1)),
     ("nim-stew", PinnedArchive(name: "nim-stew",
       url: "https://github.com/status-im/nim-stew/archive/" &
