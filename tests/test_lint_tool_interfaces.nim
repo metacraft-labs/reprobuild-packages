@@ -1,5 +1,5 @@
-## The lint and formatting tools' interfaces (RunQuota's, and reprobuild's
-## `actionlint`): every hand-written identity in
+## The lint and formatting tools' interfaces (RunQuota's, reprobuild's
+## `actionlint`, and Agent Harbor's `oq`): every hand-written identity in
 ## a release-archive slice has to agree with the others.
 ##
 ## A slice spells its version, platform and digest several times over -- in
@@ -26,6 +26,7 @@ import ../packages/interfaces/repomix/repro as repomixInterface
 import ../packages/interfaces/actionlint/repro as actionlintInterface
 import ../packages/interfaces/lychee/repro as lycheeInterface
 import "../packages/interfaces/markdownlint-cli2/repro" as markdownlintCli2Interface
+import ../packages/interfaces/oq/repro as oqInterface
 
 const Interfaces = [
   ("shellcheck", "0.11.0", "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/"),
@@ -35,7 +36,13 @@ const Interfaces = [
   ("nixfmt", "1.2.0", "https://github.com/NixOS/nixfmt/releases/download/v1.2.0/"),
   ("actionlint", "1.7.9", "https://github.com/rhysd/actionlint/releases/download/v1.7.9/"),
   ("lychee", "0.23.0", "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.23.0/"),
+  ("oq", "0.1.0", "https://github.com/agent-harbor/oq/releases/download/v0.1.0/"),
 ]
+
+## Interfaces with no Nix realization. nixpkgs's `oq` attribute is a
+## different program that happens to share the name (Blacksmoke16's jq
+## wrapper for YAML and XML), so `nixpkgs#oq` would realize the wrong tool.
+const TarballOnly = ["oq"]
 
 proc interfaceNamed(name: string): PackageDef =
   let hits = registeredPackages().filterIt(it.packageName == name)
@@ -74,6 +81,9 @@ suite "lint tool interfaces":
         checkpoint(name & " " & slice.os & "-" & slice.cpu)
         let expected = (if slice.os == "windows": name & ".exe" else: name)
         check slice.executablePath == expected
+      if name in TarballOnly:
+        check pkg.nixProvisioning.len == 0
+        continue
       check pkg.nixProvisioning.len == 1
       check pkg.nixProvisioning[0].selector == "nixpkgs#" & name
       check pkg.nixProvisioning[0].executablePath == "bin/" & name
@@ -89,8 +99,39 @@ suite "lint tool interfaces":
         checkpoint(name & " " & slice.url)
         let wrapped =
           (name == "shellcheck" and slice.archiveType == "tar.xz") or
-          (name == "prek" and slice.archiveType == "tar.gz")
+          (name == "prek" and slice.archiveType == "tar.gz") or
+          name == "oq"
         check slice.stripComponents == (if wrapped: 1 else: 0)
+
+suite "oq's release archives":
+  # Upstream names its archives with Node's platform spellings
+  # (`win32-x64`, `darwin-arm64`), not the DSL's `os`/`cpu`, so the mapping
+  # between the two is typed by hand in every slice. A slice whose URL names
+  # one platform and whose `cpu`/`os` claim another still passes the shape
+  # checks above.
+  const Base = "https://github.com/agent-harbor/oq/releases/download/v0.1.0/"
+  const Published = [
+    ("windows", "x86_64", "win32-x64"),
+    ("windows", "aarch64", "win32-arm64"),
+    ("linux", "x86_64", "linux-x64"),
+    ("linux", "aarch64", "linux-arm64"),
+    ("macos", "aarch64", "darwin-arm64"),
+  ]
+
+  test "one tar.gz slice per published platform, and only those":
+    let slices = interfaceNamed("oq").tarballProvisioning
+    check slices.len == Published.len
+    for (os, cpu, upstream) in Published:
+      checkpoint(os & "-" & cpu)
+      let hits = slices.filterIt(it.os == os and it.cpu == cpu)
+      check hits.len == 1
+      if hits.len == 1:
+        check hits[0].url == Base & "oq-v0.1.0-" & upstream & ".tar.gz"
+        check hits[0].archiveType == "tar.gz"
+        # The engine offers an arm with no `version` to unranged uses
+        # only, and Agent Harbor names its tools with a range
+        # (`"oq >=0.1"`).
+        check hits[0].detail.version == "0.1.0"
 
 suite "repomix's npm realization":
   # Not a release archive: the npm registry tarball, run by `node`, with its

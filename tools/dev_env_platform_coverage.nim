@@ -29,7 +29,9 @@
 ## have moved to `packages/interfaces/`. The rest are the lint and formatting
 ## tools RunQuota's flake dev shell carries and its `repro.nim` now declares
 ## too (`shellcheck`, `typos`, `nixfmt`, `repomix`), all defined in
-## `packages/interfaces/`. The set is spelled out as imports
+## `packages/interfaces/`. `oq`, the org-query CLI, is defined there too
+## for Agent Harbor's dev environment, and has no stdlib or Nix
+## realization. The set is spelled out as imports
 ## rather than read from a list, because Nim resolves imports at compile
 ## time and a name that stopped existing should fail to build rather than
 ## silently drop a row.
@@ -97,6 +99,9 @@ import ../packages/interfaces/repomix/repro as repomixInterface
 import "../packages/interfaces/markdownlint-cli2/repro" as markdownlintCli2Interface
 import ../packages/interfaces/lychee/repro as lycheeInterface
 
+# Agent Harbor's org-query CLI.
+import ../packages/interfaces/oq/repro as oqInterface
+
 const
   ## The tools Agent Harbor's, RunQuota's and reprobuild-pm's `repro.nim`
   ## name and this
@@ -115,6 +120,7 @@ const
     "tmux", "msys2-libevent", "msys2-ncurses",
     "shellcheck", "typos", "nixfmt", "repomix",
     "markdownlint-cli2", "lychee",
+    "oq",
   ]
 
   ## Tools a dev environment declares on SOME operating systems only, and
