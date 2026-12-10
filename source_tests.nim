@@ -221,6 +221,7 @@ const sourceTestFiles* = [
   "packages/source/qt6-svg/test_qt6_svg_source.nim",
   "packages/source/qt6-tools/test_qt6_tools_source.nim",
   "packages/source/qt6-wayland/test_qt6_wayland_source.nim",
+  "packages/source/rbw/test_rbw_source.nim",
   "packages/source/readline/test_readline_source.nim",
   "packages/source/rsync/test_rsync_source.nim",
   "packages/source/sddm/test_sddm_source.nim",
