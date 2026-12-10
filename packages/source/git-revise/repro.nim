@@ -6,7 +6,7 @@
 ## publishes for that file, which is upstream's published checksum; the file
 ## downloaded here (2026-12-10) matched it, and Homebrew pins the same digest.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Why no Python build backend runs
 ##

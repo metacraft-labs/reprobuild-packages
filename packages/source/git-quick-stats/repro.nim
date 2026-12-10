@@ -11,7 +11,9 @@
 ## the GitHub archive URL did not answer from the sandbox that wrote this
 ## recipe.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). The archive above was
+## placed in the fetch cache first, so that build checked its digest but
+## did not download it.
 ##
 ## ## The install
 ##

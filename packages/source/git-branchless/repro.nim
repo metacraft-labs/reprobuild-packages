@@ -11,7 +11,9 @@
 ## crates (`git-branchless-lib`, `-hook`, `-smartlog`, ... all 0.11.1) is
 ## pulled from crates.io as well, so the closure is crates.io only.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), in about 20 minutes with
+## two cargo jobs; the executable links only the C library, libm and
+## libgcc_s.
 ##
 ## ## The dependency closure
 ##

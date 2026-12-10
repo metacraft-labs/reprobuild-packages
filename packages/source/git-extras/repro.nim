@@ -10,7 +10,9 @@
 ## GitHub archive URL itself did not answer from the sandbox that wrote this
 ## recipe.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). The archive above was
+## placed in the fetch cache first, so that build checked its digest but
+## did not download it.
 ##
 ## ## The install
 ##
@@ -48,7 +50,8 @@
 ## and `git pull-request`, `rsync` for `git scp`. Those stay undeclared: the
 ## catalog's util-linux recipe does not build `column` yet, and declaring
 ## the others would realize them for every user of the scripts that never
-## run those commands.
+## run those commands. `git summary` also needs a UTF-8 locale: it passes
+## `column` a multibyte separator, which `column` rejects in the C locale.
 ##
 ## ## Prior art
 ##

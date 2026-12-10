@@ -10,7 +10,9 @@
 ## ports and MacPorts each pin for that archive URL. The archive URL itself
 ## did not answer from the sandbox that wrote this recipe.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). The archive above was
+## placed in the fetch cache first, so that build checked its digest but
+## did not download it; the module closure came through the Go proxy.
 ##
 ## ## The build
 ##
