@@ -195,6 +195,7 @@ const sourceTestFiles* = [
   "packages/source/plasma-wayland-protocols/test_plasma_wayland_protocols_source.nim",
   "packages/source/plasma-workspace/test_plasma_workspace_source.nim",
   "packages/source/plasma5support/test_plasma5support_source.nim",
+  "packages/source/plzip/test_plzip_source.nim",
   "packages/source/polkit/test_polkit_source.nim",
   "packages/source/popt/test_popt_source.nim",
   "packages/source/prek/test_prek_source.nim",
