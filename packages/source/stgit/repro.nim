@@ -11,8 +11,11 @@
 ## 2.7.0, the latest release (tag `v2.7.0`, published to crates.io on
 ## 2026-10-12). The source is the crates.io `.crate`. Its SHA-256 is the
 ## `cksum` that crates.io's index publishes for 2.7.0, and the bytes
-## downloaded on 2026-12-10 hash to the same value. Not built yet: the
-## recipe has passed its contract tests only.
+## downloaded on 2026-12-10 hash to the same value. Built in the cloud
+## sandbox (V2) on 2026-12-10: a path-mode build with the host's cargo and
+## rustc 1.97.0 and GCC 15.2.0, whose `stg --version` printed
+## `Stacked Git 2.7.0`. The executable needs only libc and libgcc_s: no
+## libcurl and no OpenSSL.
 ##
 ## ## Features: none of the defaults
 ##
@@ -24,11 +27,12 @@
 ## 2.0 changelog calls measurable. Upstream's own Linux packages (the static
 ## musl `.deb` and `.rpm`) are built with `--no-default-features`, and so
 ## is this recipe. The closure that is then compiled is pure Rust, and
-## `stg import --url` answers "StGit not built with support for downloading
-## imports". Nixpkgs (`pkgs/by-name/st/stgit`) builds the default features
-## against its curl. This recipe follows upstream's packages instead: a
-## from-source build would otherwise need a C TLS stack for one rarely used
-## subcommand. Spack has no stgit package.
+## `stg import` has no `-u`/`--url` option: the command rejects it as an
+## unexpected argument, although the help text still mentions it. Nixpkgs
+## (`pkgs/by-name/st/stgit`) builds the default features against its curl.
+## This recipe follows upstream's packages instead: a from-source build
+## would otherwise need a C TLS stack for one rarely used subcommand. Spack
+## has no stgit package.
 ##
 ## ## What is not built
 ##

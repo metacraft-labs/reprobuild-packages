@@ -12,8 +12,10 @@
 ## 0.11.1, the latest release (tag `v0.11.1`, published to crates.io on
 ## 2026-11-29). The source is the crates.io `.crate`. Its SHA-256 is the
 ## `cksum` that crates.io's index publishes for 0.11.1, and the bytes
-## downloaded on 2026-12-10 hash to the same value. Not built yet: the
-## recipe has passed its contract tests only.
+## downloaded on 2026-12-10 hash to the same value. Built in the cloud
+## sandbox (V2) on 2026-12-10: a path-mode build with the host's cargo and
+## rustc 1.97.0 and GCC 15.2.0, whose `serie --version` printed
+## `serie 0.11.1`. The executable needs only libc and libgcc_s.
 ##
 ## ## What is compiled
 ##

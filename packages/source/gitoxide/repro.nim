@@ -9,8 +9,12 @@
 ## 0.62.0, the latest release (tag `v0.62.0`, published to crates.io on
 ## 2026-11-22). The source is the crates.io `.crate`. Its SHA-256 is the
 ## `cksum` that crates.io's index publishes for 0.62.0, and the bytes
-## downloaded on 2026-12-10 hash to the same value. Not built yet: the
-## recipe has passed its contract tests only.
+## downloaded on 2026-12-10 hash to the same value. Built in the cloud
+## sandbox (V2) on 2026-12-10: a path-mode build with the host's cargo and
+## rustc 1.97.0 and GCC 15.2.0, whose `gix --version` printed `gix 0.62.0`
+## and `ein --version` `ein 0.62.0`. Both executables need only libc, libm
+## and libgcc_s, `aws-lc-sys` reported building AWS-LC with the C compiler
+## rather than CMake, and the built `gix` listed a remote's refs over HTTPS.
 ##
 ## ## Features: `max-pure`
 ##

@@ -13,7 +13,11 @@
 ## `packages/interfaces/mergiraf` fetches as a release binary. The source is
 ## the crates.io `.crate`. Its SHA-256 is the `cksum` that crates.io's index
 ## publishes for 0.20.0, and the bytes downloaded on 2026-12-10 hash to the
-## same value. Not built yet: the recipe has passed its contract tests only.
+## same value. Built in the cloud sandbox (V2) on 2026-12-10: a path-mode
+## build with the host's cargo and rustc 1.97.0 and GCC 15.2.0, whose
+## `mergiraf --version` printed `mergiraf 0.20.0`. The executable needs only
+## libc, libm and libgcc_s, and it reproduced, byte for byte, the expected
+## result of all 315 merges under the crate's `tests/data/*/working`.
 ##
 ## ## What compiles C
 ##

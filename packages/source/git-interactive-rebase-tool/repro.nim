@@ -13,8 +13,12 @@
 ## 2024-06-27). Upstream's rolling `latest` tag is an unreleased nightly,
 ## not a release. The source is the crates.io `.crate`. Its SHA-256 is the
 ## `cksum` that crates.io's index publishes for 2.4.1, and the bytes
-## downloaded on 2026-12-10 hash to the same value. Not built yet: the
-## recipe has passed its contract tests only.
+## downloaded on 2026-12-10 hash to the same value. Built in the cloud
+## sandbox (V2) on 2026-12-10: a path-mode build with the host's cargo and
+## rustc 1.97.0 and GCC 15.2.0, whose `interactive-rebase-tool --version`
+## printed `interactive-rebase-tool 2.4.1 (2024-06-27)`. The executable
+## needs only libc and libgcc_s; libgit2 1.7.2 and zlib 1.3.1 are compiled
+## in.
 ##
 ## ## libgit2 and zlib: the bundled copies
 ##
@@ -33,11 +37,13 @@
 ## OpenSSL.
 ##
 ## Nixpkgs (`pkgs/by-name/gi/git-interactive-rebase-tool`) links its
-## system libgit2 instead. Its libgit2 is 1.9, outside the 1.7 range this
-## release accepts, so it applies upstream commit 4f04527a, which moves the
-## lock to git2 0.20 and libgit2-sys 0.18 (libgit2 1.9); that commit is not
-## in any release. With the bundled libgit2 that patch has nothing to do,
-## and this recipe builds the release as published. Spack has no package.
+## system libgit2 instead. That libgit2 is newer than the 1.7 range this
+## release accepts, so Nixpkgs applies upstream commit 4f04527a, which
+## moves the lock to git2 0.20 and libgit2-sys 0.18 (libgit2 1.9); the
+## commit is in no release. This recipe links no system libgit2, so the
+## reason for that patch does not arise: it builds the release as
+## published, with the libgit2 1.7.2 the release bundles. Spack has no
+## package.
 ##
 ## ## The version stamp
 ##
