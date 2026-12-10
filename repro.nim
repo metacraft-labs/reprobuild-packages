@@ -262,6 +262,21 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
+    ## The developer CLI interfaces: their Nix realizations and the identity
+    ## of each Linux x86_64 release-archive slice.
+    let devCliInterfacesTest = buildNimUnittest.build(
+      source = "tests/test_dev_cli_interfaces.nim",
+      binary = "build" / "test-bin" / ("build-test-dev-cli-interfaces" & ExeExt),
+      actionId = "packages.build.dev-cli-interfaces",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(devCliInterfacesTest.action.id, ["gcc"])
+    let devCliInterfacesTestRun = devCliInterfacesTest.testBinary.run(
+      actionId = "packages.test-dev-cli-interfaces",
+      after = @[devCliInterfacesTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
     ## The catalog entries of `repro` and `ct` place their completion files
     ## where `repro home apply` finds them. Downloading the host's release
     ## archive is opt-in (`REPRO_PACKAGES_VERIFY_DOWNLOADS=1`).
@@ -402,6 +417,7 @@ package reprobuildPackages:
     discard target("test-platform-coverage", coverageTestRun)
     discard target("test-everyday-coverage", everydayCoverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
+    discard target("test-dev-cli-interfaces", devCliInterfacesTestRun)
     discard target("test-macos-app-contributions", macosAppsTestRun)
     discard target("test-catalog-entries-place-completion",
       completionEntriesTestRun)
@@ -410,7 +426,8 @@ package reprobuildPackages:
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
+        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, devCliInterfacesTestRun,
+        completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)
