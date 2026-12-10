@@ -37,8 +37,8 @@ suite "gleam source recipe":
 
   test "declares the Rust toolchain and the C compiler it links with":
     let deps = registeredNativeBuildDeps("gleamSource")
-    check "cargo >=1.88" in deps
-    check "rustc >=1.88" in deps
+    check "cargo >=1.98" in deps
+    check "rustc >=1.98" in deps
     check deps.anyIt(it.startsWith("gcc"))
     check deps.anyIt(it.startsWith("git"))
 

@@ -21,7 +21,9 @@
 ## `Cargo.lock` (no git dependencies). Refresh it with
 ## `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>` from the new tag.
 ##
-## Built in the cloud sandbox (V2): `gleam --version`.
+## Not built: the sandbox had Rust 1.97, older than the floor below. The
+## first try compiled the dependency closure and stopped in `gleam-core` on
+## `Option::map_or_default`. The smoke run is `gleam --version`.
 ##
 ## ## Build
 ##
@@ -76,10 +78,10 @@ package gleamSource:
     extractStrip: 0
 
   nativeBuildDeps:
-    # Edition 2024 everywhere; the newest `rust-version` in the locked
-    # closure is 1.88.
-    "cargo >=1.88"
-    "rustc >=1.88"
+    # `compiler-core` calls `Option::map_or_default`, stable since Rust
+    # 1.98.0; upstream CI builds with the current stable toolchain.
+    "cargo >=1.98"
+    "rustc >=1.98"
     # rustc links through `cc`, and `ring` and `aws-lc-sys` compile C.
     "gcc >=11"
     # The git fetch, and the `.crate` gzip tarballs of the vendor step.

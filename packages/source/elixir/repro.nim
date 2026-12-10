@@ -17,7 +17,8 @@
 ## the source hash nixpkgs pins for the tag
 ## (`sha256-MsRNaWAQ05ysL3hOqpfhm//tRNL0Z4Ia/NfEWEQfEWE=`).
 ##
-## Built in the cloud sandbox (V2); see `ElixirSmokeCommand`.
+## Not built: it needs an Erlang/OTP on `PATH`, and the erlang recipe was
+## not built either. The smoke run is `ElixirSmokeCommand`.
 ##
 ## ## Build
 ##

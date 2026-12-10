@@ -15,7 +15,9 @@
 ## prebuilt bootstrap `.beam` files the build starts from, and bundled zlib,
 ## zstd, PCRE2, asmjit and Ryu.
 ##
-## Built in the cloud sandbox (V2); see `ErlangSmokeCommand`.
+## Not built: a path-mode build needs `ncurses`, `openssl` and `zlib`
+## realizations the sandbox did not have. The smoke run is
+## `ErlangSmokeCommand`.
 ##
 ## ## Prior art
 ##

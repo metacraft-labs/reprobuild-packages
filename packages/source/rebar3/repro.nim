@@ -15,8 +15,8 @@
 ## publishes none. The tree it holds hashes to the source hash nixpkgs pins
 ## for the same tag (`sha256-YQ1bkwddWuCbIJf8AAOpv44X431UgMtxzQQL6N71x9o=`).
 ##
-## Built in the cloud sandbox (V2): `rebar3 version` on the erlang recipe's
-## OTP 29.2.
+## Not built: it needs an Erlang/OTP on `PATH`, and the erlang recipe was
+## not built either. The smoke run is `rebar3 version`.
 ##
 ## ## Build
 ##
