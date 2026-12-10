@@ -9,7 +9,6 @@ const sourceTestFiles* = [
   "packages/source/automake/test_automake_source.nim",
   "packages/source/bash/test_bash_source.nim",
   "packages/source/binutils/test_binutils_source.nim",
-  "packages/source/biome/test_biome_source.nim",
   "packages/source/boost/test_boost_source.nim",
   "packages/source/btrfs-progs/test_btrfs_progs_source.nim",
   "packages/source/busybox/test_busybox_source.nim",
