@@ -35,8 +35,11 @@
 ## a patched `Cargo.toml` and a re-resolved lockfile, which a recipe built
 ## with `cargo_package` has no step for. So the recipe keeps upstream's
 ## features, as Nixpkgs does. The build itself never reaches the network
-## (the closure is vendored and cargo runs `--offline`), and an expression
-## without a currency never fetches. A user who wants no fetch at all sets
+## (the closure is vendored and cargo runs `--offline`). At run time,
+## upstream's default `fetching-policy` is `on-startup`: the interactive
+## session starts the download in the background when it opens, while an
+## expression run with `--expression` or from a file fetches only if it
+## names a currency. A user who wants no fetch at all sets
 ## `fetching-policy = "never"` under `[exchange-rates]` in
 ## `~/.config/numbat/config.toml`.
 ##
