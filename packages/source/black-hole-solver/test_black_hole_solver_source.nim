@@ -62,7 +62,7 @@ suite "blackHoleSolverSource source recipe":
     check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
 
   test "configures the RPM spec file into the build tree":
-    check BlackHoleSolverSrcPatches.len == 1
+    check BlackHoleSolverSrcPatches.len == 2
     let patch = BlackHoleSolverSrcPatches[0]
     check patch.startsWith("sed -i 's|^")
     check patch.endsWith("|' src/CMakeLists.txt")
@@ -70,6 +70,14 @@ suite "blackHoleSolverSource source recipe":
       patch
     check r"|\1${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_NAME}.spec|" in
       patch
+
+  test "runs the configure-time generators in the build tree":
+    let patch = BlackHoleSolverSrcPatches[1]
+    check patch.startsWith(
+      r"sed -i 's|^EXECUTE_PROCESS(COMMAND \${cmd} RESULT_VARIABLE ret)$|")
+    check patch.endsWith("|' src/CMakeLists.txt")
+    check "RESULT_VARIABLE ret WORKING_DIRECTORY " &
+      "\"${CMAKE_CURRENT_BINARY_DIR}\")|" in patch
 
   test "publishes the shared library and the solver command":
     let artifacts = registeredArtifacts("blackHoleSolverSource")

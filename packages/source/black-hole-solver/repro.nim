@@ -8,7 +8,11 @@
 ## the bytes downloaded from fc-solve.shlomifish.org. It matches the hash
 ## Nixpkgs pins, and the file's SHA-512 matches the one in Fedora's package
 ## sources.
-## Not built.
+## Built in the cloud sandbox (V2): `repro build` in path mode, with
+## rinutils from its source recipe and a `perl` that carries Path::Tiny on
+## the PATH. `black-hole-solve --version` then answers `black-hole-solver
+## version 1.14.0`, and `pkg-config --modversion libblack-hole-solver`
+## answers `1.14.0`.
 ##
 ## Build-time generators. `scripts/gen-c-lookup-files.pl` needs the CPAN
 ## module Path::Tiny, and `scripts/source_filter.py` needs only the Python
@@ -19,7 +23,12 @@
 ## Source tree. Upstream's CMakeLists configures the RPM spec file
 ## `black-hole-solver.spec` beside the sources, but a build here must leave
 ## the fetched sources untouched, so `BlackHoleSolverSrcPatches` writes it
-## to the build tree instead. Nothing installs it.
+## to the build tree instead. Nothing installs it. The same patches give
+## the two generators that CMake also runs at configure time
+## (`gen-c-lookup-files.pl` and `source_filter.py`) the build tree as their
+## working directory, as their build-time rules already have. Without that
+## they write `can_move.c`, `can_move.h` and `generated/` into the
+## directory CMake was started from, which here is the recipe's own.
 ##
 ## Prior art: Nixpkgs (`pkgs/by-name/bl/black-hole-solver`) uses CMake, Perl
 ## with Path::Tiny, pkg-config, Python 3 and rinutils, sets no CMake options
@@ -73,6 +82,12 @@ const
     r"sed -i 's|^\( *\)\${CMAKE_CURRENT_SOURCE_DIR}/" &
       r"\${CPACK_PACKAGE_NAME}\.spec$|\1${CMAKE_CURRENT_BINARY_DIR}/" &
       r"${CPACK_PACKAGE_NAME}.spec|' src/CMakeLists.txt",
+    # Run the two configure-time generator calls in the build tree (see
+    # the header). The pattern matches both lines.
+    r"sed -i 's|^EXECUTE_PROCESS(COMMAND \${cmd} RESULT_VARIABLE ret)$|" &
+      r"EXECUTE_PROCESS(COMMAND ${cmd} RESULT_VARIABLE ret " &
+      r"WORKING_DIRECTORY ""${CMAKE_CURRENT_BINARY_DIR}"")|' " &
+      r"src/CMakeLists.txt",
   ]
 
 package blackHoleSolverSource:

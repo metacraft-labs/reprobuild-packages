@@ -11,7 +11,11 @@
 ## MD5 that SourceForge publishes for the file matches, the SHA-256 matches
 ## the hash Nixpkgs pins, and the SHA-512 matches the one in Fedora's package
 ## sources.
-## Not built.
+## Built in the cloud sandbox (V2): `repro build` in path mode, with
+## rinutils and gmp from their source recipes and a `perl` that carries the
+## modules named below on the PATH. `fc-solve --version` then answers
+## `libfreecell-solver version 6.16.0`, `pkg-config --modversion
+## libfreecell-solver` answers `6.16.0`, and `fc-solve` solves a deal.
 ##
 ## Build-time generators. CMake stops unless Perl can load the CPAN module
 ## Moo, and the C code generators in `scripts/` also need Path::Tiny and
@@ -37,7 +41,11 @@
 ## fetched sources untouched. `FreecellSolverSrcPatches` writes both to the
 ## build tree instead. Neither is installed: the man page `fc-solve.6`
 ## ships in the tarball, and `fc-solve.txt` is installed only when AsciiDoc
-## is found.
+## is found. The last patch gives the configure-time call of
+## `gen-cmd-line-radix-tree.pl` the build tree as its working directory, as
+## its build-time rule already has. Without it, `cmd_line.gperf`,
+## `cmd_line_enum.h` and `cmd_line_inc.h` land in the directory CMake was
+## started from, which here is the recipe's own.
 ##
 ## Prior art: Nixpkgs (`pkgs/by-name/fr/freecell-solver`) builds with CMake,
 ## Ninja, gperf, Perl with Moo, Path::Tiny and Template Toolkit, pkg-config,
@@ -109,6 +117,12 @@ const
     # output, the generator's `--output` and the target's dependency.
     r"sed -i 's|\${CMAKE_CURRENT_SOURCE_DIR}/\${_fc_solve_txt}|" &
       r"${CMAKE_CURRENT_BINARY_DIR}/${_fc_solve_txt}|g' src/CMakeLists.txt",
+    # Run the configure-time call of the command-line table generator in
+    # the build tree (see the header). The pattern matches one line.
+    r"sed -i 's|^EXECUTE_PROCESS(COMMAND \${_cmd} " &
+      r"RESULT_VARIABLE _retcode)$|EXECUTE_PROCESS(COMMAND ${_cmd} " &
+      r"RESULT_VARIABLE _retcode WORKING_DIRECTORY " &
+      "\"${CMAKE_CURRENT_BINARY_DIR}\")|' src/CMakeLists.txt",
   ]
 
 package freecellSolverSource:

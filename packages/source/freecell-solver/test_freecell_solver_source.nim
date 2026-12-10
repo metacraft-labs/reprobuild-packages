@@ -66,7 +66,7 @@ suite "freecellSolverSource source recipe":
     check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
 
   test "asks for the test boards' Python modules only with the test suite":
-    check FreecellSolverSrcPatches.len == 3
+    check FreecellSolverSrcPatches.len == 4
     let patch = FreecellSolverSrcPatches[0]
     check patch.startsWith("sed -i 's/^")
     check patch.endsWith("/' src/CMakeLists.txt")
@@ -88,6 +88,14 @@ suite "freecellSolverSource source recipe":
       r"sed -i 's|\${CMAKE_CURRENT_SOURCE_DIR}/\${_fc_solve_txt}|")
     check manText.endsWith(
       r"|${CMAKE_CURRENT_BINARY_DIR}/${_fc_solve_txt}|g' src/CMakeLists.txt")
+
+  test "runs the configure-time table generator in the build tree":
+    let patch = FreecellSolverSrcPatches[3]
+    check patch.startsWith(r"sed -i 's|^EXECUTE_PROCESS(COMMAND \${_cmd} " &
+      r"RESULT_VARIABLE _retcode)$|")
+    check patch.endsWith("|' src/CMakeLists.txt")
+    check "RESULT_VARIABLE _retcode WORKING_DIRECTORY " &
+      "\"${CMAKE_CURRENT_BINARY_DIR}\")|" in patch
 
   test "publishes the shared library and fc-solve":
     let artifacts = registeredArtifacts("freecellSolverSource")
