@@ -13,7 +13,9 @@
 ## tar writer as well as on the tree, so a mismatch after a git upgrade is
 ## checked against `OxTreeId` first.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## (cargo and rustc 1.97.0 from PATH), after which `ox --version` prints
+## `0.7.7`.
 ##
 ## ## Build
 ##
