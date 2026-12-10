@@ -43,7 +43,9 @@
 ##
 ## The process widget lists processes with `ps -axo pid:10,comm:50,...`,
 ## a procps-ng option syntax, and sends signals with `kill` and `pkill`.
-## Hence the runtime dependency on procps.
+## Those commands come from the host. Nixpkgs declares no dependency for
+## them either, and no catalog identity names them as commands, so a
+## `procps` runtime dependency could not be realized from `PATH`.
 ##
 ## ## Prior art
 ##
@@ -104,5 +106,6 @@ package gotopSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    # `ps`, `kill` and `pkill` for the process widget.
-    "procps"
+    # None declared: the process widget's `ps`, `kill` and `pkill` are the
+    # host's (see the header).
+    discard

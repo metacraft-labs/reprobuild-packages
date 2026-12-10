@@ -39,7 +39,7 @@ suite "gotopSource source recipe":
     check versions[0].sourceRevision == "v4.2.0"
     check versions[0].sourceRepository == GotopSourceRepository
 
-  test "declares go and nothing else to build, procps to run":
+  test "declares go and nothing else":
     let deps = registeredNativeBuildDeps("gotopSource")
     check deps.anyIt(it.startsWith("go "))
     for dep in deps:
@@ -50,7 +50,9 @@ suite "gotopSource source recipe":
       check not dep.startsWith("cmake")
       check not dep.startsWith("meson")
     check registeredAuthoredNativeBuildDeps("gotopSource") == @["go >=1.23"]
-    check registeredRuntimeDeps("gotopSource") == @["procps"]
+    # A static Go binary: no runtime dependency is declared, and the
+    # process widget's `ps`, `kill` and `pkill` are the host's.
+    check registeredRuntimeDeps("gotopSource").len == 0
 
   test "builds ./cmd/gotop with the release stamped in":
     let text = buildArgumentText()
