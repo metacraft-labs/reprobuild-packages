@@ -19,6 +19,7 @@ const sourceTestFiles* = [
   "packages/source/cargo-sort/test_cargo_sort_source.nim",
   "packages/source/clingo/test_clingo_source.nim",
   "packages/source/cmake/test_cmake_source.nim",
+  "packages/source/codespell/test_codespell_source.nim",
   "packages/source/coreutils/test_coreutils_source.nim",
   "packages/source/cpio/test_cpio_source.nim",
   "packages/source/create-dmg/test_create_dmg_source.nim",
@@ -36,6 +37,7 @@ const sourceTestFiles* = [
   "packages/source/extra-cmake-modules/test_extra_cmake_modules_source.nim",
   "packages/source/ffmpeg/test_ffmpeg_source.nim",
   "packages/source/find/test_find_source.nim",
+  "packages/source/flake8/test_flake8_source.nim",
   "packages/source/font-util/test_font_util_source.nim",
   "packages/source/fontconfig/test_fontconfig_source.nim",
   "packages/source/freetype/test_freetype_source.nim",
@@ -261,6 +263,7 @@ const sourceTestFiles* = [
   "packages/source/xwayland/test_xwayland_source.nim",
   "packages/source/xxhash/test_xxhash_source.nim",
   "packages/source/xz/test_xz_source.nim",
+  "packages/source/yamllint/test_yamllint_source.nim",
   "packages/source/zlib/test_zlib_source.nim",
   "packages/source/zstd/test_zstd_source.nim",
 ]
