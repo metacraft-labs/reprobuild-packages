@@ -1,7 +1,12 @@
 ## `biome` from source.
 ##
-## Not built: written and contract-tested only. A build of this recipe has
-## not run yet.
+## Not built: it does not compile with the catalog's Rust. A build in the
+## cloud sandbox (V2) with path-provisioned tools (cargo and rustc 1.97.0)
+## vendored the whole closure, the git crates included, and then stopped in
+## `biome_diagnostics`: 2.6.10 calls `Option::map_or_default`, which Rust
+## 1.97 still marks unstable (E0658, `result_option_map_or_default`). It
+## needs the newer Rust upstream pins (1.100.1); until the catalog has one,
+## the floor below cannot be met by any Rust that builds this source.
 ##
 ## ## Where the source comes from
 ##
@@ -38,8 +43,8 @@
 ##
 ## * The Rust release. Upstream's `rust-toolchain.toml` names 1.100.1 and the
 ##   workspace declares no `rust-version`; the catalog's newest Rust is
-##   1.97.1, which is what `>=1.97` asks for. Whether 2.6.10 compiles with it
-##   is not known yet.
+##   1.97.1, which is what `>=1.97` asks for, and 1.97 does not compile
+##   2.6.10 (above). The floor has to rise with the catalog's Rust.
 ## * Source writes. The build scripts of the `biome_*_analyze` crates touch
 ##   rule-group files under their own `src/` (`fs::set_times`) to make cargo
 ##   rebuild them, while `cargo_package` declares the source tree read-only.
@@ -99,6 +104,9 @@ package biomeSource:
     # The Rust half of the toolchain.
     "cargo >=1.97"
     "rustc >=1.97"
+    # The vendor step clones the React compiler's repository for the twelve
+    # `react_compiler*` crates the closure takes from it.
+    "git"
     when not defined(windows):
       # `ring` compiles C through the `cc` crate, and `tikv-jemalloc-sys`
       # configures and builds jemalloc with the C compiler and `make`. On

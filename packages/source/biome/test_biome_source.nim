@@ -47,6 +47,13 @@ suite "biome source recipe":
     for absent in ["nasm", "perl", "cmake", "clang", "pkg-config", "pkgconf"]:
       check not deps.anyIt(it.startsWith(absent))
 
+  test "declares git for the crates the closure takes from a git source":
+    # The vendor step clones the React compiler's repository for them; a
+    # build without `git` fails there with `git: command not found`.
+    let manifest = currentSourcePath.parentDir / "cargo-vendor.manifest"
+    check parseVendorManifest(readFile(manifest)).anyIt(it.gitSource.len > 0)
+    check "git" in registeredAuthoredNativeBuildDeps("biomeSource")
+
 suite "biome vendored closure":
   let recipeDir = currentSourcePath.parentDir
   let manifestPath = recipeDir / "cargo-vendor.manifest"
