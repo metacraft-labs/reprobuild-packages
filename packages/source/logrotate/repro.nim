@@ -8,7 +8,9 @@
 ## checksum file; its detached PGP signature (`logrotate-3.22.0.tar.xz.asc`)
 ## verifies those bytes. Arch and Homebrew pin the same SHA-256.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## with popt and libacl from their source recipes, then `logrotate --version`
+## and a `logrotate -d` dry run on a test configuration.
 ##
 ## Prior art. nixpkgs (`pkgs/by-name/lo/logrotate/package.nix`) builds
 ## against popt, adds acl under its `aclSupport` option (default on Linux),

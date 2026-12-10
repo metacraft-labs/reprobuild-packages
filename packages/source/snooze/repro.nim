@@ -9,7 +9,8 @@
 ## to the GitHub tag archive: Void's checksum for that archive is the same
 ## SHA-256, and Alpine's SHA-512 matches the same bytes.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`,
+## then `snooze -n` from the staged tree.
 ##
 ## Prior art. nixpkgs (`pkgs/by-name/sn/snooze/package.nix`) runs the plain
 ## Makefile with `DESTDIR=$(out) PREFIX=/`; Spack has no snooze package.

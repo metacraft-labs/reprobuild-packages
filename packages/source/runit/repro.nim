@@ -10,7 +10,9 @@
 ## `https://smarden.org/runit/sha256sum.asc`. Debian's `runit_2.3.1-6.dsc`
 ## and nixpkgs pin the same value.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`,
+## then `runsv` supervising a test service, checked with `sv status` and
+## `sv -v down`.
 ##
 ## The tarball holds `admin/runit-2.3.1/{doc,etc,man,package,src}`, so the
 ## fetch strips two components. Upstream builds with `package/install`,

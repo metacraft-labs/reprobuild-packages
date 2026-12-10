@@ -8,7 +8,8 @@
 ## (`sysklogd-2.8.0.tar.gz.sha256` on the GitHub release). Buildroot's
 ## `sysklogd.hash` pins the same value.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`,
+## then `syslogd -v` and `logger -v` from the staged tree.
 ##
 ## Prior art. nixpkgs (`pkgs/by-name/sy/sysklogd/package.nix`) builds the
 ## git tag with autoreconf and passes `--sysconfdir=/etc --localstatedir=/var`;

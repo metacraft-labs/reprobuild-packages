@@ -8,7 +8,9 @@
 ## checksum and no signature. Debian's `cronie_1.7.2-6.dsc` pins the same
 ## SHA-256; Fedora, Alpine and Gentoo pin the same bytes by SHA-512.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## with pam from its source recipe, then `crond -V`, and `crontab -l -u
+## root` against an empty and a populated spool.
 ##
 ## Prior art. nixpkgs (`pkgs/by-name/cr/cronie/package.nix`) builds the git
 ## tag with autoreconf, applies upstream commit 09c630c6 for C23 compilers,
