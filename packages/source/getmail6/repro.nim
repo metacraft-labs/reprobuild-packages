@@ -7,7 +7,9 @@
 ## states); its optional keyring and Kerberos imports are skipped when the
 ## modules are absent.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## x86_64 on 2026-12-10; the installed `getmail --version` printed
+## `getmail 6.21.04` under Python 3.13.
 ##
 ## ## Source and sha256
 ##
