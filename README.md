@@ -79,6 +79,11 @@ realization of the same interface. `test-esbuild-contribution` checks
 registration, range selection and the published records; it neither
 downloads an archive nor runs an executable.
 
+Import `packages/contributions/pnpm/repro` to add pnpm 12.28.0's standalone
+executables, the `@pnpm/exe.<platform>` npm archives, for the same six
+platforms; on Linux they are upstream's static musl builds.
+`test-pnpm-contribution` checks the same metadata.
+
 ## Consumers and how they reach the catalog
 
 A `uses:` name reprobuild's stdlib does not bundle is looked up here, as
