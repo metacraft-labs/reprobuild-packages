@@ -17,7 +17,7 @@
 ## carries a generated `configure`, so no autotools bootstrap runs (Nixpkgs
 ## builds the git tag and runs autoreconf instead).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Patches
 ##

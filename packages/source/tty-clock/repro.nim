@@ -16,7 +16,7 @@
 ## Debian's `tty-clock_2.3-3.dsc` lists, and Void Linux's source mirror holds
 ## the same bytes as its copy of `https://github.com/xorg62/tty-clock/archive/v2.3.tar.gz`.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Patch
 ##

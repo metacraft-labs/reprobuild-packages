@@ -17,7 +17,7 @@
 ## records for `ftp://ftp.figlet.org/pub/figlet/program/unix/figlet-2.2.5.tar.gz`,
 ## which shows the two files are the same.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Build
 ##

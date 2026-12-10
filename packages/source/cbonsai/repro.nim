@@ -12,7 +12,7 @@
 ## below was computed over the bytes downloaded from that URL when this
 ## recipe was written (2026-12-10, 24,393 bytes).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Build
 ##

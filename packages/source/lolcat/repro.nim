@@ -20,7 +20,7 @@
 ## (`sources.voidlinux.org/lolcat-c-1.5/v1.5.tar.gz`), which took its copy
 ## from GitHub independently.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Build
 ##

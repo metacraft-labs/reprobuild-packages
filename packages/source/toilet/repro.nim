@@ -14,7 +14,7 @@
 ## URL when this recipe was written (2026-12-10, 864,880 bytes), and it is
 ## the digest Nixpkgs records for the same file.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Configuration
 ##
