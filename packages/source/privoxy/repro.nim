@@ -74,6 +74,7 @@ const
     "autoconf",
     "sed",
     "grep",
+    "awk",
     "mkdir",
     "chmod",
     "touch",
@@ -132,6 +133,8 @@ package privoxySource:
     ## Configure probes; `default.action` is generated with grep.
     "sed"
     "grep"
+    ## `config.status` writes GNUmakefile and config.h with awk.
+    "awk"
     ## The install target creates directories, sets modes, touches the log
     ## file and copies the configuration tree.
     "mkdir"

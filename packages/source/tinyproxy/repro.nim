@@ -72,6 +72,7 @@ const
     "perl",
     "sed",
     "grep",
+    "awk",
     "git",
   ]
   TinyproxyPatches* = [
@@ -151,6 +152,8 @@ package tinyproxySource:
     ## Configure probes, and the `sed` that writes the sample configuration.
     "sed"
     "grep"
+    ## `config.status` writes the Makefiles with awk.
+    "awk"
     ## `git apply` applies the patches in `patches/`.
     "git"
 
