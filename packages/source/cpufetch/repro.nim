@@ -4,10 +4,12 @@
 ## cores, caches, frequency and peak performance) in the style of neofetch.
 ##
 ## Version 1.07 is the latest upstream release (tag `v1.07`). Upstream
-## publishes no checksums, so the fetch pins the tag's commit and checks a
-## `git archive` of it. The SHA-256 below was computed from a fetch of that
-## commit made for this recipe; git 2.43.0 and git 2.53.0 write the same
-## bytes. Debian's `cpufetch_1.07.orig.tar.gz` holds the same files.
+## publishes no checksums. The fetch takes GitHub's archive of the tag from
+## Fedora's lookaside cache, which keeps every source Fedora has packaged at
+## a URL that names the file's SHA-512. The SHA-256 below was computed from
+## that download. Its SHA-512 is the one in Fedora's `sources` file for
+## cpufetch 1.07, its SHA-256 and size are the ones Debian records for
+## `cpufetch_1.07.orig.tar.gz`, and it unpacks to the tagged commit's tree.
 ##
 ## Build status: not built.
 ##
@@ -33,16 +35,18 @@ import repro_dsl_stdlib/types/package_result
 
 const
   CpufetchVersion* = "1.07"
-  CpufetchCommit* = "284faf84c3658d0131e0f3784c0dbe05e6ec0ce1"
-    ## The commit the `v1.07` tag names.
-  CpufetchTreeId* = "ebccd7c2132a9a6edbc43a9f2d1c8baf4cfc86e8"
-    ## `git rev-parse <commit>^{tree}`. The archive's bytes also depend on
-    ## git's tar writer, so check a digest mismatch after a git upgrade
-    ## against this tree first.
+  CpufetchTag* = "v" & CpufetchVersion
   CpufetchSourceRepository* = "https://github.com/Dr-Noob/cpufetch"
-  CpufetchArchiveSha256* =
-    "aa5f9e3def8698d1ad65f924eda9457bf28d94dddfd24714fcfa0028e119b384"
-    ## `git archive --format=tar <commit> | sha256sum`.
+  CpufetchSourceSha512* =
+    "c89caa65127158ce8e22cb0b5e5148d65bafc32b47b254068cd17c7b8fa402f2" &
+      "22b1f755b75053b76c69a8b9d4266c4f9ca7a67fab19a1a30d7cdc03400846ba"
+    ## Fedora's record of GitHub's `cpufetch-v1.07.tar.gz`.
+  CpufetchSourceUrl* =
+    "https://src.fedoraproject.org/repo/pkgs/rpms/cpufetch/cpufetch-" &
+      CpufetchTag & ".tar.gz/sha512/" & CpufetchSourceSha512 &
+      "/cpufetch-" & CpufetchTag & ".tar.gz"
+  CpufetchSourceHash* =
+    "dc3ec8f9c9d41d8434702a778cc150b196d5d178fd768a964f57d22f268a2c17"
   CpufetchSourcePatches* = [
     "sed -i 's/^\\tGIT_VERSION := \"$(shell git describe [^)]*)\"$/" &
       "\\tGIT_VERSION := \"\"/' ./src/Makefile",
@@ -61,16 +65,14 @@ const
 package cpufetchSource:
   versions:
     "1.07":
-      sourceRevision = CpufetchCommit
-      sourceUrl = CpufetchSourceRepository
+      sourceRevision = CpufetchTag
+      sourceUrl = CpufetchSourceUrl
       sourceRepository = CpufetchSourceRepository
 
   fetch:
-    gitUrl: CpufetchSourceRepository
-    gitRevision: CpufetchCommit
-    sha256: CpufetchArchiveSha256
-    # `git archive` has no top-level directory to strip.
-    extractStrip: 0
+    url: CpufetchSourceUrl
+    sha256: CpufetchSourceHash
+    extractStrip: 1
 
   nativeBuildDeps:
     "make"

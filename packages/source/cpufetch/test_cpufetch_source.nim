@@ -33,22 +33,25 @@ proc sourcePrepScript(): string =
   raise newException(ValueError, "the source preparation step is missing")
 
 suite "cpufetchSource source recipe":
-  test "pins the tagged commit as a git archive":
+  test "pins the tag archive by the digests Fedora and Debian record":
     let spec = registeredFetchSpec("cpufetchSource")
-    check spec.kind == dfkGitArchive
-    check spec.url == CpufetchSourceRepository
-    check spec.gitRevision == CpufetchCommit
-    check spec.hashHex == CpufetchArchiveSha256
+    check spec.kind == dfkTarball
+    check spec.url == CpufetchSourceUrl
+    # The lookaside URL names the file by Fedora's SHA-512.
+    check spec.url.startsWith(
+      "https://src.fedoraproject.org/repo/pkgs/rpms/cpufetch/")
+    check spec.url.endsWith("/sha512/" & CpufetchSourceSha512 &
+      "/cpufetch-v1.07.tar.gz")
+    check CpufetchSourceSha512.len == 128
+    check spec.hashHex == CpufetchSourceHash
     check spec.hashAlg == dshaSha256
-    # A git archive has no top-level directory to strip.
-    check spec.extractStrip == 0
-    check CpufetchTreeId.len == 40
+    check spec.extractStrip == 1
 
     let versions = registeredVersions("cpufetchSource")
     check versions.len == 1
     check versions[0].version == CpufetchVersion
-    check versions[0].sourceRevision == CpufetchCommit
-    check versions[0].sourceUrl == CpufetchSourceRepository
+    check versions[0].sourceRevision == "v1.07"
+    check versions[0].sourceUrl == CpufetchSourceUrl
     check versions[0].sourceRepository == CpufetchSourceRepository
 
   test "declares the complete source dependency interface":

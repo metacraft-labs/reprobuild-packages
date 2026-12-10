@@ -4,10 +4,13 @@
 ## BIOS when it probes VESA modes and monitors on x86.
 ##
 ## Version 3.7 is the latest upstream tag. Upstream publishes tags only, with
-## no release assets or checksums, so the fetch pins the tag's commit and
-## checks a `git archive` of it. The SHA-256 below was computed from a fetch
-## of that commit made for this recipe; git 2.43.0 and git 2.53.0 write the
-## same bytes. Debian's `libx86emu_3.7.orig.tar.gz` holds the same files.
+## no release assets or checksums. The fetch takes GitHub's archive of the
+## tag from Fedora's lookaside cache, which keeps every source Fedora has
+## packaged at a URL that names the file's SHA-512. The SHA-256 below was
+## computed from that download. Its SHA-512 is the one in Fedora's `sources`
+## file for libx86emu 3.7, its SHA-256 and size are the ones Debian records
+## for `libx86emu_3.7.orig.tar.gz`, and it unpacks to the tagged commit's
+## tree.
 ##
 ## Build status: not built.
 ##
@@ -36,16 +39,17 @@ import repro_dsl_stdlib/types/package_result
 
 const
   Libx86emuVersion* = "3.7"
-  Libx86emuCommit* = "ce81129c57fdfbf690bebc210a8db97d926cc5e7"
-    ## The commit the `3.7` tag names.
-  Libx86emuTreeId* = "4bba06532a2a251655740af860cf157597c42856"
-    ## `git rev-parse <commit>^{tree}`. The archive's bytes also depend on
-    ## git's tar writer, so check a digest mismatch after a git upgrade
-    ## against this tree first.
   Libx86emuSourceRepository* = "https://github.com/wfeldt/libx86emu"
-  Libx86emuArchiveSha256* =
-    "defbca3ec89ae5f66538b4a500026a455e7586b3f433160f5a7a61c0525ece28"
-    ## `git archive --format=tar <commit> | sha256sum`.
+  Libx86emuSourceSha512* =
+    "e93db0f32d9e83f7f5f87753f1afb70add90bc033bc71e92fbe551608153a8ae" &
+      "7f1fe5c2900523445cb473ea7c1e26a8296f11a8cf248a816f3c5bf450a7b99c"
+    ## Fedora's record of GitHub's `libx86emu-3.7.tar.gz`.
+  Libx86emuSourceUrl* =
+    "https://src.fedoraproject.org/repo/pkgs/rpms/libx86emu/libx86emu-" &
+      Libx86emuVersion & ".tar.gz/sha512/" & Libx86emuSourceSha512 &
+      "/libx86emu-" & Libx86emuVersion & ".tar.gz"
+  Libx86emuSourceHash* =
+    "03754aede79530baa0e862e1aad5527e9c1bd3371736b1ab5a2bc769e4a3d680"
   Libx86emuSourcePatches* = [
     "rm -f ./src/git2log",
     "printf '%s\\n' " & Libx86emuVersion & " > ./src/VERSION",
@@ -61,16 +65,14 @@ const
 package libx86emuSource:
   versions:
     "3.7":
-      sourceRevision = Libx86emuCommit
-      sourceUrl = Libx86emuSourceRepository
+      sourceRevision = Libx86emuVersion
+      sourceUrl = Libx86emuSourceUrl
       sourceRepository = Libx86emuSourceRepository
 
   fetch:
-    gitUrl: Libx86emuSourceRepository
-    gitRevision: Libx86emuCommit
-    sha256: Libx86emuArchiveSha256
-    # `git archive` has no top-level directory to strip.
-    extractStrip: 0
+    url: Libx86emuSourceUrl
+    sha256: Libx86emuSourceHash
+    extractStrip: 1
 
   nativeBuildDeps:
     ## The Makefile hard-codes `CC = gcc`.

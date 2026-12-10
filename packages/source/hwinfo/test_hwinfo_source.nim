@@ -33,22 +33,25 @@ proc sourcePrepScript(): string =
   raise newException(ValueError, "the source preparation step is missing")
 
 suite "hwinfoSource source recipe":
-  test "pins the tagged commit as a git archive":
+  test "pins the tag archive by the digest Fedora records":
     let spec = registeredFetchSpec("hwinfoSource")
-    check spec.kind == dfkGitArchive
-    check spec.url == HwinfoSourceRepository
-    check spec.gitRevision == HwinfoCommit
-    check spec.hashHex == HwinfoArchiveSha256
+    check spec.kind == dfkTarball
+    check spec.url == HwinfoSourceUrl
+    # The lookaside URL names the file by Fedora's SHA-512.
+    check spec.url.startsWith(
+      "https://src.fedoraproject.org/repo/pkgs/rpms/hwinfo/")
+    check spec.url.endsWith("/sha512/" & HwinfoSourceSha512 &
+      "/hwinfo-26.0.tar.gz")
+    check HwinfoSourceSha512.len == 128
+    check spec.hashHex == HwinfoSourceHash
     check spec.hashAlg == dshaSha256
-    # A git archive has no top-level directory to strip.
-    check spec.extractStrip == 0
-    check HwinfoTreeId.len == 40
+    check spec.extractStrip == 1
 
     let versions = registeredVersions("hwinfoSource")
     check versions.len == 1
     check versions[0].version == HwinfoVersion
-    check versions[0].sourceRevision == HwinfoCommit
-    check versions[0].sourceUrl == HwinfoSourceRepository
+    check versions[0].sourceRevision == HwinfoVersion
+    check versions[0].sourceUrl == HwinfoSourceUrl
     check versions[0].sourceRepository == HwinfoSourceRepository
 
   test "declares the complete source dependency interface":

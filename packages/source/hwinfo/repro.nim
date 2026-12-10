@@ -5,10 +5,11 @@
 ## storage, network, graphics and monitors.
 ##
 ## Version 26.0 is the latest upstream tag. Upstream publishes tags only, with
-## no release assets or checksums, so the fetch pins the tag's commit and
-## checks a `git archive` of it. The SHA-256 below was computed from a fetch
-## of that commit made for this recipe; git 2.43.0 and git 2.53.0 write the
-## same bytes.
+## no release assets or checksums. The fetch takes GitHub's archive of the
+## tag from Fedora's lookaside cache, which keeps every source Fedora has
+## packaged at a URL that names the file's SHA-512. The SHA-256 below was
+## computed from that download. Its SHA-512 is the one in Fedora's `sources`
+## file for hwinfo 26.0, and it unpacks to the tagged commit's tree.
 ##
 ## Build status: not built.
 ##
@@ -49,16 +50,17 @@ import repro_dsl_stdlib/types/package_result
 
 const
   HwinfoVersion* = "26.0"
-  HwinfoCommit* = "e48d374e0fc6837d3112a8fcbf293346941824f7"
-    ## The commit the `26.0` tag names.
-  HwinfoTreeId* = "ac27d39111e1c231fd839c3d2046ffef1c7cd48b"
-    ## `git rev-parse <commit>^{tree}`. The archive's bytes also depend on
-    ## git's tar writer, so check a digest mismatch after a git upgrade
-    ## against this tree first.
   HwinfoSourceRepository* = "https://github.com/openSUSE/hwinfo"
-  HwinfoArchiveSha256* =
-    "55a8db02f0e106e4554bd865ea0c791db3c603fd80052bd7a9846be595334c67"
-    ## `git archive --format=tar <commit> | sha256sum`.
+  HwinfoSourceSha512* =
+    "243ee67863b0b7d8cc4f14ba3dfe41a0e05064d257813e4ad9ec094613812b28" &
+      "94509d14124007b440ccad5a2ffe0317864ad1e643dd1b1f12d529015e1da10b"
+    ## Fedora's record of GitHub's `hwinfo-26.0.tar.gz`.
+  HwinfoSourceUrl* =
+    "https://src.fedoraproject.org/repo/pkgs/rpms/hwinfo/hwinfo-" &
+      HwinfoVersion & ".tar.gz/sha512/" & HwinfoSourceSha512 &
+      "/hwinfo-" & HwinfoVersion & ".tar.gz"
+  HwinfoSourceHash* =
+    "7774b23bc271a15b8db8f90b7c92ab0409c781a794163c0eb372c96a9c7fc293"
   HwinfoSourcePatches* = [
     "rm -f ./src/git2log",
     "printf '%s\\n' " & HwinfoVersion & " > ./src/VERSION",
@@ -89,16 +91,14 @@ const
 package hwinfoSource:
   versions:
     "26.0":
-      sourceRevision = HwinfoCommit
-      sourceUrl = HwinfoSourceRepository
+      sourceRevision = HwinfoVersion
+      sourceUrl = HwinfoSourceUrl
       sourceRepository = HwinfoSourceRepository
 
   fetch:
-    gitUrl: HwinfoSourceRepository
-    gitRevision: HwinfoCommit
-    sha256: HwinfoArchiveSha256
-    # `git archive` has no top-level directory to strip.
-    extractStrip: 0
+    url: HwinfoSourceUrl
+    sha256: HwinfoSourceHash
+    extractStrip: 1
 
   nativeBuildDeps:
     "make"

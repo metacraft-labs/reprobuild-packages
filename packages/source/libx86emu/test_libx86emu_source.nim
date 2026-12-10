@@ -33,22 +33,25 @@ proc sourcePrepScript(): string =
   raise newException(ValueError, "the source preparation step is missing")
 
 suite "libx86emuSource source recipe":
-  test "pins the tagged commit as a git archive":
+  test "pins the tag archive by the digests Fedora and Debian record":
     let spec = registeredFetchSpec("libx86emuSource")
-    check spec.kind == dfkGitArchive
-    check spec.url == Libx86emuSourceRepository
-    check spec.gitRevision == Libx86emuCommit
-    check spec.hashHex == Libx86emuArchiveSha256
+    check spec.kind == dfkTarball
+    check spec.url == Libx86emuSourceUrl
+    # The lookaside URL names the file by Fedora's SHA-512.
+    check spec.url.startsWith(
+      "https://src.fedoraproject.org/repo/pkgs/rpms/libx86emu/")
+    check spec.url.endsWith("/sha512/" & Libx86emuSourceSha512 &
+      "/libx86emu-3.7.tar.gz")
+    check Libx86emuSourceSha512.len == 128
+    check spec.hashHex == Libx86emuSourceHash
     check spec.hashAlg == dshaSha256
-    # A git archive has no top-level directory to strip.
-    check spec.extractStrip == 0
-    check Libx86emuTreeId.len == 40
+    check spec.extractStrip == 1
 
     let versions = registeredVersions("libx86emuSource")
     check versions.len == 1
     check versions[0].version == Libx86emuVersion
-    check versions[0].sourceRevision == Libx86emuCommit
-    check versions[0].sourceUrl == Libx86emuSourceRepository
+    check versions[0].sourceRevision == Libx86emuVersion
+    check versions[0].sourceUrl == Libx86emuSourceUrl
     check versions[0].sourceRepository == Libx86emuSourceRepository
 
   test "declares the complete source dependency interface":
