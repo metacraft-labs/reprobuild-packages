@@ -49,15 +49,18 @@ suite "systeroid source recipe":
       @["systeroid", "systeroid-tui"]
     check @SysteroidCommands == @["systeroid", "systeroid-tui"]
 
-  test "declares the Rust toolchain and the linker driver, nothing else":
+  test "declares the Rust toolchain, the linker driver and gzip, nothing else":
     # What the recipe declares; the complete set adds the commands of the
     # generated fetch script.
     let deps = registeredAuthoredNativeBuildDeps("systeroidSource")
     let all = registeredNativeBuildDeps("systeroidSource")
-    check deps.len == 3
+    check deps.len == 4
     check deps.anyIt(it.startsWith("cargo "))
     check deps.anyIt(it.startsWith("rustc "))
     check deps.anyIt(it.startsWith("gcc "))
+    # The vendor step's `tar -xzf` execs gzip, and a git-archive fetch,
+    # unlike a `.crate` one, does not bring it.
+    check "gzip" in deps
     for absent in ["pkg-config", "cmake", "clang", "perl", "nasm",
                    "linux-doc", "libxcb"]:
       check not all.anyIt(it.startsWith(absent))

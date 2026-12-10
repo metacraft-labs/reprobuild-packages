@@ -73,7 +73,13 @@
 ##
 ## ## Verification
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/systeroid --tool-provisioning=path` (repro 0.2.38) with
+## rustc and cargo 1.97.0 and gcc 15.2.0 on PATH vendored the 194 crates
+## from the manifest, compiled the workspace offline and staged both
+## commands, each linking only libgcc_s and libc. `systeroid --version`
+## prints `systeroid 0.4.6`, `systeroid-tui --version` prints
+## `systeroid-tui 0.4.6`, and `systeroid kernel.ostype` reads the parameter.
 
 import std/os
 
@@ -161,6 +167,11 @@ package systeroidSource:
     # rustc links a native executable through `cc` from PATH, and an
     # action's PATH holds only what the recipe declares.
     "gcc >=11"
+    # The vendor step unpacks every `.crate`, a gzipped tarball, with
+    # `tar -xzf`, and tar execs gzip. A recipe that fetches a `.crate` gets
+    # gzip from its fetch; this one fetches a plain-tar `git archive`, so it
+    # names gzip itself.
+    "gzip"
 
   config:
     discard
