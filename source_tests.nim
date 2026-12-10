@@ -145,6 +145,7 @@ const sourceTestFiles* = [
   "packages/source/libseccomp/test_libseccomp_source.nim",
   "packages/source/libsecret/test_libsecret_source.nim",
   "packages/source/libsndfile/test_libsndfile_source.nim",
+  "packages/source/libsodium/test_libsodium_source.nim",
   "packages/source/libsoup3/test_libsoup3_source.nim",
   "packages/source/libtiff/test_libtiff_source.nim",
   "packages/source/libtirpc/test_libtirpc_source.nim",
