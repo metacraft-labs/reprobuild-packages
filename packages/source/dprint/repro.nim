@@ -1,7 +1,12 @@
 ## `dprint` from source.
 ##
-## Not built: written and contract-tested only. A build of this recipe has
-## not run yet.
+## Built in the cloud sandbox (V2): `repro build` of this directory with
+## path-provisioned tools (cargo and rustc 1.97.0) fetched the crate from
+## crates.io, compiled its 443-crate closure from the vendor manifest and
+## installed `usr/bin/dprint`, whose `--version` prints `dprint 0.66.3`, and
+## which formats a JSON sample with upstream's JSON plugin (0.28.3, from a
+## local file pinned by its checksum) byte for byte as the release binary
+## does. The fleet build (V3) has not run.
 ##
 ## ## Where the source comes from
 ##

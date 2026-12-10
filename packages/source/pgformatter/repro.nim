@@ -1,7 +1,15 @@
 ## `pgformatter` from source.
 ##
-## Not built: written and contract-tested only. A build of this recipe has
-## not run yet.
+## Built in the cloud sandbox (V2): `repro build` of this directory with
+## path-provisioned tools installed `usr/bin/pg_format` (first line
+## `#!/usr/bin/env perl`), its three modules under `usr/bin/lib/pgFormatter`
+## and four man pages, with no `.packlist`, no `perllocal.pod` and no Nix
+## store path in any file. `pg_format --version` prints `pg_format version
+## 5.11`, and upstream's own regression suite (`t/02_regress.t`, 83 tests)
+## passes when pointed at the installed program. The archive host was not
+## reachable from the sandbox, so the fetch step was handed the reproduced
+## archive and checked it against the digest below. The fleet build (V3)
+## has not run.
 ##
 ## ## Where the source comes from
 ##

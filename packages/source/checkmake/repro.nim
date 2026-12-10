@@ -1,7 +1,14 @@
 ## `checkmake` from source.
 ##
-## Not built: written and contract-tested only. A build of this recipe has
-## not run yet.
+## Built in the cloud sandbox (V2): `repro build` of this directory with
+## path-provisioned tools (Go 1.26.11) installed `usr/bin/checkmake`, whose
+## `--version` prints `checkmake v0.3.2 built at 1970-01-01T00:00:00Z by
+## reprobuild with ` (the Go version left empty, as below), and which
+## reports the same three violations in a sample Makefile, with the same
+## exit status 1, as the release binary does. The archive host was not
+## reachable from the sandbox, so the fetch step was handed the reproduced
+## archive and checked it against the digest below. The fleet build (V3)
+## has not run.
 ##
 ## ## Where the source comes from
 ##

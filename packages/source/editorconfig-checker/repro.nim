@@ -1,7 +1,14 @@
 ## `editorconfig-checker` from source.
 ##
-## Not built: written and contract-tested only. A build of this recipe has
-## not run yet.
+## Built in the cloud sandbox (V2): `repro build` of this directory with
+## path-provisioned tools (Go 1.26.11, which switched to go1.27.0 as
+## described below; `go version` reads go1.27.0 from the binary) installed
+## `usr/bin/editorconfig-checker`, whose `--version` prints `v4.0.2`. It
+## passes a tree that keeps its `.editorconfig` and, on one that does not,
+## prints the same report with the same exit status 1 as the release
+## binary. The archive host was not reachable from the sandbox, so the
+## fetch step was handed the reproduced archive and checked it against the
+## digest below. The fleet build (V3) has not run.
 ##
 ## ## Where the source comes from
 ##
