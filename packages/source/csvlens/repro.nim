@@ -14,7 +14,11 @@
 ## `cargo-vendor.manifest` is pinned by the checksum upstream's `Cargo.lock`
 ## records for it, which is the registry's checksum of that crate.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2) at commit 8c9e84ecb270: `repro
+## build packages/source/csvlens --tool-provisioning=path --daemon=off`
+## (reprobuild 053c9e1a27d2) with rustc and cargo 1.97.0 and GCC 15.2.0 on
+## x86_64 Linux. The built `csvlens --version` printed `csvlens 0.15.1`; the
+## interactive viewer itself was not driven.
 ##
 ## ## What the closure needs
 ##
