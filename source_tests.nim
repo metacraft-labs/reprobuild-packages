@@ -181,6 +181,7 @@ const sourceTestFiles* = [
   "packages/source/nspr/test_nspr_source.nim",
   "packages/source/ocaml/test_ocaml_source.nim",
   "packages/source/ocamlfind/test_ocamlfind_source.nim",
+  "packages/source/opam/test_opam_source.nim",
   "packages/source/openssl/test_openssl_source.nim",
   "packages/source/pam/test_pam_source.nim",
   "packages/source/pango/test_pango_source.nim",
