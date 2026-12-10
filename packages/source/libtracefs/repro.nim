@@ -13,8 +13,11 @@
 ## the `libtracefs-libtracefs-1.8.4.tar.gz` spelling of the same snapshot,
 ## whose contents are identical).
 ##
-## Verification: not built; digest and archive contents checked, recipe
-## contract tests pass.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the catalog's libtraceevent built from source;
+## `pkg-config --modversion libtracefs` reports 1.8.4 and a program calling
+## `tracefs_tracing_dir` links and runs. Digest and archive contents
+## checked, recipe contract tests pass.
 ##
 ## Build: the plain upstream Makefile. It finds libtraceevent (>= 1.8) only
 ## through pkg-config and stops if it is missing. The tarball ships the

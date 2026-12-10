@@ -11,8 +11,10 @@
 ## downloads agreed, and the unpacked tree's NAR hash equals the one Nixpkgs
 ## pins for 1.9.1.
 ##
-## Verification: not built; digest and archive contents checked, recipe
-## contract tests pass.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`;
+## `pkg-config --modversion libtraceevent` reports 1.9.1, the plugins are
+## installed, and a program calling `tep_alloc` links and runs. Digest and
+## archive contents checked, recipe contract tests pass.
 ##
 ## Build: the plain upstream Makefile, as Spack drives it, rather than the
 ## also-shipped meson build, whose `doc` option defaults on and needs
