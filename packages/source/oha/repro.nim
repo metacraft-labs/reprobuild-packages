@@ -65,7 +65,8 @@
 ## `AWS_LC_SYS_USE_SYSTEM=0`: otherwise a path-mode build could pick up
 ## whatever AWS-LC the host has.
 ##
-## Not built: checked by its contract test only (V1).
+## Built in the cloud sandbox (V2): `repro build packages/source/oha` with
+## `--tool-provisioning=path`, then `oha --version` (2026-12-10).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

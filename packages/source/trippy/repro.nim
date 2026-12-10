@@ -41,7 +41,8 @@
 ## the install. It exposes no override options and Spack has no package, so
 ## there is no option to mirror.
 ##
-## Not built: checked by its contract test only (V1).
+## Built in the cloud sandbox (V2): `repro build packages/source/trippy` with
+## `--tool-provisioning=path`, then `trip --version` (2026-12-10).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
