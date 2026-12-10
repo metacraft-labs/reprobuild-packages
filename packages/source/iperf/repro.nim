@@ -10,7 +10,7 @@
 ## `iperf-2.2.2-SHA256SUMS.txt`, and the bytes downloaded here match it;
 ## Fedora's source record names the same file by its SHA-512.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2).
 ##
 ## The release tarball ships the generated `configure` and `Makefile.in`, so
 ## no autotools bootstrap runs. As in Nixpkgs (`pkgs/by-name/ip/iperf2`),

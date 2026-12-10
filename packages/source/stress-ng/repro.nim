@@ -14,7 +14,7 @@
 ## downloaded here; it matches the Checksums-Sha256 entry of Debian's
 ## `stress-ng_0.22.03-1.dsc`.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2).
 ##
 ## The project builds with a plain Makefile. Its first make run probes the
 ## toolchain and the optional libraries into `configs/` and `config.h`, so
@@ -35,6 +35,9 @@
 ##
 ## `config.h` is assembled with `sort` and compiled into the binary (as
 ## `stress-ng --config` shows), so the build runs with `LC_ALL=C`.
+##
+## The command links GCC's `libatomic`, so it needs the compiler's runtime
+## libraries at run time.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

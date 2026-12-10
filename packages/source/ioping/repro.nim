@@ -12,7 +12,7 @@
 ## the same SHA-256 for `ioping_1.3.orig.tar.gz` in `ioping_1.3-1.dsc`, and
 ## Gentoo's distfile is the same file.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2).
 ##
 ## The project ships a plain Makefile and no configure step. As in Nixpkgs
 ## (`pkgs/by-name/io/ioping/package.nix`), make runs with `PREFIX=/usr`; the
