@@ -52,7 +52,11 @@
 ## with `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>`. The build is
 ## `--locked --offline`.
 ##
-## Not built: the recipe's contracts are checked, not a build of it.
+## Built in the cloud sandbox (V2), 2026-12-10, with the default
+## configurables: `repro build packages/source/broot
+## --tool-provisioning=path` with rustc/cargo 1.99.1 and gcc 16.2.0 from
+## nixpkgs on `PATH`; the executable answers `broot 1.62.0`, prints its
+## `br` function, and links no `libxcb`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

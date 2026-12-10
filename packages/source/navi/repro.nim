@@ -30,8 +30,11 @@
 ## navi runs `fzf` (its default finder) or `sk` (with `--finder skim`) as
 ## an external program; neither is compiled in. Nixpkgs wraps the
 ## executable so `fzf` is on its `PATH` (`withFzf ? true`). This recipe
-## declares the catalog's `fzf` as the run-time dependency instead, the
-## catalog's way of putting it beside navi in a profile.
+## does not declare `fzf` in `runtimeDeps:`: the engine resolves a run-time
+## dependency as a tool of the build, and the catalog's `fzf` interface has
+## no realization for Linux yet, so declaring it would make navi
+## unbuildable wherever `fzf` is not already on `PATH`. A profile that
+## installs navi installs `fzf` beside it.
 ##
 ## ## Configuration
 ##
@@ -54,7 +57,10 @@
 ## `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>`. The build is
 ## `--locked --offline`.
 ##
-## Not built: the recipe's contracts are checked, not a build of it.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/navi --tool-provisioning=path` with rustc/cargo 1.99.1
+## and gcc 16.2.0 from nixpkgs on `PATH`; the executable answers
+## `navi 2.24.0` and `navi widget zsh` prints the widget.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -123,5 +129,4 @@ package naviSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    # The default finder, run as an external program.
-    "fzf"
+    discard

@@ -13,7 +13,8 @@
 ## `git archive --format=tar` of that commit (no top-level directory, so
 ## nothing is stripped). Upstream publishes no source archive of its own
 ## beside its binaries, so the SHA-256 below was computed over an archive
-## made for this recipe with git 2.43.0. The bytes of a `git archive`
+## made for this recipe with git 2.43.0, and git 2.56.1 wrote the same
+## bytes. The bytes of a `git archive`
 ## stream depend on git's tar writer as well as on the tree, so a mismatch
 ## after a git upgrade is checked against the tree first:
 ## `git rev-parse v1.8.6^{tree}` is `CarapaceTreeId` whatever git wrote the
@@ -59,7 +60,12 @@
 ## Nixpkgs exposes no override arguments, so this recipe exposes no
 ## configurables.
 ##
-## Not built: the recipe's contracts are checked, not a build of it.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/carapace --tool-provisioning=path` with go 1.27.4 and
+## git 2.56.1 from nixpkgs on `PATH`. The executable is static, holds no
+## path of the checkout, answers `carapace-bin 1.8.6`, lists 9078
+## completers and 1168 macros (so the generator's `go doc` scan found
+## them), and `carapace _carapace bash` prints the bash snippet.
 
 import std/[os, strutils]
 
@@ -77,7 +83,8 @@ const
   CarapaceArchiveSha256* =
     "268171f12555628256bee2655b947a2927ff01b48438ec6b1187205f5daeb16a"
     ## `git archive --format=tar <commit> | sha256sum`, taken with git
-    ## 2.43.0 from bytes fetched for this recipe (2026-12-10).
+    ## 2.43.0 from bytes fetched for this recipe (2026-12-10), and the same
+    ## with git 2.56.1.
   CarapaceTreeId* = "22c0c31852586f08691129e0a4379e54a2b907b8"
     ## `git rev-parse <commit>^{tree}`.
   CarapaceMainPackage* = "./cmd/carapace"

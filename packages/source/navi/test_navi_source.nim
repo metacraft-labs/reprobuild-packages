@@ -1,9 +1,10 @@
 ## The `navi` from-source recipe.
 ##
 ## Pinned here: the crates.io source and its digest, the single command,
-## the run-time finder, the closure, and the two configurables that map to
-## upstream's opt-out features. The default build must be upstream's (no
-## features), because that is what Nixpkgs and upstream's releases are.
+## that the run-time finder is not a build dependency, the closure, and
+## the two configurables that map to upstream's opt-out features. The
+## default build must be upstream's (no features), because that is what
+## Nixpkgs and upstream's releases are.
 
 import std/[os, sequtils, strutils, unittest]
 
@@ -33,8 +34,10 @@ suite "navi source recipe":
     check deps.anyIt(it.startsWith("rustc"))
     check deps.anyIt(it.startsWith("gcc"))
 
-  test "the finder is a run-time dependency":
-    check "fzf" in registeredRuntimeDeps("naviSource")
+  test "the finder is not a dependency the build has to resolve":
+    # fzf is run at run time only; the catalog's fzf has no Linux
+    # realization, so declaring it would make navi unbuildable.
+    check "fzf" notin registeredRuntimeDeps("naviSource")
 
   test "the default build enables no feature":
     check readConfigurable[bool](NaviCommandExecutionKey)
