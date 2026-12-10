@@ -251,6 +251,7 @@ const sourceTestFiles* = [
   "packages/source/xcb-proto/test_xcb_proto_source.nim",
   "packages/source/xkbcomp/test_xkbcomp_source.nim",
   "packages/source/xkeyboard-config/test_xkeyboard_config_source.nim",
+  "packages/source/xonsh/test_xonsh_source.nim",
   "packages/source/xorg-server/test_xorg_server_source.nim",
   "packages/source/xorgproto/test_xorgproto_source.nim",
   "packages/source/xorriso/test_xorriso_source.nim",
