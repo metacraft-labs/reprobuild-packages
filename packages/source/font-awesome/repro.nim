@@ -10,7 +10,8 @@
 ## the web package, which carries no OTF files).
 ##
 ## Verification: built in the cloud sandbox (V2): `repro build` with
-## `--tool-provisioning=path`, then `fc-query` on every installed font file.
+## `--tool-provisioning=path`, then `fc-list`, `fc-match` and `fc-scan` against a
+## `fonts.conf` whose only `<dir>` is the install mirror's `usr/share/fonts`.
 ##
 ## Prior art. Nixpkgs (`pkgs/data/fonts/font-awesome/default.nix`) fetches the
 ## git tag and installs `otfs/*.otf` into `share/fonts/opentype`; it keeps one

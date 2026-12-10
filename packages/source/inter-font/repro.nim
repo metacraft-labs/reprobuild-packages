@@ -13,7 +13,8 @@
 ## adwaita-fonts 51.0 pins for this archive in `sans/update-fonts.sh`.
 ##
 ## Verification: built in the cloud sandbox (V2): `repro build` with
-## `--tool-provisioning=path`, then `fc-query` on every installed font file.
+## `--tool-provisioning=path`, then `fc-list`, `fc-match` and `fc-scan` against a
+## `fonts.conf` whose only `<dir>` is the install mirror's `usr/share/fonts`.
 ##
 ## Prior art. Nixpkgs (`pkgs/by-name/in/inter/package.nix`) unpacks the same
 ## zip, drops `extras/` and the web fonts, and installs the `.ttc` and `.ttf`

@@ -13,7 +13,8 @@
 ## manifest.
 ##
 ## Verification: built in the cloud sandbox (V2): `repro build` with
-## `--tool-provisioning=path`, then `fc-query` on every installed font file.
+## `--tool-provisioning=path`, then `fc-list`, `fc-match` and `fc-scan` against a
+## `fonts.conf` whose only `<dir>` is the install mirror's `usr/share/fonts`.
 ##
 ## Prior art. Nixpkgs (`pkgs/by-name/no/noto-fonts-cjk-serif/package.nix`) fetches the `Serif2.003` tag and,
 ## by default (`static ? false`), installs `Serif/Variable/OTC/*.otf.ttc`
