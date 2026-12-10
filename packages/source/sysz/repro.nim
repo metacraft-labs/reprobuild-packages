@@ -34,7 +34,9 @@
 ## nixpkgs nor upstream exposes a configuration option, and Spack has no
 ## sysz package, so this recipe has none.
 ##
-## Not built yet.
+## Built in the cloud sandbox (V2): a path-mode build installed the script
+## byte for byte, and with fzf on PATH `sysz --version` printed
+## `sysz 1.4.3`.
 
 import repro_project_dsl
 
