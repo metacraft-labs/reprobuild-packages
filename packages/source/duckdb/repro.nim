@@ -7,12 +7,15 @@
 ## release `packages/interfaces/duckdb` realizes from upstream's Linux x86_64
 ## archive.
 ##
-## The source is a `git archive` of that commit rather than GitHub's tag
-## archive. Upstream publishes no checksum for either, and the digest below
-## is over bytes taken here: `git archive --format=tar HEAD` of a depth-1
-## fetch of the commit (git 2.43.0, 2026-12-10), the same command the fetch
-## edge runs. The stream depends on git's tar writer as well as the tree, so
-## a mismatch after a git upgrade is checked against `DuckdbTreeId` first.
+## The source is GitHub's archive of the tag. Upstream publishes no checksum
+## for it, and github.com archive downloads were refused from the sandbox
+## this recipe was written in (HTTP 403), so the SHA-256 below is over bytes
+## reproduced there the way GitHub writes the archive:
+## `git archive --format=tar --prefix=duckdb-2.0.1/ <commit> | gzip -n`
+## (git 2.43.0, GNU gzip, 2026-12-10). The same command reproduced this
+## catalog's pinned shfmt 3.12.0 archive digest and Spack's digest of
+## duckdb's own 1.5.2 archive byte for byte. A mismatch is checked against
+## `DuckdbTreeId` first.
 ##
 ## ## What is built
 ##
@@ -33,7 +36,7 @@
 ## the build directory into the binary as the install source).
 ##
 ## DuckDB reads its version from `git describe` and its commit from
-## `git log`; a `git archive` has neither, so both are passed:
+## `git log`; a release archive has neither, so both are passed:
 ## `OVERRIDE_GIT_DESCRIBE` must be exactly `v<major>.<minor>.<patch>` (the
 ## `v2.0.1-0-g<rev>` form nixpkgs passes for 1.5 no longer matches 2.0's
 ## pattern) and `GIT_COMMIT_HASH` the full commit. `duckdb --version` then
@@ -69,10 +72,11 @@ import repro_dsl_stdlib/types/package_result
 const
   DuckdbVersion* = "2.0.1"
   DuckdbCommit* = "8d78114e90a53823803660bf821f6073ac87da8c"
-  DuckdbGitUrl* = "https://github.com/duckdb/duckdb"
+  DuckdbArchiveUrl* =
+    "https://github.com/duckdb/duckdb/archive/refs/tags/v2.0.1.tar.gz"
   DuckdbArchiveSha256* =
-    "5e5086d770d8adefa8fd83b63603132cbd5b03f9b85af1d96bacf6b06398028f"
-    ## `git archive --format=tar <commit> | sha256sum`, 291 665 920 bytes.
+    "1deae9d4917bd069c46c25c6ddbe51a2ef06cc7c12e6a10132af4fa0fb834a14"
+    ## 119 467 578 bytes; see the header for how it was taken.
   DuckdbTreeId* = "1d0f4a422bcf67ebec3f7e9a91bfdc11eb9062b3"
     ## `git rev-parse <commit>^{tree}`, whatever git wrote the archive.
   DuckdbBuildStatus* = "not built"
@@ -108,16 +112,15 @@ proc duckdbRequestedCacheVars*(): seq[string] =
 package duckdbSource:
   versions:
     "2.0.1":
-      sourceRevision = DuckdbCommit
-      sourceUrl = DuckdbGitUrl
-      sourceRepository = DuckdbGitUrl
+      sourceRevision = "v" & DuckdbVersion
+      sourceUrl = DuckdbArchiveUrl
+      sourceRepository = "https://github.com/duckdb/duckdb.git"
 
   fetch:
-    gitUrl: DuckdbGitUrl
-    gitRevision: DuckdbCommit
-    sha256: DuckdbArchiveSha256
-    # `git archive` has no top-level directory: the tree lands at `src/`.
-    extractStrip: 0
+    url: "https://github.com/duckdb/duckdb/archive/refs/tags/v2.0.1.tar.gz"
+    sha256: "1deae9d4917bd069c46c25c6ddbe51a2ef06cc7c12e6a10132af4fa0fb834a14"
+    # A GitHub tag archive wraps its tree in one `duckdb-2.0.1/` directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     # `cmake_minimum_required(VERSION 3.14...3.29)`.
@@ -125,8 +128,6 @@ package duckdbSource:
     "ninja >=1.10"
     # C++17 (DuckDB's default standard) and C for the vendored libraries.
     "gcc >=11"
-    # The source is a `git archive` of the release commit.
-    "git"
 
   config:
     ## Link the autocomplete extension, which the shell's TAB completion
