@@ -21,7 +21,11 @@
 ## finds nothing in 4.4, which installs only `include/i2c/smbus.h`. Nixpkgs
 ## exposes no build options, and Spack has no i2c-tools package.
 ##
-## Not built: this recipe has passed its contract test only.
+## Built in the cloud sandbox (V2) on 2026-12-10, with `repro build` taking
+## its tools from PATH and the kernel headers from their source recipe:
+## `i2cdetect`, `i2cdump`, `i2cget`, `i2cset` and `i2ctransfer` each report
+## version 4.4, `i2cdetect -l` exits normally with no adapters present, and
+## `libi2c.so.0.1.1` is installed.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

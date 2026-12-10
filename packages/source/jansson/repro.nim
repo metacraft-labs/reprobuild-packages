@@ -16,7 +16,10 @@
 ## Sphinx documentation is off; the examples and the test suite are off too,
 ## so the build needs nothing beyond a C compiler.
 ##
-## Not built: this recipe has passed its contract test only.
+## Built in the cloud sandbox (V2) on 2026-12-10, with `repro build` taking
+## its tools from PATH: `pkg-config --modversion jansson` reports 2.15.1,
+## and a program linked against the installed `libjansson.so.4` encodes and
+## prints a JSON object.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

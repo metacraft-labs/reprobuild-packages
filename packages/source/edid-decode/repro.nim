@@ -30,7 +30,14 @@
 ## `withGUI` and `withBPF` choose tools this recipe prunes. Spack has neither
 ## package.
 ##
-## Not built: this recipe has passed its contract test only.
+## Built in the cloud sandbox (V2) on 2026-12-10, with `repro build` taking
+## its tools from PATH, the kernel headers from their source recipe and
+## Meson 1.6.1 from its release tarball. That Meson realization runs
+## `meson.py` with `python3` from PATH, which this recipe does not declare,
+## so for that run `python3` was added to the native dependencies.
+## `edid-decode --version` reports 1.32.0, and the program decodes the Dell
+## P2415Q EDID in upstream's test data (manufacturer `DEL`, model 41150,
+## product name `DELL P2415Q`) from a file and from standard input.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

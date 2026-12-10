@@ -20,7 +20,11 @@
 ## points `rescan-scsi-bus.sh` at its store prefix; with the `/usr` prefix
 ## here the script's `/usr/bin/sg_*` paths are already right.
 ##
-## Not built: this recipe has passed its contract test only.
+## Built in the cloud sandbox (V2) on 2026-12-10, with `repro build` taking
+## its tools from PATH and the kernel headers from their source recipe:
+## `sg_inq`, `sg_vpd` and `sg_readcap` answer `--version`, `sg_scan` exits
+## normally with no devices present, and `libsgutils2-1.49.so.2` is
+## installed.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
