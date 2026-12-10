@@ -9,7 +9,9 @@
 ## `speedtest-cli-2.1.3.tar.gz` by the SHA-256 PyPI publishes for it; the
 ## file downloaded from PyPI matched it (2026-12-10), and so does the hash
 ## nixpkgs' `fetchPypi` records. Its `speedtest.py` and `setup.py` are
-## byte-identical to the `v2.1.3` tag's. Not built.
+## byte-identical to the `v2.1.3` tag's. Built in the cloud sandbox (V2): a
+## path-mode build, after which both commands answered `--version` and
+## `--help`.
 ##
 ## ## How it is built
 ##
