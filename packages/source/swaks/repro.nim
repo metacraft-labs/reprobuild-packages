@@ -5,7 +5,11 @@
 ## a local socket or a piped program and prints the dialogue. It is a
 ## single Perl program; nothing is compiled.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## x86_64 on 2026-12-10. The installed `swaks` is upstream's file unchanged
+## and `swaks --version` reported 20240103.0. In a loopback run it sent a
+## message to a local SMTP server, and another through a nullmailer 2.2
+## build's `nullmailer-smtpd`, queue and SMTP module to the same server.
 ##
 ## ## Source and sha256
 ##

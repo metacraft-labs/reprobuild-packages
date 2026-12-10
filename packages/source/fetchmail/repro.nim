@@ -7,7 +7,11 @@
 ## (`rcfile_l.c`, `rcfile_y.c`) and the message catalogs are included, so
 ## the build needs neither flex nor bison nor gettext's tools.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## x86_64 on 2026-12-10. Path mode took OpenSSL from the build machine
+## (3.6.1, found through pkg-config) instead of building the catalog's
+## recipe. `fetchmail --version` reported `6.6.10+TLS+NLS`, and the
+## executable links only libssl, libcrypto and libc.
 ##
 ## ## Source and sha256
 ##
