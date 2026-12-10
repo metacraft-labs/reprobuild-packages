@@ -167,6 +167,7 @@ const sourceTestFiles* = [
   "packages/source/lvm2/test_lvm2_source.nim",
   "packages/source/make/test_make_source.nim",
   "packages/source/mandoc/test_mandoc_source.nim",
+  "packages/source/mdq/test_mdq_source.nim",
   "packages/source/mesa/test_mesa_source.nim",
   "packages/source/meson/test_meson_source.nim",
   "packages/source/mtools/test_mtools_source.nim",
