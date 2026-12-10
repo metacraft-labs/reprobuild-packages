@@ -41,6 +41,7 @@ const sourceTestFiles* = [
   "packages/source/font-util/test_font_util_source.nim",
   "packages/source/fontconfig/test_fontconfig_source.nim",
   "packages/source/freetype/test_freetype_source.nim",
+  "packages/source/frotz/test_frotz_source.nim",
   "packages/source/gawk/test_gawk_source.nim",
   "packages/source/gcc/test_gcc_source.nim",
   "packages/source/gdisk/test_gdisk_source.nim",
