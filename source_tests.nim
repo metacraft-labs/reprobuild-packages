@@ -223,6 +223,7 @@ const sourceTestFiles* = [
   "packages/source/readline/test_readline_source.nim",
   "packages/source/rsync/test_rsync_source.nim",
   "packages/source/sddm/test_sddm_source.nim",
+  "packages/source/sdl-gamecontrollerdb/test_sdl_gamecontrollerdb_source.nim",
   "packages/source/searxng/test_searxng_source.nim",
   "packages/source/sed/test_sed_source.nim",
   "packages/source/shadow-utils/test_shadow_utils_source.nim",
