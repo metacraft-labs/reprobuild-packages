@@ -101,6 +101,7 @@ const sourceTestFiles* = [
   "packages/source/knewstuff/test_knewstuff_source.nim",
   "packages/source/knotifications/test_knotifications_source.nim",
   "packages/source/knotifyconfig/test_knotifyconfig_source.nim",
+  "packages/source/kondo/test_kondo_source.nim",
   "packages/source/kpackage/test_kpackage_source.nim",
   "packages/source/kparts/test_kparts_source.nim",
   "packages/source/kprison/test_kprison_source.nim",
