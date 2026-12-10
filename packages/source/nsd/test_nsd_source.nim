@@ -40,7 +40,15 @@ suite "nsdSource source recipe":
     let options = nsdConfigureOptions()
     check "--without-libevent" in options
     check options.filterIt(it.contains("libevent")) == @["--without-libevent"]
-    check "--with-ssl=${DEP_OPENSSL_PREFIX:-/usr}" in options
+    # The environment arm's prefix, then the from-source openssl recipe's
+    # install tree, then /usr: the first that holds OpenSSL's headers.
+    let ssl = options.filterIt(it.startsWith("--with-ssl="))
+    check ssl.len == 1
+    let prefixAt = ssl[0].find("\"${DEP_OPENSSL_PREFIX:-}\"")
+    let rootAt = ssl[0].find("\"${DEP_OPENSSL_ROOT:-}/usr\"")
+    check prefixAt >= 0
+    check rootAt > prefixAt
+    check "include/openssl/ssl.h" in ssl[0]
     # dnstap and systemd would need libraries this recipe does not declare.
     check "--disable-dnstap" in options
     check "--disable-systemd" in options
@@ -72,6 +80,16 @@ suite "nsdSource source recipe":
     check script.len > 0
     for option in nsdConfigureOptions():
       check option in script
+
+  test "configure sees the from-source openssl recipe's install tree":
+    resetBuildActionRegistry()
+    buildNsdSourcePackage()
+    var names: seq[string]
+    for action in registeredBuildActions():
+      for arg in action.call.arguments:
+        if "--without-libevent" in arg.encodedValue:
+          names = action.env.mapIt(it[0])
+    check "DEP_OPENSSL_ROOT" in names
 
   test "configures and builds in the source tree":
     # The Makefile sets no VPATH: from a separate build directory make cannot

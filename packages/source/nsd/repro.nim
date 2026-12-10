@@ -23,8 +23,13 @@
 ##   whatever it finds there.
 ## * `--with-ssl`: configure looks for `include/openssl/ssl.h` under fixed
 ##   directories, not through the compiler's search path, so it is given
-##   the prefix of the declared `openssl` (`DEP_OPENSSL_PREFIX`), falling back
-##   to `/usr` where the engine names none.
+##   the declared `openssl`'s prefix: the first that holds the header of
+##   `DEP_OPENSSL_PREFIX` (an environment arm's, or the target mirror's),
+##   the `usr/` of the from-source openssl recipe's install tree
+##   (`DEP_OPENSSL_ROOT`), and `/usr`. The engine names the second whenever
+##   that recipe exists, built or not, so a build whose OpenSSL comes from
+##   elsewhere (a path-mode build) still reaches `/usr`, for which nsd adds
+##   no flags and the compiler's own search path decides.
 ## * In the source tree (`buildDir = "src"`), as Nixpkgs builds it: the
 ##   Makefile names `srcdir` but sets no `VPATH`, so from a separate build
 ##   directory make cannot see the lexer and parser sources the tarball
@@ -125,8 +130,13 @@ proc nsdConfigureOptions*(options = NsdDefaultOptions): seq[string] =
     "--with-zonesdir=/etc/nsd",
     "--with-dbdir=/var/lib/nsd",
     "--with-pidfile=/run/nsd/nsd.pid",
-    # Expanded by the shell that runs configure.
-    "--with-ssl=${DEP_OPENSSL_PREFIX:-/usr}",
+    # Expanded by the shell that runs configure: the first prefix holding
+    # OpenSSL's headers, from the environment arm (`DEP_OPENSSL_PREFIX`), the
+    # from-source openssl recipe's install tree (`DEP_OPENSSL_ROOT`, set
+    # whenever that recipe exists, built or not), then `/usr`.
+    "--with-ssl=$(for d in \"${DEP_OPENSSL_PREFIX:-}\" " &
+      "\"${DEP_OPENSSL_ROOT:-}/usr\" /usr; do " &
+      "test -f \"$d/include/openssl/ssl.h\" && break; done; echo \"$d\")",
     "--without-libevent",
     switch(options.bind8Stats, "bind8-stats"),
     switch(options.checking, "checking"),
