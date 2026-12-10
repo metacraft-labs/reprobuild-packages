@@ -22,8 +22,9 @@
 ## no opusfile package. nixpkgs' ``include-multistream.patch`` is not
 ## applied: it rewrites ``<opus_multistream.h>`` as
 ## ``<opus/opus_multistream.h>``, which only matters to a consumer that does
-## not take ``opus.pc``'s ``-I${includedir}/opus``; ``opusfile.pc`` requires
-## ``opus``, so pkg-config consumers get that flag. nixpkgs' Windows
+## not take ``opus.pc``'s ``-I${includedir}/opus``; ``opusfile.pc`` lists
+## ``opus`` under ``Requires.private``, which pkg-config also follows for
+## ``--cflags``, so pkg-config consumers get that flag. nixpkgs' Windows
 ## certificate-store patch does not apply to Linux.
 ##
 ## Configurable (nixpkgs has none; this mirrors upstream's switch):
@@ -113,7 +114,8 @@ package opusfileSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    ## ``opusfile.pc`` requires ``ogg`` and ``opus``.
+    ## ``opusfile.pc`` lists ``ogg`` and ``opus`` under ``Requires.private``;
+    ## ``opusurl.pc`` lists openssl there.
     "libogg >=1.3"
     "opus >=1.0.1"
     "openssl"

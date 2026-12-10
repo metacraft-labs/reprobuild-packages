@@ -40,3 +40,15 @@ suite "flacSource from-source recipe":
     check "BUILD_DOCS=OFF" in FlacCacheVars
     check "BUILD_TESTING=OFF" in FlacCacheVars
     check "BUILD_CXXLIBS=ON" in FlacCacheVars
+
+  test "Release keeps upstream's loop unrolling":
+    check "CMAKE_BUILD_TYPE=Release" in FlacCacheVars
+    check "CMAKE_C_FLAGS=-funroll-loops" in FlacCacheVars
+
+  test "libraries install under lib, as in the catalog's other recipes":
+    check "CMAKE_INSTALL_LIBDIR=lib" in FlacCacheVars
+
+  test "libFLAC++ is built but not a separate artifact":
+    check "BUILD_CXXLIBS=ON" in FlacCacheVars
+    for a in registeredArtifacts("flacSource"):
+      check a.artifactName != "libFLACxx"

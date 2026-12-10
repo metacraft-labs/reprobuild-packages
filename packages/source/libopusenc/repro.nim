@@ -81,5 +81,5 @@ package libopusencSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    ## ``libopusenc.pc`` requires ``opus``.
+    ## ``libopusenc.pc`` lists ``opus`` under ``Requires.private``.
     "opus >=1.1"

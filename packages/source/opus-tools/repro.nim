@@ -18,6 +18,15 @@
 ## adds packet-capture input to the uninstalled ``opusrtp`` tool, is not
 ## declared either.
 ##
+## Two upstream choices are fixed rather than offered:
+##
+## * ``--enable-sse`` stays off (upstream's default). It only adds ``-msse``,
+##   which every x86_64 compiler already assumes.
+## * sndio output in ``opusdec`` is off. Upstream has no switch for it: its
+##   configure links libsndio whenever one is in the build environment. The
+##   recipe answers that probe with ``ac_cv_lib_sndio_sio_open=no``, so the
+##   result does not depend on the host, and ``opusdec`` plays through OSS.
+##
 ## Configurable (nixpkgs has none; this mirrors upstream's switch):
 ##
 ## * ``flac`` (default on, as nixpkgs builds it with flac): FLAC input in
@@ -35,9 +44,12 @@ const
   OpusToolsSourceSha256* =
     "b4e56cb00d3e509acfba9a9b627ffd8273b876b4e2408642259f6da28fa0ff86"
   OpusToolsFlacConfigKey* = "package.opusToolsSource.flac"
+  ## Answers configure's libsndio probe, which has no switch of its own.
+  OpusToolsNoSndio* = "ac_cv_lib_sndio_sio_open=no"
 
 proc opusToolsConfigureOptions*(flac: bool = true): seq[string] =
   ## The ``configure`` arguments for one choice of the configurable.
+  result = @[OpusToolsNoSndio]
   if not flac:
     result.add("--without-flac")
 

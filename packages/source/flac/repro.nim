@@ -12,8 +12,7 @@
 ##
 ## Verification: built in the cloud sandbox (V2): a path-mode ``repro build``
 ## against the from-source libogg; ``flac --version`` and
-## ``metaflac --version`` answer 1.5.0, and the libraries install under
-## ``lib64`` (CMake's ``GNUInstallDirs`` default for ``/usr``).
+## ``metaflac --version`` answer 1.5.0.
 ##
 ## Prior art: nixpkgs ``pkgs/by-name/fl/flac/package.nix`` (CMake, shared
 ## libraries, libogg) and Spack's ``flac`` (Autotools, ``libogg@1.1.2:``,
@@ -26,8 +25,16 @@
 ## when libogg is missing instead of building without it. Doxygen API
 ## documentation, examples and tests are not built; the man pages are the
 ## pre-built ones in the tarball (no pandoc). nixpkgs' patch only keeps a
-## test's output files, and its ``-O3 -funroll-loops`` are what upstream's
-## Release flags already use.
+## test's output files. nixpkgs sets ``-O3 -funroll-loops``, upstream's
+## Autotools default; CMake's Release build gives ``-O3 -DNDEBUG``, so
+## ``CMAKE_C_FLAGS`` adds ``-funroll-loops`` to match. Libraries install
+## under ``lib`` (``CMAKE_INSTALL_LIBDIR``), as in the catalog's Autotools
+## recipes, not CMake's ``lib64`` default for ``/usr``.
+##
+## ``libFLAC++.so.11`` is built and installed with the rest of the tree,
+## but is not registered as its own ``library`` artifact: a recipe
+## identifier cannot spell ``libFLAC++``, and the CMake result has no alias
+## for a library whose file name differs from its artifact name.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -49,6 +56,8 @@ const
     "INSTALL_MANPAGES=ON",
     "WITH_OGG=ON",
     "CMAKE_BUILD_TYPE=Release",
+    "CMAKE_C_FLAGS=-funroll-loops",
+    "CMAKE_INSTALL_LIBDIR=lib",
   ]
 
 package flacSource:

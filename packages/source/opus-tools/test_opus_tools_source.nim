@@ -38,5 +38,11 @@ suite "opusToolsSource from-source recipe":
   test "flac is a configurable, on by default":
     check OpusToolsFlacConfigKey in registeredConfigKeys()
     check readConfigurable[bool](OpusToolsFlacConfigKey) == true
-    check opusToolsConfigureOptions().len == 0
-    check opusToolsConfigureOptions(flac = false) == @["--without-flac"]
+    check "--without-flac" notin opusToolsConfigureOptions()
+    check "--without-flac" in opusToolsConfigureOptions(flac = false)
+
+  test "sndio is never linked from the build environment":
+    check OpusToolsNoSndio == "ac_cv_lib_sndio_sio_open=no"
+    check OpusToolsNoSndio in opusToolsConfigureOptions()
+    check OpusToolsNoSndio in opusToolsConfigureOptions(flac = false)
+    check "--enable-sse" notin opusToolsConfigureOptions()
