@@ -12,7 +12,7 @@
 ## nixpkgs builds 3.8 from the git tag and Spack's newest is 3.6a, so
 ## neither pins a digest this one can be compared against.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## What the version pins
 ##
