@@ -6,7 +6,9 @@
 ## the digest below was computed over the archive downloaded from gitea.com,
 ## twice, with identical bytes (2026-12-10); the archive gitea.com serves for
 ## the commit id itself has the same digest. It wraps the tree in one `tea/`
-## directory. Not built.
+## directory. Not built by `repro`. The same module download and `go build`
+## flags, run by hand with go.dev's Go 1.26.10 (2026-12-10), produced a
+## `tea` that reports `Version: 0.16.0 golang: 1.26.10 go-sdk: v1.2.0`.
 ##
 ## ## What the version pins
 ##

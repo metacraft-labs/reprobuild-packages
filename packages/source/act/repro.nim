@@ -7,8 +7,11 @@
 ## was computed over the archive this fetch writes (`git archive --format=tar
 ## HEAD` of a depth-1 fetch of that commit, with git 2.43.0), twice, with
 ## identical bytes (2026-12-10). The archive's bytes depend on the git that
-## writes it; the commit's tree id, `ActTreeId`, does not. Not built:
-## `go.mod` asks for a Go newer than any the catalog offers (see "Build").
+## writes it; the commit's tree id, `ActTreeId`, does not. Not built by
+## `repro`: `go.mod` asks for a Go newer than any the catalog offers (see
+## "Build"). The same module download and `go build` flags, run by hand with
+## go.dev's Go 1.27.4 (2026-12-10), produced an `act` that reports
+## `act version 0.2.99`; Go 1.26.10 refuses the module.
 ##
 ## ## What the version pins
 ##

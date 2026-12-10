@@ -8,8 +8,10 @@
 ## preferred over the `/-/archive/` tarball GitLab generates on request,
 ## whose bytes no checksum vouches for. The asset holds the tree of commit
 ## 5babdc6deb03fa7233f6ca7a59f3f1219d969de7 with no wrapping directory, plus
-## the `vendor/` tree upstream's release adds. Not built: `go.mod` asks for a
-## Go newer than any the catalog offers (see "Build").
+## the `vendor/` tree upstream's release adds. Not built by `repro`: `go.mod`
+## asks for a Go newer than any the catalog offers (see "Build"). The same
+## module download and `go build` flags, run by hand with go.dev's Go 1.27.4
+## (2026-12-10), produced a `glab` that reports `glab 1.138.0 (5babdc6de)`.
 ##
 ## ## What the version pins
 ##
