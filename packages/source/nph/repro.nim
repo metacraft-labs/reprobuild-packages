@@ -118,6 +118,8 @@ package nphSource:
     ## Nim 2.2, not the 2.3 fork: nph refuses any other release line.
     "nim >=2.2 <2.3"
     "gcc >=11"
+    ## The fetch and compile edges are `sh -c` programs.
+    "sh"
     "sed"
     "cp"
     "mkdir"

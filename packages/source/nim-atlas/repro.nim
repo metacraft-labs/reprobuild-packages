@@ -80,6 +80,8 @@ package nimAtlasSource:
     ## sources; upstream asks for Nim 2.0 or newer.
     "nim >=2.3"
     "gcc >=11"
+    ## The fetch and compile edges are `sh -c` programs.
+    "sh"
     "cp"
     "mkdir"
     "rm"

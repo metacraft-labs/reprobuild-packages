@@ -158,6 +158,8 @@ package nimlangserverSource:
     ## newer.
     "nim >=2.3"
     "gcc >=11"
+    ## The fetch and compile edges are `sh -c` programs.
+    "sh"
     "cp"
     "mkdir"
     "rm"

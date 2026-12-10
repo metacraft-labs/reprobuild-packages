@@ -7,7 +7,7 @@
 ## ``gzip -cn``, GitHub's archive format, because GitHub's archive endpoint
 ## refused downloads from the sandbox this recipe was written in; the same
 ## method reproduced the published digests of four other GitHub archives.
-## Not built yet.
+## Built in the cloud sandbox (V2): a path-mode build and a smoke run.
 ##
 ## No dependencies: c2nim carries the few compiler modules it imports (the
 ## lexer, AST and renderer) in its own ``compiler/`` directory, and Nim
@@ -49,6 +49,8 @@ package c2nimSource:
     ## newer.
     "nim >=2.3"
     "gcc >=11"
+    ## The fetch and compile edges are `sh -c` programs.
+    "sh"
     "cp"
     "mkdir"
     "rm"
