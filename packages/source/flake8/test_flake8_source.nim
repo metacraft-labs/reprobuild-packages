@@ -2,7 +2,7 @@
 ## recipes it bundles, the launcher and the build's own check, and the
 ## command it shares with the standard-library `flake8` interface.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, osproc, sequtils, streams, strutils, unittest]
 
 import repro_project_dsl
 import repro_dsl_stdlib/packages/flake8 as flake8Interface
@@ -90,8 +90,7 @@ suite "flake8Source source recipe":
 
   test "writes a launcher that runs the console-script entry point":
     let commands = buildCommands()
-    check "cat > $out/bin/flake8 <<'FLAKE8_LAUNCHER'\n" & Flake8Launcher &
-      "FLAKE8_LAUNCHER" in commands
+    check Flake8LauncherCommand in commands
     check "chmod +x $out/bin/flake8" in commands
     check Flake8Launcher.startsWith("#!/bin/sh\n")
     check Flake8Launcher.endsWith("\n")
@@ -108,10 +107,33 @@ suite "flake8Source source recipe":
     check "dirname" notin Flake8Launcher
     check "bin_dir=${0%/*}\n" in Flake8Launcher
     # The emitter substitutes these tokens in every command, the launcher's
-    # text included, and the heredoc ends at its own delimiter line.
+    # text included.
     for token in ["$out", "$fetch", "$extracted"]:
       check token notin Flake8Launcher
-    check "FLAKE8_LAUNCHER" notin Flake8Launcher
+
+  test "the launcher command is one line that writes exactly the launcher":
+    # The engine runs each command as `set -e; <command>; touch <stamp>`. A
+    # heredoc would end on the line that also carries the stamp, swallow
+    # it, and leave the build failed with a stray line in the launcher.
+    check '\n' notin Flake8LauncherCommand
+    check Flake8LauncherCommand.startsWith("printf '%s\\n' ")
+    check Flake8LauncherCommand.endsWith(" > $out/bin/flake8")
+    let dir = getTempDir() / ("test-flake8-launcher-" & $getCurrentProcessId())
+    removeDir(dir)
+    createDir(dir / "bin")
+    let stamp = dir / "launcher.stamp"
+    let script = "set -e; " & Flake8LauncherCommand.replace("$out", dir) &
+      "; : > " & quoteShell(stamp)
+    let shell = startProcess("sh", args = ["-c", script],
+      options = {poUsePath, poStdErrToStdOut})
+    let output = shell.outputStream.readAll()
+    let status = shell.waitForExit()
+    shell.close()
+    checkpoint(output)
+    check status == 0
+    check fileExists(stamp)
+    check readFile(dir / "bin" / "flake8") == Flake8Launcher
+    removeDir(dir)
 
   test "byte-compiles the whole tree, reproducibly, once it is assembled":
     let commands = buildCommands()

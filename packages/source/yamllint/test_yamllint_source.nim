@@ -2,7 +2,7 @@
 ## recipes it bundles, the launcher and the build's own check, and the
 ## command it shares with the `yamllint` interface.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, osproc, sequtils, streams, strutils, unittest]
 
 import repro_project_dsl
 import repro_dsl_stdlib/nixpkgs_pin
@@ -75,8 +75,7 @@ suite "yamllintSource source recipe":
 
   test "writes a launcher that runs the console-script entry point":
     let commands = buildCommands()
-    check "cat > $out/bin/yamllint <<'YAMLLINT_LAUNCHER'\n" & YamllintLauncher &
-      "YAMLLINT_LAUNCHER" in commands
+    check YamllintLauncherCommand in commands
     check "chmod +x $out/bin/yamllint" in commands
     check YamllintLauncher.startsWith("#!/bin/sh\n")
     check YamllintLauncher.endsWith("\n")
@@ -94,7 +93,30 @@ suite "yamllintSource source recipe":
     check "bin_dir=${0%/*}\n" in YamllintLauncher
     for token in ["$out", "$fetch", "$extracted"]:
       check token notin YamllintLauncher
-    check "YAMLLINT_LAUNCHER" notin YamllintLauncher
+
+  test "the launcher command is one line that writes exactly the launcher":
+    # The engine runs each command as `set -e; <command>; touch <stamp>`. A
+    # heredoc would end on the line that also carries the stamp, swallow
+    # it, and leave the build failed with a stray line in the launcher.
+    check '\n' notin YamllintLauncherCommand
+    check YamllintLauncherCommand.startsWith("printf '%s\\n' ")
+    check YamllintLauncherCommand.endsWith(" > $out/bin/yamllint")
+    let dir = getTempDir() / ("test-yamllint-launcher-" & $getCurrentProcessId())
+    removeDir(dir)
+    createDir(dir / "bin")
+    let stamp = dir / "launcher.stamp"
+    let script = "set -e; " & YamllintLauncherCommand.replace("$out", dir) &
+      "; : > " & quoteShell(stamp)
+    let shell = startProcess("sh", args = ["-c", script],
+      options = {poUsePath, poStdErrToStdOut})
+    let output = shell.outputStream.readAll()
+    let status = shell.waitForExit()
+    shell.close()
+    checkpoint(output)
+    check status == 0
+    check fileExists(stamp)
+    check readFile(dir / "bin" / "yamllint") == YamllintLauncher
+    removeDir(dir)
 
   test "byte-compiles the whole tree, reproducibly, once it is assembled":
     let commands = buildCommands()

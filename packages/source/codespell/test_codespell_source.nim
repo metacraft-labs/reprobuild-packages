@@ -2,7 +2,7 @@
 ## tree, the launcher and the build's own check, and the command it shares
 ## with the `codespell` interface.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, osproc, sequtils, streams, strutils, unittest]
 
 import repro_project_dsl
 import repro_dsl_stdlib/nixpkgs_pin
@@ -57,8 +57,7 @@ suite "codespellSource source recipe":
 
   test "writes a launcher that runs the console-script entry point":
     let commands = buildCommands()
-    check "cat > $out/bin/codespell <<'CODESPELL_LAUNCHER'\n" & CodespellLauncher &
-      "CODESPELL_LAUNCHER" in commands
+    check CodespellLauncherCommand in commands
     check "chmod +x $out/bin/codespell" in commands
     check CodespellLauncher.startsWith("#!/bin/sh\n")
     check CodespellLauncher.endsWith("\n")
@@ -78,7 +77,30 @@ suite "codespellSource source recipe":
     check "bin_dir=${0%/*}\n" in CodespellLauncher
     for token in ["$out", "$fetch", "$extracted"]:
       check token notin CodespellLauncher
-    check "CODESPELL_LAUNCHER" notin CodespellLauncher
+
+  test "the launcher command is one line that writes exactly the launcher":
+    # The engine runs each command as `set -e; <command>; touch <stamp>`. A
+    # heredoc would end on the line that also carries the stamp, swallow
+    # it, and leave the build failed with a stray line in the launcher.
+    check '\n' notin CodespellLauncherCommand
+    check CodespellLauncherCommand.startsWith("printf '%s\\n' ")
+    check CodespellLauncherCommand.endsWith(" > $out/bin/codespell")
+    let dir = getTempDir() / ("test-codespell-launcher-" & $getCurrentProcessId())
+    removeDir(dir)
+    createDir(dir / "bin")
+    let stamp = dir / "launcher.stamp"
+    let script = "set -e; " & CodespellLauncherCommand.replace("$out", dir) &
+      "; : > " & quoteShell(stamp)
+    let shell = startProcess("sh", args = ["-c", script],
+      options = {poUsePath, poStdErrToStdOut})
+    let output = shell.outputStream.readAll()
+    let status = shell.waitForExit()
+    shell.close()
+    checkpoint(output)
+    check status == 0
+    check fileExists(stamp)
+    check readFile(dir / "bin" / "codespell") == CodespellLauncher
+    removeDir(dir)
 
   test "byte-compiles the installed tree, reproducibly, once it is final":
     let commands = buildCommands()

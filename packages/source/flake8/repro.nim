@@ -39,7 +39,20 @@
 ## (`nixpkgs#python3Packages.flake8`); this recipe publishes the same
 ## `flake8` command.
 
+import std/[os, strutils]
+
 import repro_project_dsl
+
+proc writeLinesCommand(text, path: string): string =
+  ## One command line that writes `text` to `path`. The engine runs each
+  ## command with its completion stamp appended to the command's last line,
+  ## so a multi-line command such as a heredoc would swallow the stamp.
+  ## printf repeats its format for every argument; each argument is one
+  ## line of `text`, shell-quoted.
+  result = "printf '%s\\n'"
+  for line in text.strip(leading = false, chars = {'\n'}).splitLines:
+    result.add " " & quoteShell(line)
+  result.add " > " & path
 
 const
   Flake8Version* = "7.5.0"
@@ -59,7 +72,6 @@ const
     "rm",
     "mkdir",
     "cp",
-    "cat",
     "chmod",
     "dirname",
   ]
@@ -78,6 +90,7 @@ bin_dir=${0%/*}
 root=$(CDPATH= cd -- "$bin_dir/../share/flake8" && pwd) || exit 1
 PYTHONSAFEPATH=1 PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -c 'import sys; sys.argv[0] = "flake8"; from flake8.main.cli import main; sys.exit(main())' "$@"
 """
+  Flake8LauncherCommand* = writeLinesCommand(Flake8Launcher, "$out/bin/flake8")
   Flake8SelfCheck* =
     "reported=$(PYTHONPATH= COLUMNS=200 PYTHONDONTWRITEBYTECODE=1 " &
     "PYTHONNOUSERSITE=1 $out/bin/flake8 --version) && " &
@@ -117,7 +130,6 @@ package flake8Source:
     "rm"
     "mkdir"
     "cp"
-    "cat"
     "chmod"
     ## The library commands are scripts that run `dirname`.
     "dirname"
@@ -135,8 +147,7 @@ package flake8Source:
         Flake8Root & "/"
       shell "MCCABE_ROOT=$(python-mccabe) && cp -a \"$MCCABE_ROOT/mccabe.py\" " &
         "\"$MCCABE_ROOT/mccabe.egg-info\" $out/" & Flake8Root & "/"
-      shell "cat > $out/bin/flake8 <<'FLAKE8_LAUNCHER'\n" & Flake8Launcher &
-        "FLAKE8_LAUNCHER"
+      shell Flake8LauncherCommand
       shell "chmod +x $out/bin/flake8"
       shell Flake8ByteCompile
       shell Flake8SelfCheck

@@ -32,7 +32,20 @@
 ## with setuptools, PyYAML and pathspec, no patches and no options. Spack
 ## has no yamllint package.
 
+import std/[os, strutils]
+
 import repro_project_dsl
+
+proc writeLinesCommand(text, path: string): string =
+  ## One command line that writes `text` to `path`. The engine runs each
+  ## command with its completion stamp appended to the command's last line,
+  ## so a multi-line command such as a heredoc would swallow the stamp.
+  ## printf repeats its format for every argument; each argument is one
+  ## line of `text`, shell-quoted.
+  result = "printf '%s\\n'"
+  for line in text.strip(leading = false, chars = {'\n'}).splitLines:
+    result.add " " & quoteShell(line)
+  result.add " > " & path
 
 const
   YamllintVersion* = "1.38.0"
@@ -51,7 +64,6 @@ const
     "rm",
     "mkdir",
     "cp",
-    "cat",
     "chmod",
     "dirname",
   ]
@@ -68,6 +80,7 @@ bin_dir=${0%/*}
 root=$(CDPATH= cd -- "$bin_dir/../share/yamllint" && pwd) || exit 1
 PYTHONSAFEPATH=1 PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -c 'import sys; sys.argv[0] = "yamllint"; from yamllint.cli import run; sys.exit(run())' "$@"
 """
+  YamllintLauncherCommand* = writeLinesCommand(YamllintLauncher, "$out/bin/yamllint")
   YamllintSelfCheck* =
     "reported=$(PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 " &
     "$out/bin/yamllint --version) && test \"$reported\" = '" &
@@ -106,7 +119,6 @@ package yamllintSource:
     "rm"
     "mkdir"
     "cp"
-    "cat"
     "chmod"
     ## The library commands are scripts that run `dirname`.
     "dirname"
@@ -122,8 +134,7 @@ package yamllintSource:
         YamllintRoot & "/"
       shell "PATHSPEC_ROOT=$(python-pathspec) && cp -a \"$PATHSPEC_ROOT/pathspec\" " &
         "\"$PATHSPEC_ROOT/pathspec.egg-info\" $out/" & YamllintRoot & "/"
-      shell "cat > $out/bin/yamllint <<'YAMLLINT_LAUNCHER'\n" & YamllintLauncher &
-        "YAMLLINT_LAUNCHER"
+      shell YamllintLauncherCommand
       shell "chmod +x $out/bin/yamllint"
       shell YamllintByteCompile
       shell YamllintSelfCheck

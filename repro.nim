@@ -170,6 +170,10 @@ package reprobuildPackages:
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
+      elif name in ["test-flake8-source", "test-yamllint-source",
+                    "test-codespell-source"]:
+        # Each runs its recipe's launcher command through sh.
+        appendRegisteredActionToolIdentityRefs(executed.id, ["sh"])
       elif integration:
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "make", "gcc", "binutils", "flex", "bison", "m4", "bc", "curl", "sha256sum",

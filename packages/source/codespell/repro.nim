@@ -37,7 +37,20 @@
 ## (newest 2.4.1) builds with setuptools and setuptools-scm and has no
 ## variants. Neither applies patches.
 
+import std/[os, strutils]
+
 import repro_project_dsl
+
+proc writeLinesCommand(text, path: string): string =
+  ## One command line that writes `text` to `path`. The engine runs each
+  ## command with its completion stamp appended to the command's last line,
+  ## so a multi-line command such as a heredoc would swallow the stamp.
+  ## printf repeats its format for every argument; each argument is one
+  ## line of `text`, shell-quoted.
+  result = "printf '%s\\n'"
+  for line in text.strip(leading = false, chars = {'\n'}).splitLines:
+    result.add " " & quoteShell(line)
+  result.add " > " & path
 
 const
   CodespellVersion* = "2.4.3"
@@ -54,7 +67,6 @@ const
     "rm",
     "mkdir",
     "cp",
-    "cat",
     "chmod",
   ]
   CodespellRuntimeDeps* = ["python3 >=3.11"]
@@ -70,6 +82,7 @@ bin_dir=${0%/*}
 root=$(CDPATH= cd -- "$bin_dir/../share/codespell" && pwd) || exit 1
 PYTHONSAFEPATH=1 PYTHONPATH="$root${PYTHONPATH:+:$PYTHONPATH}" exec python3 -c 'import sys; sys.argv[0] = "codespell"; from codespell_lib import _script_main; sys.exit(_script_main())' "$@"
 """
+  CodespellLauncherCommand* = writeLinesCommand(CodespellLauncher, "$out/bin/codespell")
   CodespellSelfCheck* =
     "reported=$(PYTHONPATH= PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 " &
     "$out/bin/codespell --version) && test \"$reported\" = '" &
@@ -103,7 +116,6 @@ package codespellSource:
     "rm"
     "mkdir"
     "cp"
-    "cat"
     "chmod"
 
   executable codespell:
@@ -113,8 +125,7 @@ package codespellSource:
       shell "cp -a $extracted/codespell_lib $extracted/codespell.egg-info $out/" &
         CodespellRoot & "/"
       shell "rm -rf $out/" & CodespellRoot & "/codespell_lib/tests"
-      shell "cat > $out/bin/codespell <<'CODESPELL_LAUNCHER'\n" & CodespellLauncher &
-        "CODESPELL_LAUNCHER"
+      shell CodespellLauncherCommand
       shell "chmod +x $out/bin/codespell"
       shell CodespellByteCompile
       shell CodespellSelfCheck
