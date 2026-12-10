@@ -64,6 +64,6 @@ suite "mediainfo interface":
     for pkg in registeredPackages():
       if pkg.packageName == "mediainfo":
         found = true
-        check pkg.executables.mapIt(it.name) == @["mediainfo"]
+        check pkg.executables.mapIt(it.exportName) == @["mediainfo"]
         check pkg.libraries.len == 0
     check found

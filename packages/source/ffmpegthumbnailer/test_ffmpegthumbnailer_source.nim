@@ -65,6 +65,6 @@ suite "ffmpegthumbnailer interface":
     for pkg in registeredPackages():
       if pkg.packageName == "ffmpegthumbnailer":
         found = true
-        check pkg.executables.mapIt(it.name) == @["ffmpegthumbnailer"]
+        check pkg.executables.mapIt(it.exportName) == @["ffmpegthumbnailer"]
         check pkg.libraries.mapIt(it.name) == @["libFfmpegthumbnailer"]
     check found

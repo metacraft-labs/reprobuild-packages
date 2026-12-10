@@ -106,5 +106,5 @@ suite "sox interface":
     for pkg in registeredPackages():
       if pkg.packageName == "sox":
         found = true
-        check pkg.executables.mapIt(it.name) == @["sox", "soxi"]
+        check pkg.executables.mapIt(it.exportName) == @["sox", "soxi"]
     check found
