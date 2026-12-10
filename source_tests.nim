@@ -38,6 +38,7 @@ const sourceTestFiles* = [
   "packages/source/find/test_find_source.nim",
   "packages/source/font-util/test_font_util_source.nim",
   "packages/source/fontconfig/test_fontconfig_source.nim",
+  "packages/source/fortune-mod/test_fortune_mod_source.nim",
   "packages/source/freetype/test_freetype_source.nim",
   "packages/source/gawk/test_gawk_source.nim",
   "packages/source/gcc/test_gcc_source.nim",
