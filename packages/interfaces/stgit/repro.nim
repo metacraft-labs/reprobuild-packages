@@ -1,0 +1,19 @@
+## stgit -- Stacked Git, which manages a stack of patches on top of a git
+## branch (https://github.com/stacked-git/stgit). The command is `stg`.
+##
+## The canonical identity of the package, so that profiles, data files and
+## provisioning contributions name it the same way everywhere.
+##
+## ## Realizations
+##
+## `packages/source/stgit` builds it from the crates.io release.
+##
+## No release-archive arm: upstream's Linux builds are published only as
+## `.deb` and `.rpm` packages on its GitHub releases, with no checksum file,
+## and none has been pinned by a digest computed over downloaded bytes.
+
+import repro_project_dsl
+
+package stgit:
+  executable stg:
+    discard
