@@ -128,6 +128,7 @@ const sourceTestFiles* = [
   "packages/source/libdrm/test_libdrm_source.nim",
   "packages/source/libepoxy/test_libepoxy_source.nim",
   "packages/source/libevdev/test_libevdev_source.nim",
+  "packages/source/libevent/test_libevent_source.nim",
   "packages/source/libffi/test_libffi_source.nim",
   "packages/source/libgbinder/test_libgbinder_source.nim",
   "packages/source/libgcrypt/test_libgcrypt_source.nim",
