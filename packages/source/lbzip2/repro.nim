@@ -12,7 +12,12 @@
 ## be reached. The SHA-256 is of bytes downloaded for this recipe, and it
 ## equals the digest in Debian's signed `lbzip2_2.5-5.dsc`, Arch's
 ## `PKGBUILD`, and (as MD5) Fedora's `sources`.
-## Build: not built.
+## Build: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build packages/source/lbzip2 --tool-provisioning=path`
+## (reprobuild 0.2.38, GCC 15.2.0 with its C23 default, glibc 2.42); the
+## shipped gnulib needs only the `fseterr.c` fix below. `lbzip2 --version`
+## reports 2.5, and round trips through `lbzcat` and `lbunzip2` are
+## byte-identical.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/lb/lbzip2/package.nix` fetches the git
 ## tag instead, regenerates the build system with gnulib, autoconf and

@@ -4,7 +4,12 @@
 ## Digest: the SHA-256 upstream publishes next to the download link on
 ## https://www.lzop.org/ ("source code (386 kB, SHA256: 7e72b62a...)"). The
 ## bytes downloaded from `LzopSourceUrl` match it.
-## Build: not built.
+## Build: built in the cloud sandbox (V2) on 2026-12-10, after the lzo
+## recipe, with `repro build packages/source/lzop --tool-provisioning=path
+## --tool-provisioning-for=lzo=from-source` (reprobuild 0.2.38, GCC 15.2.0,
+## glibc 2.42): path mode takes a library only from an environment prefix,
+## so LZO comes from this catalog's recipe. `lzop --version` reports 1.04,
+## and a compress and decompress round trip is byte-identical.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/lz/lzop/package.nix` builds the shipped
 ## Autoconf configure against lzo; Spack's `lzop` package builds the CMake

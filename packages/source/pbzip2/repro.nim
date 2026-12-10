@@ -8,7 +8,13 @@
 ## SHA-256 is of bytes downloaded for this recipe from `Pbzip2SourceUrl`;
 ## those bytes match upstream's MD5 and verify against its signature, and
 ## the digest equals the one Nixpkgs, Spack and Arch pin.
-## Build: not built.
+## Build: built in the cloud sandbox (V2) on 2026-12-10, after the bzip2
+## recipe, with `repro build packages/source/pbzip2 --tool-provisioning=path
+## --tool-provisioning-for=bzip2=from-source` (reprobuild 0.2.38, GCC
+## 15.2.0, glibc 2.42): path mode takes a library only from an environment
+## prefix, so `libbz2` comes from this catalog's recipe. The binary links
+## that `libbz2.so.1.0`, reports v1.1.13, and round trips through `pbzcat`
+## and `pbunzip2` are byte-identical.
 ##
 ## pbzip2 ships a plain Makefile and no configure script. Its `CXXFLAGS =`
 ## and `LDFLAGS =` assignments ignore the environment, so the recipe passes

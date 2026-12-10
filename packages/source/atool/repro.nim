@@ -9,7 +9,11 @@
 ## 4E6E 6521 EF30 0E30 457D 7AFB 8AAA C30E 7088 EFCB, the key Arch pins),
 ## and the digest equals the one in Debian's `atool_0.39.0-14.dsc`, Nixpkgs
 ## and Arch.
-## Build: not built.
+## Build: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build packages/source/atool --tool-provisioning=path` (reprobuild
+## 0.2.38, perl 5.42.0). The installed script starts with
+## `#!/usr/bin/env perl`, reports 0.39.0, and packs, lists and unpacks a
+## `.tar.gz`.
 ##
 ## atool is one Perl script; nothing is compiled. `configure` only asks perl
 ## for its `#!` line, and `make` substitutes it and the configuration

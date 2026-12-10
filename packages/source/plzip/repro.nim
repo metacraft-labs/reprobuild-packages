@@ -8,7 +8,13 @@
 ## ("The sha256sums are: ..."). The bytes downloaded from `PlzipSourceUrl`
 ## match it and verify against upstream's detached signature (key
 ## 1E5A EE0B 18C0 DEB4 5D64 AA03 25B6 2C98 2150 1AA0).
-## Build: not built.
+## Build: built in the cloud sandbox (V2) on 2026-12-10, after the lzlib
+## recipe, with `repro build packages/source/plzip --tool-provisioning=path
+## --tool-provisioning-for=lzlib=from-source` (reprobuild 0.2.38, GCC
+## 15.2.0, glibc 2.42): path mode takes a library only from an
+## environment prefix, so lzlib comes from this catalog's recipe.
+## `plzip --version` reports 1.13 using lzlib 1.16, and a compress and
+## decompress round trip is byte-identical.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/pl/plzip/package.nix` builds against
 ## lzlib with a parallel make. Spack has no plzip package. The recipe

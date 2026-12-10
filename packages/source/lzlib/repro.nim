@@ -8,7 +8,10 @@
 ## ("The sha256sums are: ..."). The bytes downloaded from `LzlibSourceUrl`
 ## match it and verify against upstream's detached signature (key
 ## 1E5A EE0B 18C0 DEB4 5D64 AA03 25B6 2C98 2150 1AA0).
-## Build: not built.
+## Build: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build packages/source/lzlib --tool-provisioning=path` (reprobuild
+## 0.2.38, GCC 15.2.0, glibc 2.42). A program linked against the installed
+## `liblz.so.1` reports `LZ_version()` 1.16 and API version 1016.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/lz/lzlib/package.nix` runs configure
 ## with `--enable-shared`, so `liblz.so.1` is installed beside `liblz.a`.
