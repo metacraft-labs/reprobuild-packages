@@ -14,24 +14,58 @@
 ## ships `Makefile.Linux`, which Spack uses for 0.8.x; that makefile
 ## installs a chroot layout under `/usr/local/3proxy` and chooses TLS, PCRE2
 ## and PAM by test-compiling against whatever is installed, while the CMake
-## project has a switch for each. Nixpkgs' postPatch turns the absolute
-## `/etc`, `/opt`, `/usr` and `/Library` install destinations into relative
-## ones because Nix installs into `$out` without DESTDIR. This install is
-## DESTDIR-staged, so those destinations land inside the staged tree as they
-## are, and no patch is needed.
+## project has a switch for each.
+##
+## Install layout. `cmake_package` installs with `cmake --install --prefix
+## <staged tree>/usr` and no DESTDIR, so an absolute install destination
+## would write to the build host. Upstream 1.0.5 has several: the counter
+## directory `/opt/3proxy` and the service files (`/etc/init.d`, the
+## systemd unit directory the build host's pkg-config reports or
+## `/lib/systemd/system`, `/usr/local/etc/rc.d`, `/Library/LaunchDaemons`).
+## Whether Linux gets a systemd unit or an init.d script depends on whether
+## the build host has systemd's pkg-config file. With DESTDIR empty, the
+## last install rule also runs `scripts/postinstall.sh`, which creates a
+## `proxy` user and chowns `/opt/3proxy` on the build host.
+## `ThreeProxySrcPatches` edits `CMakeLists.txt` before configure, like
+## Nixpkgs' postPatch:
+##
+##   * `/opt/3proxy` is not created: it is runtime state for the `counter`
+##     command, for the system configuration to provide where it is used.
+##   * The systemd unit is always installed, at `usr/lib/systemd/system`.
+##     The other platforms' destinations become relative, as in Nixpkgs.
+##   * The postinstall rule is removed. The unit runs the daemon as
+##     `proxy:proxy`, a user and group the image's declarative user
+##     configuration provides.
+##   * The sample configuration goes to `etc/3proxy` in the staged tree,
+##     `../etc/3proxy` from the `usr` prefix.
+##
+## The patch step fails if an absolute destination or the postinstall rule
+## is left. It then appends `staged-install-check.cmake` as the last install
+## rule; that fails the build if any installed file lies outside the staged
+## tree.
+##
+## `CMAKE_INSTALL_PREFIX=/usr` replaces the constructor's staged prefix at
+## configure time only, so the files configure writes name the installed
+## paths: the unit runs `/usr/bin/3proxy /etc/3proxy/3proxy.cfg`
+## (GNUInstallDirs maps `etc` to `/etc` under `/usr`), and the sample
+## configuration and `add3proxyuser` name the same paths. The binaries embed
+## no install path.
 ##
 ## The cache variables pin what upstream otherwise detects: OpenSSL and
 ## PCRE2 on, wolfSSL, PAM and ODBC off, which is what the Nixpkgs build gets
 ## from its inputs (openssl and pcre2). The build therefore does not change
-## with what else is installed. `CMAKE_INSTALL_SYSCONFDIR=/etc` puts the
-## configuration in `/etc/3proxy`, the directory the installed configuration
-## names; with the default the file would land in `/usr/etc`.
+## with what else is installed.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/_3/_3proxy/package.nix` (1.0.5: cmake,
-## pkg-config, openssl, pcre2) and Spack `_3proxy` (0.8.13, `make -f
+## pkg-config, openssl, pcre2; its postPatch makes the absolute install
+## destinations relative; its check phase runs upstream's `tests/run.py`,
+## which this recipe does not) and Spack `_3proxy` (0.8.13, `make -f
 ## Makefile.Linux`). Neither has options, so none are mirrored.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). CMake found the
+## catalog's openssl and pcre2: the daemon links `libssl.so.3`,
+## `libcrypto.so.3` and `libpcre2-8.so.0`, `3proxy_crypt` the first two,
+## and the standalone services only libc.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -47,13 +81,38 @@ const
     "e9d2ba3d2511e3d992368b6ce107788eede14ad5a33093cafb61811bcc459d94"
   ThreeProxyBuildDir* = ".repro/build/3proxy"
   ThreeProxyCmakeOptions* = [
+    # Configure-time only: the install still goes to the staged tree.
+    "CMAKE_INSTALL_PREFIX=/usr",
     "CMAKE_INSTALL_LIBDIR=lib",
-    "CMAKE_INSTALL_SYSCONFDIR=/etc",
     "3PROXY_USE_OPENSSL=ON",
     "3PROXY_USE_PCRE2=ON",
     "3PROXY_USE_WOLFSSL=OFF",
     "3PROXY_USE_PAM=OFF",
     "3PROXY_USE_ODBC=OFF",
+  ]
+  # Run in order from the recipe root, after the fetch and before configure
+  # (see the header). Each edit is a no-op on a tree it has already edited.
+  ThreeProxySrcPatches* = [
+    "sed -i '/install(DIRECTORY DESTINATION \\/opt\\/3proxy)/d' " &
+      "src/CMakeLists.txt",
+    "sed -i 's|if(SYSTEMD_FOUND)|if(TRUE)|; " &
+      "s|pkg_get_variable(SYSTEMD_UNIT_DIR systemd systemdsystemunitdir)|" &
+      "set(SYSTEMD_UNIT_DIR lib/systemd/system)|' src/CMakeLists.txt",
+    "sed -i 's| /etc/init.d| etc/init.d|; s| /Library/| Library/|; " &
+      "s|\"/usr/local/etc/rc.d\"|\"usr/local/etc/rc.d\"|; " &
+      "s|\"/lib/systemd/system\"|\"lib/systemd/system\"|' src/CMakeLists.txt",
+    "sed -i '/# Run postinstall only for direct installs/,/^    \")$/d' " &
+      "src/CMakeLists.txt",
+    "sed -i 's|DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/3proxy)|" &
+      "DESTINATION ../etc/3proxy)|' src/CMakeLists.txt",
+    "if grep -En 'DESTINATION +/|_DIR \"/|postinstall' src/CMakeLists.txt; " &
+      "then echo '3proxy: CMakeLists.txt still installs outside the prefix' " &
+      ">&2; exit 1; fi",
+    "cp staged-install-check.cmake " &
+      "src/cmake/repro-staged-install-check.cmake",
+    "grep -q repro-staged-install-check src/CMakeLists.txt || " &
+      "printf '%s\\n' 'install(SCRIPT \"${CMAKE_CURRENT_SOURCE_DIR}/cmake/" &
+      "repro-staged-install-check.cmake\")' >> src/CMakeLists.txt",
   ]
   ThreeProxyNativeBuildDeps* = [
     "cmake >=3.16",
@@ -93,9 +152,11 @@ package threeProxySource:
     "pkg-config"
 
   buildDeps:
-    ## TLS for the SSL plugin and `tlspr`, through `3PROXY_USE_OPENSSL`.
+    ## TLS in the daemon (`ssl_serv`, `ssl_cli`, `ssl_mitm`), through
+    ## `3PROXY_USE_OPENSSL`; 1.0.5 builds in what was the SSL plugin.
     "openssl"
-    ## Regular-expression filtering (`libpcre2-8`), through `3PROXY_USE_PCRE2`.
+    ## Regular-expression filtering in the daemon (`libpcre2-8`), through
+    ## `3PROXY_USE_PCRE2`.
     "pcre2"
 
   config:
@@ -136,7 +197,8 @@ package threeProxySource:
         srcDir = "./src",
         buildDir = ThreeProxyBuildDir,
         generator = "Ninja",
-        cacheVars = @ThreeProxyCmakeOptions)
+        cacheVars = @ThreeProxyCmakeOptions,
+        srcPatches = @ThreeProxySrcPatches)
       for name in ThreeProxyExecutables:
         discard pkg.executable(name)
     finally:
