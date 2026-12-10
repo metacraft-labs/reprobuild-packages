@@ -34,7 +34,9 @@
 ## (`taplo`, `cargo-sort`) and runs no tests, so it needs no patch and has
 ## no configuration options.
 ##
-## Not built.
+## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
+## with cargo and rustc 1.97.0. The built `shellharden --version` reported
+## 4.3.2, and `--transform` quoted a script that `--check` then accepted.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

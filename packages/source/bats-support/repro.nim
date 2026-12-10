@@ -29,7 +29,11 @@
 ## recipe; git 2.53.0 and git 2.43.0 write the same bytes, and the tag carries
 ## no `export-subst` or `export-ignore` attribute that could vary them.
 ##
-## Not built.
+## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
+## from a fetch cache seeded with the archive above: this engine's
+## custom-shell fetch downloads a `gitUrl:` source with curl rather than
+## cloning it. A `.bats` file then loaded it with
+## `bats_load_library bats-support`.
 
 import repro_project_dsl
 

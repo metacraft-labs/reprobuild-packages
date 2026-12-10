@@ -33,7 +33,11 @@
 ## line endings and text detection only (`* text=auto eol=lf`,
 ## `helper/fixture/** -text`), no `export-subst` or `export-ignore`.
 ##
-## Not built.
+## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
+## from a fetch cache seeded with the archive above: this engine's
+## custom-shell fetch downloads a `gitUrl:` source with curl rather than
+## cloning it. The installed `shellspec --version` reported
+## 0.28.1, and it ran a spec under sh and bash.
 
 import repro_project_dsl
 
