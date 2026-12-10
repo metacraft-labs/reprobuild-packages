@@ -18,6 +18,7 @@ const sourceTestFiles* = [
   "packages/source/cargo-audit/test_cargo_audit_source.nim",
   "packages/source/cargo-deny/test_cargo_deny_source.nim",
   "packages/source/cargo-edit/test_cargo_edit_source.nim",
+  "packages/source/cargo-expand/test_cargo_expand_source.nim",
   "packages/source/cargo-machete/test_cargo_machete_source.nim",
   "packages/source/cargo-nextest/test_cargo_nextest_source.nim",
   "packages/source/cargo-sort/test_cargo_sort_source.nim",
