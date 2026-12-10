@@ -9,15 +9,22 @@
 ## `pub/linux/kernel/v6.x/sha256sums.asc`; the tarball downloaded for this
 ## recipe matches it. A kernel bump bumps both recipes.
 ##
-## Verification: not built; digest and archive contents checked, recipe
-## contract tests pass.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the catalog's elfutils, libtraceevent, libbpf, zlib, xz, zstd,
+## libcap, openssl and linux-headers built from source. `perf --version`
+## reports 6.6.142, and `perf version --build-options` shows dwarf, libelf,
+## libtraceevent, bpf, zlib, lzma, zstd and libcrypto on. Digest and
+## archive contents checked, recipe contract tests pass.
 ##
 ## Build: upstream's `tools/perf/Makefile` driven from the top of the
-## kernel tree through a two-target `GNUmakefile` (which GNU make reads
-## before the kernel's own `Makefile`); the make command-line assignments
-## reach the sub-make through MAKEFLAGS. perf's Makefile probes for every
-## optional library and links whatever it finds, so each library this
-## recipe does not declare is switched off explicitly (`NO_*`), and each one
+## kernel tree through a `GNUmakefile` (which GNU make reads before the
+## kernel's own `Makefile`) whose `all` and `install` targets forward to
+## `tools/perf`; every other target goes to the kernel `Makefile`, so
+## `PERF-VERSION-GEN`'s `make -C ../.. kernelversion` still stamps the
+## version. The make command-line assignments reach the sub-make through
+## MAKEFLAGS. perf's Makefile probes for every optional library and links
+## whatever it finds, so each library this recipe does not declare is
+## switched off explicitly (`NO_*`), and each one
 ## it declares is a configurable below. `WERROR=0` as in Nixpkgs. Python is
 ## needed at build time for the PMU event tables (jevents); `PYTHON` and
 ## `PYTHON_CONFIG` are named explicitly because perf's Makefile otherwise
@@ -89,7 +96,9 @@ const
   ]
   PerfForwardingMakefile* =
     "printf '.PHONY: all install\\nall:\\n\\t$(MAKE) -C tools/perf\\n" &
-      "install:\\n\\t$(MAKE) -C tools/perf install-tools\\n' > " &
+      "install:\\n\\t$(MAKE) -C tools/perf install-tools\\n" &
+      "GNUmakefile Makefile: ;\\n" &
+      "%%: force\\n\\t@$(MAKE) -f Makefile $@\\nforce: ;\\n' > " &
       "./src/GNUmakefile"
   PerfNativeBuildDeps* = [
     "make >=4.3",

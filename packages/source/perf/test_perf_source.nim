@@ -92,6 +92,11 @@ suite "perfSource source recipe":
     check PerfForwardingMakefile.contains(
       "$(MAKE) -C tools/perf install-tools\\n")
     check PerfForwardingMakefile.endsWith("> ./src/GNUmakefile")
+    # Every other target, such as `kernelversion`, which perf's version
+    # stamp asks the top-level tree for, reaches the kernel Makefile
+    # (`%%` is printf's escape for the pattern rule's `%`).
+    check PerfForwardingMakefile.contains(
+      "%%: force\\n\\t@$(MAKE) -f Makefile $@\\n")
     resetBuildActionRegistry()
     buildPerfSourcePackage()
     check argvValues().anyIt(it.contains(PerfForwardingMakefile))
