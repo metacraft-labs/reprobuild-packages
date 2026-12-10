@@ -67,6 +67,9 @@ import ./procps/repro
 import ./audit/repro
 import ./freetype/repro
 import ./icu/repro
+import ./aspell/repro
+import ./hyphen/repro
+import ./mythes/repro
 
 when defined(reproProviderMode):
   import std/[os, sets]
@@ -194,3 +197,6 @@ checkRecipe("procps", "procpsSource", buildProcpsSourcePackage(),
 checkRecipe("audit", "auditSource", buildAuditSourcePackage())
 checkRecipe("freetype", "freetypeSource", buildFreetypeSourcePackage())
 checkRecipe("icu", "icuSource", buildIcuSourcePackage(), ["awk", "diff"])
+checkRecipe("aspell", "aspellSource", buildAspellSourcePackage())
+checkRecipe("hyphen", "hyphenSource", buildHyphenSourcePackage())
+checkRecipe("mythes", "mythesSource", buildMythesSourcePackage())
