@@ -6,17 +6,20 @@
 ##
 ## * Nix: `nixpkgs#glab` at the canonical nixpkgs revision, which carries
 ##   1.74.0 -- an older release than the archive arms below. A `uses:` that
-##   names a range above 1.74 selects an archive arm or the source recipe.
+##   names a range above 1.74 selects an archive arm.
 ## * Release archives for 1.138.0, from the GitLab release's asset links
 ##   (`/-/releases/v1.138.0/downloads/...`, which redirect to the project's
 ##   generic package registry). Each `glab_1.138.0_linux_<arch>.tar.gz` holds
 ##   `bin/glab` beside `LICENSE`, `README.md` and `CHANGELOG.md` with no
 ##   wrapping directory, so nothing is stripped. The binaries are static Go
 ##   programs. Only Linux x86_64 and aarch64 are pinned here.
-## * From source: `packages/source/glab` builds the same 1.138.0.
+## * No source recipe yet: 1.138.0's `go.mod` needs Go 1.27, newer than any
+##   Go the catalog provides, so a from-source realization waits for one.
 ##
-## Every arm declares its `version`, because the engine offers an arm without
-## one to unranged uses only.
+## Every archive arm declares its `version`, because the engine offers an arm
+## without one to unranged uses only. The Nix arm has none, like every
+## `nixPackage` arm in this catalog: it realizes whatever the pinned nixpkgs
+## carries.
 ##
 ## Each SHA-256 below is upstream's published checksum for the archive (the
 ## release's `checksums.txt`), and matches the digest computed over the

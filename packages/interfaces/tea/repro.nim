@@ -15,8 +15,10 @@
 ##   programs. Only Linux x86_64 and aarch64 are pinned here.
 ## * From source: `packages/source/tea` builds the same 0.16.0.
 ##
-## Every arm declares its `version`, because the engine offers an arm without
-## one to unranged uses only.
+## Every archive arm declares its `version`, because the engine offers an arm
+## without one to unranged uses only. The Nix arm has none, like every
+## `nixPackage` arm in this catalog: it realizes whatever the pinned nixpkgs
+## carries.
 ##
 ## Each SHA-256 below is upstream's published checksum for the file
 ## (`checksums.txt` and the per-file `.sha256` beside it), and matches the

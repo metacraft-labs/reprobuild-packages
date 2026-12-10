@@ -5,20 +5,23 @@
 ##
 ## * Nix: `nixpkgs#act` at the canonical nixpkgs revision, which carries
 ##   0.2.83 -- an older release than the archive arms below. A `uses:` that
-##   names a range above 0.2.83 selects an archive arm or the source recipe.
+##   names a range above 0.2.83 selects an archive arm.
 ## * Release archives for 0.2.99
 ##   (https://github.com/nektos/act/releases/tag/v0.2.99). Each
 ##   `act_Linux_<arch>.tar.gz` holds `act` at its root beside `LICENSE` and
 ##   `README.md`, so nothing is stripped. The binaries are static Go
 ##   programs. Only Linux x86_64 and aarch64 are pinned here.
-## * From source: `packages/source/act` builds the same 0.2.99.
+## * No source recipe yet: 0.2.99's `go.mod` needs Go 1.26.11, newer than any
+##   Go the catalog provides, so a from-source realization waits for one.
 ##
 ## act needs a reachable Docker (or compatible) daemon to run a job; that is
 ## a runtime requirement of the workflows it runs, not of the program, so it
 ## is not declared here.
 ##
-## Every arm declares its `version`, because the engine offers an arm without
-## one to unranged uses only.
+## Every archive arm declares its `version`, because the engine offers an arm
+## without one to unranged uses only. The Nix arm has none, like every
+## `nixPackage` arm in this catalog: it realizes whatever the pinned nixpkgs
+## carries.
 ##
 ## Each SHA-256 below is upstream's published checksum for the archive (the
 ## release's `checksums.txt`), and matches the digest computed over the
