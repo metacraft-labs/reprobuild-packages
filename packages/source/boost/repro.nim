@@ -86,8 +86,14 @@
 ## ## Configurables
 ##
 ## v1 ships NO configurables. The library filter is hardcoded to
-## ``system,filesystem,thread,date_time,program_options`` — the exact set
-## plasma-activities + the wider Plasma 6 surface consume. A future
+## ``system,filesystem,thread,date_time,program_options`` — the set
+## plasma-activities + the wider Plasma 6 surface consume — plus
+## ``iostreams,regex,test``, which ledger's
+## ``find_package(Boost REQUIRED date_time filesystem iostreams regex
+## unit_test_framework)`` asks for. No compression library is declared, so
+## Boost.Iostreams' optional zlib/bzip2/xz/zstd filters, which ledger does
+## not use, are left to b2's auto-detection. The extra libraries land
+## in the shared install tree; no artifact is declared for them. A future
 ## downstream variant can widen the filter to ``all`` for a fuller Boost
 ## install (at the cost of build time + disk usage).
 
@@ -179,7 +185,7 @@ package boostSource:
       # Bootstrap step — generates ``./b2`` and ``./project-config.jam``
       # honouring the per-library filter. ``--prefix=$out`` routes the
       # install body under the per-package output dir.
-      shell "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options"
+      shell "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,iostreams,regex,test"
       # Build + install pass — drives ``b2`` against the generated
       # ``project-config.jam``. ``link=shared`` emits .so files only
       # (we don't ship the static variant in v1 — would double the

@@ -119,7 +119,7 @@ suite "boostSource — from-source recipe smoke test":
       check r.packageName == "boostSource"
       check r.artifactName == "libBoostSystem"
     check rows[0].command ==
-      "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options"
+      "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,iostreams,regex,test"
     check rows[1].command ==
       "./b2 install --prefix=$out link=shared threading=multi"
     check rows[2].command ==
