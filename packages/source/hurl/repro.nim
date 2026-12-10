@@ -69,6 +69,14 @@
 ## Not built: path-mode `repro build` has no realization for the `libclang`
 ## build dependency (a library identity with only a Nix arm), and the build
 ## host could not evaluate Nix. Checked by its contract test only.
+##
+## Outside `repro`, a `cargo build --locked --release` of the crate with
+## this recipe's environment, against the catalog's curl, OpenSSL and zlib
+## (each built by `repro build`), libxml2 built with the catalog's configure
+## options and the build host's libclang 21, gave a binary reporting
+## `hurl 8.0.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.9 zlib/1.3.1`
+## that passed a `.hurl` file (status, header and XPath-over-HTML asserts)
+## against a local HTTP server.
 
 import std/strutils
 
