@@ -39,7 +39,7 @@ suite "elixirSource dependency contract":
     let nativeDeps = registeredNativeBuildDeps("elixirSource")
     check "erlang >=27" in nativeDeps
     check "erlang >=27" in registeredRuntimeDeps("elixirSource")
-    for tool in ["make", "git", "coreutils", "sed", "grep", "readlink"]:
+    for tool in ["make", "git", "install-file", "sed", "grep", "readlink"]:
       check nativeDeps.anyIt(it.startsWith(tool))
     for absent in ["gcc", "clang", "rebar3"]:
       check not nativeDeps.anyIt(it.startsWith(absent))

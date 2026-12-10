@@ -51,8 +51,10 @@
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
-# Provisioning metadata for `nativeBuildDeps: "erlang"`.
+# Provisioning metadata for `nativeBuildDeps: "erlang"` and
+# `"install-file"` (coreutils' `install`).
 import repro_dsl_stdlib/packages/erlang
+import repro_dsl_stdlib/packages/coreutils_install
 
 const
   ElixirVersion* = "1.20.5"
@@ -126,7 +128,7 @@ package elixirSource:
     "tar"
     # The Makefile's install (`install -m`), man-page and version-check
     # steps.
-    "coreutils"
+    "install-file"
     "sed"
     "grep"
     "cp"
