@@ -11,7 +11,7 @@
 ## URL. nixpkgs builds the same version from the git tag, so its pin is a
 ## hash of a different archive and cannot be compared with this one.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Prior art, and where this differs
 ##
