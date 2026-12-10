@@ -45,8 +45,9 @@
 ##
 ## ## Verification
 ##
-## Not built: the contract test beside this file checks the recipe, not a
-## build.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (rustc and cargo 1.97, gcc 15.2), and the
+## result answered `trip --version` with `trip 0.13.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

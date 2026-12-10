@@ -50,8 +50,12 @@
 ##
 ## ## Verification
 ##
-## Not built: the contract test beside this file checks the recipe, not a
-## build.
+## Built in the cloud sandbox (V2), 2026-12-10, with `repro build
+## --tool-provisioning=path` (rustc and cargo 1.97, gcc 15.2): the
+## executable it installed answered `oha --version` with `oha 1.17.0` and
+## links only libc, libm and libgcc_s. The build graph itself did not run
+## to completion there: the engine stopped after the cargo step each time,
+## before recording it, so a completed `repro build` is still to be seen.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
