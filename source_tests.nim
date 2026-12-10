@@ -202,6 +202,7 @@ const sourceTestFiles* = [
   "packages/source/pulseaudio/test_pulseaudio_source.nim",
   "packages/source/python-cython/test_python_cython_source.nim",
   "packages/source/python-dbus/test_python_dbus_source.nim",
+  "packages/source/python-docutils/test_python_docutils_source.nim",
   "packages/source/python-gbinder/test_python_gbinder_source.nim",
   "packages/source/python-gobject/test_python_gobject_source.nim",
   "packages/source/python-httpx-socks/test_python_httpx_socks_source.nim",
