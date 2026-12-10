@@ -1,7 +1,12 @@
 ## `popeye` from source: the Kubernetes cluster sanitizer. One static
 ## executable.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.26.10); `popeye version` reported 0.22.1 with the pinned commit and
+## its date. The source digest is published by packagers and was matched
+## here (see "The source digest" below); upstream publishes no checksum for
+## its tag archives.
 ##
 ## ## What the version pins
 ##

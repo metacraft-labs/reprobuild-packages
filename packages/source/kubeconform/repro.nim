@@ -1,7 +1,12 @@
 ## `kubeconform` from source: a Kubernetes manifest validator. One static
 ## executable.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.26.10); `kubeconform -v` reported v0.8.0, and against a local schema
+## it accepted a valid Deployment and rejected an invalid one. The source
+## digest is published by Homebrew and was matched here (see "The source
+## digest" below); upstream publishes no checksum for its tag archives.
 ##
 ## ## What the version pins
 ##

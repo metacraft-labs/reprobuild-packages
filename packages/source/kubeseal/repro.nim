@@ -1,7 +1,14 @@
 ## `kubeseal` from source: the Sealed Secrets client, which encrypts a
 ## Kubernetes Secret for one cluster's controller. One static executable.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.26.10); `kubeseal --version` reported 0.40.0, and a Secret sealed
+## with a local certificate was recovered with its private key
+## (`--recovery-unseal`). The source digest was computed here over bytes
+## reproduced from the tag, which packagers' own digests match (see "The
+## source digest" below); upstream publishes no checksum for its tag
+## archives.
 ##
 ## ## What the version pins, and why not the newest release
 ##
