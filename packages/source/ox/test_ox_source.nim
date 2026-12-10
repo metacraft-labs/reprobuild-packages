@@ -37,6 +37,9 @@ suite "ox source recipe":
     check deps.anyIt(it.startsWith("cargo"))
     check deps.anyIt(it.startsWith("rustc"))
     check deps.anyIt(it.startsWith("gcc"))
+    # The vendor step's crate unpacking.
+    check "tar" in deps
+    check "gzip" in deps
     for absent in ["cmake", "perl", "clang", "lua"]:
       check not deps.anyIt(it.startsWith(absent))
 

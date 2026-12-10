@@ -68,6 +68,11 @@ package oxSource:
     # `lua-src` compiles Lua through the `cc` crate, and rustc links through
     # `cc` on linux-gnu.
     "gcc >=11"
+    # The vendor step unpacks the 107 `.crate` gzip tarballs (`tar -xzf`,
+    # tar execs gzip). A git-archive source fetch, unlike a `.crate` one,
+    # does not bring gzip, so it is declared here, as llm-api-proxy does.
+    "tar"
+    "gzip"
 
   config:
     discard
