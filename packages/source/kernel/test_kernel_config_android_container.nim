@@ -33,7 +33,7 @@
 ## ``olddefconfig``, and the argument vector rendered by the recipe's own
 ## ``kernelConfigCommand``.
 
-import std/[os, osproc, strutils, tables, unittest]
+import std/[exitprocs, os, osproc, strutils, tables, unittest]
 
 import repro_project_dsl
 
@@ -161,6 +161,8 @@ else:
   let configScript = srcDir / "scripts" / "config"
   let workRoot = getTempDir() / "repro-kernel-android-gate-" &
     $getCurrentProcessId()
+  # Remove the scratch trees even when a check fails or the run quits early.
+  addExitProc(proc() = removeDir(workRoot))
   echo "[info] kernel source: ", srcDir, " (", version, ")"
   echo "[info] resolving configurations under: ", workRoot
 
