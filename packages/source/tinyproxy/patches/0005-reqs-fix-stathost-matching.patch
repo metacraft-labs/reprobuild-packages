@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From f714be4ea5b6022c02fae19dbf1ea1b3c600bdf6 Mon Sep 17 00:00:00 2001
 From: hanjinpeng <hanjinpeng@kylinos.cn>
 Date: Thu, 17 Sep 2026 06:45:54 -0400
 Subject: [PATCH] reqs: fix stathost matching

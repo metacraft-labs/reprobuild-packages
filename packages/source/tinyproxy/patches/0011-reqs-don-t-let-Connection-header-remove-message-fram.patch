@@ -1,0 +1,57 @@
+From f2e38a96cbb30dc6760aab6fb549c47bb17df88d Mon Sep 17 00:00:00 2001
+From: hanjinpeng <hanjinpeng@kylinos.cn>
+Date: Thu, 17 Sep 2026 06:44:34 -0400
+Subject: [PATCH] reqs: don't let Connection header remove message framing
+ headers
+
+remove_connection_headers() deletes every header named in the
+Connection / Proxy-Connection header.  A client (or server) can list
+Content-Length or Transfer-Encoding there, which removes the header
+from the forwarded message although the body is still relayed based on
+the length that was computed before.  The receiver then sees a message
+without framing information and interprets the body as the next
+request, e.g.:
+
+    POST http://backend/ HTTP/1.1
+    Connection: content-length
+    Content-Length: 35
+
+    GET /smuggled HTTP/1.1
+    Host: x
+
+reaches the backend as a body-less POST followed by a second request.
+
+Never remove Content-Length or Transfer-Encoding via Connection
+options.
+---
+ src/reqs.c | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/src/reqs.c b/src/reqs.c
+index 2763d83..de4a03a 100644
+--- a/src/reqs.c
++++ b/src/reqs.c
+@@ -783,6 +783,14 @@ static int remove_connection_headers (pseudomap *hashofheaders)
+                 "connection",
+                 "proxy-connection"
+         };
++        /* message framing headers which must never be removed by a
++           Connection option, otherwise the body we forward according
++           to the precomputed length is no longer delimited for the
++           receiver (request/response smuggling). */
++        static const char *protected_headers[] = {
++                "content-length",
++                "transfer-encoding"
++        };
+ 
+         char *data;
+         char *ptr;
+@@ -817,6 +825,8 @@ static int remove_connection_headers (pseudomap *hashofheaders)
+                            double-free (CVE-2023-49606) */
+                         for (j = 0; j != (sizeof (headers) / sizeof (char *)); ++j)
+                                 if(!strcasecmp(ptr, headers[j])) df = 1;
++                        for (j = 0; j != (sizeof (protected_headers) / sizeof (char *)); ++j)
++                                if(!strcasecmp(ptr, protected_headers[j])) df = 1;
+                         if (!df) pseudomap_remove (hashofheaders, ptr);
+ 
+                         /* Advance ptr to the next token */

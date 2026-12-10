@@ -1,0 +1,27 @@
+From 9fac062a5d2ccf8bba19ff4ea73f9997627653c8 Mon Sep 17 00:00:00 2001
+From: rofl0r <rofl0r@users.noreply.github.com>
+Date: Mon, 9 Nov 2026 04:06:20 +0000
+Subject: [PATCH] hostspec: fix CIDR upstream rules matching hostnames
+
+only compare a host against a numeric hostspec when it parses as
+an IP address.
+this avoids reading the uninitialized address buffer when
+full_inet_pton() fails for a hostname.
+
+closes #647
+---
+ src/hostspec.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/src/hostspec.c b/src/hostspec.c
+index 7d84543..3732c13 100644
+--- a/src/hostspec.c
++++ b/src/hostspec.c
+@@ -172,6 +172,7 @@ int hostspec_match(const char *ip, const struct hostspec *h) {
+ 		if(is_numeric_addr) return 0;
+ 		return string_match (ip, h->address.string);
+ 	case HST_NUMERIC:
++		if(!is_numeric_addr) return 0;
+ 		return numeric_match (numeric_addr, h);
+ 	case HST_NONE:
+ 		return 0;

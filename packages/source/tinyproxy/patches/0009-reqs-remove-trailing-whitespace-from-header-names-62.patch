@@ -1,0 +1,54 @@
+From 5a522b6bc79d78a590db2d545464f99ac33457f0 Mon Sep 17 00:00:00 2001
+From: rofl0r <rofl0r@users.noreply.github.com>
+Date: Sun, 30 Aug 2026 14:09:51 +0000
+Subject: [PATCH] reqs: remove trailing whitespace from header names (#624)
+
+a header line like "Content-Length : 42" was split into
+"Content-Length " and "42", leaving the trailing whitespace
+and allowing an attacker to forward multiple content-length
+or transfer-encoding headers, circumventing the existing
+request-smuggling guards.
+
+closes #623
+---
+ src/reqs.c | 16 +++++++++++-----
+ 1 file changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/src/reqs.c b/src/reqs.c
+index 1275b02..fabc172 100644
+--- a/src/reqs.c
++++ b/src/reqs.c
+@@ -636,22 +636,28 @@ check_duplicate_header (pseudomap *hashofheaders, char *header, const char* kw)
+ static int
+ add_header_to_connection (pseudomap *hashofheaders, char *header, size_t len)
+ {
+-        char *sep;
++        char *sep, *p;
+ 
+         /* Get rid of the new line and return at the end */
+-        len -= chomp (header, len);
++        (void) chomp (header, len);
+ 
+         sep = strchr (header, ':');
+         if (!sep)
+                 return 0; /* just skip invalid header, do not give error */
+ 
++        /* Remove any trailing whitespace before colon */
++        if (sep == header)
++                return 0;
++        p = sep;
++        while (p > header && (p[-1] == ' ' || p[-1] == '\t'))
++                *--p = '\0';
++        if (*header == '\0')
++                return 0;
++
+         /* Blank out colons, spaces, and tabs. */
+         while (*sep == ':' || *sep == ' ' || *sep == '\t')
+                 *sep++ = '\0';
+ 
+-        /* Calculate the new length of just the data */
+-        len -= sep - header - 1;
+-
+         /* prevent multiple CL/TE headers from being inserted */
+         if (check_duplicate_header(hashofheaders, header, "content-length") ||
+             check_duplicate_header(hashofheaders, header, "transfer-encoding"))

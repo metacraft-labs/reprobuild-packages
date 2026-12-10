@@ -1,0 +1,35 @@
+From ec0745d0a8cb71417fd823290f3cad6dc4fa7f49 Mon Sep 17 00:00:00 2001
+From: hanjinpeng <hanjinpeng@kylinos.cn>
+Date: Thu, 17 Sep 2026 06:44:46 -0400
+Subject: [PATCH] reqs: process Proxy-Connection even without a Connection
+ header
+
+remove_connection_headers() returned as soon as the "Connection"
+header was not found, so the headers listed in a "Proxy-Connection"
+header were never removed when the client sent only the latter, and
+were forwarded to the next hop although they are hop-by-hop.
+
+Continue with the next header name instead of returning.
+---
+ src/reqs.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/src/reqs.c b/src/reqs.c
+index de4a03a..da13d16 100644
+--- a/src/reqs.c
++++ b/src/reqs.c
+@@ -798,11 +798,12 @@ static int remove_connection_headers (pseudomap *hashofheaders)
+         int i,j,df;
+ 
+         for (i = 0; i != (sizeof (headers) / sizeof (char *)); ++i) {
+-                /* Look for the connection header.  If it's not found, return. */
++                /* Look for the connection header.  If it's not found,
++                   check the next one. */
+                 data = pseudomap_find(hashofheaders, headers[i]);
+ 
+                 if (!data)
+-                        return 0;
++                        continue;
+ 
+                 len = strlen(data);
+ 

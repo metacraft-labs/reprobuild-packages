@@ -13,24 +13,62 @@
 ## autoreconf.
 ##
 ## Patches (`patches/`, applied in order with `git apply` before
-## configure). The first four are the upstream fixes Nixpkgs applies to
-## 1.11.3; they are on upstream's master but in no release yet:
+## configure). Each is upstream's commit as `git format-patch` writes it,
+## and its `From` line names that commit, so `git show` in an upstream clone
+## reproduces it. All are on upstream's master; no release has them yet.
+## `TinyproxyPatchSet` below lists the same files, commits and CVEs.
 ##
-##   0001  879bf844  CVE-2026-31842  "chunked" is matched case-insensitively
-##   0002  09312a18  CVE-2026-55202  stricter StatHost detection
-##   0003  623bfc09  CVE-2026-54387  Content-Length is dropped when chunked
-##   0004  364cdb67  CVE-2026-54388  a repeated Content-Length is rejected
+##   0001  879bf844  CVE-2026-31842   "chunked" is matched case-insensitively
+##   0002  09312a18  CVE-2026-55202   stricter StatHost detection
+##   0003  623bfc09  CVE-2026-54387   Content-Length is dropped when chunked
+##   0004  364cdb67  CVE-2026-54388   a repeated Content-Length is rejected
+##   0005  f714be4e  -                0002's StatHost match no longer reads
+##                                    past the end of a short Host header
+##   0006  969852cc  CVE-2026-3945    a negative chunk size is rejected
+##   0007  bb7edc47  CVE-2026-3945    a chunk size above 0x0fffffff is
+##                                    rejected, so `chunklen+2` cannot wrap
+##   0008  7bc33a7d  -                a malformed Transfer-Encoding, or one
+##                                    where chunked is not last, is refused
+##   0009  5a522b6b  -                "Content-Length :" no longer slips past
+##                                    the duplicate-header checks
+##   0010  3991ac8f  CVE-2026-125371  hostname ACL entries match the whole
+##                                    name, not its trailing characters
+##   0011  f2e38a96  -                a Connection header cannot remove
+##                                    Content-Length or Transfer-Encoding
+##   0012  ec0745d0  -                Proxy-Connection is honoured without
+##                                    a Connection header
+##   0013  fd1645d2  -                URLs with an empty host are refused
+##                                    (a `debug` build aborted on them)
+##   0014  9fac062a  -                CIDR `upstream` rules no longer read
+##                                    an uninitialized address for hostnames
 ##
-## The fifth goes beyond Nixpkgs: it is upstream's later fix to 0002, whose
-## StatHost match reads past the end of a Host header shorter than the
-## StatHost name, which any client can send.
+## 0001-0004 are the fixes Nixpkgs applies to 1.11.3. For CVE-2026-54387
+## NVD names ff45d3b, the pull-request copy of 623bfc09 with the same diff.
+## 0007 is backported: since e77570a, upstream calls `pull_client_data()`
+## with two arguments, so one context line differs. Its changed lines are
+## upstream's, as the note in the patch says. The patches without a CVE are
+## upstream's later request-smuggling fixes (0008, 0009, 0011, 0012) and
+## small fixes to code this recipe builds (0005, 0013, 0014).
 ##
-##   0005  f714be4e  StatHost matching fixed
+## With these, every CVE recorded against 1.11.3 as of 2026-12-10 is fixed:
+## CVE-2026-3945, -31842, -54387, -54388, -55202 and -125371. Earlier CVEs,
+## up to CVE-2025-63938, are fixed in the 1.11.3 release itself. Not carried
+## are upstream fixes without a CVE that rework more than they fix here:
+## e77570a (socket timeouts, a 100-line change), 35aa584 (lets
+## `.example.com` admit `example.com` too, widening what an ACL allows), and
+## fixes for leaks, idle CPU load and filter reloads.
 ##
-## Each file is the `git format-patch` of the upstream commit. They change
-## only `src/reqs.c`, so configure is not regenerated. A stamp per patch in
-## the source tree keeps a repeated configure from applying a patch twice;
-## a fresh fetch replaces the tree and the stamps with it.
+## The patches change only C sources under `src/`, so configure is not
+## regenerated. A stamp per patch in the source tree keeps a repeated
+## configure from applying a patch twice; a fresh fetch replaces the tree
+## and the stamps with it.
+##
+## `tests/verify_security_fixes.py` exercises a build: it runs the daemon
+## on loopback and requires malformed chunk sizes to end the connection
+## (CVE-2026-3945) and `Allow calhost` to refuse a client that resolves to
+## `localhost` (CVE-2026-125371). Run it after `repro build`:
+##
+##   python3 packages/source/tinyproxy/tests/verify_security_fixes.py
 ##
 ## `--sysconfdir=/etc` and `--localstatedir=/var` give the daemon its
 ## system paths: the default configuration is `/etc/tinyproxy/tinyproxy.conf`
@@ -75,13 +113,51 @@ const
     "awk",
     "git",
   ]
-  TinyproxyPatches* = [
-    "0001-reqs-fix-case-sensitive-matching-of-chunked-605.patch",
-    "0002-reqs-improve-stathost-detection-606.patch",
-    "0003-reqs-prevent-request-smuggling-via-both-content-leng.patch",
-    "0004-reqs-prevent-multiple-content-lengths-getting-emitte.patch",
-    "0005-reqs-fix-stathost-matching.patch",
+  # The patches in the order they are applied: the file under `patches/`,
+  # the upstream commit its `From` line names, and the CVE it fixes ("" for
+  # a fix without one).
+  TinyproxyPatchSet*: array[14, tuple[file, commit, cve: string]] = [
+    ("0001-reqs-fix-case-sensitive-matching-of-chunked-605.patch",
+      "879bf844abffa0bf5fae6aff0c73179024dd9f98", "CVE-2026-31842"),
+    ("0002-reqs-improve-stathost-detection-606.patch",
+      "09312a185ae25cc486b4ff5987638a7917a48bce", "CVE-2026-55202"),
+    ("0003-reqs-prevent-request-smuggling-via-both-content-leng.patch",
+      "623bfc093df009296f0b85d40bc677ef9d5c09bb", "CVE-2026-54387"),
+    ("0004-reqs-prevent-multiple-content-lengths-getting-emitte.patch",
+      "364cdb67e0ea00a8e4a7037e2693e0711e816adb", "CVE-2026-54388"),
+    ("0005-reqs-fix-stathost-matching.patch",
+      "f714be4ea5b6022c02fae19dbf1ea1b3c600bdf6", ""),
+    ("0006-reqs-check-negative-length-values-when-reading-chunk.patch",
+      "969852ccdb1d19d7ed302f0e1d324661be641e0a", "CVE-2026-3945"),
+    ("0007-reqs-prevent-potential-int-overflow-when-parsing-chu.patch",
+      "bb7edc4778041b3bc8ad7fca448b67d98039cc7d", "CVE-2026-3945"),
+    ("0008-sanitize-transfer-encoding-and-reject-malformed-chun.patch",
+      "7bc33a7d0f65ceeaea861e71724df30d53d90d3b", ""),
+    ("0009-reqs-remove-trailing-whitespace-from-header-names-62.patch",
+      "5a522b6bc79d78a590db2d545464f99ac33457f0", ""),
+    ("0010-acl-use-hostspec-parser-to-disallow-suffix-hostname-.patch",
+      "3991ac8f98c6a9f05b3265018b812dbf2ca92c28", "CVE-2026-125371"),
+    ("0011-reqs-don-t-let-Connection-header-remove-message-fram.patch",
+      "f2e38a96cbb30dc6760aab6fb549c47bb17df88d", ""),
+    ("0012-reqs-process-Proxy-Connection-even-without-a-Connect.patch",
+      "ec0745d0a8cb71417fd823290f3cad6dc4fa7f49", ""),
+    ("0013-reqs-reject-URLs-with-an-empty-host.patch",
+      "fd1645d22204d07b2b460515f2ae48661bbd4621", ""),
+    ("0014-hostspec-fix-CIDR-upstream-rules-matching-hostnames.patch",
+      "9fac062a5d2ccf8bba19ff4ea73f9997627653c8", ""),
   ]
+  # The one patch whose diff is adapted to 1.11.3 (see the header).
+  TinyproxyBackportedPatches* = [
+    "0007-reqs-prevent-potential-int-overflow-when-parsing-chu.patch",
+  ]
+
+func patchFiles(patches: openArray[tuple[file, commit, cve: string]]):
+    seq[string] =
+  for patch in patches:
+    result.add(patch.file)
+
+const
+  TinyproxyPatches* = patchFiles(TinyproxyPatchSet)
   # Runs from the recipe root. `GIT_CEILING_DIRECTORIES` stops git at the
   # extracted tree, so `git apply` patches it as a plain directory instead
   # of resolving paths against a repository the recipe happens to sit in.

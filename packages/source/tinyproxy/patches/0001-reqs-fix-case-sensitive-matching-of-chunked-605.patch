@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 879bf844abffa0bf5fae6aff0c73179024dd9f98 Mon Sep 17 00:00:00 2001
 From: rofl0r <rofl0r@users.noreply.github.com>
 Date: Fri, 3 Apr 2026 11:21:23 +0200
 Subject: [PATCH] reqs: fix case-sensitive matching of "chunked" (#605)

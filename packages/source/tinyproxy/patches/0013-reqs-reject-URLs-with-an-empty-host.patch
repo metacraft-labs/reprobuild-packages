@@ -1,0 +1,45 @@
+From fd1645d22204d07b2b460515f2ae48661bbd4621 Mon Sep 17 00:00:00 2001
+From: hanjinpeng <hanjinpeng@kylinos.cn>
+Date: Thu, 17 Sep 2026 06:46:38 -0400
+Subject: [PATCH] reqs: reject URLs with an empty host
+
+extract_url() accepted URLs without a host part such as
+"GET http:/// HTTP/1.0", "GET http://user@/" or "CONNECT /x".
+In debug builds this aborts the whole proxy in
+strip_username_password() on assert (strlen (host) > 0), a remote
+denial of service; in release builds tinyproxy pointlessly tries to
+resolve and connect to an empty host name.
+
+Fail the URL parsing, which results in 400 Bad Request, if the host
+is empty before or after removing credentials, port and IPv6
+brackets.
+---
+ src/reqs.c | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/src/reqs.c b/src/reqs.c
+index 3658130..2763d83 100644
+--- a/src/reqs.c
++++ b/src/reqs.c
+@@ -224,6 +224,10 @@ static int extract_url (const char *url, int default_port,
+         if (!request->host || !request->path)
+                 goto ERROR_EXIT;
+ 
++        /* e.g. "http:///" or "CONNECT /foo" */
++        if (!*request->host)
++                goto ERROR_EXIT;
++
+         /* Remove the username/password if they're present */
+         strip_username_password (request->host);
+ 
+@@ -241,6 +245,10 @@ static int extract_url (const char *url, int default_port,
+                 *p = '\0';
+         }
+ 
++        /* e.g. "http://user@/", "http://:8080/" or "http://[]/" */
++        if (!*request->host)
++                goto ERROR_EXIT;
++
+         return 0;
+ 
+ ERROR_EXIT:
