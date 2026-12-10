@@ -16,7 +16,9 @@
 ## command reproduces the digest this catalog records for shfmt's 3.12.0
 ## tag archive byte for byte), and the rebuilt archive has this digest.
 ##
-## Not built: the recipe's contract test has run, a build of it has not.
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this
+## recipe from that rebuilt archive, which the fetch step verified against
+## the digest below, then `xq --version` and queries over fixture pages.
 ##
 ## ## Toolchain
 ##

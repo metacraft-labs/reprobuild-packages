@@ -14,7 +14,9 @@
 ## (2026-12-10), and it is also the SHA-256 Homebrew records for the same
 ## URL.
 ##
-## Not built: the recipe's contract test has run, a build of it has not.
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this
+## recipe, against the build environment's libcurl, then `hxselect` and
+## `hxnormalize` run on a fixture page.
 ##
 ## ## Prior art, and what this recipe mirrors
 ##
