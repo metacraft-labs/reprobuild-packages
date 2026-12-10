@@ -8,9 +8,11 @@
 ## built in the cloud sandbox.
 ##
 ## Version. 26.12.0 is the latest KDE Gear release. Its CMakeLists asks for
-## Qt 6.5 and KDE Frameworks 6.0 or later, so the catalog's Qt 6.8.1 and KDE
-## Frameworks 6.10.0 meet it on paper. `libkdegames` comes from the same
-## Gear release.
+## Qt 6.5 and KDE Frameworks 6.0 or later, and its sources compile against
+## Qt 6.8.3 and KDE Frameworks 6.8.0 with the options below (checked outside
+## Reprobuild, with the nixos-24.11 packages; `kmines --version` then answers
+## `kmines 4.0.26120`), so the catalog's Qt 6.8.1 and Frameworks 6.10.0 are
+## expected to build it. `libkdegames` comes from the same Gear release.
 ##
 ## Options. KDocTools, which builds the handbook, is optional upstream and
 ## not in the catalog, so its lookup is switched off. The 7-Zip lookup is

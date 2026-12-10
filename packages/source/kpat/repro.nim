@@ -8,9 +8,11 @@
 ## built in the cloud sandbox.
 ##
 ## Version. 26.12.0 is the latest KDE Gear release. Its CMakeLists asks for
-## Qt 6.5 and KDE Frameworks 6.0 or later, so the catalog's Qt 6.8.1 and KDE
-## Frameworks 6.10.0 meet it on paper. `libkdegames` comes from the same
-## Gear release.
+## Qt 6.5 and KDE Frameworks 6.0 or later, and its sources compile against
+## Qt 6.8.3 and KDE Frameworks 6.8.0 with the options below (checked outside
+## Reprobuild, with the nixos-24.11 packages; `kpat --version` then answers
+## `kpat 26.12.0`), so the catalog's Qt 6.8.1 and Frameworks 6.10.0 are
+## expected to build it. `libkdegames` comes from the same Gear release.
 ##
 ## Solvers. KPatience links `libfreecell-solver` (required) and
 ## `libblack_hole_solver` (`WITH_BH_SOLVER`, on by default) and finds both

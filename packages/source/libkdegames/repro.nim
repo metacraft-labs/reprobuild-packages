@@ -9,9 +9,10 @@
 ## built in the cloud sandbox.
 ##
 ## Version. 26.12.0 is the latest KDE Gear release. Its CMakeLists asks for
-## Qt 6.5 and KDE Frameworks 6.0 or later, so the catalog's Qt 6.8.1 and KDE
-## Frameworks 6.10.0 meet it on paper. KDE's CI builds it only against
-## current Frameworks.
+## Qt 6.5 and KDE Frameworks 6.0 or later, and its sources compile against
+## Qt 6.8.3 and KDE Frameworks 6.8.0 with the options below (checked outside
+## Reprobuild, with the nixos-24.11 packages), so the catalog's Qt 6.8.1 and
+## Frameworks 6.10.0 are expected to build it.
 ##
 ## Sound. The backend is OpenAL with libsndfile, both required. There is no
 ## switch for another backend. `openal-soft` is the catalog identity for

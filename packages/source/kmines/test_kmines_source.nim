@@ -1,5 +1,6 @@
-## Contract tests for the kmines source recipe: the pinned KDE Gear release, the
-## declared dependency interface, the CMake configuration and the artifacts.
+## Contract tests for the kmines source recipe: the pinned KDE Gear
+## release, the declared dependency interface, the CMake configuration and
+## the artifacts.
 
 import std/[sequtils, strutils, unittest]
 
@@ -32,8 +33,8 @@ suite "kminesSource source recipe":
   test "pins the KDE Gear 26.12.0 release tarball":
     let spec = registeredFetchSpec("kminesSource")
     check spec.url == KminesSourceUrl
-    check spec.url.endsWith("/release-service/" & KminesVersion & "/src/kmines-" &
-      KminesVersion & ".tar.xz")
+    check spec.url.endsWith("/release-service/" & KminesVersion & "/src/" &
+      "kmines-" & KminesVersion & ".tar.xz")
     check spec.hashHex == KminesSourceHash
     check spec.hashAlg == dshaSha256
     check spec.kind == dfkTarball

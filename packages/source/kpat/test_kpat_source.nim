@@ -1,5 +1,6 @@
-## Contract tests for the kpat source recipe: the pinned KDE Gear release, the
-## declared dependency interface, the CMake configuration and the artifacts.
+## Contract tests for the kpat source recipe: the pinned KDE Gear
+## release, the declared dependency interface, the CMake configuration and
+## the artifacts.
 
 import std/[sequtils, strutils, unittest]
 
@@ -32,8 +33,8 @@ suite "kpatSource source recipe":
   test "pins the KDE Gear 26.12.0 release tarball":
     let spec = registeredFetchSpec("kpatSource")
     check spec.url == KpatSourceUrl
-    check spec.url.endsWith("/release-service/" & KpatVersion & "/src/kpat-" &
-      KpatVersion & ".tar.xz")
+    check spec.url.endsWith("/release-service/" & KpatVersion & "/src/" &
+      "kpat-" & KpatVersion & ".tar.xz")
     check spec.hashHex == KpatSourceHash
     check spec.hashAlg == dshaSha256
     check spec.kind == dfkTarball

@@ -1,5 +1,6 @@
-## Contract tests for the kmahjongg source recipe: the pinned KDE Gear release, the
-## declared dependency interface, the CMake configuration and the artifacts.
+## Contract tests for the kmahjongg source recipe: the pinned KDE Gear
+## release, the declared dependency interface, the CMake configuration and
+## the artifacts.
 
 import std/[sequtils, strutils, unittest]
 
@@ -32,8 +33,8 @@ suite "kmahjonggSource source recipe":
   test "pins the KDE Gear 26.12.0 release tarball":
     let spec = registeredFetchSpec("kmahjonggSource")
     check spec.url == KmahjonggSourceUrl
-    check spec.url.endsWith("/release-service/" & KmahjonggVersion & "/src/kmahjongg-" &
-      KmahjonggVersion & ".tar.xz")
+    check spec.url.endsWith("/release-service/" & KmahjonggVersion & "/src/" &
+      "kmahjongg-" & KmahjonggVersion & ".tar.xz")
     check spec.hashHex == KmahjonggSourceHash
     check spec.hashAlg == dshaSha256
     check spec.kind == dfkTarball
