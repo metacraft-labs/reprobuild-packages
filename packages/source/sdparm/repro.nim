@@ -50,6 +50,8 @@ const
   SdparmNativeBuildDeps* = [
     "make",
     "gcc >=11",
+    "awk",
+    "diff",
   ]
 
 package sdparmSource:
@@ -68,6 +70,10 @@ package sdparmSource:
     ## The release tarball ships its generated `configure`.
     "make"
     "gcc >=11"
+    ## `config.status` writes the Makefiles with awk, and configure
+    ## compares files with diff.
+    "awk"
+    "diff"
 
   config:
     discard
