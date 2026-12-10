@@ -96,6 +96,7 @@ const sourceTestFiles* = [
   "packages/source/kitemviews/test_kitemviews_source.nim",
   "packages/source/kjobwidgets/test_kjobwidgets_source.nim",
   "packages/source/kmod/test_kmod_source.nim",
+  "packages/source/kmon/test_kmon_source.nim",
   "packages/source/knewstuff/test_knewstuff_source.nim",
   "packages/source/knotifications/test_knotifications_source.nim",
   "packages/source/knotifyconfig/test_knotifyconfig_source.nim",
