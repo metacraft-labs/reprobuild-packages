@@ -16,6 +16,11 @@
 ## `perl` that builds this recipe must already carry Path::Tiny, as the
 ## Nixpkgs build gets from `perl.withPackages (ps: [ ps.PathTiny ])`.
 ##
+## Source tree. Upstream's CMakeLists configures the RPM spec file
+## `black-hole-solver.spec` beside the sources, but a build here must leave
+## the fetched sources untouched, so `BlackHoleSolverSrcPatches` writes it
+## to the build tree instead. Nothing installs it.
+##
 ## Prior art: Nixpkgs (`pkgs/by-name/bl/black-hole-solver`) uses CMake, Perl
 ## with Path::Tiny, pkg-config, Python 3 and rinutils, sets no CMake options
 ## and applies no patches. Spack has no black-hole-solver package. Choices
@@ -60,6 +65,14 @@ const
     "BUILD_STATIC_LIBRARY=OFF",
     "CMAKE_BUILD_TYPE=Release",
     "CMAKE_INSTALL_LIBDIR=lib",
+  ]
+  BlackHoleSolverSrcPatches* = [
+    # Configure the RPM spec file into the build tree, not beside the
+    # sources (see the header). The pattern matches one line of the 1.14.0
+    # CMakeLists.txt.
+    r"sed -i 's|^\( *\)\${CMAKE_CURRENT_SOURCE_DIR}/" &
+      r"\${CPACK_PACKAGE_NAME}\.spec$|\1${CMAKE_CURRENT_BINARY_DIR}/" &
+      r"${CPACK_PACKAGE_NAME}.spec|' src/CMakeLists.txt",
   ]
 
 package blackHoleSolverSource:
@@ -106,7 +119,8 @@ package blackHoleSolverSource:
       let pkg = cmake_package(
         srcDir = "./src",
         generator = "Ninja",
-        cacheVars = @BlackHoleSolverCmakeOptions)
+        cacheVars = @BlackHoleSolverCmakeOptions,
+        srcPatches = @BlackHoleSolverSrcPatches)
       discard pkg.library("libblack_hole_solver")
       discard pkg.executable("black-hole-solve")
     finally:

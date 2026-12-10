@@ -1,6 +1,6 @@
 ## Contract tests for the black-hole-solver source recipe: the pinned
-## release, the declared dependency interface, the CMake configuration and
-## the artifacts.
+## release, the declared dependency interface, the CMake configuration, the
+## source patch and the artifacts.
 
 import std/[sequtils, strutils, unittest]
 
@@ -60,6 +60,16 @@ suite "blackHoleSolverSource source recipe":
     check "FCS_WITH_TEST_SUITE=OFF" in cacheVars
     check "FCS_AVOID_TCMALLOC=ON" in cacheVars
     check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
+
+  test "configures the RPM spec file into the build tree":
+    check BlackHoleSolverSrcPatches.len == 1
+    let patch = BlackHoleSolverSrcPatches[0]
+    check patch.startsWith("sed -i 's|^")
+    check patch.endsWith("|' src/CMakeLists.txt")
+    check r"\${CMAKE_CURRENT_SOURCE_DIR}/\${CPACK_PACKAGE_NAME}\.spec$|" in
+      patch
+    check r"|\1${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_NAME}.spec|" in
+      patch
 
   test "publishes the shared library and the solver command":
     let artifacts = registeredArtifacts("blackHoleSolverSource")

@@ -31,6 +31,14 @@
 ## catalog, so they are not declared, and those scripts do not run until
 ## they are.
 ##
+## Source tree. Upstream's CMakeLists configures the RPM spec file
+## `freecell-solver.spec` beside the sources, and a target in the default
+## build regenerates `fc-solve.txt` there, but a build here must leave the
+## fetched sources untouched. `FreecellSolverSrcPatches` writes both to the
+## build tree instead. Neither is installed: the man page `fc-solve.6`
+## ships in the tarball, and `fc-solve.txt` is installed only when AsciiDoc
+## is found.
+##
 ## Prior art: Nixpkgs (`pkgs/by-name/fr/freecell-solver`) builds with CMake,
 ## Ninja, gperf, Perl with Moo, Path::Tiny and Template Toolkit, pkg-config,
 ## Python 3 with the modules above, gmp and rinutils. It passes
@@ -91,6 +99,16 @@ const
     # CMakeLists.txt.
     "sed -i 's/^" & FreecellSolverPythonModuleCheck & "$/" &
       FreecellSolverTestOnlyPythonModuleCheck & "/' src/CMakeLists.txt",
+    # Configure the RPM spec file into the build tree, not beside the
+    # sources (see the header). The pattern matches one line.
+    r"sed -i 's|^\( *\)\${CMAKE_CURRENT_SOURCE_DIR}/" &
+      r"\${CPACK_PACKAGE_NAME}\.spec$|\1${CMAKE_CURRENT_BINARY_DIR}/" &
+      r"${CPACK_PACKAGE_NAME}.spec|' src/CMakeLists.txt",
+    # Generate `fc-solve.txt`, the man page's AsciiDoc text, in the build
+    # tree too. The pattern matches its three uses: the custom command's
+    # output, the generator's `--output` and the target's dependency.
+    r"sed -i 's|\${CMAKE_CURRENT_SOURCE_DIR}/\${_fc_solve_txt}|" &
+      r"${CMAKE_CURRENT_BINARY_DIR}/${_fc_solve_txt}|g' src/CMakeLists.txt",
   ]
 
 package freecellSolverSource:

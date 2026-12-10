@@ -66,7 +66,7 @@ suite "freecellSolverSource source recipe":
     check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
 
   test "asks for the test boards' Python modules only with the test suite":
-    check FreecellSolverSrcPatches.len == 1
+    check FreecellSolverSrcPatches.len == 3
     let patch = FreecellSolverSrcPatches[0]
     check patch.startsWith("sed -i 's/^")
     check patch.endsWith("/' src/CMakeLists.txt")
@@ -74,6 +74,20 @@ suite "freecellSolverSource source recipe":
     check ("/" & FreecellSolverTestOnlyPythonModuleCheck & "/'") in patch
     check FreecellSolverTestOnlyPythonModuleCheck.startsWith(
       "IF (FCS_WITH_TEST_SUITE AND NOT ")
+
+  test "writes the spec file and fc-solve.txt into the build tree":
+    let spec = FreecellSolverSrcPatches[1]
+    check spec.startsWith("sed -i 's|^")
+    check spec.endsWith("|' src/CMakeLists.txt")
+    check r"\${CMAKE_CURRENT_SOURCE_DIR}/\${CPACK_PACKAGE_NAME}\.spec$|" in
+      spec
+    check r"|\1${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_NAME}.spec|" in
+      spec
+    let manText = FreecellSolverSrcPatches[2]
+    check manText.startsWith(
+      r"sed -i 's|\${CMAKE_CURRENT_SOURCE_DIR}/\${_fc_solve_txt}|")
+    check manText.endsWith(
+      r"|${CMAKE_CURRENT_BINARY_DIR}/${_fc_solve_txt}|g' src/CMakeLists.txt")
 
   test "publishes the shared library and fc-solve":
     let artifacts = registeredArtifacts("freecellSolverSource")
