@@ -31,6 +31,7 @@ const sourceTestFiles* = [
   "packages/source/dconf/test_dconf_source.nim",
   "packages/source/dejavu-fonts/test_dejavu_fonts_source.nim",
   "packages/source/dosfstools/test_dosfstools_source.nim",
+  "packages/source/dualsensectl/test_dualsensectl_source.nim",
   "packages/source/duktape/test_duktape_source.nim",
   "packages/source/e2fsprogs/test_e2fsprogs_source.nim",
   "packages/source/eudev/test_eudev_source.nim",
