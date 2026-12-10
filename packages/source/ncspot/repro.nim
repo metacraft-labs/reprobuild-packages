@@ -17,7 +17,14 @@
 ## 2026-12-10. Every entry of `cargo-vendor.manifest` was compared with the
 ## index's `cksum` for that crate version the same day.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): `repro build packages/source/ncspot
+## --tool-provisioning=path --tool-provisioning-for=openssl=from-source
+## --tool-provisioning-for=alsa-lib=from-source --daemon=off` on Linux
+## x86_64, after building `packages/source/openssl` (with zlib from source)
+## and `packages/source/alsa-lib`, with rustc and cargo 1.97.0 and gcc 15.2
+## from PATH. The executable records no path to those two libraries, so the
+## smoke run put their installed library directories on `LD_LIBRARY_PATH`,
+## and `ncspot --version` printed `ncspot 1.5.1`.
 ##
 ## ## The dependency closure
 ##
