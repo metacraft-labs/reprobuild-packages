@@ -41,10 +41,10 @@ suite "cargo-machete source recipe":
     check artifacts[0].artifactName == "cargo-machete"
     check artifacts[0].kind == dakExecutable
 
-  test "asks for the Rust 1.91 the closure's rust-versions need":
+  test "asks for the Rust 1.98 whose `Path::is_empty` the crate calls":
     let deps = registeredNativeBuildDeps("cargoMacheteSource")
-    check "cargo >=1.91" in deps
-    check "rustc >=1.91" in deps
+    check "cargo >=1.98" in deps
+    check "rustc >=1.98" in deps
     when defined(windows):
       check not deps.anyIt(it.startsWith("gcc"))
     else:

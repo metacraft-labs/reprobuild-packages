@@ -15,9 +15,12 @@
 ##
 ## ## The toolchain
 ##
-## The crate declares no `rust-version`; it is edition 2024 (Rust 1.85),
-## and the highest `rust-version` among the crates that compile is 1.91
-## (`cargo-platform` 0.3.3). That is the floor the recipe states.
+## The crate declares no `rust-version`, and its own code sets the floor:
+## `src/discover_manifest.rs` calls `Path::is_empty`, stable since Rust
+## 1.98.0, and rustc 1.97.0 rejects the crate (E0658, the unstable library
+## feature `path_is_empty`). The closure asks for less: its highest
+## `rust-version` is 1.91 (`cargo-platform` 0.3.3), and the crate is
+## edition 2024 (Rust 1.85). 1.98 is the floor the recipe states.
 ##
 ## ## What the closure needs
 ##
@@ -70,10 +73,10 @@ package cargoMacheteSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    # The Rust half of the toolchain; 1.91 is the closure's highest
-    # `rust-version`.
-    "cargo >=1.91"
-    "rustc >=1.91"
+    # The Rust half of the toolchain; 1.98 stabilized the `Path::is_empty`
+    # the crate calls (see the header).
+    "cargo >=1.98"
+    "rustc >=1.98"
     when not defined(windows):
       # No crate compiles C for a gnu or darwin target, but rustc links the
       # executable through `cc` from PATH (decision 35). On the msvc target
