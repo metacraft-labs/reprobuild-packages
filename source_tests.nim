@@ -35,6 +35,7 @@ const sourceTestFiles* = [
   "packages/source/eudev/test_eudev_source.nim",
   "packages/source/expat/test_expat_source.nim",
   "packages/source/extra-cmake-modules/test_extra_cmake_modules_source.nim",
+  "packages/source/fclones/test_fclones_source.nim",
   "packages/source/ffmpeg/test_ffmpeg_source.nim",
   "packages/source/find/test_find_source.nim",
   "packages/source/font-util/test_font_util_source.nim",
