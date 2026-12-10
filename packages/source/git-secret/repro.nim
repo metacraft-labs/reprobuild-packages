@@ -5,15 +5,16 @@
 ##
 ## Source: the `v0.5.0` tag of https://github.com/sobolevn/git-secret, the
 ## latest release (2022), an annotated tag on commit
-## `83e1e282f64367c5950dcb46ff39175b8abd1baa`. Upstream publishes no source
-## archive or checksum of its own (its release job uploads only distribution
-## packages), and GitHub's generated tag archives do not answer from the
-## sandbox this recipe was written in, so the archive is Debian's source
-## archive of that release, `git-secret_0.5.0.orig.tar.gz`, at its
-## permanent snapshot.debian.org address. The SHA-256 is the one Debian's
-## `git-secret_0.5.0-1.dsc` lists for it; the file downloaded on 2026-12-10
-## (854 497 bytes) hashes to it, and its `git-secret-0.5.0/` tree is
-## identical, file for file, to `git archive` of the tag's commit.
+## `83e1e282f64367c5950dcb46ff39175b8abd1baa`. Upstream's release uploads no
+## source asset or checksum (its release job uploads only distribution
+## packages), so the archive is GitHub's generated archive of the tag,
+## https://github.com/sobolevn/git-secret/archive/refs/tags/v0.5.0.tar.gz.
+## The SHA-256 is the one Debian's `git-secret_0.5.0-1.dsc` lists for its
+## source archive of that release,
+## https://snapshot.debian.org/archive/debian/20220917T224346Z/pool/main/g/git-secret/git-secret_0.5.0.orig.tar.gz;
+## both files, downloaded on 2026-12-10, are the same 854 497 bytes and hash
+## to it, and the `git-secret-0.5.0/` tree is identical, file for file, to
+## `git archive` of the tag's commit.
 ##
 ## Build: the `git-secret` script is generated, not committed: `make build`
 ## concatenates `src/version.sh`, `src/_utils/*.sh`, `src/commands/*.sh` and
@@ -34,11 +35,16 @@
 ## Spack has no git-secret package.
 ##
 ## Runtime: bash, git, gpg (gnupg 1.4 to 2.x, or `SECRETS_GPG_COMMAND`), GNU
-## awk (called as `gawk`; `gensub` is needed), and coreutils, sed and grep.
-## `diff` is used by `git secret changes`. All but gpg are `runtimeDeps:`
-## (`awk` is the catalog's GNU awk). The catalog's `gnupg` declares no
+## awk, and coreutils, sed and grep; `git secret changes` also runs `diff`.
+## The script runs awk under both names: `awk` for a few field splits, and
+## `gawk` for the gpg version check, every read and edit of its file
+## database and the `tell`/`whoknows` key listing (which needs `gensub`).
+## All but gpg and diff are `runtimeDeps:`, `awk` and `gawk` each by its
+## command name. In path mode `gawk` is that command on `PATH`; from source
+## it is an executable named `gawk` in the `gawk` recipe's install, which
+## today publishes only `awk`. The catalog's `gnupg` declares no
 ## realization yet, and a host `PATH` has no command of that name, so gpg
-## comes from the host.
+## comes from the host, as does diff.
 ##
 ## Licence: MIT. Built in the cloud sandbox (V2).
 
@@ -49,8 +55,7 @@ const
   GitSecretCommit* = "83e1e282f64367c5950dcb46ff39175b8abd1baa"
   GitSecretRepository* = "https://github.com/sobolevn/git-secret.git"
   GitSecretArchiveUrl* =
-    "https://snapshot.debian.org/archive/debian/20220917T224346Z/pool/main/" &
-    "g/git-secret/git-secret_0.5.0.orig.tar.gz"
+    "https://github.com/sobolevn/git-secret/archive/refs/tags/v0.5.0.tar.gz"
   GitSecretArchiveSha256* =
     "1cba04a59c8109389079b479c1bf5719b595e799680e10d35ce9aa091cb752af"
 
@@ -94,6 +99,7 @@ package gitSecretSource:
     "bash"
     "git"
     "awk"
+    "gawk"
     "coreutils"
     "sed"
     "grep"

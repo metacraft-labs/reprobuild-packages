@@ -9,11 +9,11 @@ import repro_project_dsl
 import ./repro
 
 suite "git-secret source recipe":
-  test "fetches Debian's archive of the v0.5.0 release at its digest":
+  test "fetches upstream's archive of the v0.5.0 tag at its digest":
     let spec = registeredFetchSpec("gitSecretSource")
     check spec.kind == dfkTarball
-    check spec.url == "https://snapshot.debian.org/archive/debian/" &
-      "20220917T224346Z/pool/main/g/git-secret/git-secret_0.5.0.orig.tar.gz"
+    check spec.url ==
+      "https://github.com/sobolevn/git-secret/archive/refs/tags/v0.5.0.tar.gz"
     check spec.hashAlg == dshaSha256
     check spec.hashHex ==
       "1cba04a59c8109389079b479c1bf5719b595e799680e10d35ce9aa091cb752af"
@@ -50,5 +50,7 @@ suite "git-secret source recipe":
     check registeredBuildDeps("gitSecretSource").len == 0
     let runtime = registeredRuntimeDeps("gitSecretSource")
     # gpg is the host's: the catalog's `gnupg` has no realization yet.
-    check runtime == @["bash", "git", "awk", "coreutils", "sed", "grep"]
+    # The script calls GNU awk by both names, `awk` and `gawk`.
+    check runtime ==
+      @["bash", "git", "awk", "gawk", "coreutils", "sed", "grep"]
     check "gnupg" notin runtime
