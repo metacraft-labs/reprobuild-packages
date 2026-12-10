@@ -14,3 +14,10 @@ __pycache__/
 # Per-checkout nimcache (config.nims): every Nim compile in this checkout
 # keeps its intermediate files here, never in the shared ~/.cache/nim.
 .nimcache/
+# A recipe test compiled in place (`nim c -r packages/source/<s>/test_*.nim`
+# without `--out:`) leaves its binary beside the source: `test_<s>_source`
+# on POSIX, `test_<s>_source.exe` on Windows. `just test-package` builds
+# into `build/` instead; neither belongs in the catalog.
+packages/source/*/test_*
+!packages/source/*/test_*.nim
+*.exe

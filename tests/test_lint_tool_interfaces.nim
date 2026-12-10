@@ -1,6 +1,6 @@
-## The lint and formatting tools' interfaces (RunQuota's, reprobuild's
-## `actionlint`, and Agent Harbor's `oq`): every hand-written identity in
-## a release-archive slice has to agree with the others.
+## Every release-archive slice in the catalog has to agree with itself, and
+## the lint and formatting tools' interfaces (RunQuota's, reprobuild's
+## `actionlint`, and Agent Harbor's `oq`) are held to their exact releases.
 ##
 ## A slice spells its version, platform and digest several times over -- in
 ## the URL, the `packageId`, the `cpu`/`os` pair and the `lockIdentity` -- and
@@ -11,22 +11,23 @@
 ## win. These cases read the registered slices back and hold them to one
 ## shape. They say nothing about whether a digest is RIGHT -- each module's
 ## header records how its digests were checked against the downloaded bytes.
+##
+## The first suite covers every interface under `packages/interfaces/` that
+## has a `tarball` arm, found by importing the whole directory (see
+## `catalog_tree.nim`), so a new package is checked with nothing to
+## register. The suites after it pin what only a named package can say: its
+## release URL, its command, how its archives are laid out.
 
 import std/[json, os, sequtils, sets, strutils, unittest]
 
 import repro_project_dsl
 import repro_dsl_stdlib/nixpkgs_pin
 
-import ../packages/interfaces/shellcheck/repro as shellcheckInterface
-import ../packages/interfaces/shfmt/repro as shfmtInterface
-import ../packages/interfaces/typos/repro as typosInterface
-import ../packages/interfaces/prek/repro as prekInterface
-import ../packages/interfaces/nixfmt/repro as nixfmtInterface
-import ../packages/interfaces/repomix/repro as repomixInterface
-import ../packages/interfaces/actionlint/repro as actionlintInterface
-import ../packages/interfaces/lychee/repro as lycheeInterface
-import "../packages/interfaces/markdownlint-cli2/repro" as markdownlintCli2Interface
-import ../packages/interfaces/oq/repro as oqInterface
+import ./catalog_tree
+
+importCatalog("interfaces")
+
+const InterfaceDirs = catalogDirs("interfaces")
 
 const Interfaces = [
   ("shellcheck", "0.11.0", "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/"),
@@ -49,6 +50,124 @@ proc interfaceNamed(name: string): PackageDef =
   doAssert hits.len == 1, "expected exactly one interface named " & name &
     ", found " & $hits.len
   hits[0]
+
+proc archiveInterfaces(): seq[PackageDef] =
+  ## Every interface under `packages/interfaces/` with at least one
+  ## release-archive slice. An interface module registers the package its
+  ## directory is named after; one that registers it under another name is
+  ## reported here rather than skipped.
+  for dir in InterfaceDirs:
+    let pkg = treeInterface(dir)
+    if pkg.tarballProvisioning.len > 0:
+      result.add(pkg)
+
+proc versionOf(slice: TarballProvisioningDef): string =
+  let at = slice.packageId.find('@')
+  if at > 0: slice.packageId[at + 1 .. ^1] else: ""
+
+proc platformKey(slice: TarballProvisioningDef): string =
+  if slice.os.len == 0 and slice.cpu.len == 0: ""
+  else: slice.os & "-" & slice.cpu
+
+proc covered(slice: TarballProvisioningDef): seq[string] =
+  ## The concrete platforms a slice matches: an empty or `any` axis matches
+  ## every value of it, and `darwin` is the engine's other spelling of
+  ## `macos`.
+  let oses =
+    case slice.os
+    of "", "any": @["windows", "linux", "macos"]
+    of "darwin": @["macos"]
+    else: @[slice.os]
+  let cpus =
+    if slice.cpu in ["", "any"]: @["x86_64", "aarch64"] else: @[slice.cpu]
+  for os in oses:
+    for cpu in cpus:
+      result.add(os & "-" & cpu)
+
+## Interfaces whose download URL does not spell the version the slice
+## locks, and why. Every other slice's URL names its version, as written or
+## with `_` for `.` (`iTerm2-3_7_6.zip`).
+const UnversionedUrls = [
+  ("cursor", "a build path keyed by the release's commit"),
+  ("sqlite3", "sqlite.org's seven-digit encoding (3.53.4 is 3530400)"),
+]
+
+suite "every release-archive slice in the catalog":
+  let interfaces = archiveInterfaces()
+
+  test "the catalog is read from the tree":
+    # Discovery that found nothing would pass every case below.
+    check interfaces.len > 0
+    for (name, _, _) in Interfaces:
+      checkpoint(name)
+      check interfaces.anyIt(it.packageName == name)
+    for (name, _) in UnversionedUrls:
+      checkpoint(name)
+      check interfaces.anyIt(it.packageName == name)
+
+  test "packageId, lockIdentity and URL name one version and one digest":
+    for pkg in interfaces:
+      let unversioned = UnversionedUrls.anyIt(it[0] == pkg.packageName)
+      for slice in pkg.tarballProvisioning:
+        checkpoint(pkg.packageName & " " & slice.platformKey & ": " & slice.url)
+        let version = slice.versionOf
+        check version.len > 0
+        check slice.packageId == pkg.packageName & "@" & version
+        let platform =
+          if slice.platformKey.len > 0: ":" & slice.platformKey else: ""
+        check slice.lockIdentity == "tarball:" & slice.packageId & platform &
+          ":sha256:" & slice.sha256
+        check slice.url.startsWith("https://")
+        if not unversioned:
+          check version in slice.url or version.replace('.', '_') in slice.url
+        # An arm ranked by version states the release it locks; an MSYS2
+        # package adds its `-<pkgrel>` build number to that.
+        if slice.detail.version.len > 0:
+          check version == slice.detail.version or
+            version.startsWith(slice.detail.version & "-")
+
+  test "every digest is a lowercase SHA-256, and no two slices share one":
+    for pkg in interfaces:
+      var digests = initHashSet[string]()
+      var urls = initHashSet[string]()
+      for slice in pkg.tarballProvisioning:
+        checkpoint(pkg.packageName & " " & slice.platformKey & ": " & slice.url)
+        check slice.sha256.len == 64
+        check slice.sha256.allIt(it in {'0' .. '9', 'a' .. 'f'})
+        # A slice copied to a new platform that kept the old URL or digest
+        # fetches, or verifies, the other platform's bytes.
+        check slice.sha256 notin digests
+        check slice.url notin urls
+        digests.incl(slice.sha256)
+        urls.incl(slice.url)
+
+  test "no platform is claimed twice, and every slice names a known one":
+    for pkg in interfaces:
+      var seen = initHashSet[string]()
+      for slice in pkg.tarballProvisioning:
+        checkpoint(pkg.packageName & " " & slice.platformKey & ": " & slice.url)
+        check slice.cpu in ["", "any", "x86_64", "aarch64"]
+        check slice.os in ["", "any", "windows", "linux", "macos", "darwin"]
+        for platform in slice.covered:
+          check platform notin seen
+          seen.incl(platform)
+
+  test "the strip leaves a relative executable path":
+    for pkg in interfaces:
+      for slice in pkg.tarballProvisioning:
+        checkpoint(pkg.packageName & " " & slice.platformKey & ": " &
+          slice.archiveType & " strip " & $slice.stripComponents)
+        check slice.stripComponents >= 0
+        # A bare download, a disk image and an installer package have no
+        # wrapping directory for a strip to remove.
+        if slice.archiveType in ["raw", "dmg", "pkg", "msi"]:
+          check slice.stripComponents == 0
+        if slice.archiveType == "raw":
+          check '/' notin slice.executablePath
+        check slice.executablePath.len > 0
+        check not slice.executablePath.isAbsolute
+        check '\\' notin slice.executablePath
+        check ".." notin slice.executablePath.split('/')
 
 suite "lint tool interfaces":
   test "every slice's identity agrees with its URL, platform and digest":

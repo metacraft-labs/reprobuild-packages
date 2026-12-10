@@ -16,6 +16,13 @@
 ## the other until a consumer's `repro.nim` stops resolving. That is what
 ## these cases are for.
 ##
+## The `packages/interfaces/` half of the tier is not listed: every package
+## there with a release-archive slice and a `packages/source/` recipe of the
+## same name is found by reading the tree (see `catalog_tree.nim`) and held
+## to the same agreement, so a new pair is checked with nothing to register.
+## The stdlib interfaces above are named, because the stdlib is not part of
+## this tree.
+##
 ## The Scoop realizations live in `reprobuild-scoop-packages` and are
 ## checked there against the same canonical interfaces, which is why they do
 ## not appear here: a contribution pins its target interface's fingerprint,
@@ -27,25 +34,46 @@ import std/[algorithm, os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
+import ./catalog_tree
+
 # The canonical interfaces — the release-archive realizations.
 import repro_dsl_stdlib/packages/just
 import repro_dsl_stdlib/packages/jq
-import ../packages/interfaces/shfmt/repro as shfmtInterface
 import repro_dsl_stdlib/packages/taplo
-import ../packages/interfaces/prek/repro as prekInterface
 import repro_dsl_stdlib/packages/cargo_sort
 import repro_dsl_stdlib/packages/cargo_nextest
 import repro_dsl_stdlib/packages/addlicense
 
-# The from-source realizations.
+# Every package with both an interface under `packages/interfaces/` and a
+# recipe under `packages/source/`: the interfaces are canonical, the recipes
+# their from-source realizations. Which of them have a release-archive slice
+# is read from the registered interfaces below.
+proc pairedDirs(): seq[string] {.compileTime.} =
+  let sources = catalogDirs("source")
+  for dir in catalogDirs("interfaces"):
+    if dir in sources:
+      result.add(dir)
+
+const PairedDirs = pairedDirs()
+
+proc sourcePackages(): seq[(string, string)] {.compileTime.} =
+  for dir in PairedDirs:
+    result.add((dir, declaredPackage("source", dir)))
+
+const SourcePackageOf = sourcePackages()
+  ## (directory, the package its `packages/source/` recipe declares)
+
+importCatalog("interfaces", PairedDirs)
+
+# The from-source realizations: the stdlib-interface half of the tier, then
+# every recipe paired with a tree interface.
 import ../packages/source/just/repro as justSource
 import ../packages/source/jq/repro as jqSource
-import ../packages/source/shfmt/repro as shfmtSource
 import ../packages/source/taplo/repro as taploSource
-import ../packages/source/prek/repro as prekSource
 import "../packages/source/cargo-sort/repro" as cargoSortSource
 import "../packages/source/cargo-nextest/repro" as cargoNextestSource
 import ../packages/source/addlicense/repro as addlicenseSource
+importCatalog("source", PairedDirs)
 
 type TierEntry = object
   interfaceName: string
@@ -164,3 +192,88 @@ suite "the tool tier's two realizations publish the same command":
       check fetch.hashHex.len == 64
       check fetch.hashHex.allIt(it in HexDigits)
       check fetch.url.startsWith("https://")
+
+## Pairs the tree holds whose two realizations are known not to agree, and
+## why. Each is still checked: the case below fails once the pair agrees, so
+## the entry has to go when the disagreement is fixed.
+const KnownDisagreements = [
+  ("gcc", "the interface realizes Windows toolchain archives (WinLibs " &
+    "GCC 16.1.0; llvm-mingw's `aarch64-w64-mingw32-gcc` on arm64), the " &
+    "recipe builds GCC 14.2.0 with `gcc`, `g++` and `cpp`"),
+]
+
+proc sourceCommands(sourcePackage: string): seq[string] =
+  for artifact in registeredArtifacts(sourcePackage):
+    if artifact.kind == dakExecutable:
+      result.add(artifact.artifactName)
+  result = result.deduplicate()
+  result.sort()
+
+proc archiveVersions(pkg: PackageDef): seq[string] =
+  for slice in pkg.tarballProvisioning:
+    let at = slice.packageId.find('@')
+    if at > 0:
+      result.add(slice.packageId[at + 1 .. ^1])
+  result = result.deduplicate()
+  result.sort()
+
+proc agrees(dir, sourcePackage: string): bool =
+  let pkg = treeInterface(dir)
+  let commands = sourceCommands(sourcePackage)
+  commands.len > 0 and commands == commandsFrom(pkg) and
+    pkg.archiveVersions == registeredVersions(sourcePackage).mapIt(it.version).sorted()
+
+proc treePairs(): seq[(string, string)] =
+  ## The (directory, source package) pairs whose interface has a
+  ## release-archive slice.
+  for (dir, sourcePackage) in SourcePackageOf:
+    if treeInterface(dir).tarballProvisioning.len > 0:
+      result.add((dir, sourcePackage))
+
+suite "every archive interface in the tree agrees with its source recipe":
+  let pairs = treePairs()
+  var checked: seq[(string, string)] = @[]
+  for pair in pairs:
+    if not KnownDisagreements.anyIt(it[0] == pair[0]):
+      checked.add(pair)
+
+  test "the pairs are read from the tree":
+    # Discovery that found nothing would pass every case below. `shfmt` and
+    # `prek` moved here from the stdlib, so the tree has to find them.
+    check "shfmt" in pairs.mapIt(it[0])
+    check "prek" in pairs.mapIt(it[0])
+    for (dir, sourcePackage) in SourcePackageOf:
+      checkpoint(dir)
+      check sourcePackage.len > 0
+      check registeredArtifacts(sourcePackage).len > 0
+
+  test "the source recipe publishes exactly the interface's commands":
+    for (dir, sourcePackage) in checked:
+      checkpoint(dir & " / " & sourcePackage)
+      let commands = sourceCommands(sourcePackage)
+      check commands.len > 0
+      check commands == commandsFrom(treeInterface(dir))
+
+  test "the source recipe realizes the version the archives pin":
+    for (dir, sourcePackage) in checked:
+      checkpoint(dir & " / " & sourcePackage)
+      let versions = registeredVersions(sourcePackage).mapIt(it.version)
+      check versions.len == 1
+      check treeInterface(dir).archiveVersions == versions
+
+  test "every source recipe fetches from a pinned digest, never a branch":
+    for (dir, sourcePackage) in pairs:
+      checkpoint(dir & " / " & sourcePackage)
+      let fetch = registeredFetchSpec(sourcePackage)
+      check fetch.hashAlg == dshaSha256
+      check fetch.hashHex.len == 64
+      check fetch.hashHex.allIt(it in HexDigits)
+      check fetch.url.startsWith("https://")
+
+  test "every known disagreement is a pair that still disagrees":
+    for (dir, reason) in KnownDisagreements:
+      checkpoint(dir & ": " & reason)
+      let hits = pairs.filterIt(it[0] == dir)
+      check hits.len == 1
+      if hits.len == 1:
+        check not agrees(hits[0][0], hits[0][1])
