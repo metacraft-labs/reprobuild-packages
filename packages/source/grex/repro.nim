@@ -13,7 +13,11 @@
 ## publishes for the crate in its registry index, and the bytes downloaded
 ## from static.crates.io match it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with cargo and rustc 1.97.0 and gcc 15.2.0 from the host.
+## The built `grex` gave the same output as upstream's release binary for the
+## four recorded fixtures (classes, digits, standard input, repetitions) and
+## printed `grex 1.4.6`.
 ##
 ## ## The closure
 ##

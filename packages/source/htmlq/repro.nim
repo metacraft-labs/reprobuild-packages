@@ -10,7 +10,11 @@
 ## its registry index, and the bytes downloaded from static.crates.io match
 ## it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with cargo and rustc 1.97.0 and gcc 15.2.0 from the host.
+## The built `htmlq` gave the same output as upstream's release binary for
+## the four recorded fixtures (an attribute, text, a selector, and a link
+## resolved against `--base`) and printed `htmlq 0.4.0`.
 ##
 ## ## The closure
 ##
