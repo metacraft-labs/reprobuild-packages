@@ -21,8 +21,9 @@
 ## Nixpkgs regenerates it with `autoreconfHook`. The dependencies are
 ## Nixpkgs': GLib, jansson, libacl, libudev, libdrm, libusb, libdbus and the
 ## X11 client libraries (Xlib, XRandR, Xext) that upstream's default
-## `--enable-x11` needs, plus zlib for the shared library. (Nixpkgs also
-## lists libgudev, which 3.0.2 no longer uses.) Two upstream defaults change:
+## `--enable-x11` needs, plus zlib, which `configure` requires for the
+## shared library. (Nixpkgs also lists libgudev, which 3.0.2 no longer
+## uses.) Two upstream defaults change:
 ## `--disable-build-timestamp` keeps `__DATE__` and `__TIME__` out of the
 ## binaries, as upstream's packaging notes advise for reproducible builds,
 ## and `--disable-systemd` drops the journal reader of the
@@ -31,7 +32,13 @@
 ## keep upstream's defaults, spelled out. Neither Nixpkgs (no flags) nor
 ## Spack (no package) has options to mirror.
 ##
-## Not built: this recipe has passed its contract test only.
+## Not built: this recipe has passed its contract test only. In the cloud
+## sandbox, `repro build` taking its tools from PATH stopped before
+## building: that mode looks for each library below on PATH as well and
+## does not fall back to the library's source recipe. A plain build of
+## the same tarball with the options below, against Nixpkgs' libraries,
+## configured, compiled and installed `ddcutil` and `libddcutil.so.5.6.2`
+## on 2026-12-10, and `ddcutil --version` reported 3.0.2.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -122,7 +129,9 @@ package ddcutilSource:
     "libx11"
     "libxrandr"
     "libxext"
-    ## `--enable-lib` links the shared library against zlib.
+    ## `--enable-lib` makes `configure` require zlib
+    ## (`PKG_CHECK_MODULES(ZLIB, zlib)`) and puts it on the shared library's
+    ## link line; no zlib symbol is used, so an as-needed link drops it.
     "zlib"
 
   config:
