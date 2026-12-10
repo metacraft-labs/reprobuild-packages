@@ -4,8 +4,10 @@
 ## encrypted relay. A plain `go build` of one command with cgo off, the
 ## same `from-source-go` shape as `shfmt`.
 ##
-## Not built: the contract test beside this file checks the recipe's
-## declarations; no build of it has been run yet.
+## Not built with repro: the contract test beside this file checks the
+## recipe's declarations. A direct build of this source with Go 1.26, the
+## flags below and no `git` on PATH produced a static `croc` reporting
+## `croc version 11.2.2`.
 ##
 ## ## What the version pins
 ##
@@ -24,6 +26,12 @@
 ## shape runs `go mod download`, which verifies every module against the
 ## `go.sum` inside this tarball, and builds with `-mod=mod` from that
 ## verified cache.
+##
+## The tarball also carries an empty `.git` directory skeleton. `go build`
+## stamps VCS information by default (`-buildvcs=auto`) and fails on that
+## skeleton when `git` is on PATH, but silently omits the stamp when it is
+## not. So `git` must stay out of `nativeBuildDeps`: the build's PATH holds
+## only what the recipe declares.
 ##
 ## ## Build flags
 ##

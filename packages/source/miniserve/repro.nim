@@ -1,8 +1,10 @@
 ## `miniserve` from source: serve a directory (or single files) over HTTP
 ## from the command line, with uploads, archives and optional TLS.
 ##
-## Not built: the contract test beside this file checks the recipe's
-## declarations; no build of it has been run yet.
+## Not built with repro: the contract test beside this file checks the
+## recipe's declarations. A direct `cargo build --release --locked` of this
+## source (rustc 1.99) produced a `miniserve` reporting `miniserve 0.35.0`
+## and linking no OpenSSL.
 ##
 ## ## Source
 ##

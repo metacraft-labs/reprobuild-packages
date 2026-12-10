@@ -37,6 +37,9 @@ suite "croc source recipe":
       check not dep.startsWith("cargo")
       check not dep.startsWith("cmake")
       check not dep.startsWith("gcc")
+      # The source tarball holds an empty `.git` skeleton; with `git` on
+      # PATH, `go build`'s default VCS stamping fails on it.
+      check not dep.startsWith("git")
     # `go.mod` of 11.2.2 says `go 1.26.0`; a lower floor would let a Go
     # that refuses the module (GOTOOLCHAIN=local) satisfy the declaration.
     check goDep == "go >=1.26"
