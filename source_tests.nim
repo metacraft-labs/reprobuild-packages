@@ -48,6 +48,7 @@ const sourceTestFiles* = [
   "packages/source/gettext/test_gettext_source.nim",
   "packages/source/gh-dash/test_gh_dash_source.nim",
   "packages/source/ghq/test_ghq_source.nim",
+  "packages/source/git-bug/test_git_bug_source.nim",
   "packages/source/glib2-introspection/test_glib2_introspection_source.nim",
   "packages/source/glib2/test_glib2_source.nim",
   "packages/source/glibc/test_glibc_source.nim",
