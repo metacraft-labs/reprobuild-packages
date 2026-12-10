@@ -184,6 +184,8 @@ const sourceTestFiles* = [
   "packages/source/nixfmt/test_nixfmt_source.nim",
   "packages/source/nspr/test_nspr_source.nim",
   "packages/source/openssl/test_openssl_source.nim",
+  "packages/source/openttd-opengfx/test_openttd_opengfx_source.nim",
+  "packages/source/openttd-opensfx/test_openttd_opensfx_source.nim",
   "packages/source/pam/test_pam_source.nim",
   "packages/source/pango/test_pango_source.nim",
   "packages/source/parted/test_parted_source.nim",
