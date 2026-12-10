@@ -90,8 +90,9 @@ const
   PrivoxyCompressionConfigKey* = "package.privoxySource.compression"
   PrivoxyExternalFiltersConfigKey* = "package.privoxySource.externalFilters"
 
-func privoxyConfigureOptions*(httpsInspection = true; compression = true;
-                              externalFilters = true): seq[string] =
+func privoxyConfigureOptions*(httpsInspection: bool = true;
+                              compression: bool = true;
+                              externalFilters: bool = true): seq[string] =
   ## The configure options for one choice of the recipe's options. Rendered
   ## rather than written out, so the build and the tests cannot disagree.
   result = @PrivoxyBaseConfigureOptions

@@ -101,10 +101,11 @@ const
 func featureSwitch(name: string; enabled: bool): string =
   (if enabled: "--enable-" else: "--disable-") & name
 
-func tinyproxyConfigureOptions*(debug = false; transparent = true;
-                                reverse = true; filter = true;
-                                upstream = true;
-                                xtinyproxy = true): seq[string] =
+func tinyproxyConfigureOptions*(debug: bool = false;
+                                transparent: bool = true;
+                                reverse: bool = true; filter: bool = true;
+                                upstream: bool = true;
+                                xtinyproxy: bool = true): seq[string] =
   ## The configure options for one choice of the recipe's options. Rendered
   ## rather than written out, so the build and the tests cannot disagree.
   ## Every switch is passed explicitly, so a build does not depend on which
