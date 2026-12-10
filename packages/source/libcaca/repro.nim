@@ -19,15 +19,25 @@
 ##
 ## Build status: not built.
 ##
-## ## Patch
+## ## Patches
 ##
-## `patches/libcaca-fix-overflow-check.patch` is upstream commit fb77acf
-## ("Prevent undefined behaviour in overflow check", CVE-2026-42046), the
-## patch Nixpkgs applies: `caca_resize` computed `width * height` before
-## checking it for overflow. It is applied with `git apply` from inside the
-## extracted tree, with repository discovery stopped there so a checkout of
-## this catalog is never taken for the patch's root, and skipped when the
-## tree already carries it, so a configure rerun does not fail.
+## Two upstream commits made after the release, applied in this order:
+##
+## * `patches/libcaca-fix-overflow-check.patch` is commit fb77acf
+##   ("Prevent undefined behaviour in overflow check", CVE-2026-42046), the
+##   patch Nixpkgs applies: `caca_resize` computed `width * height` before
+##   checking it for overflow.
+## * `patches/libcaca-common-image-alloc2d.patch` is commit 00d5a26
+##   ("Redefine _caca_alloc2d in src/common-image.c"). Without Imlib2 the
+##   programs' built-in image loader calls `_caca_alloc2d`, a library-internal
+##   function no public header declares, which GCC 14 and later reject as an
+##   implicit declaration. Nixpkgs never compiles that loader because it
+##   builds with Imlib2.
+##
+## Each is applied with `git apply` from inside the extracted tree, with
+## repository discovery stopped there so a checkout of this catalog is never
+## taken for the patch's root, and skipped when the tree already carries it,
+## so a configure rerun does not fail.
 ##
 ## ## Configuration
 ##
@@ -56,12 +66,20 @@ const
   LibcacaSourceHash* =
     "8ad74babc63bf665b0b2378d95b4da65b7493c11bd9f3ac600517085b0c4acf2"
   LibcacaSourceRepository* = "https://github.com/cacalabs/libcaca"
-  LibcacaPatch* = "patches/libcaca-fix-overflow-check.patch"
-  LibcacaPatchCommand* =
-    "( cd ./src && export GIT_CEILING_DIRECTORIES=\"$(dirname \"$PWD\")\" " &
-      "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null && " &
-      "{ git apply -p1 --reverse --check ../" & LibcacaPatch & " 2>/dev/null || " &
-      "git apply -p1 --whitespace=nowarn ../" & LibcacaPatch & "; } )"
+  LibcacaPatches* = [
+    "patches/libcaca-fix-overflow-check.patch",
+    "patches/libcaca-common-image-alloc2d.patch",
+  ]
+
+proc libcacaPatchCommand*(patch: string): string =
+  ## Applies one vendored patch inside the extracted tree, unless the tree
+  ## already carries it.
+  "( cd ./src && export GIT_CEILING_DIRECTORIES=\"$(dirname \"$PWD\")\" " &
+    "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null && " &
+    "{ git apply -p1 --reverse --check ../" & patch & " 2>/dev/null || " &
+    "git apply -p1 --whitespace=nowarn ../" & patch & "; } )"
+
+const
   LibcacaConfigureOptions* = [
     "--disable-static",
     "--enable-ncurses",
@@ -128,7 +146,7 @@ package libcacaSource:
     "gcc >=11"
     ## `configure` calls PKG_PROG_PKG_CONFIG before its optional probes.
     "pkg-config"
-    ## Applies the vendored upstream patch.
+    ## Applies the vendored upstream patches.
     "git"
 
   buildDeps:
@@ -164,7 +182,8 @@ package libcacaSource:
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = @LibcacaConfigureOptions,
-        srcPatches = @[LibcacaPatchCommand])
+        srcPatches = @[libcacaPatchCommand(LibcacaPatches[0]),
+                       libcacaPatchCommand(LibcacaPatches[1])])
       discard pkg.library("libcaca")
       for name in LibcacaExecutables:
         discard pkg.executable(name)

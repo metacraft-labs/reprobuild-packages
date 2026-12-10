@@ -45,21 +45,32 @@ suite "libcacaSource source recipe":
       check tool notin registeredBuildDeps("libcacaSource")
       check tool notin registeredRuntimeDeps("libcacaSource")
 
-  test "applies the vendored upstream overflow fix before configure":
-    let patch = currentSourcePath.parentDir / LibcacaPatch
-    require fileExists(patch)
-    let text = readFile(patch)
-    check "Prevent undefined behaviour in overflow check" in text
-    check "+++ b/caca/canvas.c" in text
-    check "+    if (width != 0 && height > INT_MAX / width)" in text
+  test "applies the two vendored upstream fixes before configure, in order":
+    let expected = [
+      ("Prevent undefined behaviour in overflow check", "+++ b/caca/canvas.c",
+       "+    if (width != 0 && height > INT_MAX / width)"),
+      ("Redefine _caca_alloc2d in src/common-image.c",
+       "+++ b/src/common-image.c",
+       "+static void *_caca_alloc2d(size_t width, size_t height, size_t elem_size)"),
+    ]
     let script = configureScript()
-    let patchAt = script.find(LibcacaPatchCommand)
-    check patchAt >= 0
-    check patchAt < script.find("/configure ")
-    check "GIT_CEILING_DIRECTORIES" in LibcacaPatchCommand
-    # A configure rerun over the already patched tree skips the patch.
-    check "git apply -p1 --reverse --check ../" & LibcacaPatch & " 2>/dev/null || " in
-      LibcacaPatchCommand
+    var previous = -1
+    for i, patch in LibcacaPatches:
+      let path = currentSourcePath.parentDir / patch
+      require fileExists(path)
+      let text = readFile(path)
+      check expected[i][0] in text
+      check expected[i][1] in text
+      check expected[i][2] in text
+      let command = libcacaPatchCommand(patch)
+      check "GIT_CEILING_DIRECTORIES" in command
+      # A configure rerun over the already patched tree skips the patch.
+      check "git apply -p1 --reverse --check ../" & patch & " 2>/dev/null || " in
+        command
+      let at = script.find(command)
+      check at > previous
+      check at < script.find("/configure ")
+      previous = at
 
   test "passes the terminal-only feature set to configure in order":
     let script = configureScript()
