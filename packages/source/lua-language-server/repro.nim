@@ -56,8 +56,14 @@
 ##
 ## ## Verification
 ##
-## Not built. The contract test beside this file checks the pins, not a
-## build.
+## Not built with `repro` (no V2 run): the engine at this catalog's pin
+## could not complete a build in the sandbox it was tried in. Built by hand
+## instead (2026-12-10):
+## the steps above, run by hand on this archive (gcc 15, ninja,
+## 1m25s on 4 vCPU, upstream's tests included and passing), produced a tree
+## whose launcher reported `3.19.2` and answered an LSP `initialize` over
+## stdio with the install tree read-only.
+## The contract test beside this file checks the pins, not a build.
 
 import std/strutils
 

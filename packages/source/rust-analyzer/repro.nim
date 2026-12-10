@@ -51,8 +51,14 @@
 ##
 ## ## Verification
 ##
-## Not built. The contract test beside this file checks the pins, not a
-## build.
+## Not built with `repro` (no V2 run): the engine at this catalog's pin
+## could not complete a build in the sandbox it was tried in. Built by hand
+## instead (2026-12-10):
+## a cargo `--release --locked -p rust-analyzer` build of this
+## archive with `CFG_RELEASE` set (rustc 1.97.0, 6m08s on 4 vCPU with 2
+## jobs) produced `rust-analyzer` reporting `rust-analyzer 2026-08-24`, which
+## answered an LSP `initialize` over stdio.
+## The contract test beside this file checks the pins, not a build.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

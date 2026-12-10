@@ -34,8 +34,13 @@
 ##
 ## ## Verification
 ##
-## Not built. The contract test beside this file checks the pins, not a
-## build.
+## Not built with `repro` (no V2 run): the engine at this catalog's pin
+## could not complete a build in the sandbox it was tried in. Built by hand
+## instead (2026-12-10):
+## a cargo `--release --locked` build of this crate with these
+## features (rustc 1.97.0, 1m16s on 4 vCPU with 2 jobs) produced `stylua`
+## reporting `stylua 2.6.0`, which formatted a Lua snippet.
+## The contract test beside this file checks the pins, not a build.
 
 import std/strutils
 

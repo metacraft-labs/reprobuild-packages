@@ -35,8 +35,13 @@
 ##
 ## ## Verification
 ##
-## Not built. The contract test beside this file checks the pins, not a
-## build.
+## Not built with `repro` (no V2 run): the engine at this catalog's pin
+## could not complete a build in the sandbox it was tried in. Built by hand
+## instead (2026-12-10):
+## a cargo `--release --locked -p texlab` build of this archive
+## (rustc 1.97.0, 1m44s on 4 vCPU with 2 jobs) produced `texlab` reporting
+## `texlab 5.26.0`, which answered an LSP `initialize` over stdio.
+## The contract test beside this file checks the pins, not a build.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
