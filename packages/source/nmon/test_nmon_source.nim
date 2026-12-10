@@ -1,9 +1,9 @@
 ## Contract tests for the nmon source recipe.
 ##
 ## nmon is one C file compiled by hand. The tests read back the pinned
-## archive, the dependency interface, and the single compile step: which
-## file it compiles, which platform define it can pick, and how it links
-## ncurses.
+## archive, the dependency interface, the patch to its program name scan,
+## and the single compile step: which file it compiles, which platform
+## define it can pick, and how it links ncurses.
 
 import std/[sequtils, strutils, unittest]
 
@@ -43,12 +43,44 @@ suite "nmonSource source recipe":
     check "ncurses >=6.0" in registeredBuildDeps("nmonSource")
     check "ncurses >=6.0" in registeredRuntimeDeps("nmonSource")
 
+  test "stops the program name scan at the last slash, and checks the patch":
+    let commands = buildCommands()
+    let patches = commands.filterIt(it.startsWith("sed "))
+    check patches.len == 1
+    let patch = patches[0]
+    check patch == NmonProgramNameFix
+    # The release's source is copied, patched, into a scratch directory under
+    # $out; the extracted tree is not modified.
+    check NmonPatchedSource == "$out/.nmon-build/nmon16t.c"
+    check "$extracted/nmon16t.c > $out/.nmon-build/nmon16t.c" in patch
+    check "-i" notin patch.split(' ')
+    # Only the assignment inside the scan gains a `break;`.
+    check "'s/progname = &progname\\[i + 1\\];/& break;/'" in patch
+    # A source the expression no longer matches stops the build.
+    check ("grep -q 'progname = &progname\\[i + 1\\]; break;' " &
+      NmonPatchedSource) in patch
+    check patch.endsWith(
+      " || { echo 'nmon: the program name fix did not apply' >&2; exit 1; }")
+
+    # The scratch directory exists before the patch, the compile reads the
+    # patched copy, and the directory is removed once nmon is linked.
+    let mkdirAt = commands.find("mkdir -p $out/bin " & NmonScratch)
+    let patchAt = commands.find(patch)
+    let compileAt = commands.find(NmonCompile)
+    let cleanupAt = commands.find("rm -rf " & NmonScratch)
+    check mkdirAt >= 0
+    check mkdirAt < patchAt
+    check patchAt < compileAt
+    check compileAt < cleanupAt
+    check cleanupAt == commands.high
+
   test "compiles the release's one source file, not its prebuilt binaries":
     let commands = buildCommands()
     let compiles = commands.filterIt("gcc " in it)
     check compiles.len == 1
     let compile = compiles[0]
-    check "$extracted/nmon16t.c" in compile
+    check " " & NmonPatchedSource & " " in compile
+    check "$extracted" notin compile
     check "-o $out/bin/nmon " in compile
     check "-O2 -Wall" in compile
     # Upstream's Makefile is not used: it names its output after the build

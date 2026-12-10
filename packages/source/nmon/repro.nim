@@ -42,6 +42,19 @@
 ## started. nmon includes `<ncurses.h>` and calls only the narrow-character
 ## API, which `libncursesw` also provides.
 ##
+## The compile reads a patched copy of `nmon16t.c`. nmon takes its program
+## name from `argv[0]` by scanning back from the end for a `/`. When it finds
+## one it moves the start of the name past it but keeps scanning with the
+## same index, so it reads beyond the end of `argv[0]` into the strings that
+## follow it on the stack. With a long absolute path and a small environment
+## the scan runs off the top of the stack and nmon crashes before it starts:
+## a 16t or 16s build run as `/a/long/path/usr/bin/nmon -V` under `env -i`
+## did so in the sandbox, while `./nmon -V` did not. Otherwise the name it
+## records in the `AAA,progname` line of a recording can be the tail of an
+## unrelated string. The recipe adds a `break;` after that assignment, so the
+## scan stops at the last `/` and the name is the program's basename, and it
+## checks that the change applied. Nixpkgs does not patch this.
+##
 ## No manual page is installed. Upstream ships none (its help text is
 ## `nmon -h`), and Nixpkgs installs only the program.
 ##
@@ -74,15 +87,25 @@ const
       "s390x) platform=MAINFRAME ;; " &
       "*) echo \"nmon: no platform define for $(uname -m)\" >&2; exit 1 ;; " &
     "esac"
+  NmonScratch* = "$out/.nmon-build"
+  NmonPatchedSource* = NmonScratch & "/" & NmonSourceFile
+  NmonProgramNameFix* =
+    "sed 's/progname = &progname\\[i + 1\\];/& break;/' $extracted/" &
+      NmonSourceFile & " > " & NmonPatchedSource & " && " &
+      "grep -q 'progname = &progname\\[i + 1\\]; break;' " & NmonPatchedSource &
+      " || { echo 'nmon: the program name fix did not apply' >&2; exit 1; }"
   NmonCompile* =
     NmonPlatformDefine & "; gcc " & NmonCflags & " -D \"$platform\" " &
-      "-o $out/bin/nmon $extracted/" & NmonSourceFile & " " &
+      "-o $out/bin/nmon " & NmonPatchedSource & " " &
       NmonNcurseswLibs & " -lm"
   NmonNativeBuildDeps* = [
     "gcc >=11",
     "sh",
     "mkdir",
     "uname",
+    "sed",
+    "grep",
+    "rm",
   ]
   NmonBuildDeps* = [
     "ncurses >=6.0",
@@ -112,6 +135,11 @@ package nmonSource:
     "mkdir"
     ## Picks the platform define, as upstream's Makefile does.
     "uname"
+    ## Patch the program name scan and check that the patch applied.
+    "sed"
+    "grep"
+    ## Removes the scratch copy of the patched source.
+    "rm"
 
   buildDeps:
     ## `<ncurses.h>`, `libncursesw` and `libtinfow`.
@@ -126,8 +154,10 @@ package nmonSource:
     ## The monitor: interactive on a terminal, a background recorder with
     ## `-f`.
     build:
-      shell "mkdir -p $out/bin"
+      shell "mkdir -p $out/bin " & NmonScratch
+      shell NmonProgramNameFix
       shell NmonCompile
+      shell "rm -rf " & NmonScratch
 
   runtimeDeps:
     "ncurses >=6.0"
