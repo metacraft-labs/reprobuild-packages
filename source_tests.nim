@@ -164,6 +164,7 @@ const sourceTestFiles* = [
   "packages/source/linux-headers/test_linux_headers_source.nim",
   "packages/source/llm-api-proxy/test_llm_api_proxy_source.nim",
   "packages/source/lvm2/test_lvm2_source.nim",
+  "packages/source/macchina/test_macchina_source.nim",
   "packages/source/make/test_make_source.nim",
   "packages/source/mesa/test_mesa_source.nim",
   "packages/source/meson/test_meson_source.nim",
