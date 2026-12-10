@@ -60,7 +60,22 @@ suite "Inter source recipe":
       check ("$extracted/unpacked/" & face) in script
     check FontDir & "/" in script
     check "$out/share/licenses/inter-font/LICENSE.txt" in script
+    for face in ["Inter.ttc", "InterVariable.ttf", "InterVariable-Italic.ttf"]:
+      # Checked to be present and non-empty in the build output.
+      check ("test -s " & FontDir & "/" & face) in script
     # The web fonts and the per-style extras duplicate faces already in the
     # collection; upstream recommends against installing them on a desktop.
     check "extras/" notin script
     check "web/" notin script
+
+  test "writes only under $out/share, which the install mirror publishes":
+    # reprobuild's install mirror for shell recipes copies `$out/share` to
+    # `.repro/output/install/usr/share`, where the catalog's fontconfig
+    # (prefix `/usr`) looks. A write to any other `$out` path would not reach
+    # it, and a `$out/usr` tree would replace the `share` copy.
+    check "share" in customMirrorFallbackSubdirs
+    for command in commands():
+      var at = command.find("$out")
+      while at >= 0:
+        check command[at ..< min(command.len, at + 11)] == "$out/share/"
+        at = command.find("$out", at + 1)

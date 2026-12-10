@@ -20,9 +20,14 @@
 ## files into `share/fonts/truetype`; it has no override options. This recipe
 ## installs the same three files, in a package directory
 ## (`share/fonts/truetype/inter`) so they cannot collide with another
-## package's files in a merged profile, plus the OFL license text. fontconfig
-## scans `share/fonts` recursively, so no conf file is needed (upstream ships
-## none). Spack has no package for Inter.
+## package's files in a merged profile, plus the OFL license text.
+## The build writes under `$out/share`; reprobuild's install mirror for shell
+## recipes publishes that tree as `.repro/output/install/usr/share`, so the
+## fonts land in `usr/share/fonts`, the directory the catalog's fontconfig
+## (prefix `/usr`) scans recursively. fontconfig finds them there with no
+## conf file (checked with `fc-list` and `fc-match` against a `fonts.conf`
+## that names only the mirror's `usr/share/fonts`); upstream ships none.
+## Spack has no package for Inter.
 ##
 ## A release zip is not a tarball, so the fetch keeps the file whole
 ## (`dataFile`) and the build unpacks the needed members with the
@@ -60,14 +65,14 @@ package interFontSource:
     discard
 
   files fonts:
-    ## `share/fonts/truetype/inter/{Inter.ttc,InterVariable.ttf,
-    ## InterVariable-Italic.ttf}`, found by fontconfig's recursive scan of
-    ## `share/fonts`.
+    ## `usr/share/fonts/truetype/inter/{Inter.ttc,InterVariable.ttf,
+    ## InterVariable-Italic.ttf}` in the install mirror.
     build:
       shell "rm -rf $extracted/unpacked && mkdir -p $extracted/unpacked $out/share/fonts/truetype/inter $out/share/licenses/inter-font"
       shell "python3 -c \"import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2], sys.argv[3:])\" $extracted/source $extracted/unpacked Inter.ttc InterVariable.ttf InterVariable-Italic.ttf LICENSE.txt"
       shell "cp $extracted/unpacked/Inter.ttc $extracted/unpacked/InterVariable.ttf $extracted/unpacked/InterVariable-Italic.ttf $out/share/fonts/truetype/inter/"
       shell "cp $extracted/unpacked/LICENSE.txt $out/share/licenses/inter-font/LICENSE.txt"
+      shell "test -s $out/share/fonts/truetype/inter/Inter.ttc && test -s $out/share/fonts/truetype/inter/InterVariable.ttf && test -s $out/share/fonts/truetype/inter/InterVariable-Italic.ttf"
 
   runtimeDeps:
     discard

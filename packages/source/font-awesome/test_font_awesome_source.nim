@@ -62,3 +62,15 @@ suite "Font Awesome source recipe":
                  "Font Awesome 7 Brands-Regular-400.otf"]:
       check (FontDir & "/" & face) in script
     check "$out/share/licenses/font-awesome/LICENSE.txt" in script
+
+  test "writes only under $out/share, which the install mirror publishes":
+    # reprobuild's install mirror for shell recipes copies `$out/share` to
+    # `.repro/output/install/usr/share`, where the catalog's fontconfig
+    # (prefix `/usr`) looks. A write to any other `$out` path would not reach
+    # it, and a `$out/usr` tree would replace the `share` copy.
+    check "share" in customMirrorFallbackSubdirs
+    for command in commands():
+      var at = command.find("$out")
+      while at >= 0:
+        check command[at ..< min(command.len, at + 11)] == "$out/share/"
+        at = command.find("$out", at + 1)

@@ -17,9 +17,14 @@
 ## attribute per major version (`font-awesome_4` .. `font-awesome_7`) because
 ## v5 and v6 renamed icons. This recipe pins the current major only. The fonts
 ## go into a package directory (`share/fonts/opentype/font-awesome`) so they
-## cannot collide with another package's files in a merged profile; fontconfig
-## scans `share/fonts` recursively, so they are found without a conf file
-## (upstream ships none). The OFL license text is installed beside them.
+## cannot collide with another package's files in a merged profile. The OFL
+## license text is installed beside them.
+## The build writes under `$out/share`; reprobuild's install mirror for shell
+## recipes publishes that tree as `.repro/output/install/usr/share`, so the
+## fonts land in `usr/share/fonts`, the directory the catalog's fontconfig
+## (prefix `/usr`) scans recursively. fontconfig finds them there with no
+## conf file (checked with `fc-list` and `fc-match` against a `fonts.conf`
+## that names only the mirror's `usr/share/fonts`); upstream ships none.
 ## Spack has no package for the font.
 ##
 ## A release zip is not a tarball, so the fetch keeps the file whole
@@ -59,8 +64,7 @@ package fontAwesomeSource:
     discard
 
   files fonts:
-    ## `share/fonts/opentype/font-awesome/*.otf`, found by fontconfig's
-    ## recursive scan of `share/fonts`.
+    ## `usr/share/fonts/opentype/font-awesome/*.otf` in the install mirror.
     build:
       shell "rm -rf $extracted/unpacked && mkdir -p $extracted/unpacked $out/share/fonts/opentype/font-awesome $out/share/licenses/font-awesome"
       shell "python3 -m zipfile -e $extracted/source $extracted/unpacked"

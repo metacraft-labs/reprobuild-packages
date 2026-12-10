@@ -21,10 +21,15 @@
 ## per-weight static collections instead. This recipe follows the default:
 ## the same files, byte for byte, into the same directory, plus the OFL
 ## license text. It does not offer the static variant: that is a different
-## release archive (`03_NotoSansCJK-OTC.zip`), and a recipe pins one. fontconfig
-## scans `share/fonts` recursively and matches a CJK request to these faces by
-## their language coverage, so no conf file is installed; upstream and Nixpkgs
-## ship none. Spack has no package for Noto CJK.
+## release archive (`03_NotoSansCJK-OTC.zip`), and a recipe pins one.
+## The build writes under `$out/share`; reprobuild's install mirror for shell
+## recipes publishes that tree as `.repro/output/install/usr/share`, so the
+## fonts land in `usr/share/fonts`, the directory the catalog's fontconfig
+## (prefix `/usr`) scans recursively. fontconfig finds them there with no
+## conf file (checked with `fc-list` and `fc-match` against a `fonts.conf`
+## that names only the mirror's `usr/share/fonts`); upstream ships none.
+## fontconfig matches a CJK request (`sans:lang=ja`, ...) to these faces by
+## their language coverage. Nixpkgs ships no conf file either. Spack has no package for Noto CJK.
 ##
 ## A release zip is not a tarball, so the fetch keeps the file whole
 ## (`dataFile`) and the build extracts only the needed members with the
@@ -63,8 +68,7 @@ package notoFontsCjkSansSource:
     discard
 
   files fonts:
-    ## `share/fonts/opentype/noto-cjk/*.otf.ttc`, found by fontconfig's
-    ## recursive scan of `share/fonts`.
+    ## `usr/share/fonts/opentype/noto-cjk/*.otf.ttc` in the install mirror.
     build:
       shell "rm -rf $extracted/unpacked && mkdir -p $extracted/unpacked $out/share/fonts/opentype/noto-cjk $out/share/licenses/noto-fonts-cjk-sans"
       shell "python3 -c \"import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2], sys.argv[3:])\" $extracted/source $extracted/unpacked Variable/OTC/NotoSansCJK-VF.otf.ttc Variable/OTC/NotoSansMonoCJK-VF.otf.ttc LICENSE"

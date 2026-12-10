@@ -9,11 +9,13 @@
 ## from the repository root, so that would depend on host-local build
 ## output).
 
-import std/[strutils, unittest]
+import std/[os, strutils, unittest]
 
 import repro_project_dsl
 
 import ./repro
+
+const RecipeSource = staticRead(currentSourcePath().parentDir / "repro.nim")
 
 const
   ExpectedUrl =
@@ -54,3 +56,12 @@ suite "Adwaita fonts source recipe":
     check artifacts[0].packageName == "adwaitaFontsSource"
     check artifacts[0].artifactName == "fonts"
     check artifacts[0].kind == dakFiles
+
+  test "installs the OFL license text beside the fonts":
+    # Upstream's meson.build installs only the fonts; the recipe appends one
+    # install_data call, once, before `meson setup`.
+    check LicenseInstall == "install_data('LICENSE', install_dir: " &
+      "join_paths(datadir, 'licenses', 'adwaita-fonts'))"
+    check "srcPatches = @[licensePatch]" in RecipeSource
+    check ">> src/meson.build" in RecipeSource
+    check "[ -n \\\"$found\\\" ] ||" in RecipeSource

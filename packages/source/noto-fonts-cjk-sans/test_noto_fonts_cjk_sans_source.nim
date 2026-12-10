@@ -61,7 +61,19 @@ suite "Noto Sans CJK source recipe":
     for face in Faces:
       # Extracted from the variable OTC directory of the zip ...
       check ("Variable/OTC/" & face) in script
-      # ... and checked to be present and non-empty where fontconfig looks.
+      # ... and checked to be present and non-empty in the build output.
       check ("test -s " & FontDir & "/" & face) in script
     check FontDir & "/" in script
     check "$out/share/licenses/noto-fonts-cjk-sans/LICENSE" in script
+
+  test "writes only under $out/share, which the install mirror publishes":
+    # reprobuild's install mirror for shell recipes copies `$out/share` to
+    # `.repro/output/install/usr/share`, where the catalog's fontconfig
+    # (prefix `/usr`) looks. A write to any other `$out` path would not reach
+    # it, and a `$out/usr` tree would replace the `share` copy.
+    check "share" in customMirrorFallbackSubdirs
+    for command in commands():
+      var at = command.find("$out")
+      while at >= 0:
+        check command[at ..< min(command.len, at + 11)] == "$out/share/"
+        at = command.find("$out", at + 1)
