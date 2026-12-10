@@ -199,6 +199,7 @@ const sourceTestFiles* = [
   "packages/source/popt/test_popt_source.nim",
   "packages/source/prek/test_prek_source.nim",
   "packages/source/procps/test_procps_source.nim",
+  "packages/source/proxychains-ng/test_proxychains_ng_source.nim",
   "packages/source/prysm/test_prysm_source.nim",
   "packages/source/pulseaudio/test_pulseaudio_source.nim",
   "packages/source/python-cython/test_python_cython_source.nim",
