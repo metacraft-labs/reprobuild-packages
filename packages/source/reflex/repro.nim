@@ -3,7 +3,9 @@
 ##
 ## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
 ## `repro build` with Go 1.26.10 from go.dev's release archive, then
-## `reflex` without arguments, which exits 1 with its usage error.
+## `reflex` without arguments, which exits 1 with its usage error, and a
+## watch run (`reflex -r` on a scratch directory), which re-ran its command
+## on each of two writes to a watched file.
 ##
 ## ## What the version pins
 ##

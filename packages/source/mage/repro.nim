@@ -3,7 +3,8 @@
 ##
 ## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
 ## `repro build` with Go 1.23.4 from go.dev's release archive, then
-## `mage -version` (`Mage Build Tool (devel)`, as described below).
+## `mage -version` (`Mage Build Tool (devel)`, as described below), and
+## `mage -l` and `mage hello` on a sample magefile (Go 1.26.10 on `PATH`).
 ##
 ## ## What the version pins
 ##

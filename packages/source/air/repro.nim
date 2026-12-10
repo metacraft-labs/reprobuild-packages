@@ -2,7 +2,9 @@
 ##
 ## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
 ## `repro build` with Go 1.26.10 from go.dev's release archive, then
-## `air -v` (`1.67.5, built with Go 1.26.10`).
+## `air -v` (`1.67.5, built with Go 1.26.10`) and a watch run on a scratch
+## module, which built and ran it, then rebuilt and re-ran it after an edit
+## (Go 1.26.10 on `PATH`).
 ##
 ## ## What the version pins
 ##
