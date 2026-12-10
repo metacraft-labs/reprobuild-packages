@@ -11,7 +11,10 @@
 ## with the maintainer's key, and Spack's `libunistring` package records the
 ## same digest for 1.5.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). `repro build
+## packages/source/libunistring --tool-provisioning=path` succeeded, and a
+## program linked against the installed `libunistring.so.5` reported
+## version 1.5 and the expected display width of a UTF-8 string.
 ##
 ## Prior art: nixpkgs `pkgs/development/libraries/libunistring` (1.4.2) and
 ## Spack `libunistring`. Neither passes a feature switch on Linux, where glibc
