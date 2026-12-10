@@ -1,7 +1,6 @@
 ## The `clifm` from-source recipe.
 ##
-## Pinned here: the commit the release tag names and the digest of its
-## `git archive`, the Makefile and switches that build clifm without
+## Pinned here: the release tarball and its published digest, the Makefile and switches that build clifm without
 ## libmagic, and the libraries the link line names, each declared as a
 ## build and a runtime dependency against the catalog's own recipes.
 
@@ -13,17 +12,22 @@ import ../../interfaces/clifm/repro as clifmInterface
 import ./repro
 
 suite "clifm source recipe":
-  test "pins a commit and the digest of its git archive":
+  test "pins the release tarball by its published digest":
     let spec = registeredFetchSpec("clifmSource")
-    check spec.kind == dfkGitArchive
-    check spec.url == "https://github.com/leo-arch/clifm"
-    check spec.gitRevision == "b49648ddb368c8927406231d374390b7a9bb4a30"
-    check spec.gitRevision.len == 40
-    check spec.gitRevision.allIt(it in HexDigits)
+    check spec.kind == dfkTarball
+    check spec.url == "https://github.com/leo-arch/clifm/releases/download/" &
+      "v1.29/clifm-1.29.tar.gz"
     check spec.hashAlg == dshaSha256
     check spec.hashHex ==
-      "5e29e9e9bba3f15b0779caab5299b34b3b8fefbd40f511cbc83c03e88c8dad62"
-    check spec.extractStrip == 0
+      "dfdc0f339437345d9d5d8c2cb4bd43294c05821ebc8d5f0c9abfa4eec8f6c905"
+    check spec.hashHex.len == 64
+    check spec.hashHex.allIt(it in HexDigits)
+    check spec.extractStrip == 1
+
+  test "records the commit the release tag names":
+    let versions = registeredVersions("clifmSource")
+    check versions.len == 1
+    check ClifmCommit == "b49648ddb368c8927406231d374390b7a9bb4a30"
 
   test "states the version it builds":
     let versions = registeredVersions("clifmSource")

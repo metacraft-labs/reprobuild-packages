@@ -3,17 +3,14 @@
 ##
 ## ## What the version pins
 ##
-## 1.29, the latest stable release. The tag `v1.29` names commit
-## `b49648ddb368c8927406231d374390b7a9bb4a30` (tree
-## `ff50e014fb6ba9f31a9ec511d51634560d2429c3`). Upstream publishes no
-## release tarball beyond GitHub's tag archive, so the source is a
-## `git archive` of that commit: the archive endpoint is not reachable from
-## every build host, the git protocol is, and a commit pins the tree where
-## a tag name can be moved. Digest source: bytes downloaded and hashed
-## here, since upstream publishes no checksum. `git archive --format=tar
-## <commit> | sha256sum` gave the value below with git 2.43.0 and with git
-## 2.53.0 (2026-12-10). The tar writer's bytes can change with git itself;
-## after a git upgrade a mismatch is checked against the tree id first.
+## 1.29, the latest stable release, from the source tarball upstream
+## attaches to the release (`clifm-1.29.tar.gz`, 1 712 528 bytes). Digest
+## source: upstream's published checksum, `clifm-1.29.tar.gz.sha256` on
+## the same release, which matched the downloaded bytes (2026-12-10). The
+## tarball unpacks to the tree of the tag `v1.29`: commit
+## `b49648ddb368c8927406231d374390b7a9bb4a30`, tree
+## `ff50e014fb6ba9f31a9ec511d51634560d2429c3` (`diff -r` against a
+## `git archive` of that commit found no difference).
 ##
 ## Not built: the contract test beside this file checks the declaration;
 ## no build of this recipe has run.
@@ -57,12 +54,12 @@ import repro_dsl_stdlib/types/package_result
 
 const
   ClifmVersion* = "1.29"
+  ClifmTarballUrl* = "https://github.com/leo-arch/clifm/releases/download/v" &
+    ClifmVersion & "/clifm-" & ClifmVersion & ".tar.gz"
+  ClifmTarballSha256* =
+    "dfdc0f339437345d9d5d8c2cb4bd43294c05821ebc8d5f0c9abfa4eec8f6c905"
   ClifmCommit* = "b49648ddb368c8927406231d374390b7a9bb4a30"
-  ClifmTreeId* = "ff50e014fb6ba9f31a9ec511d51634560d2429c3"
-    ## `git rev-parse <commit>^{tree}`, independent of git's tar writer.
-  ClifmGitUrl* = "https://github.com/leo-arch/clifm"
-  ClifmArchiveSha256* =
-    "5e29e9e9bba3f15b0779caab5299b34b3b8fefbd40f511cbc83c03e88c8dad62"
+    ## The commit the tag `v1.29` names; the tarball holds its tree.
   ClifmMakefile* = "misc/GNU/Makefile"
   ClifmMakeSettings* = @[
     "PREFIX=/usr",
@@ -74,15 +71,13 @@ package clifmSource:
   versions:
     "1.29":
       sourceRevision = ClifmCommit
-      sourceUrl = ClifmGitUrl
-      sourceRepository = ClifmGitUrl & ".git"
+      sourceUrl = ClifmTarballUrl
+      sourceRepository = "https://github.com/leo-arch/clifm.git"
 
   fetch:
-    gitUrl: ClifmGitUrl
-    gitRevision: ClifmCommit
-    sha256: ClifmArchiveSha256
-    # `git archive` has no top-level directory: the Makefiles land at `src/`.
-    extractStrip: 0
+    url: ClifmTarballUrl
+    sha256: ClifmTarballSha256
+    extractStrip: 1
 
   nativeBuildDeps:
     "make"

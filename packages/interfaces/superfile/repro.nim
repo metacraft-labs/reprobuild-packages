@@ -21,8 +21,7 @@
 ## The arm declares its `version`, because the engine offers an arm without
 ## one to unranged uses only.
 ##
-## The from-source realization, at the same version, is
-## `packages/source/superfile`.
+## The catalog has no from-source realization of superfile yet.
 
 import repro_project_dsl
 

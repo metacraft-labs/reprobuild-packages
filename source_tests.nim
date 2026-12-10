@@ -233,7 +233,6 @@ const sourceTestFiles* = [
   "packages/source/squashfs-tools/test_squashfs_tools_source.nim",
   "packages/source/strace/test_strace_source.nim",
   "packages/source/sudo/test_sudo_source.nim",
-  "packages/source/superfile/test_superfile_source.nim",
   "packages/source/sway/test_sway_source.nim",
   "packages/source/syntax-highlighting/test_syntax_highlighting_source.nim",
   "packages/source/systemd/test_systemd_source.nim",
