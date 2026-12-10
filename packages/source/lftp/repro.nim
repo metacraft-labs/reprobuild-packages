@@ -1,12 +1,13 @@
 ## `lftp` from source: the scriptable FTP, FTPS, SFTP (through `ssh`),
 ## HTTP(S) and BitTorrent client, with `mirror` for whole-tree transfers.
 ##
-## Not built with repro: the contract test beside this file checks the
-## recipe's declarations. A direct build of this source with these configure
-## flags (GCC 16, OpenSSL 3.5, readline 8.3; a `libtinfow` alias standing in
-## for the catalog's split ncurses) produced an `lftp` reporting
-## `Version 4.9.3` with `OpenSSL, Readline, zlib`. `make install` also
-## installs `lftpget`, a shell script.
+## Built in the cloud sandbox (V2): `repro build packages/source/lftp`
+## (PATH tool profile; openssl, readline, ncurses, zlib and ca-certificates
+## from their catalog source recipes) produced an `lftp` reporting
+## `Version 4.9.3` and `Libraries used: OpenSSL, Readline, zlib`, linked
+## against the catalog's split `libtinfow`. It downloaded a file served by
+## this catalog's `miniserve` intact. `make install` also installs
+## `lftpget`, a shell script.
 ##
 ## ## Source
 ##

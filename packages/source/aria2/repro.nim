@@ -1,11 +1,12 @@
 ## `aria2` from source: the segmented HTTP(S)/FTP, BitTorrent and Metalink
 ## downloader (`aria2c`).
 ##
-## Not built with repro: the contract test beside this file checks the
-## recipe's declarations. A direct build of this source with these configure
-## flags (GCC 16, OpenSSL 3.5) produced an `aria2c` reporting
-## `aria2 version 1.37.0` and linking exactly OpenSSL, libxml2, SQLite and
-## zlib.
+## Built in the cloud sandbox (V2): `repro build packages/source/aria2`
+## (PATH tool profile; openssl, libxml2, sqlite, zlib and ca-certificates
+## from their catalog source recipes) produced an `aria2c` reporting
+## `aria2 version 1.37.0` with BitTorrent, HTTPS, Metalink and XML-RPC
+## enabled, compiled against those four libraries. It downloaded a file
+## served by this catalog's `miniserve` and `dufs` intact.
 ##
 ## ## Source
 ##
