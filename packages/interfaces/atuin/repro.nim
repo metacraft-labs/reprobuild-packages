@@ -3,8 +3,8 @@
 ##
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. The Nix
-## contribution catalog (reprobuild-nix-packages) maps the nixpkgs attribute
-## `atuin` to this name. `packages/source/atuin` builds it from source.
+## contribution catalog (reprobuild-nix-packages) does not map the nixpkgs
+## attribute `atuin` to this name yet. `packages/source/atuin` builds it from source.
 ##
 ## Upstream's own Linux x86_64 release archive for 18.27.0 is the static
 ## `x86_64-unknown-linux-musl` build, `atuin-x86_64-unknown-linux-musl.tar.gz`,
@@ -27,6 +27,7 @@ package atuin:
       sha256 = AtuinLinuxX8664Sha256,
       archiveType = "tar.gz",
       executablePath = "atuin-x86_64-unknown-linux-musl/atuin",
+      version = AtuinVersion,
       packageId = "atuin@" & AtuinVersion,
       cpu = "x86_64",
       os = "linux",

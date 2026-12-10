@@ -3,8 +3,8 @@
 ##
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. The Nix
-## contribution catalog (reprobuild-nix-packages) maps the nixpkgs attribute
-## `navi` to this name. `packages/source/navi` builds it from source.
+## contribution catalog (reprobuild-nix-packages) does not map the nixpkgs
+## attribute `navi` to this name yet. `packages/source/navi` builds it from source.
 ##
 ## Upstream's own Linux x86_64 release archive for 2.24.0 is the static
 ## `x86_64-unknown-linux-musl` build, `navi-v2.24.0-x86_64-unknown-linux-musl.tar.gz`,
@@ -28,6 +28,7 @@ package navi:
       sha256 = NaviLinuxX8664Sha256,
       archiveType = "tar.gz",
       executablePath = "navi",
+      version = NaviVersion,
       packageId = "navi@" & NaviVersion,
       cpu = "x86_64",
       os = "linux",

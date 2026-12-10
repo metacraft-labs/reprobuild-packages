@@ -3,8 +3,8 @@
 ##
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. The Nix
-## contribution catalog (reprobuild-nix-packages) maps the nixpkgs attribute
-## `mcfly` to this name. `packages/source/mcfly` builds it from source.
+## contribution catalog (reprobuild-nix-packages) does not map the nixpkgs
+## attribute `mcfly` to this name yet. `packages/source/mcfly` builds it from source.
 ##
 ## Upstream's own Linux x86_64 release archive for 0.9.4 is the static
 ## `x86_64-unknown-linux-musl` build, `mcfly-v0.9.4-x86_64-unknown-linux-musl.tar.gz`,
@@ -27,6 +27,7 @@ package mcfly:
       sha256 = McflyLinuxX8664Sha256,
       archiveType = "tar.gz",
       executablePath = "mcfly",
+      version = McflyVersion,
       packageId = "mcfly@" & McflyVersion,
       cpu = "x86_64",
       os = "linux",

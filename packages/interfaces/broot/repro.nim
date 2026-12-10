@@ -3,8 +3,8 @@
 ##
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. The Nix
-## contribution catalog (reprobuild-nix-packages) maps the nixpkgs attribute
-## `broot` to this name. `packages/source/broot` builds it from source.
+## contribution catalog (reprobuild-nix-packages) does not map the nixpkgs
+## attribute `broot` to this name yet. `packages/source/broot` builds it from source.
 ##
 ## Upstream publishes one zip per release holding every target's build,
 ## one directory per target, with no top-level directory. The Linux x86_64
@@ -27,6 +27,7 @@ package broot:
       sha256 = BrootZipSha256,
       archiveType = "zip",
       executablePath = "x86_64-unknown-linux-musl/broot",
+      version = BrootVersion,
       packageId = "broot@" & BrootVersion,
       cpu = "x86_64",
       os = "linux",

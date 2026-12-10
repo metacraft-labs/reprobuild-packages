@@ -8,7 +8,8 @@
 ## (offered: unversioned)". This case resolves that use on every arm, with
 ## the production acquisition planner and nothing downloaded.
 ##
-## Falsifiable: delete `version` from any sqlite3 arm and the case names it.
+## Falsifiable: delete `version` from any arm of a listed package and the
+## case names it.
 
 import std/[sets, strutils, unittest]
 
@@ -17,8 +18,22 @@ import repro_interface_artifacts
 import repro_tool_profiles
 
 import ../packages/interfaces/sqlite3/repro as sqlite3Interface
+import ../packages/interfaces/atuin/repro as atuinInterface
+import ../packages/interfaces/broot/repro as brootInterface
+import ../packages/interfaces/carapace/repro as carapaceInterface
+import ../packages/interfaces/mcfly/repro as mcflyInterface
+import ../packages/interfaces/navi/repro as naviInterface
 
-const RangedUses = [("sqlite3", ">=3")]
+const RangedUses = [
+  ("sqlite3", ">=3"),
+  # The shell history and completion tools: one Linux x86_64 archive arm
+  # each, which a ranged use reaches only through its `version`.
+  ("atuin", ">=18"),
+  ("broot", ">=1.60"),
+  ("carapace", ">=1.8"),
+  ("mcfly", ">=0.9"),
+  ("navi", ">=2.24"),
+]
 
 proc packageNamed(name: string): PackageDef =
   for pkg in registeredPackages():

@@ -4,8 +4,9 @@
 ##
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. The Nix
-## contribution catalog (reprobuild-nix-packages) maps the nixpkgs attribute
-## `carapace` to this name.
+## contribution catalog (reprobuild-nix-packages) does not map the nixpkgs
+## attribute `carapace` to this name yet. `packages/source/carapace`
+## builds it from source.
 ##
 ## Upstream's own Linux x86_64 release archive for 1.8.6 is
 ## `carapace-bin_1.8.6_linux_amd64.tar.gz`, a static Go executable
@@ -29,6 +30,7 @@ package carapace:
       sha256 = CarapaceLinuxX8664Sha256,
       archiveType = "tar.gz",
       executablePath = "carapace",
+      version = CarapaceVersion,
       packageId = "carapace@" & CarapaceVersion,
       cpu = "x86_64",
       os = "linux",
