@@ -9,7 +9,8 @@
 ##
 ## The release tarball from ftp.gnu.org. Upstream publishes no checksum, only
 ## a detached OpenPGP signature (`.sig`), so the SHA-256 below was computed
-## over bytes downloaded for this recipe.
+## over bytes downloaded for this recipe; that download's signature verifies
+## under the maintainer's key in the GNU keyring (`gnu-keyring.gpg`).
 ##
 ## Build status: not built.
 ##
