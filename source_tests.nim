@@ -123,6 +123,7 @@ const sourceTestFiles* = [
   "packages/source/libacl/test_libacl_source.nim",
   "packages/source/libattr/test_libattr_source.nim",
   "packages/source/libblake3/test_libblake3_source.nim",
+  "packages/source/libbpf/test_libbpf_source.nim",
   "packages/source/libcanberra/test_libcanberra_source.nim",
   "packages/source/libcap-ng/test_libcap_ng_source.nim",
   "packages/source/libcap/test_libcap_source.nim",
