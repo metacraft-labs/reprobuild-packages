@@ -35,7 +35,13 @@
 ##
 ## ## Status
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/octosql --tool-provisioning=path` with Go 1.26.10 on
+## Linux x86_64. That sandbox cannot reach codeload.github.com, so the
+## source archive was placed in the fetch cache beforehand and the fetch
+## step checked its SHA-256. The executable is static, prints
+## `octosql version 0.13.0`, and `test_octosql_source.nim` ran the shared
+## GROUP BY against it.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
