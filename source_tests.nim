@@ -185,6 +185,7 @@ const sourceTestFiles* = [
   "packages/source/pango/test_pango_source.nim",
   "packages/source/parted/test_parted_source.nim",
   "packages/source/patchelf/test_patchelf_source.nim",
+  "packages/source/pbzip2/test_pbzip2_source.nim",
   "packages/source/pcre/test_pcre_source.nim",
   "packages/source/pcre2/test_pcre2_source.nim",
   "packages/source/perl/test_perl_source.nim",
