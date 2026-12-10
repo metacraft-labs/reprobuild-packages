@@ -18,6 +18,11 @@
 ## `libblack_hole_solver` (`WITH_BH_SOLVER`, on by default) and finds both
 ## through pkg-config.
 ##
+## Sound. The card sounds are Ogg Vorbis files, played through the OpenAL
+## and libsndfile backend of `libkdegames`. The catalog's libsndfile is built
+## without its external codecs (`ENABLE_EXTERNAL_LIBS=OFF`), so they stay
+## silent until it is built with them.
+##
 ## Options:
 ## - `BUILD_DOC=OFF`: the handbook needs KDocTools, which is not in the
 ##   catalog.
@@ -25,9 +30,11 @@
 ##   the SVGZ themes. Nixpkgs uses 7-Zip.
 ##
 ## Prior art: Nixpkgs (`pkgs/kde/gear/kpat`) adds 7-Zip, shared-mime-info,
-## Qt SVG and both solvers to the common KDE inputs. It sets no options of
-## its own (so it builds the handbook) and applies no patches. Spack has no
-## KDE Gear packages.
+## Qt SVG and both solvers to the common KDE inputs, and puts
+## libkdegames' data directory, which holds the card decks, on
+## `XDG_DATA_DIRS` in its wrapper. It sets no options of its own (so it
+## builds the handbook) and applies no patches. Spack has no KDE Gear
+## packages.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
