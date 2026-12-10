@@ -18,9 +18,10 @@
 ## `bin/dtrx` is a shell launcher, like the console script an installer
 ## writes for `dtrx = dtrx.dtrx:main`, that puts `share/dtrx` on PYTHONPATH.
 ##
-## Built in the cloud sandbox (V2): `repro build packages/source/dtrx
-## --tool-provisioning=path`, then `dtrx --version` and the extraction of a
-## tarball.
+## Not built. `repro build packages/source/dtrx --tool-provisioning=path`
+## also realizes the runtime archivers, and the catalog's cpio 2.15 recipe
+## does not compile with GCC 15: its C23 default rejects cpio's old-style
+## `xstat` declarations in `copyout.c` and `copypass.c`.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/dt/dtrx/package.nix` (8.7.1, from the
 ## GitHub tag) builds with setuptools and wraps the executable with a PATH of
