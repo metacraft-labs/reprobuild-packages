@@ -85,6 +85,7 @@ suite "nethackSource from-source recipe":
         check "INSTDIR=$(DESTDIR)/usr/lib/nethack" in vars
         check "VARDIR=$(DESTDIR)/usr/lib/nethack" in vars
         check "SHELLDIR=$(DESTDIR)/usr/bin" in vars
+        check "VARFILEPERM=0644" in vars
       else:
         inc builds
         check not vars.anyIt(it.startsWith("INSTDIR="))

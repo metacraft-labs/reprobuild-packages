@@ -63,7 +63,11 @@
 ## `TESTGDBPATH=/nonexistent` keep the build host out of the result: no
 ## `ldconfig` probe for libuuid, no git, and `sysconf` written the same
 ## whether the host has gdb or not. The install has no `DESTDIR`, so its
-## `INSTDIR`, `VARDIR` and `SHELLDIR` name the staging root.
+## `INSTDIR`, `VARDIR` and `SHELLDIR` name the staging root, and
+## `VARFILEPERM=0644` leaves `sysconf` readable by every player: the game
+## reads it from `HACKDIR` (`/usr/lib/nethack/sysconf`) whoever runs it, and
+## upstream's `0600` suits its single-user install, whose owner is the only
+## player.
 ##
 ## The game, `recover`, `nhdat`, `sysconf` and the empty score files go to
 ## `lib/nethack`. `bin/nethack` replaces upstream's `nethack.sh`: it gives
@@ -126,6 +130,8 @@ const
     "INSTDIR=$(DESTDIR)/usr/lib/nethack",
     "VARDIR=$(DESTDIR)/usr/lib/nethack",
     "SHELLDIR=$(DESTDIR)/usr/bin",
+    # Every player's game reads `/usr/lib/nethack/sysconf`.
+    "VARFILEPERM=0644",
   ]
   NethackConfigPatch* =
     """sed -i -e '/define CHDIR/d' -e 's|^/\* #define REPRODUCIBLE_BUILD \*/|#define REPRODUCIBLE_BUILD|' src/include/config.h; grep -q '^#define REPRODUCIBLE_BUILD' src/include/config.h; if grep -q 'define CHDIR' src/include/config.h; then echo 'config.h still defines CHDIR' >&2; exit 1; fi"""
