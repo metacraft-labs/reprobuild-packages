@@ -42,8 +42,9 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test checks the recipe and the closure, not a
-## compile.
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## with rustc 1.97.0 installed `cargo-watch`, and `cargo watch` answered
+## `--help` and `--version` from the installed tree.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

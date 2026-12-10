@@ -45,8 +45,11 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test checks the recipe and the closure, not a
-## compile.
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## with rustc 1.99.1 installed `cargo-machete`, and `cargo machete` answered
+## `--help` and `--version` from the installed tree. On a sample crate that
+## declares `serde` and never uses it, `cargo machete` named `serde` and
+## exited 1.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

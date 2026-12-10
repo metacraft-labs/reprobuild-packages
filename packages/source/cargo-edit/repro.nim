@@ -56,8 +56,11 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test checks the recipe and the closure, not a
-## compile.
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## with rustc 1.97.0 installed `cargo-upgrade` and `cargo-set-version`, and
+## `cargo upgrade` and `cargo set-version` answered `--help` and `--version`
+## from the installed tree. Only those two commands were installed: the recipe
+## leaves out the `cargo-add` and `cargo-rm` stubs.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

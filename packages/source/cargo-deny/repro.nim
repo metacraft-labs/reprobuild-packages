@@ -36,11 +36,11 @@
 ## The crate has no cargo features of its own. Since 0.19.1 it links no git
 ## library (it used gix before) and no TLS stack (the `ureq` and `rustls`
 ## in its lock serve its tests only, and the build never compiles them): it
-## runs the `git` command to fetch its advisory databases, and
-## `cargo metadata` to read the graph,
-## so `cargo deny check advisories` needs `git` on `PATH` at run time
-## unless it is given `--offline` or `--disable-fetch`. Nixpkgs does not
-## add `git` to the runtime closure either, and neither does this recipe.
+## runs the `git` command to fetch its advisory databases and
+## `cargo metadata` to read the graph, so `cargo deny check advisories`
+## needs `git` on `PATH` at run time unless it is given `--offline` or
+## `--disable-fetch`. Nixpkgs does not add `git` to the runtime closure
+## either, and neither does this recipe.
 ##
 ## ## Prior art, and where this recipe departs from it
 ##
@@ -53,8 +53,9 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test checks the recipe and the closure, not a
-## compile.
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## with rustc 1.97.0 installed `cargo-deny`, and `cargo deny` answered
+## `--help` and `--version` from the installed tree.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
