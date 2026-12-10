@@ -1,5 +1,5 @@
 ## Contract tests for the pywal16 source recipe: the pinned PyPI sdist,
-## the setuptools build on a scratch copy, and the relocatable `wal`
+## the `pywal` package tree installed as it is, and the relocatable `wal`
 ## launcher.
 
 import std/[sequtils, strutils, unittest]
@@ -31,31 +31,29 @@ suite "pywal16Source source recipe":
     check versions[0].sourceUrl == Pywal16SourceUrl
     check versions[0].sourceRepository == Pywal16SourceRepository
 
-  test "builds with the catalog's python3, setuptools and packaging":
+  test "copies files at build time and needs python3 3.11+ to run":
     check registeredAuthoredNativeBuildDeps("pywal16Source") ==
       @Pywal16NativeBuildDeps
-    check "python3 >=3.11" in registeredAuthoredNativeBuildDeps("pywal16Source")
     check registeredRuntimeDeps("pywal16Source") == @Pywal16RuntimeDeps
+    check "python3 >=3.11" in registeredRuntimeDeps("pywal16Source")
     # ImageMagick is a run-time need of the default backend only, and the
     # optional Python backends are not offered: nothing else is declared.
     for dep in registeredNativeBuildDeps("pywal16Source") &
         registeredRuntimeDeps("pywal16Source"):
       check not dep.startsWith("gcc")
+      check not dep.startsWith("python-")
       check not dep.toLowerAscii.contains("magick")
       check not dep.contains("colorthief")
 
-  test "runs upstream's setup.py build on a copy of the source":
+  test "installs the sdist's pywal tree as it is":
     let commands = buildCommands()
-    let build = commands.filterIt("setup.py build" in it)
-    check build.len == 1
-    check "$(python-setuptools)" in build[0]
-    check "$(python-packaging)" in build[0]
-    check "PYTHONDONTWRITEBYTECODE=1" in build[0]
-    check "--build-lib $out/" & Pywal16ModuleRoot in build[0]
-    check build[0].startsWith("cd $out/.pywal16-build/src && ")
-    check commands.anyIt("cp -a $extracted/. $out/.pywal16-build/src/" == it)
+    check commands.anyIt(
+      it == "cp -a $extracted/pywal $out/" & Pywal16ModuleRoot & "/")
+    # setup.py would drop the package data under the catalog's setuptools,
+    # so the build never runs it, nor any Python.
+    check commands.allIt("setup.py" notin it)
+    check commands.allIt("python3" notin it or "exec python3 -B" in it)
     check commands.allIt("cd $extracted" notin it)
-    check commands.anyIt("rm -rf $out/.pywal16-build" == it)
     # The colour schemes and templates are package data; a build that
     # dropped them would leave `wal` unable to export anything.
     check commands.anyIt("pywal/colorschemes/dark" in it and
