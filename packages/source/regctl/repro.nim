@@ -18,7 +18,12 @@
 ## computed over the archive GitHub served (2026-12-10). Upstream signs its
 ## binaries but publishes no checksum for a source archive.
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go 1.26.10,
+## its fetch step given the reproduced archive and checking it against the
+## digest below, made a static executable whose `regctl version` reports the
+## tag `v0.12.0`. Its commit, ref and date read `unknown`: they come from
+## version-control data a build from an archive does not have, and upstream's
+## link flags stamp only the tag.
 ##
 ## ## How it is built
 ##
