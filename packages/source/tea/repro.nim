@@ -48,9 +48,12 @@ import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 const
-  TeaVersion = "0.16.0"
-  TeaSdkVersion = "v1.2.0"
-  TeaVersionPackage = "gitea.dev/tea/modules/version"
+  TeaVersion* = "0.16.0"
+  TeaSdkVersion* = "v1.2.0"
+  TeaVersionPackage* = "gitea.dev/tea/modules/version"
+  TeaLdflags* = "-X " & TeaVersionPackage & ".Version=" & TeaVersion &
+    " -X " & TeaVersionPackage & ".SDK=" & TeaSdkVersion
+    ## Passed to `go build` as is; the contract test reads it back.
 
 package teaSource:
   versions:
@@ -86,8 +89,7 @@ package teaSource:
         binaryName = "tea",
         # `main.go` is at the module root.
         mainPackage = ".",
-        ldflags = "-X " & TeaVersionPackage & ".Version=" & TeaVersion &
-          " -X " & TeaVersionPackage & ".SDK=" & TeaSdkVersion,
+        ldflags = TeaLdflags,
       )
       discard pkg.executable("tea")
     finally:
