@@ -11,7 +11,8 @@
 ## hash nixpkgs pins and the `Checksums-Sha256` of Debian's
 ## `sipcalc_1.1.6-3.dsc`, whose orig tarball is the same file.
 ##
-## Build status: not built; only the contract test has run.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64.
 ##
 ## sipcalc links only libc. The tarball ships a generated `configure`, so no
 ## Autotools run. `make install` puts `sipcalc` in `bin`, with its

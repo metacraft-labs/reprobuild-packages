@@ -10,7 +10,8 @@
 ## signature beside it, no checksum file, so the SHA-256 below was computed
 ## over the bytes downloaded from that URL.
 ##
-## Build status: not built; only the contract test has run.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64.
 ##
 ## fping links only libc. The tarball ships a generated `configure`, so no
 ## Autotools run. `make install` puts `fping` in `sbin`, with its `fping.8`

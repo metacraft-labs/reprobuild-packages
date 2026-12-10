@@ -12,7 +12,8 @@
 ## match it; the SHA-512 in Fedora's `sources` for the same tarball matches
 ## those bytes too. Upstream also signs the tarball.
 ##
-## Build status: not built; only the contract test has run.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## Geo-information (`-g` and the country lines of `-i`) needs libmaxminddb,
 ## which the catalog does not have, so the recipe turns it off:

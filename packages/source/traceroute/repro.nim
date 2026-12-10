@@ -10,7 +10,8 @@
 ## that published value, the bytes downloaded from the URL, the hash nixpkgs
 ## pins, and the `Checksums-Sha256` of Debian's `traceroute_2.1.6-1.dsc`.
 ##
-## Build status: not built; only the contract test has run.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64.
 ##
 ## The project ships plain makefiles and no configure step. `make` builds
 ## the support library and the program; a second `make install` copies
