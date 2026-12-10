@@ -21,7 +21,14 @@
 ##   MacPorts and the AUR record for the same archive; the copy on MacPorts'
 ##   distfile mirror is byte-identical to the reproduction, and the unpacked
 ##   tree equals the source hash Nixpkgs pins.
-## * Build: not built.
+## * Build: built in the cloud sandbox (V2) on 2026-12-10, with
+##   `repro build --tool-provisioning=path packages/source/k6`, an engine
+##   built from the reprobuild revision `repro.lock` pins, and go.dev's Go
+##   1.26.10. GitHub's archive host refused the sandbox, so the fetch
+##   verified and unpacked a byte-identical copy of the archive from
+##   MacPorts' distfile mirror. The binary is static, `k6 version` reports
+##   v2.4.0, and `k6 run` of a script against a local HTTP server passed all
+##   ten of its checks.
 ##
 ## ## Prior art
 ##

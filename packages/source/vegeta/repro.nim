@@ -27,7 +27,14 @@
 ##   Void Linux and MacPorts record for the same archive; the copies on
 ##   Void's and MacPorts' distfile mirrors are byte-identical to the
 ##   reproduction, and the unpacked tree equals the source hash Nixpkgs pins.
-## * Build: not built.
+## * Build: built in the cloud sandbox (V2) on 2026-12-10, with
+##   `repro build --tool-provisioning=path packages/source/vegeta`, an
+##   engine built from the reprobuild revision `repro.lock` pins, and
+##   go.dev's Go 1.26.10. GitHub's archive host refused the sandbox, so the
+##   fetch verified and unpacked a byte-identical copy of the archive from
+##   Void Linux's source mirror. The binary is static, `vegeta -version`
+##   reports the three stamps below, and `vegeta attack` against a local
+##   HTTP server had all 40 requests answered with 200.
 ##
 ## ## Prior art
 ##

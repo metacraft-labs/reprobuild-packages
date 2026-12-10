@@ -21,7 +21,14 @@
 ##   Arch Linux, Alpine and openSUSE record for the same archive; the copy on
 ##   Alpine's distfile mirror is byte-identical to the reproduction, and the
 ##   unpacked tree equals the source hash Nixpkgs pins.
-## * Build: not built.
+## * Build: built in the cloud sandbox (V2) on 2026-12-10, with
+##   `repro build --tool-provisioning=path packages/source/node_exporter`,
+##   an engine built from the reprobuild revision `repro.lock` pins, and
+##   go.dev's Go 1.26.10. GitHub's archive host refused the sandbox, so the
+##   fetch verified and unpacked a byte-identical copy of the archive from
+##   Alpine's distfile mirror. The binary is static, `--version` reports the
+##   stamps below, and a scrape of `/metrics` on a loopback port returned
+##   613 `node_` samples.
 ##
 ## ## Prior art
 ##
