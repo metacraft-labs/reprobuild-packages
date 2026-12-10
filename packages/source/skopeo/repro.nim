@@ -18,7 +18,11 @@
 ## over the archive GitHub served (2026-12-10). Upstream publishes no
 ## checksum of its own.
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go 1.26.10,
+## its fetch step given the reproduced archive and checking it against the
+## digest below, made a static executable whose `skopeo --version` reports
+## `skopeo version 1.25.2`; its `skopeo inspect` read an OCI image layout
+## made by the umoci recipe's build.
 ##
 ## ## How it is built
 ##
