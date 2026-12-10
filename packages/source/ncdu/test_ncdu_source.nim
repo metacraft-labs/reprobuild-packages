@@ -49,6 +49,12 @@ suite "ncduSource dependency contract":
                  "cp", "patchelf"]:
       check nativeDeps.anyIt(it.startsWith(tool))
 
+  test "configure finds pkg-config, though it never asks it about ncurses":
+    # PKG_PROG_PKG_CONFIG fails configure outright without the program.
+    check "pkg-config" in registeredAuthoredNativeBuildDeps("ncduSource")
+    check "pkg-config" notin registeredBuildDeps("ncduSource")
+    check "pkg-config" notin registeredRuntimeDeps("ncduSource")
+
   test "stays on the C implementation":
     # ncdu 2.x is written in Zig. A `zig` here would mean the recipe had
     # moved lines, and the tarball, URL and digest with it.

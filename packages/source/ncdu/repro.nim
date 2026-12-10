@@ -90,6 +90,10 @@ package ncduSource:
     "cmp"
     "diff"
     "awk"
+    # configure runs PKG_PROG_PKG_CONFIG and stops when pkg-config is
+    # missing, although the NCURSES_* pair below keeps it from being asked
+    # about ncurses.
+    "pkg-config"
     # Artifact staging and runtime-path normalization.
     "cp"
     "chmod"
