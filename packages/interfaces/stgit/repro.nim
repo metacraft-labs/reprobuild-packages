@@ -8,9 +8,10 @@
 ##
 ## `packages/source/stgit` builds it from the crates.io release.
 ##
-## No release-archive arm: upstream's Linux builds are published only as
-## `.deb` and `.rpm` packages on its GitHub releases, with no checksum file,
-## and none has been pinned by a digest computed over downloaded bytes.
+## No release-archive arm: upstream's Linux x86_64 build is published only
+## inside `.deb` and `.rpm` packages on its GitHub releases, with no checksum
+## file, and a release arm cannot unpack either format (the archive types it
+## realizes are tar, zip, 7z, conda, msi and bare executables).
 
 import repro_project_dsl
 
