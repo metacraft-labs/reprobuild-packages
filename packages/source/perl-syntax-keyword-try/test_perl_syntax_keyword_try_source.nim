@@ -1,0 +1,33 @@
+import std/[strutils, unittest]
+
+import repro_project_dsl
+import ../perl_module_support
+import ./repro
+
+suite "perlSyntaxKeywordTrySource recipe contract":
+  let actions = registeredShellActions("perlSyntaxKeywordTrySource")
+  const base = 0
+
+  test "configures, builds, tests and installs the CPAN distribution":
+    check actions.len == base + 7
+    check actions[base].command.contains("perl Build.PL --install_base $out")
+    check actions[base + 2].command.contains("perl Build test")
+    check readConfigurable[bool]("package.perlSyntaxKeywordTrySource.runTests")
+
+  test "puts its Perl module dependencies on PERL5LIB":
+    check actions[base].command.contains("$(perl-module-build)")
+    check actions[base].command.contains("$(perl-xs-parse-keyword)")
+    check actions[base + 4].command.contains("$(perl-xs-parse-keyword)")
+    check not actions[base + 4].command.contains("$(perl-module-build)")
+
+  test "declares the tools its steps and wrappers run":
+    let native = registeredNativeBuildDeps("perlSyntaxKeywordTrySource")
+    for tool in PerlStepTools:
+      check tool in native
+    let runtime = registeredRuntimeDeps("perlSyntaxKeywordTrySource")
+    for tool in PerlWrapperTools:
+      check tool in runtime
+
+  test "publishes its module search path as a command":
+    check actions[^1].command.contains("bin/perl-syntax-keyword-try")
+    check actions[^1].command.contains("lib/perl5")
