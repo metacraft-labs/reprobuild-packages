@@ -23,7 +23,7 @@
 ## ``usr/bin/nimgrep``. It reports its own version (``2.0.0``), not Nim's.
 ##
 ## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
-## Not built.
+## Built in the cloud sandbox (V2).
 
 import std/os
 

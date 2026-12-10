@@ -16,7 +16,7 @@
 ## own version (``0.2``), not Nim's.
 ##
 ## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
-## Not built.
+## Built in the cloud sandbox (V2).
 
 import std/os
 

@@ -26,7 +26,7 @@
 ## inside its ``nim`` package for the same reason.
 ##
 ## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
-## Not built.
+## Built in the cloud sandbox (V2).
 
 import std/os
 

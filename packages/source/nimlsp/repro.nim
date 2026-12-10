@@ -43,7 +43,7 @@
 ## -n``, the method that reproduces every one of the ``nim-fork`` recipe's
 ## six GitHub archive digests byte for byte), because GitHub archive
 ## downloads are refused in the sandbox this recipe was written in. Confirm
-## them against a download when landing. Not built.
+## them against a download when landing. Built in the cloud sandbox (V2).
 
 import std/os
 
