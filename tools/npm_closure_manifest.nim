@@ -16,7 +16,8 @@
 ##       --lock=<package-lock.json> --out=<manifest> \
 ##       [--lock-source=<where the lock came from, for the header>] \
 ##       [--expect=<name>@<version>] [--root=<lock key>] \
-##       [--platform=<npm-os>-<npm-cpu>] [--cache=<dir>]
+##       [--platform=<npm-os>-<npm-cpu>[-<npm-libc>]] [--cache=<dir>]
+##       [--project-build [--with-dev]]
 ##
 ## ## What the closure is
 ##
@@ -45,7 +46,29 @@
 ##
 ## A closure whose members carry `os`/`cpu` constraints is platform-specific
 ## and needs `--platform`; without it such a closure is refused rather than
-## written as if it were neutral.
+## written as if it were neutral. A third part names the libc
+## (`linux-x64-glibc`), for a closure whose members also carry npm's `libc`
+## constraint: npm installs only the matching one of a glibc/musl pair.
+##
+## ## `--project-build`: the closure of a from-source build
+##
+## By default the closure is unpacked beside the root package's own archive
+## at the top of a prefix, which is not a `node_modules` position, so a
+## member that reaches the root by name would find nothing and is refused.
+## With `--project-build` the manifest is a from-source recipe's
+## `npm-build-closure.manifest` instead: the build runs
+## `npm ci --omit=dev` inside the root project's own tree
+## (`packages/source/npm_tree_package.nim`), and the closure is the same
+## walk. A link back to that root -- npm records one when the project
+## depends on itself, as ESLint's development dependency `"eslint": "file:."`
+## does -- is then the project being built: it has no archive, and its
+## dependencies are the root's own, already followed. Every other link is
+## still refused.
+##
+## `--with-dev` (with `--project-build`) is the closure of a build that runs
+## a build script, which needs the project's development tools: `npm ci`
+## without `--omit=dev`. The root's `devDependencies` are followed too, and
+## so are theirs, exactly as its `dependencies` are.
 ##
 ## ## What is verified
 ##
@@ -63,8 +86,8 @@ import std/[algorithm, base64, json, os, osproc, sets, strformat, strutils,
 import nimcrypto/[sha, sha2]
 
 type
-  ClosureEntry = object
-    key: string        ## the lock's `packages` key
+  ClosureEntry* = object
+    key*: string       ## the lock's `packages` key
     path: string       ## where it lands, relative to the realized prefix
     url: string
     integrity: string
@@ -107,12 +130,16 @@ proc constrained(entry: JsonNode): bool =
   entry.hasKey("os") or entry.hasKey("cpu") or entry.hasKey("libc")
 
 proc admits(entry: JsonNode; platform: string): bool =
-  ## npm's `os`/`cpu` check. A `!`-prefixed value excludes; any positive
-  ## value means the list is an allow-list.
+  ## npm's `os`/`cpu` check, and its `libc` check when the platform names a
+  ## libc. A `!`-prefixed value excludes; any positive value means the list
+  ## is an allow-list.
   if platform.len == 0:
     return true
   let parts = platform.split('-')
-  for (field, want) in {"os": parts[0], "cpu": parts[1]}:
+  var checks = @[("os", parts[0]), ("cpu", parts[1])]
+  if parts.len > 2:
+    checks.add(("libc", parts[2]))
+  for (field, want) in checks:
     if not entry.hasKey(field):
       continue
     var allowed = false
@@ -130,8 +157,10 @@ proc admits(entry: JsonNode; platform: string): bool =
       return false
   true
 
-proc walkClosure(packages: JsonNode; root, platform: string):
-    seq[ClosureEntry] =
+proc walkClosure*(packages: JsonNode; root, platform: string;
+                  projectBuild = false; withDev = false): seq[ClosureEntry] =
+  ## The archives of the closure of `root` (a `packages` key, `""` for the
+  ## lock's own project), in walk order. Dies on a member it cannot pin.
   if not packages.hasKey(root):
     die("the lock file has no entry \"" & root & "\"")
   var seen = initHashSet[string]()
@@ -144,6 +173,12 @@ proc walkClosure(packages: JsonNode; root, platform: string):
     seen.incl(key)
     let entry = packages[key]
     if entry{"link"}.getBool(false):
+      if projectBuild and root.len == 0 and
+          entry{"resolved"}.getStr("?").len == 0:
+        # A link to the lock's own project: the tree the build installs
+        # into (see `--project-build`). Nothing to fetch, and the root's
+        # dependencies are followed from the root itself.
+        continue
       die(key & " is a workspace link, not an archive; a runtime closure " &
         "of a published package cannot contain one")
     if key != root:
@@ -176,6 +211,9 @@ proc walkClosure(packages: JsonNode; root, platform: string):
 
     for name in entry.namesIn("dependencies"):
       follow(name, optional = false)
+    if withDev and key == root:
+      for name in entry.namesIn("devDependencies"):
+        follow(name, optional = false)
     for name in entry.namesIn("optionalDependencies"):
       follow(name, optional = true)
     for name in entry.namesIn("peerDependencies"):
@@ -279,6 +317,7 @@ proc fetch(url, cacheDir: string): string =
 when isMainModule:
   var lockPath, outPath, platform, expect, lockSource = ""
   var root = ""
+  var projectBuild, withDev = false
   var cacheDir = getTempDir() / "npm-closure-manifest"
   for i in 1 .. paramCount():
     let arg = paramStr(i)
@@ -290,13 +329,17 @@ when isMainModule:
     elif arg.startsWith("--lock-source="):
       lockSource = arg["--lock-source=".len .. ^1]
     elif arg.startsWith("--cache="): cacheDir = arg["--cache=".len .. ^1]
+    elif arg == "--project-build": projectBuild = true
+    elif arg == "--with-dev": withDev = true
     else: die("unknown argument: " & arg)
   if lockPath.len == 0 or outPath.len == 0:
     die("usage: --lock=<package-lock.json> --out=<manifest> " &
       "[--lock-source=<text>] [--expect=<name>@<version>] [--root=<key>] " &
-      "[--platform=<npm-os>-<npm-cpu>] [--cache=<dir>]")
-  if platform.len > 0 and platform.split('-').len != 2:
-    die("--platform must be <npm-os>-<npm-cpu>, e.g. win32-x64")
+      "[--platform=<npm-os>-<npm-cpu>[-<npm-libc>]] [--cache=<dir>] " &
+      "[--project-build [--with-dev]]")
+  if platform.len > 0 and platform.split('-').len notin 2 .. 3:
+    die("--platform must be <npm-os>-<npm-cpu>[-<npm-libc>], e.g. " &
+      "win32-x64 or linux-x64-glibc")
   if not fileExists(lockPath):
     die("no lock file at " & lockPath)
   let lock = parseFile(lockPath)
@@ -317,7 +360,11 @@ when isMainModule:
     if name != expect[0 ..< at] or version != expect[at + 1 .. ^1]:
       die("the lock's root is " & name & "@" & version & ", not " & expect)
 
-  var entries = walkClosure(packages, root, platform)
+  if projectBuild and root.len > 0:
+    die("--project-build builds the lock's own project; it takes no --root")
+  if withDev and not projectBuild:
+    die("--with-dev is the closure of a project build; add --project-build")
+  var entries = walkClosure(packages, root, platform, projectBuild, withDev)
   if entries.len == 0:
     die("the closure is empty; a package with no dependencies needs no " &
       "closureManifest")
@@ -337,22 +384,46 @@ when isMainModule:
     elif root.len == 0: packages[""]{"name"}.getStr("the lock's root") & "@" &
       packages[""]{"version"}.getStr("?")
     else: root
-  var header = @[
-    "# Runtime dependency closure of " & rootName & ".",
-    "#",
-    "# GENERATED by tools/npm_closure_manifest.nim -- do not hand-edit.",
-    "# Every entry is a package npm would install for it (dependencies,",
-    "# optional and peer dependencies, never devDependencies), at the",
-    "# position and `resolved` URL its lock file records, from:",
-    "#   " & (if lockSource.len > 0: lockSource else: lastPathPart(lockPath)),
+  var header =
+    if projectBuild and withDev: @[
+      "# Build dependency closure of " & rootName & ": the archives",
+      "# `npm ci` installs into its own project tree, development tools",
+      "# included.",
+      "#",
+      "# GENERATED by tools/npm_closure_manifest.nim --project-build",
+      "# --with-dev -- do not hand-edit. Every entry is a package npm installs",
+      "# for the project (its dependencies and devDependencies, and their",
+      "# dependencies, optional and peer dependencies), at the position and",
+      "# `resolved` URL its lock file records, from:",
+      "#   " & (if lockSource.len > 0: lockSource else: lastPathPart(lockPath))]
+    elif projectBuild: @[
+      "# Build dependency closure of " & rootName & ": the archives",
+      "# `npm ci --omit=dev` installs into its own project tree.",
+      "#",
+      "# GENERATED by tools/npm_closure_manifest.nim --project-build -- do not",
+      "# hand-edit. Every entry is a package npm installs for the project",
+      "# (dependencies, optional and peer dependencies, never",
+      "# devDependencies), at the position and `resolved` URL its lock file",
+      "# records, from:",
+      "#   " & (if lockSource.len > 0: lockSource else: lastPathPart(lockPath))]
+    else: @[
+      "# Runtime dependency closure of " & rootName & ".",
+      "#",
+      "# GENERATED by tools/npm_closure_manifest.nim -- do not hand-edit.",
+      "# Every entry is a package npm would install for it (dependencies,",
+      "# optional and peer dependencies, never devDependencies), at the",
+      "# position and `resolved` URL its lock file records, from:",
+      "#   " & (if lockSource.len > 0: lockSource else: lastPathPart(lockPath))]
+  header.add(@[
     "# Each archive was downloaded and checked against the lock's sha512",
     "# `integrity` before its sha256 -- what reprobuild verifies -- was taken.",
     "#",
     "# Format (see TarballProvisioningDef.closureManifest):",
-    "#   <prefix-relative-path> <sha256> <url>"]
+    "#   <prefix-relative-path> <sha256> <url>"])
   if platform.len > 0:
     header.add("#")
-    header.add("# For " & platform & ": optional dependencies whose npm os/cpu")
+    header.add("# For " & platform & ": optional dependencies whose npm " &
+      (if platform.split('-').len > 2: "os/cpu/libc" else: "os/cpu"))
     header.add("# constraints exclude it are omitted.")
   createDir(parentDir(absolutePath(outPath)))
   writeFile(outPath, (header & lines).join("\n") & "\n")

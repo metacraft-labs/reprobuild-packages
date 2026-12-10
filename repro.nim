@@ -365,13 +365,16 @@ package reprobuildPackages:
 
     ## The closure-manifest generators of the gem-closure step: the gem
     ## manifest from a Nix Ruby-with-gems closure, and an MSYS root's
-    ## closure from an MSYS2 package database. Both run on recorded inputs
-    ## (each test's header says why), so neither needs Nix or the network.
+    ## closure from an MSYS2 package database; and the npm generator's walk
+    ## of a lock for a from-source build. All run on recorded or written
+    ## inputs (each test's header says why), so none needs Nix or the
+    ## network.
     var generatorTestRuns: seq[BuildActionDef] = @[]
     for (source, name) in [
         ("tests/test_gem_closure_manifest.nim", "gem-closure-manifest"),
         ("tests/test_msys2_root_closure_manifest.nim",
-         "msys2-root-closure-manifest")]:
+         "msys2-root-closure-manifest"),
+        ("tests/test_npm_closure_manifest.nim", "npm-closure-manifest")]:
       let generatorTest = buildNimUnittest.build(
         source = source,
         binary = "build" / "test-bin" / ("build-test-" & name & ExeExt),
