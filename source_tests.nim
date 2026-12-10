@@ -31,6 +31,7 @@ const sourceTestFiles* = [
   "packages/source/diskus/test_diskus_source.nim",
   "packages/source/dosfstools/test_dosfstools_source.nim",
   "packages/source/duktape/test_duktape_source.nim",
+  "packages/source/dutree/test_dutree_source.nim",
   "packages/source/e2fsprogs/test_e2fsprogs_source.nim",
   "packages/source/erdtree/test_erdtree_source.nim",
   "packages/source/eudev/test_eudev_source.nim",
