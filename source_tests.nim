@@ -254,6 +254,7 @@ const sourceTestFiles* = [
   "packages/source/xorg-server/test_xorg_server_source.nim",
   "packages/source/xorgproto/test_xorgproto_source.nim",
   "packages/source/xorriso/test_xorriso_source.nim",
+  "packages/source/xq/test_xq_source.nim",
   "packages/source/xtrans/test_xtrans_source.nim",
   "packages/source/xwayland/test_xwayland_source.nim",
   "packages/source/xxhash/test_xxhash_source.nim",
