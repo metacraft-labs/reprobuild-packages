@@ -1,8 +1,10 @@
 ## `kind` from source: Kubernetes IN Docker, one static executable.
 ##
-## Status: not built. The source digest is published by packagers and was
-## matched here (see "The source digest" below); upstream publishes no
-## checksum for its tag archives.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.23.4); `kind version` reported v0.33.0. The source digest is published
+## by packagers and was matched here (see "The source digest" below);
+## upstream publishes no checksum for its tag archives.
 ##
 ## ## What the version pins
 ##

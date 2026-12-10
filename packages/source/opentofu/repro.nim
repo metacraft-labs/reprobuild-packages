@@ -1,9 +1,11 @@
 ## `opentofu` from source: the `tofu` infrastructure-as-code CLI, one
 ## static executable.
 ##
-## Status: not built. The source digest is from bytes produced here (see
-## "The source digest" below), not from an upstream checksum: upstream
-## publishes none for its tag archives.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.26.10); `tofu version` reported OpenTofu v1.12.12. The source digest
+## is from bytes produced here (see "The source digest" below), not from an
+## upstream checksum: upstream publishes none for its tag archives.
 ##
 ## ## What the version pins, and why not the newest release
 ##

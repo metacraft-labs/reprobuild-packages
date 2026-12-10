@@ -1,9 +1,12 @@
 ## `helm` from source: the Kubernetes package manager, one static
 ## executable.
 ##
-## Status: not built. The source digest is from bytes produced here (see
-## "The source digest" below), not from an upstream checksum: upstream
-## publishes none for its tag archives.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.26.10); `helm version` reported v4.3.3 at the pinned commit, and `helm
+## template` rendered the chart `helm create` writes. The source digest is
+## from bytes produced here (see "The source digest" below), not from an
+## upstream checksum: upstream publishes none for its tag archives.
 ##
 ## ## What the version pins
 ##
