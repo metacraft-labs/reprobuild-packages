@@ -38,8 +38,11 @@
 ## its other inputs are macOS-only. This recipe installs the command only.
 ## Spack has no procs package.
 ##
-## Verification: not built. The digest and the vendored closure were
-## checked against upstream; no `repro` build of this recipe has run yet.
+## Verification: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/procs --tool-provisioning=path` with the engine of
+## reprobuild 0.2.38, rustc and cargo 1.99 and gcc 16.2 from nixpkgs on PATH,
+## default configuration. The built command's `--version` answered `procs
+## 0.14.12`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

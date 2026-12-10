@@ -37,8 +37,11 @@
 ## way and installs the pre-generated man page and completions from `gen/`;
 ## this recipe installs the command only. Spack has no sd package.
 ##
-## Verification: not built. The digest and the vendored closure were
-## checked against upstream; no `repro` build of this recipe has run yet.
+## Verification: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/sd --tool-provisioning=path` with the engine of reprobuild
+## 0.2.38, rustc and cargo 1.99 and gcc 16.2 from nixpkgs on PATH, default
+## configuration. The built command's `--version` answered `sd 1.0.0` and
+## `echo a | sd a b` printed `b`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -25,8 +25,11 @@
 ## `buildRustPackage` with no inputs, features or override arguments, and
 ## this recipe has none either. Spack has no choose package.
 ##
-## Verification: not built. The digest and the vendored closure were
-## checked against upstream; no `repro` build of this recipe has run yet.
+## Verification: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/choose --tool-provisioning=path` with the engine of
+## reprobuild 0.2.38, rustc and cargo 1.99 and gcc 16.2 from nixpkgs on PATH,
+## default configuration. The built command's `--version` answered `choose
+## 1.3.7` and `echo a:b | choose -f : 1` printed `b`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

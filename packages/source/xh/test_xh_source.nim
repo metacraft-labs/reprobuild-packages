@@ -123,4 +123,5 @@ suite "xh interface":
     check slice.archiveType == "tar.gz"
     # The binary sits under `xh-v0.26.3-x86_64-unknown-linux-musl/`.
     check slice.stripComponents == 1
-    check slice.executablePath == registeredArtifacts("xhSource")[0].artifactName
+    check slice.executablePath ==
+      registeredArtifacts("xhSource")[0].artifactName

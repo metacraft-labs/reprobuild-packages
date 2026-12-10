@@ -97,4 +97,5 @@ suite "sd interface":
     check slice.archiveType == "tar.gz"
     # The binary sits under `sd-v1.1.0-x86_64-unknown-linux-musl/`.
     check slice.stripComponents == 1
-    check slice.executablePath == registeredArtifacts("sdSource")[0].artifactName
+    check slice.executablePath ==
+      registeredArtifacts("sdSource")[0].artifactName

@@ -36,8 +36,15 @@
 ## inputs: the same two dependencies declared here. Spack has no jless
 ## package.
 ##
-## Verification: not built. The digest and the vendored closure were
-## checked against upstream; no `repro` build of this recipe has run yet.
+## Verification: not built with `repro`. A path-mode build
+## (`--tool-provisioning=path`) cannot provide `libxcb`, a library rather
+## than a tool on PATH, so it stops at tool resolution; the build needs Nix
+## or source provisioning of `libxcb`. As supporting evidence only, not V2: a
+## plain `cargo build --locked --release` of the same crate, with rustc and
+## cargo 1.99, gcc, python3 and libxcb 1.17 from nixpkgs, built on
+## 2026-12-10, and its `--version` answered `jless 0.9.0`. That executable
+## links `libxcb.so.1` and the `render`, `shape` and `xfixes` extension
+## libraries, all of which the libxcb package ships.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

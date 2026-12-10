@@ -47,8 +47,11 @@
 ## need the network). This recipe installs the `xh` command only. Spack has
 ## no xh package.
 ##
-## Verification: not built. The digest and the vendored closure were
-## checked against upstream; no `repro` build of this recipe has run yet.
+## Verification: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/xh --tool-provisioning=path` with the engine of reprobuild
+## 0.2.38, rustc and cargo 1.99 and gcc 16.2 from nixpkgs on PATH, default
+## configuration. The built command's `--version` answered `xh 0.26.3`, with
+## `-native-tls +rustls`, and the executable links no libssl or libcrypto.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
