@@ -68,6 +68,14 @@ suite "duckdb source recipe":
     check ("GIT_COMMIT_HASH=" & DuckdbCommit) in vars
     check "BUILD_UNITTESTS=OFF" in vars
 
+  test "keeps DuckDB's clangd copy inside the recipe's scratch tree":
+    # DuckDB writes `<build dir>/../../.cache/clangd`; from the default
+    # `build/` that escaped to `packages/source/.cache`.
+    let parts = DuckdbBuildDir.split('/')
+    check parts.len >= 3
+    check parts[0] == ".repro"
+    check ".." notin parts
+
   test "defaults to no network extension installs":
     check readConfigurable[bool](DuckdbExtensionLoadKey) == false
     check readConfigurable[bool](DuckdbAutocompleteKey) == true
