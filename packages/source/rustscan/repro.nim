@@ -37,10 +37,17 @@
 ##
 ## Upstream's `build.rs` regenerates `src/generated.rs` (the UDP payload
 ## table, from `nmap-payloads`) inside the package directory and then runs
-## `cargo fmt --all` there. The crate already ships that file, generated
-## from the same `nmap-payloads`, so the rewrite reproduces it; with no
-## `rustfmt` on `PATH` the formatting step fails quietly and the file stays
-## unformatted, which compiles the same.
+## `cargo fmt --all` there. The rewrite is not a no-op: the copy the crate
+## ships differs in one payload from what its own `nmap-payloads`
+## generates, and the binary embeds the regenerated table, as upstream's
+## own build of the crate does. With no `cargo fmt` available the
+## formatting step fails quietly and the file stays unformatted, which
+## compiles the same.
+##
+## Reprobuild fails an edge that writes into the extracted source by
+## default, so the recipe clears the read-only source root of its cargo
+## compile and install edges, both of which run the build script. Nixpkgs
+## builds in a writable copy of the source and needs no such step.
 ##
 ## ## At run time
 ##
@@ -108,6 +115,14 @@ package rustscanSource:
     try:
       let pkg = cargo_package()
       discard pkg.executable("rustscan")
+      # `build.rs` rewrites `src/generated.rs` and runs `cargo fmt --all`
+      # in the package directory, during the compile and again during the
+      # install (see "The build writes into the source tree"). Neither
+      # edge may treat the extracted source as read-only: the exception
+      # `allowSourceWrites = true` makes in the autotools and CMake
+      # constructors, which `cargo_package` does not take.
+      for edge in [pkg.compileEdge, pkg.installEdge]:
+        setRegisteredActionReadOnlyRoots(edge.id, newSeq[string]())
     finally:
       clearCurrentOwningPackageOverride()
 

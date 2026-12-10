@@ -96,3 +96,45 @@ suite "rustscan vendored closure":
     check "rustls" in names
     for absent in ["openssl-sys", "openssl-src", "native-tls", "aws-lc-sys"]:
       check absent notin names
+
+when defined(reproProviderMode):
+  import repro_core
+
+  suite "rustscan build graph":
+    proc dummyRequest(projectRoot: string): ProviderGraphRequest =
+      ProviderGraphRequest(
+        kind: prkGraphInvocation,
+        providerArtifactId: "test-provider",
+        entryPointId: "rustscanSource.root",
+        entryPointBodyHash: "test-body",
+        reason: girExplicitUserRequest,
+        arguments: projectRoot,
+        namespace: "project")
+
+    proc extractActions(fragment: GraphFragment): seq[BuildActionDef] =
+      for node in fragment.nodes:
+        if node.kind == gnkAction:
+          result.add(decodeBuildActionPayload(toBytes(node.payload)))
+
+    test "the cargo edges may rewrite the source tree":
+      # `build.rs` rewrites `src/generated.rs` and runs `cargo fmt --all`
+      # in the package directory, during the compile and again during the
+      # install; a read-only source root would fail both.
+      let projectRoot = currentSourcePath.parentDir
+      let pkg = PackageDef(
+        packageName: "rustscanSource",
+        sourceFile: projectRoot / "repro.nim",
+        hasDevEnv: false,
+        devEnvBodyHash: "",
+        toolUses: @[])
+      let fragment = buildPackageFragment(
+        pkg,
+        dummyRequest(projectRoot),
+        proc() = buildRustscanSourcePackage(),
+        includeDefault = false)
+      var cargoEdges = 0
+      for action in extractActions(fragment):
+        if action.call.packageName == "cargo":
+          inc cargoEdges
+          check action.readOnlyRoots.len == 0
+      check cargoEdges >= 2
