@@ -164,6 +164,7 @@ const sourceTestFiles* = [
   "packages/source/llm-api-proxy/test_llm_api_proxy_source.nim",
   "packages/source/lvm2/test_lvm2_source.nim",
   "packages/source/make/test_make_source.nim",
+  "packages/source/mdbook/test_mdbook_source.nim",
   "packages/source/mesa/test_mesa_source.nim",
   "packages/source/meson/test_meson_source.nim",
   "packages/source/mtools/test_mtools_source.nim",
@@ -239,6 +240,7 @@ const sourceTestFiles* = [
   "packages/source/test_autotools_configure_tools.nim",
   "packages/source/test_source_recipe_paths.nim",
   "packages/source/tree-sitter-runtime/test_tree_sitter_runtime_source.nim",
+  "packages/source/typst/test_typst_source.nim",
   "packages/source/util-linux/test_util_linux_source.nim",
   "packages/source/util-macros/test_util_macros_source.nim",
   "packages/source/vaultwarden/test_vaultwarden_source.nim",
@@ -257,5 +259,6 @@ const sourceTestFiles* = [
   "packages/source/xxhash/test_xxhash_source.nim",
   "packages/source/xz/test_xz_source.nim",
   "packages/source/zlib/test_zlib_source.nim",
+  "packages/source/zola/test_zola_source.nim",
   "packages/source/zstd/test_zstd_source.nim",
 ]
