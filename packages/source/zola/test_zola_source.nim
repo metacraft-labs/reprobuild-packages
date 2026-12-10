@@ -42,6 +42,11 @@ suite "zola source recipe":
     check native.anyIt(it.startsWith("gcc"))
     for absent in ["cmake", "go", "meson", "nasm"]:
       check not native.anyIt(it.startsWith(absent & " ") or it == absent)
+    # The vendor step's `tar` execs `gzip` for every `.crate`; a git-archive
+    # source does not bring them in through its fetch the way a crates.io
+    # source does, and without them the vendor step fails before cargo runs.
+    check native.anyIt(it == "tar" or it.startsWith("tar "))
+    check native.anyIt(it == "gzip" or it.startsWith("gzip "))
     # TLS is rustls; nothing links OpenSSL.
     check not registeredBuildDeps("zolaSource").anyIt(it.startsWith("openssl"))
 

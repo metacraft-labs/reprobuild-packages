@@ -35,8 +35,12 @@
 ## package and the crates' own build is what upstream's release binaries
 ## use. Hence `gcc`.
 ##
-## Build status: not built. The contract test beside this file checks the
-## recipe, not a build.
+## Build status: built in the cloud sandbox (V2), 2026-12-10:
+## `repro build packages/source/zola --tool-provisioning=path` with
+## reprobuild 0.2.38 and rustc/cargo 1.97 from the host, 665 crates vendored
+## and compiled offline in 1389 s on 4 cores; the executable reports
+## `zola 0.23.6` and builds a one-page site. That build is what showed the
+## vendor step needs `tar` and `gzip` declared (see `nativeBuildDeps:`).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -82,6 +86,11 @@ package zolaSource:
     # The C of `aws-lc-sys`, `ring`, `libwebp-sys`, `onig_sys`, `zstd-sys`
     # and `alloca`, compiled by the `cc` crate; also the linker.
     "gcc >=11"
+    # The vendor step unpacks the `.crate` gzip tarballs, and tar execs
+    # gzip. A crates.io source brings both in through its own fetch; a
+    # `git archive` source is a plain tar, so they are named here.
+    "tar"
+    "gzip"
 
   config:
     ## The Chinese tokenizer for the search index (upstream's

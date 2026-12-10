@@ -30,8 +30,11 @@
 ## Nothing but Rust: no crate in the closure runs a C build. `gcc` is
 ## declared because rustc links the executable through `cc`.
 ##
-## Build status: not built. The contract test beside this file checks the
-## recipe, not a build.
+## Build status: built in the cloud sandbox (V2), 2026-12-10:
+## `repro build packages/source/mdbook --tool-provisioning=path` with
+## reprobuild 0.2.38 and rustc/cargo 1.97 from the host, 256 crates vendored
+## and compiled offline in 293 s; the executable reports `mdbook v0.5.4`
+## and renders a one-chapter book.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

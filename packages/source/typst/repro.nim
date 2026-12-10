@@ -55,8 +55,12 @@
 ## would be this catalog's own checkout. The recipe sets it to the release
 ## tag's commit, shortened as Nixpkgs does.
 ##
-## Build status: not built. The contract test beside this file checks the
-## recipe, not a build.
+## Build status: not built. In the cloud sandbox (2026-12-10, path-mode
+## tool provisioning) cargo vendored the closure and compiled the crates up
+## to `openssl-sys`, which stopped because the sibling OpenSSL recipe had
+## not been built: path mode has no realization for OpenSSL's own `zlib`
+## library dependency. A build that provisions the sibling OpenSSL (from
+## source, or at landing) is still owed.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
