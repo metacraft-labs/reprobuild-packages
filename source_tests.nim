@@ -117,6 +117,7 @@ const sourceTestFiles* = [
   "packages/source/kwin/test_kwin_source.nim",
   "packages/source/kwindowsystem/test_kwindowsystem_source.nim",
   "packages/source/kxmlgui/test_kxmlgui_source.nim",
+  "packages/source/lbzip2/test_lbzip2_source.nim",
   "packages/source/ldd/test_ldd_source.nim",
   "packages/source/less/test_less_source.nim",
   "packages/source/libacl/test_libacl_source.nim",
