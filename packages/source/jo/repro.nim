@@ -24,7 +24,8 @@
 ## computed over the tarball downloaded from the GitHub release URL on
 ## 2026-12-10 (200,414 bytes).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on 2026-12-10, whose `jo -v` reports `jo 1.9`; it links libc and libm only.
 ##
 ## ## Options
 ##

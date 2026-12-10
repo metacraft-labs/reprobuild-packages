@@ -27,7 +27,11 @@
 ## has no package, so no options are mirrored. The closure is pinned by the
 ## tarball's `go.sum`, verified by `go mod download` (see `go_package`).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## with Go 1.27.4 on 2026-12-10, whose `yj -v` reports `v5.1.0`. GitHub's
+## archive host did not answer there, so the fetch step checked an archive
+## placed from the mirror above against this digest instead of downloading
+## it; the URL itself is still to be fetched once.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

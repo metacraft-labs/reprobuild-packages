@@ -31,7 +31,9 @@
 ## The crate's SHA-256 is the `cksum` crates.io publishes for toml-cli 0.2.3
 ## in its index; the crate downloaded on 2026-12-10 hashed to the same value.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## with cargo and rustc 1.97.0 on 2026-12-10, whose `toml --version` reports
+## `toml-cli 0.2.3`.
 ##
 ## ## Options
 ##
