@@ -8,7 +8,7 @@
 ## so a copy without it makes flake8 fail to start.
 ##
 ## The SHA-256 below is the digest PyPI publishes for the sdist; the bytes
-## downloaded on 2026-12-10 match it. Not built.
+## downloaded on 2026-12-10 match it. Built in the cloud sandbox (V2).
 ##
 ## Prior art: Nixpkgs (`pkgs/development/python-modules/pyflakes`) and Spack
 ## (`py-pyflakes`) build the same release with setuptools and apply no

@@ -14,7 +14,7 @@
 ## to its pure-Python matcher, which is its default.
 ##
 ## The SHA-256 below is the digest PyPI publishes for the sdist; the bytes
-## downloaded on 2026-12-10 match it. Not built.
+## downloaded on 2026-12-10 match it. Built in the cloud sandbox (V2).
 ##
 ## Prior art: Nixpkgs (`pkgs/development/python-modules/pathspec`) and Spack
 ## (`py-pathspec`) build the same sdist with flit-core, apply no patches and
