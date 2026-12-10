@@ -26,8 +26,9 @@
 ## off.
 ##
 ## Prior art: nixpkgs (`pkgs/by-name/ar/aria2`) builds against GnuTLS with
-## c-ares and libssh2, and Spack (`aria2`, no variants) against libgcrypt
-## with the same two. This recipe uses OpenSSL, the TLS library the rest of
+## c-ares and libssh2. Spack's `aria2` (no variants) declares libgcrypt,
+## c-ares and libssh2 and no TLS library; aria2's configure uses libgcrypt
+## only when OpenSSL is absent. This recipe uses OpenSSL, the TLS library the rest of
 ## the catalog's network clients (curl, Python) link, and leaves c-ares and
 ## libssh2 out because neither is a catalog package; both stay available as
 ## a later dependency. aria2's configure tries GnuTLS before OpenSSL, so

@@ -23,6 +23,12 @@
 ## (The test suite's dev-dependencies would add aws-lc-sys, which needs
 ## cmake; this recipe builds the release binary only, so it does not.)
 ##
+## Upstream's main branch has four access-control fixes made after 0.47.0
+## and not yet released (digest-auth replay, recursive delete or move of
+## directories holding restricted paths, `index.html` permissions in render
+## modes, and symbolic links in path authorization). Users relying on `-a`
+## access rules should know this release predates them.
+##
 ## Prior art: nixpkgs (`pkgs/by-name/du/dufs`) builds the default features
 ## with no extra build inputs; Spack has no dufs package.
 ##

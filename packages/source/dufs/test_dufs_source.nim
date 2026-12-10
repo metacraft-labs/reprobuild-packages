@@ -7,11 +7,12 @@
 ## own closure and no crate appears twice. A wrong digest fails the first
 ## build, where each entry is checked as it is fetched.
 
-import std/[os, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 import repro_project_dsl/cargo_vendor
 import ./repro
+import ../../interfaces/dufs/repro as dufsInterface
 
 suite "dufs source recipe":
   test "pins the crates.io release by its published checksum":
@@ -60,8 +61,23 @@ suite "dufs source recipe":
       resetConfigurable(DufsTlsConfigKey)
     check dufsTlsRequested()
 
-  test "realizes the same version the release binaries carry":
-    check DufsVersion == "0.47.0"
+  test "realizes the version the release-archive interface pins":
+    # Compared with the interface's registered archive arms, not with a
+    # literal, so a bump of either side alone fails here.
+    let iface = registeredPackages().filterIt(it.packageName == "dufs")
+    check iface.len == 1
+    check iface[0].tarballProvisioning.len > 0
+    for slice in iface[0].tarballProvisioning:
+      checkpoint(slice.url)
+      check slice.packageId == "dufs@" & DufsVersion
+      check registeredFetchSpec("dufsSource").url.endsWith(
+        "/dufs-" & slice.packageId.split('@')[1] & ".crate")
+
+suite "dufs recipe header":
+  test "tells users of access rules about the unreleased fixes":
+    let header = readFile(currentSourcePath.parentDir / "repro.nim")
+    check "access-control fixes made after 0.47.0" in header
+    check "`-a`" in header
 
 suite "dufs vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"

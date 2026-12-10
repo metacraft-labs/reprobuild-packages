@@ -28,12 +28,18 @@
 ## which the dependency graph links (zstd-sys uses its bundled copy unless
 ## told to use pkg-config). Spack has no miniserve package.
 ##
-## nixpkgs also carries an unreleased upstream fix (miniserve PR #1573,
-## issue #1568): archive downloads (`--enable-tar`, `--enable-tar-gz`,
-## `--enable-zip`, all off by default) follow symbolic links out of the
-## served directory. It is not applied here; keep those flags off when the
-## served tree may contain links pointing outside it, until upstream
-## releases the fix.
+## ## Symbolic links
+##
+## miniserve follows symbolic links by default, on every route, including
+## links that point outside the served directory; `--no-symlinks` (`-P`)
+## hides them. In 0.35.0 that flag is not applied to ZIP downloads
+## (`--enable-zip`): the ZIP writer reads each entry's type through
+## metadata that follows the link, so it never sees a link and packages the
+## target. TAR downloads honour the flag. A tree served with
+## `--no-symlinks` because it holds links to content outside it should
+## therefore not also be served with `--enable-zip`. nixpkgs applies a
+## local patch for this (from upstream pull request #1573, not merged
+## upstream); this recipe builds the release as published.
 ##
 ## ## Configuration
 ##

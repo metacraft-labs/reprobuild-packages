@@ -1,7 +1,7 @@
 ## The `aria2` from-source recipe: what it fetches, what it links and which
 ## configure flags each configurable renders.
 
-import std/unittest
+import std/[os, strutils, unittest]
 
 import repro_project_dsl
 import ./repro
@@ -47,6 +47,13 @@ suite "aria2 source recipe":
                  "--without-libexpat", "--without-libcares",
                  "--without-libssh2", "--disable-nls"]:
       check flag in opts
+
+  test "describes Spack's dependency set as Spack declares it":
+    # Spack's aria2 declares libgcrypt, c-ares and libssh2 and no TLS
+    # library; the header must not credit it with a TLS backend.
+    let header = readFile(currentSourcePath.parentDir / "repro.nim")
+    check "declares libgcrypt,\n## c-ares and libssh2 and no TLS library" in header
+    check "against libgcrypt" notin header
 
   test "trusts the distribution CA bundle":
     check "--with-ca-bundle=/etc/ssl/certs/ca-certificates.crt" in
