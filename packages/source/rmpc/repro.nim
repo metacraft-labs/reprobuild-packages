@@ -18,7 +18,10 @@
 ## 2026-12-10. Every entry of `cargo-vendor.manifest` was compared with the
 ## index's `cksum` for that crate version the same day.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): `repro build packages/source/rmpc
+## --tool-provisioning=path --daemon=off` on Linux x86_64, with rustc 1.99.1
+## and cargo 1.99.0 from nixpkgs and gcc 15.2 from PATH, and the installed
+## `rmpc --version` printed `rmpc 0.12.0 git v0.12.0`.
 ##
 ## ## The dependency closure
 ##
@@ -41,9 +44,11 @@
 ## release build prints. nixpkgs sets the same variable.
 ##
 ## `build.rs` also writes the man page and the bash, fish and zsh
-## completions into `target/` beside the extracted source (it assumes the
-## crate sits in upstream's workspace). They are not installed; nixpkgs
-## installs them, and doing so here needs a `files` collection.
+## completions into the parent of the crate directory (it assumes the crate
+## sits in upstream's workspace), which here is `target/` in this recipe
+## directory, beside `src/`: outside `.repro/` and not ignored by git, so
+## delete it after a local build. They are not installed; nixpkgs installs
+## them, and doing so here needs a `files` collection.
 ##
 ## ## Options
 ##

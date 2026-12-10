@@ -16,7 +16,10 @@
 ## 2026-12-10. Every entry of `cargo-vendor.manifest` was compared with the
 ## index's `cksum` for that crate version the same day.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): `repro build packages/source/viu
+## --tool-provisioning=path --daemon=off` on Linux x86_64, with rustc and
+## cargo 1.97.0 and gcc 15.2 from PATH, and the installed `viu --version`
+## printed `viu 1.6.1`.
 ##
 ## ## The dependency closure
 ##
