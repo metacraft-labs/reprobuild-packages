@@ -64,9 +64,15 @@
 ## recipe follows Nixpkgs and keeps the default. Like the catalog's other Go
 ## recipes, it does not run upstream's tests.
 ##
-## Not built: the source digest and the archive's contents were checked
-## (V0) and the contract test beside the recipe passes (V1); no `repro`
-## build of it has run yet.
+## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
+## packages/source/gh-dash`, with an engine built from the reprobuild revision
+## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive)
+## on `PATH`. The archive host refused the sandbox, so the fetch read the
+## archive described above from its scratch directory, and the recipe's
+## sha256 check passed on it. The result is one static executable;
+## `gh-dash --version`, run with an empty environment, a fresh `HOME`, no
+## network and no terminal, printed `gh-dash version 4.25.2` after the
+## logo and wrote nothing.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
