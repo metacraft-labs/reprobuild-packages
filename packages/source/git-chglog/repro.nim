@@ -54,9 +54,13 @@
 ## runs `git` from `PATH`, as it does under Nixpkgs, so `git` is not a
 ## runtime dependency here either.
 ##
-## Not built: the source digest and the archive's contents were checked
-## (V0) and the contract test beside the recipe passes (V1); no `repro`
-## build of it has run yet.
+## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
+## packages/source/git-chglog`, with an engine built from the reprobuild
+## revision `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned
+## archive) on `PATH`. The archive host refused the sandbox, so the fetch
+## read the archive described above from its scratch directory, and the
+## recipe's sha256 check passed on it. The result is one static executable;
+## `git-chglog --version` printed `git-chglog version 0.15.4`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
