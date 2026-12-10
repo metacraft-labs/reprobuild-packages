@@ -1,4 +1,4 @@
-## The `usql` from-source recipe: the pinned commit, upstream's release tags
+## The `usql` from-source recipe: the pinned release archive, upstream's release tags
 ## and version stamp, and the DuckDB driver left out by default.
 
 import std/[strutils, unittest]
@@ -6,14 +6,45 @@ import std/[strutils, unittest]
 import repro_project_dsl
 import ./repro
 
+when defined(reproProviderMode):
+  import std/os
+  import repro_core
+
+  proc emittedFetchSteps(packageName: string; buildProc: proc()): seq[string] =
+    ## Every emitted action whose command checks a SHA-256: the source
+    ## fetch. Returns each such action's arguments, joined.
+    let projectRoot = currentSourcePath.parentDir
+    let request = ProviderGraphRequest(kind: prkGraphInvocation,
+      providerArtifactId: "test-provider",
+      entryPointId: packageName & ".root",
+      entryPointBodyHash: "test-body", reason: girExplicitUserRequest,
+      arguments: projectRoot, namespace: "project")
+    let fragment = buildPackageFragment(PackageDef(packageName: packageName,
+      sourceFile: projectRoot / "repro.nim"), request, buildProc,
+      includeDefault = false)
+    for node in fragment.nodes:
+      if node.kind != gnkAction: continue
+      let action = decodeBuildActionPayload(toBytes(node.payload))
+      var joined = ""
+      for arg in action.call.arguments:
+        joined.add(arg.encodedValue)
+        joined.add("\n")
+      if "sha256sum -c" in joined:
+        result.add(joined)
+
 suite "usql source recipe":
-  test "pins the release commit as a git archive":
+  test "pins GitHub's archive of the release tag":
     let spec = registeredFetchSpec("usqlSource")
-    check spec.url == "https://github.com/xo/usql"
-    check spec.gitRevision == UsqlCommit
-    check spec.gitRevision.len == 40
+    # A tarball download: the cmake and go constructors fetch with curl
+    # and have no git-source path.
+    check spec.kind == dfkTarball
+    check spec.url ==
+      "https://github.com/xo/usql/archive/refs/tags/v0.21.6.tar.gz"
+    check spec.url == UsqlArchiveUrl
     check spec.hashHex == UsqlArchiveSha256
-    check spec.extractStrip == 0
+    check spec.hashHex.len == 64
+    # A GitHub tag archive wraps its tree in one `<repo>-<version>/`.
+    check spec.extractStrip == 1
 
   test "publishes the single command":
     let artifacts = registeredArtifacts("usqlSource")
@@ -21,11 +52,10 @@ suite "usql source recipe":
     check artifacts[0].artifactName == "usql"
     check artifacts[0].kind == dakExecutable
 
-  test "declares go, the C compiler cgo needs, and git":
+  test "declares go and the zig toolchain of the static cgo build":
     let deps = registeredNativeBuildDeps("usqlSource")
     check "go >=1.26.1" in deps
-    check "gcc >=11" in deps
-    check "git" in deps
+    check "zig >=0.13 <0.14" in deps
     for dep in deps:
       # The from-source-go convention declines a competing driver.
       check not dep.startsWith("cargo")
@@ -41,7 +71,16 @@ suite "usql source recipe":
     let tags = usqlRequestedTags()
     for tag in UsqlReleaseTags:
       check tag in tags
-    check "most" in tags
-    check "no_adodb" in tags
     check "no_duckdb" in tags
     check "no_duckdb" notin usqlTags(duckdbDriver = true)
+
+  when defined(reproProviderMode):
+    test "the build downloads the pinned archive and checks its digest":
+      # The emitted fetch step, not just the declared spec: a git source
+      # declared to a constructor that only downloads would fail here.
+      let steps = emittedFetchSteps("usqlSource", proc() = buildUsqlSourcePackage())
+      check steps.len == 1
+      if steps.len == 1:
+        check ("curl" in steps[0])
+        check (UsqlArchiveUrl in steps[0])
+        check (UsqlArchiveSha256 in steps[0])

@@ -2,34 +2,36 @@
 ##
 ## ## What the version pins
 ##
-## Upstream release 0.5.20, tag `v0.5.20`, commit
-## `f0d0c5de5cb274932a64e719302478e2710988ba` (a lightweight tag), the
-## release `packages/interfaces/litestream` realizes from upstream's archive.
-## The Go module is `github.com/benbjohnson/litestream` and the command is
+## Upstream release 0.5.18, tag `v0.5.18`, commit
+## `057d39564c75ebd67ba042410a7ffa05ad4c242d` (a lightweight tag). The Go
+## module is `github.com/benbjohnson/litestream` and the command is
 ## `./cmd/litestream`.
 ##
-## The source is a `git archive` of that commit rather than GitHub's tag
-## archive. Upstream's `checksums.txt` covers its binaries only, and the
-## digest below is over bytes taken here: `git archive --format=tar HEAD` of
-## a depth-1 fetch of the commit (git 2.43.0, 2026-12-10), the command the
-## fetch edge runs. The module closure is pinned by the `go.sum` inside it;
-## sum.golang.org records the module as
-## `h1:PWeJ4vREYekQgerR0wsWzErVf91bHvDOY+xcYtvFOzA=`.
+## This is older than the 0.5.20 `packages/interfaces/litestream` realizes
+## from upstream's archive, on purpose. 0.5.19 and 0.5.20 name
+## `toolchain go1.26.11` and `go1.26.12` in their `go.mod`, newer than the
+## catalog's Go (1.26.10), and under Go's default `GOTOOLCHAIN=auto` the
+## module download step would fetch that toolchain from the module proxy and
+## build with a compiler this recipe does not declare (`go_package` cannot set
+## `GOTOOLCHAIN=local`). 0.5.18 says `go 1.26.0` and `toolchain go1.26.10`,
+## which the catalog's Go satisfies and therefore compiles. Move to the newest
+## release once the catalog carries a Go that satisfies its `toolchain` line.
 ##
-## ## The Go toolchain
-##
-## `go.mod` says `go 1.26.0` and `toolchain go1.26.12`. The `go` line is the
-## minimum, declared below; the `toolchain` line is upstream's preference.
-## Under `GOTOOLCHAIN=local` the catalog's Go builds the module as is; under
-## `GOTOOLCHAIN=auto` (go.dev's own `go.env` default) a Go older than
-## 1.26.12 would fetch go1.26.12 from the module proxy during the download
-## step. `go_package` does not set the variable today.
+## The source is GitHub's archive of the tag. Upstream's `checksums.txt`
+## covers its binaries only, and github.com archive downloads were refused
+## from the sandbox this recipe was written in (HTTP 403), so the SHA-256
+## below is over bytes reproduced there the way GitHub writes the archive:
+## `git archive --format=tar --prefix=litestream-0.5.18/ <commit> | gzip -n`
+## (git 2.43.0, GNU gzip, 2026-12-10), the command that reproduced this
+## catalog's pinned shfmt archive digest and Spack's duckdb 1.5.2 digest.
+## The module closure is pinned by the `go.sum` inside it, as for every Go
+## recipe here (see `go_package`).
 ##
 ## ## What is built
 ##
 ## Upstream's release build (`.goreleaser.yml`): `CGO_ENABLED=0`, no tags,
-## ldflags `-s -w -X main.Version=0.5.20`, so `litestream version` prints
-## `0.5.20`. Since 0.5 the SQLite driver is modernc.org/sqlite, pure Go, so
+## ldflags `-s -w -X main.Version=0.5.18`, so `litestream version` prints
+## `0.5.18`. Since 0.5 the SQLite driver is modernc.org/sqlite, pure Go, so
 ## no C compiler is involved. Only `./cmd/litestream` is built: the module's
 ## other commands are a cgo test harness (mattn/go-sqlite3) and a cgo
 ## `c-archive` VFS extension behind the `vfs` tag.
@@ -49,36 +51,44 @@ import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 const
-  LitestreamVersion* = "0.5.20"
-  LitestreamCommit* = "f0d0c5de5cb274932a64e719302478e2710988ba"
-  LitestreamGitUrl* = "https://github.com/benbjohnson/litestream"
+  LitestreamVersion* = "0.5.18"
+  LitestreamCommit* = "057d39564c75ebd67ba042410a7ffa05ad4c242d"
+  LitestreamArchiveUrl* =
+    "https://github.com/benbjohnson/litestream/archive/refs/tags/v0.5.18.tar.gz"
   LitestreamArchiveSha256* =
-    "a728c1b80f6c6e9b69c7248ada28f8f1fb754b42408c684302947367d46a1c74"
-    ## `git archive --format=tar <commit> | sha256sum`, 4 730 880 bytes.
-  LitestreamTreeId* = "3e9850b39beef68fc4d1eb527735bd7fe6b26d1d"
-    ## `git rev-parse <commit>^{tree}`, whatever git wrote the archive.
-  LitestreamBuildStatus* = "not built"
+    "9b81e469dbe17006fa7646c25703eeffb921a22987112b13bfe1735f4c3a23aa"
+    ## 894 232 bytes; see the header for how it was taken.
+  LitestreamTreeId* = "4c27fdcdae34310e97927f19f066c74ee49f9f46"
+    ## `git rev-parse <commit>^{tree}`, to check a digest mismatch against.
+  LitestreamGoModGo* = "1.26.0"
+  LitestreamGoModToolchain* = "1.26.10"
+    ## The `go` and `toolchain` lines of this release's `go.mod`. Both must
+    ## be at most the catalog Go's version, or the download step switches
+    ## toolchains (see the header).
+  LitestreamBuildStatus* = "built in the cloud sandbox (V2)"
+    ## 2026-12-10, repro 0.2.38 (reprobuild 053c9e1), path-mode tools with
+    ## go 1.26.10 from its tarball arm: a static executable that printed
+    ## `0.5.18` for `litestream version`.
   LitestreamLdflags* = "-s -w -X main.Version=" & LitestreamVersion
 
 package litestreamSource:
   versions:
-    "0.5.20":
-      sourceRevision = LitestreamCommit
-      sourceUrl = LitestreamGitUrl
-      sourceRepository = LitestreamGitUrl
+    "0.5.18":
+      sourceRevision = "v" & LitestreamVersion
+      sourceUrl = LitestreamArchiveUrl
+      sourceRepository = "https://github.com/benbjohnson/litestream.git"
 
   fetch:
-    gitUrl: LitestreamGitUrl
-    gitRevision: LitestreamCommit
-    sha256: LitestreamArchiveSha256
-    # `git archive` has no top-level directory: `go.mod` lands at `src/`.
-    extractStrip: 0
+    url: "https://github.com/benbjohnson/litestream/archive/refs/tags/v0.5.18.tar.gz"
+    sha256: "9b81e469dbe17006fa7646c25703eeffb921a22987112b13bfe1735f4c3a23aa"
+    # A GitHub tag archive wraps its tree in one `litestream-0.5.18/`
+    # directory, so one component of strip lands `go.mod` at `src/`.
+    extractStrip: 1
 
   nativeBuildDeps:
-    # `go.mod` says `go 1.26.0`: a minimum. cgo is off, so no C compiler.
-    "go >=1.26"
-    # The source is a `git archive` of the release commit.
-    "git"
+    # `go.mod` says `go 1.26.0` and `toolchain go1.26.10`. cgo is off, so no
+    # C compiler.
+    "go >=1.26.10"
 
   config:
     discard

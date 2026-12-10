@@ -2,39 +2,44 @@
 ##
 ## ## What the version pins
 ##
-## Upstream release 2.39.0, tag `v2.39.0`, commit
-## `200a14b0c5cc75414214716e06d77e89f8c205b8` (a lightweight tag), the
-## release `packages/interfaces/dbmate` realizes from upstream's binary. The
-## Go module is `github.com/amacneil/dbmate/v2` and its main package is the
+## Upstream release 2.35.1, tag `v2.35.1`, commit
+## `b735560813732661b34e1743cda76ec81ceb02bf` (a lightweight tag). The Go
+## module is `github.com/amacneil/dbmate/v2` and its main package is the
 ## module root. The version is a constant in the source
 ## (`pkg/dbmate/version.go`), so no ldflags stamp it: `dbmate --version`
-## prints `dbmate version 2.39.0`.
+## prints `dbmate version 2.35.1`.
 ##
-## The source is a `git archive` of that commit rather than GitHub's tag
-## archive. Upstream publishes no source checksum, and the digest below is
-## over bytes taken here: `git archive --format=tar HEAD` of a depth-1 fetch
-## of the commit (git 2.43.0, 2026-12-10), the command the fetch edge runs.
-## The module closure is pinned by the `go.sum` inside it; sum.golang.org
-## records the module as `h1:ZADLq6Chg4Bq54P5CJujBmihXY69fcyvcQ5Yt7s7AXc=`.
+## This is older than the 2.39.0 `packages/interfaces/dbmate` realizes from
+## upstream's binary, on purpose. Every dbmate release from 2.36.0 names
+## `toolchain go1.27.x` in its `go.mod`, newer than the catalog's Go (1.26.10),
+## and under Go's default `GOTOOLCHAIN=auto` the module download step would
+## fetch that toolchain from the module proxy and build with a compiler this
+## recipe does not declare (`go_package` cannot set `GOTOOLCHAIN=local`).
+## 2.35.1 says `go 1.25.0` and `toolchain go1.26.6`, both satisfied by the
+## catalog's Go, which therefore compiles it. Move to the newest release once
+## the catalog carries a Go that satisfies its `toolchain` line.
 ##
-## ## The Go toolchain
-##
-## `go.mod` says `go 1.26.0` and `toolchain go1.27.4`. The `go` line is the
-## minimum, declared below; the `toolchain` line is only upstream's
-## preference. Under `GOTOOLCHAIN=local` the catalog's Go builds the module
-## as is; under `GOTOOLCHAIN=auto` (the default in go.dev's own `go.env`)
-## the module download step would fetch go1.27.4 from the module proxy and
-## build with that instead. `go_package` does not set the variable today.
+## The source is GitHub's archive of the tag. Upstream publishes no source
+## checksum, and github.com archive downloads were refused from the sandbox
+## this recipe was written in (HTTP 403), so the SHA-256 below is over bytes
+## reproduced there the way GitHub writes the archive:
+## `git archive --format=tar --prefix=dbmate-2.35.1/ <commit> | gzip -n`
+## (git 2.43.0, GNU gzip, 2026-12-10), the command that reproduced this
+## catalog's pinned shfmt archive digest and Spack's duckdb 1.5.2 digest.
+## The module closure is pinned by the `go.sum` inside it, as for every Go
+## recipe here (see `go_package`).
 ##
 ## ## What is built
 ##
 ## Upstream's Linux release build (`Makefile`): cgo on, tags
 ## `sqlite_omit_load_extension`, `sqlite_fts5` and `sqlite_json`, ldflags
-## `-s`. cgo is required: the SQLite driver (mattn/go-sqlite3) and
+## `-s`. cgo is required: the SQLite driver (mattn/go-sqlite3 1.14.42) and
 ## `main_cgo.go` are `//go:build cgo`, so a build without it silently drops
-## SQLite support. Upstream also links its portable release binary
-## statically with `netgo,osusergo`; this recipe links glibc dynamically, as
-## the catalog's other cgo builds against the host compiler do.
+## SQLite support. Like upstream's Linux release binary, the result is
+## fully static: `go_package(staticCgo = true)` makes zig the C compiler and
+## linker against musl and adds `netgo,osusergo`, as for prysm. (Its plain
+## `cgo = true` gives the build step no C compiler: `gcc` is not among the
+## tools it provisions.)
 ##
 ## ## Prior art
 ##
@@ -52,40 +57,47 @@ import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 const
-  DbmateVersion* = "2.39.0"
-  DbmateCommit* = "200a14b0c5cc75414214716e06d77e89f8c205b8"
-  DbmateGitUrl* = "https://github.com/amacneil/dbmate"
+  DbmateVersion* = "2.35.1"
+  DbmateCommit* = "b735560813732661b34e1743cda76ec81ceb02bf"
+  DbmateArchiveUrl* =
+    "https://github.com/amacneil/dbmate/archive/refs/tags/v2.35.1.tar.gz"
   DbmateArchiveSha256* =
-    "0828a21738916e8c19a77ae766f629b642335cb555c1f470d2a09bba1ccd9da5"
-    ## `git archive --format=tar <commit> | sha256sum`, 768 000 bytes.
-  DbmateTreeId* = "07e7a8c2465ac48d328517b1080eb079283d31c7"
-    ## `git rev-parse <commit>^{tree}`, whatever git wrote the archive.
-  DbmateBuildStatus* = "not built"
+    "2576832a3405c5011ad948cdf5a3c08e35158396bc1007cc95057047b68e81cd"
+    ## 142 389 bytes; see the header for how it was taken.
+  DbmateTreeId* = "ae4a4df1be5e3ed7c729d147171a0f5704720887"
+    ## `git rev-parse <commit>^{tree}`, to check a digest mismatch against.
+  DbmateGoModGo* = "1.25.0"
+  DbmateGoModToolchain* = "1.26.6"
+    ## The `go` and `toolchain` lines of this release's `go.mod`. Both must
+    ## be at most the catalog Go's version, or the download step switches
+    ## toolchains (see the header).
+  DbmateBuildStatus* = "built in the cloud sandbox (V2)"
+    ## 2026-12-10, repro 0.2.38 (reprobuild 053c9e1), path-mode tools with
+    ## go 1.26.10 and zig 0.13 from their tarball arms: a static executable
+    ## that printed `dbmate version 2.35.1` and applied a SQLite migration.
   DbmateTags* = @["sqlite_omit_load_extension", "sqlite_fts5", "sqlite_json"]
   DbmateLdflags* = "-s"
 
 package dbmateSource:
   versions:
-    "2.39.0":
-      sourceRevision = DbmateCommit
-      sourceUrl = DbmateGitUrl
-      sourceRepository = DbmateGitUrl
+    "2.35.1":
+      sourceRevision = "v" & DbmateVersion
+      sourceUrl = DbmateArchiveUrl
+      sourceRepository = "https://github.com/amacneil/dbmate.git"
 
   fetch:
-    gitUrl: DbmateGitUrl
-    gitRevision: DbmateCommit
-    sha256: DbmateArchiveSha256
-    # `git archive` has no top-level directory: `go.mod` lands at `src/`.
-    extractStrip: 0
+    url: "https://github.com/amacneil/dbmate/archive/refs/tags/v2.35.1.tar.gz"
+    sha256: "2576832a3405c5011ad948cdf5a3c08e35158396bc1007cc95057047b68e81cd"
+    # A GitHub tag archive wraps its tree in one `dbmate-2.35.1/` directory,
+    # so one component of strip lands `go.mod` at `src/`.
+    extractStrip: 1
 
   nativeBuildDeps:
-    # `go.mod` says `go 1.26.0`: a minimum (see the header on its
-    # `toolchain` line).
-    "go >=1.26"
-    # cgo: mattn/go-sqlite3 compiles its bundled SQLite.
-    "gcc >=11"
-    # The source is a `git archive` of the release commit.
-    "git"
+    # `go.mod` says `go 1.25.0` and `toolchain go1.26.6`.
+    "go >=1.26.6"
+    # The C compiler and linker of the static cgo build: mattn/go-sqlite3
+    # compiles its bundled SQLite.
+    "zig >=0.13 <0.14"
 
   config:
     discard
@@ -101,7 +113,7 @@ package dbmateSource:
         mainPackage = ".",
         ldflags = DbmateLdflags,
         tags = DbmateTags,
-        cgo = true)
+        staticCgo = true)
       discard pkg.executable("dbmate")
     finally:
       clearCurrentOwningPackageOverride()

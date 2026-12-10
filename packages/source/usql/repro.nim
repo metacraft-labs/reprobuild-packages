@@ -8,10 +8,13 @@
 ## Go module is `github.com/xo/usql`, its main package is the module root,
 ## and `go.mod` says `go 1.26.1` with no `toolchain` line.
 ##
-## The source is a `git archive` of that commit rather than GitHub's tag
-## archive. Upstream publishes no source checksum, and the digest below is
-## over bytes taken here: `git archive --format=tar HEAD` of a depth-1 fetch
-## of the commit (git 2.43.0, 2026-12-10), the command the fetch edge runs.
+## The source is GitHub's archive of the tag. Upstream publishes no source
+## checksum, and github.com archive downloads were refused from the sandbox
+## this recipe was written in (HTTP 403), so the SHA-256 below is over bytes
+## reproduced there the way GitHub writes the archive:
+## `git archive --format=tar --prefix=usql-0.21.6/ <commit> | gzip -n`
+## (git 2.43.0, GNU gzip, 2026-12-10), the command that reproduced this
+## catalog's pinned shfmt archive digest and Spack's duckdb 1.5.2 digest.
 ## The module closure is pinned by the `go.sum` inside it, as for every Go
 ## recipe here (see `go_package`); sum.golang.org records the module as
 ## `h1:H17R2Ba1FiPSsCLadUVA95BhPhrqljJZQTwqAlqyEE8=`.
@@ -22,8 +25,11 @@
 ## on Linux, `no_adodb` (go-adodb is Windows-only). Its ldflags stamp
 ## `text.CommandName` and `text.CommandVersion`, so `usql --version` prints
 ## `usql 0.21.6`. cgo is on: the SQLite driver (mattn/go-sqlite3) compiles
-## the SQLite amalgamation it carries, so a C compiler is a build input; the
-## build links glibc only.
+## the SQLite amalgamation it carries, so a C compiler is a build input. The
+## result is fully static, like upstream's `usql_static` build:
+## `go_package(staticCgo = true)` makes zig the C compiler and linker against
+## musl and adds `netgo,osusergo`, as for prysm. (Its plain `cgo = true` gives
+## the build step no C compiler: `gcc` is not among the tools it provisions.)
 ##
 ## One deviation from upstream and nixpkgs, both of which link DuckDB:
 ## `no_duckdb` by default. usql's DuckDB driver links prebuilt static
@@ -53,13 +59,17 @@ import repro_dsl_stdlib/types/package_result
 const
   UsqlVersion* = "0.21.6"
   UsqlCommit* = "136634b0e0396db9fedc1fd065c24d22f8615019"
-  UsqlGitUrl* = "https://github.com/xo/usql"
+  UsqlArchiveUrl* =
+    "https://github.com/xo/usql/archive/refs/tags/v0.21.6.tar.gz"
   UsqlArchiveSha256* =
-    "9a1f3ebfa5f771bb3fb2f3fb250b80465824230137bd7e5b253b3dbf0249814f"
-    ## `git archive --format=tar <commit> | sha256sum`, 1 495 040 bytes.
+    "2997ae39ff509694aa7ce8e60dcf6b2ff2c431e0908332a7c28e95db64521c15"
+    ## 332 175 bytes; see the header for how it was taken.
   UsqlTreeId* = "edfa28d24542c10197bbd05223beb54c0130c53b"
     ## `git rev-parse <commit>^{tree}`, whatever git wrote the archive.
-  UsqlBuildStatus* = "not built"
+  UsqlBuildStatus* = "built in the cloud sandbox (V2)"
+    ## 2026-12-10, repro 0.2.38 (reprobuild 053c9e1), path-mode tools with
+    ## go 1.26.10 and zig 0.13 from their tarball arms: a static executable
+    ## that printed `usql 0.21.6` and answered `select 42` from SQLite.
   UsqlLdflags* = "-s -w -X github.com/xo/usql/text.CommandName=usql " &
     "-X github.com/xo/usql/text.CommandVersion=" & UsqlVersion
   UsqlReleaseTags* = @[
@@ -81,24 +91,23 @@ proc usqlRequestedTags*(): seq[string] =
 package usqlSource:
   versions:
     "0.21.6":
-      sourceRevision = UsqlCommit
-      sourceUrl = UsqlGitUrl
-      sourceRepository = UsqlGitUrl
+      sourceRevision = "v" & UsqlVersion
+      sourceUrl = UsqlArchiveUrl
+      sourceRepository = "https://github.com/xo/usql.git"
 
   fetch:
-    gitUrl: UsqlGitUrl
-    gitRevision: UsqlCommit
-    sha256: UsqlArchiveSha256
-    # `git archive` has no top-level directory: `go.mod` lands at `src/`.
-    extractStrip: 0
+    url: "https://github.com/xo/usql/archive/refs/tags/v0.21.6.tar.gz"
+    sha256: "2997ae39ff509694aa7ce8e60dcf6b2ff2c431e0908332a7c28e95db64521c15"
+    # A GitHub tag archive wraps its tree in one `usql-0.21.6/` directory,
+    # so one component of strip lands `go.mod` at `src/`.
+    extractStrip: 1
 
   nativeBuildDeps:
     # `go.mod` says `go 1.26.1`: a minimum.
     "go >=1.26.1"
-    # cgo: mattn/go-sqlite3 compiles its bundled SQLite.
-    "gcc >=11"
-    # The source is a `git archive` of the release commit.
-    "git"
+    # The C compiler and linker of the static cgo build: mattn/go-sqlite3
+    # compiles its bundled SQLite.
+    "zig >=0.13 <0.14"
 
   config:
     ## Link usql's DuckDB driver, which ships as prebuilt static archives
@@ -117,7 +126,7 @@ package usqlSource:
         mainPackage = ".",
         ldflags = UsqlLdflags,
         tags = usqlRequestedTags(),
-        cgo = true)
+        staticCgo = true)
       discard pkg.executable("usql")
     finally:
       clearCurrentOwningPackageOverride()
