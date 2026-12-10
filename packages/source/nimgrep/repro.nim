@@ -10,14 +10,17 @@
 ## runs, against the release's standard library.
 ##
 ## Run time: nimgrep's Perl-style patterns come from ``std/re``, which loads
-## PCRE1 (``libpcre.so.3``, ``.so.1`` or ``.so``) when the program starts.
-## The catalog's ``pcre`` recipe (8.45, the last PCRE1 release) provides it,
-## so it is the one runtime dependency; Spack's ``nim`` package depends on
-## the same library for the same reason. Upstream's own Linux binaries link
-## PCRE statically instead (``-d:usePcreHeader``); this recipe keeps the
-## standard library's default, the shared library. The install tree is the
-## one binary, ``usr/bin/nimgrep``. It reports its own version (``2.0.0``),
-## not Nim's.
+## PCRE1 (``libpcre.so.3``, ``.so.1`` or ``.so``) when the program starts,
+## so PCRE1 is the one runtime dependency; Spack's ``nim`` package depends on
+## the same library for the same reason. It is named by the identity the
+## standard library gives PCRE1, ``pcre-config`` (package id ``pcre``,
+## realized from nixpkgs's ``pcre.dev``, whose closure carries the library):
+## the catalog's ``pcre`` recipe (8.45, the last PCRE1 release) builds the
+## library but has no interface of its own, so a ``pcre`` dependency would
+## not resolve from a host or an archive. Upstream's own Linux binaries link
+## PCRE statically instead; this recipe keeps the standard library's
+## default, the shared library. The install tree is the one binary,
+## ``usr/bin/nimgrep``. It reports its own version (``2.0.0``), not Nim's.
 ##
 ## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
 ## Not built.
@@ -31,7 +34,8 @@ import ../nim_tool_sources
 const
   NimgrepVersion* = NimToolsNimVersion
   NimgrepNativeBuildDeps* = NimToolNativeBuildDeps
-  NimgrepRuntimeDeps* = ["pcre"]
+  NimgrepRuntimeDeps* = ["pcre-config"]
+    ## PCRE1, by the standard library's identity for it (see the header).
 
 proc nimgrepBuildScript*(buildDir, sourcesDir: string): string =
   ## The build edge's program: copy the Nim release, compile nimgrep and
@@ -89,4 +93,4 @@ package nimgrepSource:
 
   runtimeDeps:
     ## ``std/re`` loads PCRE1 when nimgrep starts.
-    "pcre"
+    "pcre-config"

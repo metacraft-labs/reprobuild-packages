@@ -22,7 +22,9 @@ suite "nimgrepSource":
     check registeredAuthoredNativeBuildDeps("nimgrepSource") ==
       @NimgrepNativeBuildDeps
     check registeredRuntimeDeps("nimgrepSource") == @NimgrepRuntimeDeps
-    check registeredRuntimeDeps("nimgrepSource") == @["pcre"]
+    # PCRE1 by the standard library's identity for it, which resolves from
+    # a host or nixpkgs; the catalog's `pcre` recipe has no interface.
+    check registeredRuntimeDeps("nimgrepSource") == @["pcre-config"]
     let artifacts = registeredArtifacts("nimgrepSource")
     check artifacts.mapIt(it.artifactName) == @["nimgrep"]
     check artifacts[0].kind == dakExecutable
