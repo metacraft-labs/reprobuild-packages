@@ -34,8 +34,15 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test beside this file checks the pins, the
-## toolchain floor and the flags, not a build.
+## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build`
+## of this directory with Go 1.27.4 produced a static, stripped `jid`,
+## which reports `jid version v1.1.3` and refuses malformed input. Driven
+## through a pseudo-terminal, it took the query `.a.b` and, on Enter,
+## printed the value that query selects. That build did not download the
+## archive: the sandbox cannot reach GitHub's archive endpoint, so the fetch
+## cache was seeded with Void Linux's copy of the same bytes, which the
+## fetch step's digest check accepted. The contract test beside this file
+## checks the pins, the toolchain floor and the flags.
 ##
 ## ## How the dependency closure is pinned
 ##

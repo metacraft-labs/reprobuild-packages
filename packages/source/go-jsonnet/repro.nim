@@ -42,8 +42,14 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test beside this file checks the pins, the
-## toolchain floor and the flags, not a build.
+## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build`
+## of this directory with Go 1.27.4 downloaded the release's source archive
+## and produced all four commands, static and stripped. `jsonnet` and
+## `jsonnetfmt` report v0.22.0; `jsonnet` evaluates an expression and turns
+## a CSV file into JSON and back byte for byte; `jsonnetfmt` formats a file;
+## `jsonnet-lint` and `jsonnet-deps` run on a two-file project. The
+## contract test beside this file checks the pins, the toolchain floor and
+## the flags.
 ##
 ## ## How the dependency closure is pinned
 ##

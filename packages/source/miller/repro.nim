@@ -40,8 +40,11 @@
 ##
 ## ## Build status
 ##
-## Not built: the contract test beside this file checks the pins, the
-## toolchain floor and the flags, not a build.
+## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build`
+## of this directory with Go 1.27.4 downloaded the release tarball and
+## produced a static, stripped `mlr`, which reports `mlr 6.24.0` and turns
+## a CSV file into JSON and back byte for byte. The contract test beside
+## this file checks the pins, the toolchain floor and the flags.
 ##
 ## ## How the dependency closure is pinned
 ##
