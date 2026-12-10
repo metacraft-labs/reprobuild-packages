@@ -180,6 +180,7 @@ const sourceTestFiles* = [
   "packages/source/nim-fork/test_nim_fork_source.nim",
   "packages/source/ninja/test_ninja_source.nim",
   "packages/source/nixfmt/test_nixfmt_source.nim",
+  "packages/source/nsd/test_nsd_source.nim",
   "packages/source/nspr/test_nspr_source.nim",
   "packages/source/openssl/test_openssl_source.nim",
   "packages/source/pam/test_pam_source.nim",
