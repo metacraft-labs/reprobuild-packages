@@ -31,6 +31,8 @@ suite "nsdSource source recipe":
 
   test "builds against OpenSSL and nothing else":
     check registeredAuthoredNativeBuildDeps("nsdSource") == @NsdNativeBuildDeps
+    # configure refuses to run without pkg-config, whatever is enabled.
+    check "pkg-config" in NsdNativeBuildDeps
     check registeredBuildDeps("nsdSource") == @NsdLibraryDeps
     check registeredRuntimeDeps("nsdSource") == @NsdLibraryDeps
 
@@ -70,6 +72,17 @@ suite "nsdSource source recipe":
     check script.len > 0
     for option in nsdConfigureOptions():
       check option in script
+
+  test "configures and builds in the source tree":
+    # The Makefile sets no VPATH: from a separate build directory make cannot
+    # see the lexer and parser sources the tarball ships.
+    resetBuildActionRegistry()
+    buildNsdSourcePackage()
+    let script = configureScript()
+    checkpoint script
+    check "cd src &&" in script
+    # An out-of-tree build starts by removing its build directory.
+    check "rm -rf" notin script
 
   test "publishes the server and its tools":
     let artifacts = registeredArtifacts("nsdSource")

@@ -25,6 +25,13 @@
 ##   directories, not through the compiler's search path, so it is given
 ##   the prefix of the declared `openssl` (`DEP_OPENSSL_PREFIX`), falling back
 ##   to `/usr` where the engine names none.
+## * In the source tree (`buildDir = "src"`), as Nixpkgs builds it: the
+##   Makefile names `srcdir` but sets no `VPATH`, so from a separate build
+##   directory make cannot see the lexer and parser sources the tarball
+##   ships, and tries to regenerate them with flex and bison.
+## * `pkg-config`: configure stops without one, whichever features are
+##   enabled, although with dnstap and systemd off it looks nothing up
+##   through it. Nixpkgs lists it in `nativeBuildInputs` as well.
 ## * Paths are the FHS ones Debian uses: configuration in `/etc/nsd`, state
 ##   in `/var/lib/nsd`, the pid file in `/run/nsd`. Naming the pid file also
 ##   removes configure's probe of the build host's `/var/run`.
@@ -71,6 +78,7 @@ const
     "gcc >=11",
     "grep",
     "sed",
+    "pkg-config",
   ]
   NsdLibraryDeps* = [
     "openssl",
@@ -151,6 +159,8 @@ package nsdSource:
     ## configure's own text processing.
     "grep"
     "sed"
+    ## configure stops without it, whatever is enabled.
+    "pkg-config"
 
   buildDeps:
     "openssl"
@@ -175,6 +185,7 @@ package nsdSource:
     try:
       let pkg = autotools_package(
         srcDir = "./src",
+        buildDir = "src",
         configureOptions = nsdConfigureOptions())
       discard pkg.executable("nsd")
       discard pkg.executable("nsd-checkconf")
