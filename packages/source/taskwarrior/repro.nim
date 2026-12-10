@@ -5,7 +5,9 @@
 ## release, the latest stable release. The tarball carries the `libshared`
 ## and Corrosion submodules. Upstream publishes no checksum; the SHA-256
 ## below was computed over the bytes downloaded from the release asset.
-## Not built yet.
+## Built in the cloud sandbox (V2): `repro build` in path mode against the
+## catalog's util-linux (libuuid), and the result's `task --version`
+## printed 3.6.0.
 ##
 ## The Rust side: since 3.0 the task store is the `taskchampion` crate,
 ## bridged to C++ through `cxx` and built by Corrosion from CMake. Its

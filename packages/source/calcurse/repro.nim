@@ -6,7 +6,9 @@
 ## SHA-256; the SHA-256 below was computed over the bytes downloaded from
 ## calcurse.org, which match upstream's published MD5
 ## (`9d65755804784eee2d166e3bca9c4c06`) and the SHA-256 Nixpkgs pins for the
-## same file. Not built yet.
+## same file. Built in the cloud sandbox (V2): `repro build` in path mode
+## against the catalog's ncurses, and the result's `calcurse --version`
+## printed 4.9.1.
 ##
 ## Build: upstream's autotools project, as Nixpkgs (`calcurse`) builds it:
 ## ncurses for the interface and gettext for the message catalogs. The

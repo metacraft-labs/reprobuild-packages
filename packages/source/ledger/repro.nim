@@ -6,7 +6,12 @@
 ## SHA-256 is the one Debian records for the unmodified
 ## `ledger_3.4.1.orig.tar.gz` in `ledger_3.4.1-3.dsc`; the bytes downloaded
 ## from Debian's archive match it, unpack to `ledger-3.4.1/` and name tag
-## commit `d422d3cd` in their pax header. Not built yet.
+## commit `d422d3cd` in their pax header. Built in the cloud sandbox
+## (V2): `repro build` in path mode against the catalog's Boost, GMP, MPFR
+## and readline, with the fetch pointed at Debian's copy of the same bytes
+## because that sandbox could not reach GitHub's archive endpoint; the
+## digest above was checked on fetch, and the result's `ledger --version`
+## printed 3.4.1.
 ##
 ## Build: upstream's CMake project, as Nixpkgs (`ledger`) builds it, against
 ## Boost, GMP and MPFR. Spack has no ledger package. Deviations from

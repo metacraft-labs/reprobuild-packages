@@ -4,7 +4,9 @@
 ## Source: the `timew-1.10.0.tar.gz` asset of upstream's v1.10.0 GitHub
 ## release, the latest stable release. The tarball carries the `libshared`
 ## submodule. Upstream publishes no checksum; the SHA-256 below was computed
-## over the bytes downloaded from the release asset. Not built yet.
+## over the bytes downloaded from the release asset. Built in the cloud
+## sandbox (V2): `repro build` in path mode, and the result's
+## `timew --version` printed 1.10.0.
 ##
 ## Build: upstream's CMake project, as Nixpkgs (`timewarrior`) and Spack
 ## (`timew`) build it, with no library dependencies beyond the C++17
