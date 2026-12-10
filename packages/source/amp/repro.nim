@@ -47,7 +47,11 @@
 ## unrelated package. Amp has no Cargo features and neither exposes build
 ## options, so this recipe has none.
 ##
-## Built: not built.
+## Built in the cloud sandbox (V2) on 2026-12-10: `repro build
+## --tool-provisioning=path`, rustc/cargo 1.97 and GCC 15.2. The executable
+## links only libc, libm and libgcc_s (the three C libraries are bundled),
+## carries `Build revision dae913c`, and a scripted insert-and-save under
+## `script(1)` wrote the edited file. Amp has no `--version` flag.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

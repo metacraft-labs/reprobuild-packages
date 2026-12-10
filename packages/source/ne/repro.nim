@@ -43,7 +43,8 @@
 ## needs) and `-lncurses`; Spack has no package. Neither exposes build
 ## options, so this recipe has none.
 ##
-## Built: not built.
+## Built: not built. The cloud sandbox could not provision its ncurses
+## build dependency, so the first build of this recipe is the fleet's.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -127,7 +128,8 @@ package neSource:
         configureOptions = @NeMakeVars,
         skipConfigure = true,
         srcPatches = @NeSrcPatches,
-        extraEnv = @[("SOURCE_DATE_EPOCH", NeSourceDateEpoch)])
+        extraEnv = @[("SOURCE_DATE_EPOCH", NeSourceDateEpoch)],
+        configureOutputFiles = @["makefile"])
       discard pkg.executable("ne")
     finally:
       clearCurrentOwningPackageOverride()
