@@ -26,7 +26,10 @@
 ## only recommends python3 and powertop, and this recipe does not make
 ## them runtime dependencies. Spack has no package for it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build` and tools from PATH, from the verified archive bytes put
+## in the fetch cache (GitHub's archive host was not reachable there):
+## `fatrace --help` ran, and `fatrace -s 1` reported file events.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

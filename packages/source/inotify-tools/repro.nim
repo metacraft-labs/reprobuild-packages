@@ -30,7 +30,10 @@
 ## with `dirname` and `tr`) to stamp the version `--help` prints; without
 ## them on the action's PATH it would fall back to `4.26.291.0`.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build` and tools from PATH: `inotifywait --help` printed
+## `inotifywait 4.26.291`, and a watch on a scratch directory reported the
+## file created in it.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

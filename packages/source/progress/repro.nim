@@ -22,7 +22,8 @@
 ## change to upstream's tree. `uname` selects the Linux branch of the
 ## Makefile. Spack has no package for it.
 ##
-## Build status: not built.
+## Build status: not built. The cloud sandbox could only take tools from
+## PATH, which has no realization for the `ncurses` library dependency.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

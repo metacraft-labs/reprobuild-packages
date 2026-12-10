@@ -21,7 +21,10 @@
 ## `nls` configurable turns it off (`--disable-nls`). The messages come from
 ## the C library's gettext. Spack has no package for it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build` and tools from PATH: with the install tree's `usr/lib` on
+## the loader path, `fswatch -1` reported a file created in the watched
+## directory.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

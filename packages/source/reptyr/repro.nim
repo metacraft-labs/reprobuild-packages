@@ -31,7 +31,8 @@
 ## it and a TTY exists. This recipe does not run it either. Spack has no
 ## package for it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2) on 2026-12-10, with
+## `repro build` and tools from PATH: `reptyr -v` reported version 0.10.0.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
