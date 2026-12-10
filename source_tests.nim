@@ -167,6 +167,7 @@ const sourceTestFiles* = [
   "packages/source/make/test_make_source.nim",
   "packages/source/mesa/test_mesa_source.nim",
   "packages/source/meson/test_meson_source.nim",
+  "packages/source/monolith/test_monolith_source.nim",
   "packages/source/mtools/test_mtools_source.nim",
   "packages/source/musl/test_musl_source.nim",
   "packages/source/mutter/test_mutter_source.nim",
