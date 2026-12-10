@@ -19,7 +19,14 @@
 ## digest nixpkgs pins for the same URL. The same bytes carry upstream's
 ## OpenBSD signify signature (`dvtm-0.15.tar.gz.sig`), which verifies
 ## against the author's signify key (keynum `5b0daf782c29dd2f`, published
-## in the vis editor's `CHANGELOG.md`). Not built.
+## in the vis editor's `CHANGELOG.md`). Built in the cloud sandbox (V2):
+## a `--tool-provisioning=path` build with
+## `--tool-provisioning-for ncurses=from-source`, so it linked against
+## `packages/source/ncurses` (and ran that recipe's `tic`), both built
+## with GCC 14 because that ncurses recipe's C++ binding does not
+## compile with GCC 15.2. In a pseudo-terminal dvtm drew its client's
+## output, the client saw `TERM=dvtm-256color` with 256 colours from the
+## compiled entry, and Ctrl-g q q exited 0.
 ##
 ## ## How it is built
 ##

@@ -21,7 +21,9 @@
 ## answer from the sandbox this recipe was written in, so the bytes were
 ## rebuilt from the upstream tag (`git archive --format=tar
 ## --prefix=sesh-2.36.0/ v2.36.0 | gzip -n`) and their SHA-256 matches the
-## one Homebrew publishes for this URL. Not built.
+## one Homebrew publishes for this URL. Built in the cloud sandbox (V2):
+## a `--tool-provisioning=path` build with Go 1.26.11; `sesh --version`
+## reports 2.36.0 and `sesh list -t` lists a running tmux session.
 ##
 ## ## Prior art
 ##

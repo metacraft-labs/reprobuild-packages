@@ -20,8 +20,10 @@
 ## tarball as downloaded from the project page (2026-12-10). The same bytes
 ## carry upstream's OpenBSD signify signature (`abduco-0.6.tar.gz.sig`),
 ## which verifies against the author's signify key (keynum
-## `5b0daf782c29dd2f`, published in the vis editor's `CHANGELOG.md`). Not
-## built.
+## `5b0daf782c29dd2f`, published in the vis editor's `CHANGELOG.md`).
+## Built in the cloud sandbox (V2): a `--tool-provisioning=path` build
+## with GCC 15.2; in a pseudo-terminal a session detached with Ctrl-\,
+## stayed listed, and ended when re-attached.
 ##
 ## ## How it is built
 ##

@@ -23,7 +23,9 @@
 ## answer from the sandbox this recipe was written in, so the bytes were
 ## rebuilt from the upstream tag (`git archive --format=tar
 ## --prefix=smug-0.3.19/ v0.3.19 | gzip -n`) and their SHA-256 matches the
-## one Homebrew publishes for this URL. Not built.
+## one Homebrew publishes for this URL. Built in the cloud sandbox (V2):
+## a `--tool-provisioning=path` build with Go 1.26.11; `smug` reports
+## version 0.3.19 and `smug start --detach` starts a two-window session.
 ##
 ## ## Prior art, and what this recipe leaves out
 ##

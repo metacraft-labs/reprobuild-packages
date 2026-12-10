@@ -33,7 +33,10 @@
 ## has no tmuxp package.
 ##
 ## Digest: PyPI's published SHA-256 for the sdist, which the downloaded file
-## matched (2026-12-10). Not built.
+## matched (2026-12-10). Built in the cloud sandbox (V2): a
+## `--tool-provisioning=path` build against the `python-libtmux` and
+## `python-pyyaml` recipes' outputs; `tmuxp -V` reports tmuxp 1.84.0 with
+## libtmux 0.70.0, and `tmuxp load -d` starts a two-window workspace.
 
 import repro_project_dsl
 

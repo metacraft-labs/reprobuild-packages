@@ -21,7 +21,9 @@
 ## `postPatch` edits only the test suite. Spack has no libtmux package.
 ##
 ## Digest: PyPI's published SHA-256 for the sdist, which the downloaded file
-## matched (2026-12-10). Not built.
+## matched (2026-12-10). Built in the cloud sandbox (V2): a
+## `--tool-provisioning=path` build whose module root imports as
+## libtmux 0.70.0.
 
 import repro_project_dsl
 

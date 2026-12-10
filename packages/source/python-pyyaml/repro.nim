@@ -17,7 +17,9 @@
 ## up `CLoader`/`CDumper`, which tmuxp does not ask for.
 ##
 ## Digest: PyPI's published SHA-256 for the sdist, which the downloaded file
-## matched (2026-12-10). Not built.
+## matched (2026-12-10). Built in the cloud sandbox (V2): a
+## `--tool-provisioning=path` build whose module root imports as
+## yaml 6.0.4, without the libyaml extension, and loads a document.
 
 import repro_project_dsl
 
