@@ -93,3 +93,15 @@ suite "sordSource source recipe":
     check "zix >=0.4.0" in deps
     check "serd >=0.30.10" in deps
     check "pcre2 >=10" in deps
+
+  test "the build harvests the tools only when they are built":
+    check sordToolArtifacts(true) == @["sordi", "sord_validate"]
+    check sordToolArtifacts(false).len == 0
+    check sordRequestedToolArtifacts() == @["sordi", "sord_validate"]
+    setConfigurable[bool](SordToolsConfigKey, false)
+    try:
+      check sordRequestedToolArtifacts().len == 0
+      check "tools=disabled" in setupOptions()
+    finally:
+      resetConfigurable(SordToolsConfigKey)
+    check sordRequestedToolArtifacts() == @["sordi", "sord_validate"]

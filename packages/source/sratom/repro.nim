@@ -9,7 +9,8 @@
 ## SHA-256 below was computed over the bytes downloaded from that URL. It
 ## equals the hash nixpkgs pins for the same release.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## Meson options follow nixpkgs (`pkgs/by-name/sr/sratom`): docs off (they
 ## need doxygen, Sphinx and a sphinxygen subproject download). Tests are
@@ -37,6 +38,7 @@ const
     "ninja >=1.10",
     "gcc >=11",
     "pkg-config",
+    "python3",
   ]
   SratomBuildDeps* = [
     "lv2 >=1.18.4",
@@ -62,6 +64,8 @@ package sratomSource:
     "gcc >=11"
     ## lv2, serd-0 and sord-0 are found through pkg-config.
     "pkg-config"
+    ## Meson runs on it.
+    "python3"
 
   buildDeps:
     ## The LV2 atom headers, and serd/sord for the RDF model.

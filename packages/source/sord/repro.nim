@@ -10,7 +10,8 @@
 ## nixpkgs fetches the git tag instead, so its hash is over a different
 ## object and cannot be compared.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## The version matrix is sord's own `meson.build` minimum: zix 0.4.0 and
 ## serd 0.30.10. Like nixpkgs (`pkgs/by-name/so/sord`), the recipe builds
@@ -21,6 +22,9 @@
 ## Configurable, with nixpkgs' default:
 ##
 ## - `tools` (default on): `sordi`, `sord_validate` and their man pages.
+##   Off, Meson builds no tool and the recipe harvests none. PCRE2 stays a
+##   declared dependency either way: the catalog has no way yet to make a
+##   dependency follow a configurable.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -43,6 +47,7 @@ const
     "ninja >=1.10",
     "gcc >=11",
     "pkg-config",
+    "python3",
   ]
   SordBuildDeps* = [
     "zix >=0.4.0",
@@ -54,6 +59,15 @@ func sordMesonOptions*(tools: bool): seq[string] =
   ## The Meson options for one choice of the configurables.
   result = @SordConfigureOptions
   result.add("tools=" & (if tools: "enabled" else: "disabled"))
+
+func sordToolArtifacts*(tools: bool): seq[string] =
+  ## The tool artifacts the build harvests: none when the tools are off,
+  ## because Meson then installs none.
+  if tools: @["sordi", "sord_validate"] else: @[]
+
+proc sordRequestedToolArtifacts*(): seq[string] =
+  ## The tool artifacts for the configurables as currently set.
+  sordToolArtifacts(readConfigurable[bool](SordToolsConfigKey))
 
 proc sordRequestedMesonOptions*(): seq[string] =
   ## The Meson options for the configurables as currently set.
@@ -77,6 +91,8 @@ package sordSource:
     "gcc >=11"
     ## zix-0, serd-0 and libpcre2-8 are found through pkg-config.
     "pkg-config"
+    ## Meson runs on it.
+    "python3"
 
   buildDeps:
     "zix >=0.4.0"
@@ -109,8 +125,8 @@ package sordSource:
         configureOptions = sordRequestedMesonOptions(),
         wrapMode = "nofallback")
       discard pkg.library("libSord")
-      discard pkg.executable("sordi")
-      discard pkg.executable("sord_validate")
+      for tool in sordRequestedToolArtifacts():
+        discard pkg.executable(tool)
     finally:
       clearCurrentOwningPackageOverride()
 

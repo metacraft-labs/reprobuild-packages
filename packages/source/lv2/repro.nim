@@ -11,7 +11,8 @@
 ## hash nixpkgs pins for the same release. 1.18.10 is still the newest
 ## release.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## Meson options follow nixpkgs (`pkgs/by-name/lv/lv2`): the example
 ## plugins, tests and docs are off. With those off the build needs no
@@ -45,6 +46,7 @@ const
     "meson >=0.56",
     "ninja >=1.10",
     "gcc >=11",
+    "python3",
   ]
 
 package lv2Source:
@@ -64,6 +66,8 @@ package lv2Source:
     "ninja >=1.10"
     ## The project is C; the build compiles a header check.
     "gcc >=11"
+    ## Meson runs on it.
+    "python3"
 
   buildDeps:
     discard

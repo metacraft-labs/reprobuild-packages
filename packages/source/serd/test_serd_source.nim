@@ -87,3 +87,15 @@ suite "serdSource source recipe":
     for artifact in artifacts[1 .. ^1]:
       check artifact.kind == dakExecutable
       check artifact.packageName == "serdSource"
+
+  test "the build harvests the tools only when they are built":
+    check serdToolArtifacts(true) == @["serdi"]
+    check serdToolArtifacts(false).len == 0
+    check serdRequestedToolArtifacts() == @["serdi"]
+    setConfigurable[bool](SerdToolsConfigKey, false)
+    try:
+      check serdRequestedToolArtifacts().len == 0
+      check "tools=disabled" in setupOptions()
+    finally:
+      resetConfigurable(SerdToolsConfigKey)
+    check serdRequestedToolArtifacts() == @["serdi"]

@@ -10,7 +10,8 @@
 ## SHA-256 below was computed over the bytes downloaded from that URL. It
 ## equals the hash nixpkgs pins for the same release.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## Serd has no library dependencies beyond libm. nixpkgs
 ## (`pkgs/by-name/se/serd`) passes no Meson options and builds the docs;
@@ -20,7 +21,8 @@
 ##
 ## Configurable, with nixpkgs' default:
 ##
-## - `tools` (default on): `serdi` and its man page.
+## - `tools` (default on): `serdi` and its man page. Off, Meson builds no
+##   tool and the recipe harvests none.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -45,12 +47,22 @@ const
     "meson >=0.56",
     "ninja >=1.10",
     "gcc >=11",
+    "python3",
   ]
 
 func serdMesonOptions*(tools: bool): seq[string] =
   ## The Meson options for one choice of the configurables.
   result = @SerdConfigureOptions
   result.add("tools=" & (if tools: "enabled" else: "disabled"))
+
+func serdToolArtifacts*(tools: bool): seq[string] =
+  ## The tool artifacts the build harvests: none when the tools are off,
+  ## because Meson then installs none.
+  if tools: @["serdi"] else: @[]
+
+proc serdRequestedToolArtifacts*(): seq[string] =
+  ## The tool artifacts for the configurables as currently set.
+  serdToolArtifacts(readConfigurable[bool](SerdToolsConfigKey))
 
 proc serdRequestedMesonOptions*(): seq[string] =
   ## The Meson options for the configurables as currently set.
@@ -72,6 +84,8 @@ package serdSource:
     "meson >=0.56"
     "ninja >=1.10"
     "gcc >=11"
+    ## Meson runs on it.
+    "python3"
 
   buildDeps:
     ## libc and libm only.
@@ -97,7 +111,8 @@ package serdSource:
         configureOptions = serdRequestedMesonOptions(),
         wrapMode = "nofallback")
       discard pkg.library("libSerd")
-      discard pkg.executable("serdi")
+      for tool in serdRequestedToolArtifacts():
+        discard pkg.executable(tool)
     finally:
       clearCurrentOwningPackageOverride()
 

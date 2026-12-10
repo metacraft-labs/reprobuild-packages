@@ -121,3 +121,15 @@ suite "lilvSource source recipe":
     check mesonEdges > 0
     for option in setupOptions():
       check not option.startsWith("python.bytecompile")
+
+  test "the build harvests the tools only when they are built":
+    check lilvToolArtifacts(true) == @["lv2ls", "lv2info", "lv2apply", "lv2bench"]
+    check lilvToolArtifacts(false).len == 0
+    check lilvRequestedToolArtifacts() == @["lv2ls", "lv2info", "lv2apply", "lv2bench"]
+    setConfigurable[bool](LilvToolsConfigKey, false)
+    try:
+      check lilvRequestedToolArtifacts().len == 0
+      check "tools=disabled" in setupOptions()
+    finally:
+      resetConfigurable(LilvToolsConfigKey)
+    check lilvRequestedToolArtifacts() == @["lv2ls", "lv2info", "lv2apply", "lv2bench"]

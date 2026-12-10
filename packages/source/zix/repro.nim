@@ -11,7 +11,8 @@
 ## nixpkgs fetches the git tag instead, so its hash is over a different
 ## object and cannot be compared.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## Meson options follow nixpkgs (`pkgs/by-name/zi/zix`): benchmarks and docs
 ## off. The tests are off as well; nixpkgs runs them, the build here has no
@@ -41,6 +42,7 @@ const
     "meson >=0.56",
     "ninja >=1.10",
     "gcc >=11",
+    "python3",
   ]
 
 package zixSource:
@@ -59,6 +61,8 @@ package zixSource:
     "meson >=0.56"
     "ninja >=1.10"
     "gcc >=11"
+    ## Meson runs on it.
+    "python3"
 
   buildDeps:
     ## libc (with its threads) only.

@@ -11,7 +11,8 @@
 ## SHA-256 below was computed over the bytes downloaded from that URL. It
 ## equals the hash nixpkgs pins for the same release.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with Meson from its release-tarball realization.
 ##
 ## The version matrix is lilv's own `meson.build` minimum: zix 0.6.0,
 ## serd 0.30.10, sord 0.16.20, lv2 1.18.2 and sratom 0.6.10. The catalog's
@@ -24,9 +25,13 @@
 ## choices as configurables, with nixpkgs' defaults:
 ##
 ## - `tools` (default on): the four command-line tools and their man pages.
-##   Off drops the libsndfile requirement.
+##   Off, Meson builds no tool and the recipe harvests none. libsndfile is
+##   used only by the tools, but it stays a declared dependency either way:
+##   the catalog has no way yet to make a dependency follow a configurable.
 ## - `pythonBindings` (default on): `lilv.py`, a ctypes module that loads
 ##   `liblilv-0.so` at run time, installed into python3's site-packages.
+##   python3 stays a declared run-time dependency when it is off, for the
+##   same reason.
 ## - `defaultLv2Path`: the search path compiled in for when `LV2_PATH` is
 ##   unset. nixpkgs adds its profile directories; this catalog installs
 ##   plugins under the `/usr` prefix, so the default is the user's `~/.lv2`
@@ -100,6 +105,15 @@ func lilvMesonOptions*(tools, pythonBindings: bool;
   result.add("tools=" & lilvFeature(tools))
   result.add("bindings_py=" & lilvFeature(pythonBindings))
   result.add("default_lv2_path=" & defaultLv2Path)
+
+func lilvToolArtifacts*(tools: bool): seq[string] =
+  ## The tool artifacts the build harvests: none when the tools are off,
+  ## because Meson then installs none.
+  if tools: @["lv2ls", "lv2info", "lv2apply", "lv2bench"] else: @[]
+
+proc lilvRequestedToolArtifacts*(): seq[string] =
+  ## The tool artifacts for the configurables as currently set.
+  lilvToolArtifacts(readConfigurable[bool](LilvToolsConfigKey))
 
 proc lilvRequestedMesonOptions*(): seq[string] =
   ## The Meson options for the configurables as currently set.
@@ -178,10 +192,8 @@ package lilvSource:
         wrapMode = "nofallback",
         extraEnv = @LilvBuildEnv)
       discard pkg.library("libLilv")
-      discard pkg.executable("lv2ls")
-      discard pkg.executable("lv2info")
-      discard pkg.executable("lv2apply")
-      discard pkg.executable("lv2bench")
+      for tool in lilvRequestedToolArtifacts():
+        discard pkg.executable(tool)
     finally:
       clearCurrentOwningPackageOverride()
 
