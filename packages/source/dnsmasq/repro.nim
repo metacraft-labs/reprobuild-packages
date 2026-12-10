@@ -27,14 +27,23 @@
 ##
 ## Mirrors nixpkgs' `dnsmasq`: `BINDIR=/usr/bin` rather than upstream's
 ## `sbin`, DNSSEC on (nettle's `hogweed` and gmp) and D-Bus on (nixpkgs'
-## `dbusSupport`, which NetworkManager's `dns=dnsmasq` mode needs), and
+## `dbusSupport`, which NetworkManager's `dns=dnsmasq` mode needs),
 ## `trust-anchors.conf` installed under `usr/share/dnsmasq` for
-## `--conf-file` with DNSSEC. Spack's `dnsmasq` builds with no `COPTS`.
+## `--conf-file` with DNSSEC, and, with D-Bus on, upstream's bus policy
+## `dbus/dnsmasq.conf` installed under `usr/share/dbus-1/system.d`, without
+## which `--enable-dbus` cannot own `uk.org.thekelleys.dnsmasq` on the
+## system bus. Spack's `dnsmasq` builds with no `COPTS`.
 ##
 ## Not mirrored, because the catalog has no recipe for the library each
 ## needs: nixpkgs' `HAVE_LIBIDN2` (libidn2), `HAVE_CONNTRACK`
 ## (libnetfilter_conntrack) and `HAVE_NFTSET` (libnftables). nixpkgs' lease
 ## tools (`dhcp_release`, `dhcp_lease_time`) are not built either.
+##
+## The version compiled in is read from `VERSION` by `bld/get-version`
+## (`cat`, `sed`, `tr`, `grep`, `sort` and `head`; it asks `which git`
+## only to detect a git checkout, which a release tarball is not), and
+## `bld/pkg-wrapper` filters the `pkg-config` flags with `grep`, so those
+## tools are declared too.
 ##
 ## Two configuration values mirror nixpkgs' feature set, with its defaults:
 ## `withDnssec` (`-DHAVE_DNSSEC`, on) and `withDbus` (`-DHAVE_DBUS`, on).
@@ -62,6 +71,10 @@ const
     "pkg-config",
     "sed",
     "grep",
+    "cat",
+    "tr",
+    "sort",
+    "head",
     "cut",
     "md5sum",
     "uname",
@@ -76,6 +89,11 @@ const
       "\"$REPRO_AUTOTOOLS_INSTALL_ROOT/usr/share/dnsmasq/trust-anchors.conf\""
     ## The install root is `<build tree>/out`, and the build tree is a copy
     ## of the source tree.
+  DnsmasqInstallDbusPolicy* =
+    "install -D -m 644 \"$REPRO_AUTOTOOLS_INSTALL_ROOT/../dbus/dnsmasq.conf\" " &
+      "\"$REPRO_AUTOTOOLS_INSTALL_ROOT/usr/share/dbus-1/system.d/dnsmasq.conf\""
+    ## The D-Bus policy that lets the daemon own its bus name; installed
+    ## only with D-Bus on.
 
 proc dnsmasqCopts*(withDnssec: bool = true; withDbus: bool = true): string =
   var defines: seq[string]
@@ -84,6 +102,11 @@ proc dnsmasqCopts*(withDnssec: bool = true; withDbus: bool = true): string =
   if withDbus:
     defines.add("-DHAVE_DBUS")
   defines.join(" ")
+
+proc dnsmasqPostInstallCommands*(withDbus: bool = true): seq[string] =
+  result = @[DnsmasqInstallTrustAnchors]
+  if withDbus:
+    result.add(DnsmasqInstallDbusPolicy)
 
 proc dnsmasqMakeVars*(withDnssec: bool = true; withDbus: bool = true):
     seq[string] =
@@ -114,6 +137,10 @@ package dnsmasqSource:
     ## `bld/get-version` and `bld/pkg-wrapper`.
     "sed"
     "grep"
+    "cat"
+    "tr"
+    "sort"
+    "head"
     ## The Makefile names its compile-flag witness by an md5 of the flags.
     "cut"
     "md5sum"
@@ -136,13 +163,14 @@ package dnsmasqSource:
   build:
     setCurrentOwningPackageOverride("dnsmasqSource")
     try:
+      let withDbus = readConfigurable[bool](DnsmasqWithDbusConfigKey)
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = dnsmasqMakeVars(
           withDnssec = readConfigurable[bool](DnsmasqWithDnssecConfigKey),
-          withDbus = readConfigurable[bool](DnsmasqWithDbusConfigKey)),
+          withDbus = withDbus),
         skipConfigure = true,
-        postInstallCommands = @[DnsmasqInstallTrustAnchors])
+        postInstallCommands = dnsmasqPostInstallCommands(withDbus))
       discard pkg.executable("dnsmasq")
     finally:
       clearCurrentOwningPackageOverride()

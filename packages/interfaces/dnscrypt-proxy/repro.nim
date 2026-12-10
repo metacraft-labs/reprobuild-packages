@@ -1,9 +1,10 @@
 ## dnscrypt-proxy -- the DNSCrypt, DNS-over-HTTPS and Oblivious DoH client
 ## proxy (DNSCrypt/dnscrypt-proxy).
 ##
-## The canonical identity of the package. No source recipe yet: upstream
-## publishes its source only as GitHub tag archives (the Go module proxy
-## cannot serve these releases), and 2.1.21 requires Go 1.27.
+## The canonical identity of the package. No source recipe yet: the
+## GitHub tag archive of the release could not be downloaded where this
+## identity was written, and 2.1.21's `go.mod` needs Go 1.27, newer than
+## the catalog's Go.
 ##
 ## Realizations:
 ##

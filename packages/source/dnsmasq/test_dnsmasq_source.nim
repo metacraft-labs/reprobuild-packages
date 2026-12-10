@@ -72,13 +72,25 @@ suite "dnsmasqSource source recipe":
     check installs == 1
     check "BINDIR=/usr/bin" in dnsmasqMakeVars()
 
-  test "installs the DNSSEC trust anchors":
-    var found = false
+  test "installs the DNSSEC trust anchors and the D-Bus policy":
+    var anchors, policy = false
     for action in registeredBuildActions():
       let argv = action.call.arguments.mapIt(it.encodedValue).join(" ")
       if DnsmasqInstallTrustAnchors in argv:
-        found = true
-    check found
+        anchors = true
+      if DnsmasqInstallDbusPolicy in argv:
+        policy = true
+    check anchors
+    check policy
+    check "dbus/dnsmasq.conf" in DnsmasqInstallDbusPolicy
+    check "usr/share/dbus-1/system.d/dnsmasq.conf" in
+      DnsmasqInstallDbusPolicy
+
+  test "installs the D-Bus policy only with D-Bus on":
+    check dnsmasqPostInstallCommands() ==
+      @[DnsmasqInstallTrustAnchors, DnsmasqInstallDbusPolicy]
+    check dnsmasqPostInstallCommands(withDbus = false) ==
+      @[DnsmasqInstallTrustAnchors]
 
   test "publishes the daemon":
     let artifacts = registeredArtifacts("dnsmasqSource")

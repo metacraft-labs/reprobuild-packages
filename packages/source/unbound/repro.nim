@@ -47,7 +47,8 @@
 ## Three configuration values mirror nixpkgs' flags that need no further
 ## dependency, with its defaults: `withLto` (on; off passes
 ## `--disable-flto`), `enableSubnet` (EDNS client subnet, off) and
-## `enableTfo` (TCP Fast Open for client and server, off). nixpkgs' systemd,
+## `enableTfo` (TCP Fast Open for client and server, off); nixpkgs calls the
+## last two `withECS` and `withTFO`. nixpkgs' systemd,
 ## DNS-over-HTTPS (nghttp2), DNSCrypt (libsodium), cachedb (hiredis), DNSTAP
 ## and Python module options are not offered: each needs a library this
 ## recipe does not declare, and a configuration value cannot add a build

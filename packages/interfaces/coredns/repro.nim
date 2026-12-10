@@ -1,8 +1,9 @@
 ## coredns -- the plugin-based DNS server (coredns/coredns).
 ##
-## The canonical identity of the package. No source recipe yet: upstream
-## publishes its source only as GitHub tag archives and Go module zips, and
-## the from-source Go shape takes a tar archive.
+## The canonical identity of the package. No source recipe yet: the
+## GitHub tag archive of the release could not be downloaded where this
+## identity was written, and 1.15.0's `go.mod` needs Go 1.26, newer than
+## the catalog's Go.
 ##
 ## Realizations:
 ##

@@ -25,6 +25,9 @@
 ##   OpenSSL ships, and configure otherwise disables it on its own.
 ## * `--sysconfdir=/etc`, so drill's default trust anchor is
 ##   `/etc/unbound/root.key`, the file unbound's `unbound-anchor` maintains.
+## * `--localstatedir=/var`, the FHS state directory.
+## * `--without-pyldns`, `--without-pyldnsx` and `--without-p5-dns-ldns`:
+##   no Python or Perl bindings.
 ## * `--disable-static`, the catalog's convention.
 ##
 ## Two configuration values mirror nixpkgs' flags, with its defaults:
