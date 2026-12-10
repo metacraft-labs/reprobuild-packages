@@ -46,6 +46,7 @@ const sourceTestFiles* = [
   "packages/source/gdm/test_gdm_source.nim",
   "packages/source/geth/test_geth_source.nim",
   "packages/source/gettext/test_gettext_source.nim",
+  "packages/source/git-branchless/test_git_branchless_source.nim",
   "packages/source/git-extras/test_git_extras_source.nim",
   "packages/source/git-quick-stats/test_git_quick_stats_source.nim",
   "packages/source/git-revise/test_git_revise_source.nim",
