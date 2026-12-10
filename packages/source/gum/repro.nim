@@ -15,7 +15,9 @@
 ## match (2026-12-10), and its files are the tag's tree byte for byte. The
 ## archive has no `<repo>-<version>` directory, so nothing is stripped.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), 2026-12-10: a path-mode
+## `repro build packages/source/gum` on x86_64 Linux with Go 1.26.11,
+## and the build-output test beside this recipe ran the result.
 ##
 ## ## How it is built
 ##
