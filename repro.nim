@@ -195,11 +195,11 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
-    ## The pinned CLI tool tier's two realizations, checked against each
-    ## other. It imports both the canonical interfaces (from
-    ## `repro_dsl_stdlib` and `packages/interfaces/`) and the eight
-    ## `packages/source/` recipes, which no
-    ## per-recipe test can do -- the claim is about a PAIR.
+    ## Every package's two realizations, checked against each other: the
+    ## pinned CLI tool tier's stdlib interfaces, and every interface under
+    ## `packages/interfaces/` with a release archive and a `packages/source/`
+    ## recipe of the same name, read from the tree. No per-recipe test can
+    ## do that -- the claim is about a PAIR.
     let tierTest = buildNimUnittest.build(
       source = "tests/test_tier_realizations_agree.nim",
       binary = "build" / "test-bin" / ("build-test-tier-realizations" & ExeExt),
@@ -230,8 +230,9 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
-    ## The lint tools' release-archive slices, held to one identity shape:
-    ## URL, `packageId`, platform and `lockIdentity` all agree.
+    ## Every release-archive slice under `packages/interfaces/`, read from
+    ## the tree and held to one identity shape: URL, `packageId`, platform
+    ## and `lockIdentity` all agree. The lint tools are pinned exactly.
     let lintInterfacesTest = buildNimUnittest.build(
       source = "tests/test_lint_tool_interfaces.nim",
       binary = "build" / "test-bin" / ("build-test-lint-tool-interfaces" & ExeExt),
