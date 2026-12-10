@@ -34,7 +34,7 @@ suite "sd source recipe":
     check artifacts[0].artifactName == "sd"
     check artifacts[0].kind == dakExecutable
 
-  test "declares the Rust toolchain and the linker driver, nothing else":
+  test "declares the Rust toolchain and the linker driver, and no C library":
     let deps = registeredAuthoredNativeBuildDeps("sdSource")
     check deps.anyIt(it.startsWith("cargo"))
     check deps.anyIt(it.startsWith("rustc"))
@@ -42,6 +42,13 @@ suite "sd source recipe":
     for absent in ["python3", "pkg-config", "openssl", "cmake", "clang"]:
       check not deps.anyIt(it.startsWith(absent))
     check registeredBuildDeps("sdSource").len == 0
+
+  test "names the tools that unpack the vendored crates":
+    # A crates.io fetch brings tar and gzip in with it; a `git archive`
+    # source does not, and the vendor step runs `tar -xzf` on every crate.
+    let deps = registeredAuthoredNativeBuildDeps("sdSource")
+    check "tar" in deps
+    check "gzip" in deps
 
 suite "sd vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"

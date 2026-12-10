@@ -77,6 +77,12 @@ package sdSource:
     # default linker on linux-gnu), and an action's PATH holds only what
     # the recipe declares. The closure itself compiles no C.
     "gcc >=11"
+    # The vendor step unpacks the closure's `.crate` gzip tarballs
+    # (`tar -xzf`, and tar execs gzip). A crates.io source brings both in
+    # through its own fetch; a `git archive` source is a plain tar, so this
+    # recipe names them itself.
+    "tar"
+    "gzip"
 
   config:
     discard
