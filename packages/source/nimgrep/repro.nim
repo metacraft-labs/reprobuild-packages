@@ -18,9 +18,12 @@
 ## the catalog's ``pcre`` recipe (8.45, the last PCRE1 release) builds the
 ## library but has no interface of its own, so a ``pcre`` dependency would
 ## not resolve from a host or an archive. Upstream's own Linux binaries link
-## PCRE statically instead; this recipe keeps the standard library's
-## default, the shared library. The install tree is the one binary,
-## ``usr/bin/nimgrep``. It reports its own version (``2.0.0``), not Nim's.
+## PCRE statically instead, Spack's ``nim`` adds PCRE's directory to the run
+## path of the programs that use it, and Nixpkgs, which no longer carries
+## PCRE1, does not build nimgrep. This recipe keeps the standard library's
+## default: the shared library, loaded by name from the loader's search
+## path. The install tree is the one binary, ``usr/bin/nimgrep``. It reports
+## its own version (``2.0.0``), not Nim's.
 ##
 ## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
 ## Built in the cloud sandbox (V2).

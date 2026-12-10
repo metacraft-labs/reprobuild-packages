@@ -26,17 +26,23 @@
 ## --threads:on`` and sat on the search path. ``src/atlas.nim.cfg``'s
 ## ``--path:"$nim"`` names the compiler's prefix, and a build-host
 ## compiler's prefix need not carry compiler sources, so the release's tree
-## is put first on the search path instead. Nixpkgs builds the same two
-## programs from the same ``nimble.lock``, with ``-d:release``; atlas's own
-## Nix flake names the second one ``atlas-run``, as this recipe does.
+## is put first on the search path instead. atlas's own Nix flake
+## (``packaging/nix``) builds the same two programs from that ``nimble.lock``
+## with ``-d:release`` (and ``-d:lto``, not used here) and names the second
+## one ``atlas-run``, as this recipe does. Nixpkgs packages the older 0.16.4
+## with ``-d:release``.
 ##
 ## Without a ``.git`` directory atlas reports ``0.17.2 (sha: unknown)``:
 ## ``atlasversion.nim`` reads the commit from git at compile time.
 ##
 ## Run time: ``-d:ssl`` makes both programs load OpenSSL (``libssl`` and
 ## ``libcrypto``, ``.so.3`` first) when they start, and atlas drives ``git``
-## for every clone and checkout, so both are runtime dependencies. The
-## install tree is ``usr/bin/{atlas,atlas-run}``.
+## for every clone and checkout, so both are runtime dependencies. Nixpkgs
+## links OpenSSL at build time instead (``openssl.patch`` in its ``nim``),
+## and Spack's ``nim`` adds OpenSSL's directory to the run path of the
+## programs that use it; this recipe keeps upstream's loading by name, from
+## the loader's search path. The install tree is
+## ``usr/bin/{atlas,atlas-run}``.
 ##
 ## Digests: the Nim release's is upstream's published checksum. atlas's and
 ## sat's were computed here over each commit's archive reproduced from the
