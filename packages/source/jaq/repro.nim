@@ -16,7 +16,11 @@
 ## pinned by the checksum upstream's `Cargo.lock` records for it, which is the
 ## registry's checksum of that crate.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2) at commit 41b13695ee39: `repro
+## build packages/source/jaq --tool-provisioning=path --daemon=off` (reprobuild
+## 053c9e1a27d2) with rustc and cargo 1.97.0 and GCC 15.2.0 on x86_64 Linux. The
+## built `jaq --version` printed `jaq 3.2.0`, and `jaq .a` printed `1` for
+## `{"a": 1, "b": [2, 3]}`.
 ##
 ## ## What the closure needs
 ##
