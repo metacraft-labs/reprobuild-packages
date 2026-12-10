@@ -225,6 +225,7 @@ const sourceTestFiles* = [
   "packages/source/sddm/test_sddm_source.nim",
   "packages/source/searxng/test_searxng_source.nim",
   "packages/source/sed/test_sed_source.nim",
+  "packages/source/senpai/test_senpai_source.nim",
   "packages/source/shadow-utils/test_shadow_utils_source.nim",
   "packages/source/shfmt/test_shfmt_source.nim",
   "packages/source/sonnet/test_sonnet_source.nim",
