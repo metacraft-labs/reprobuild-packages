@@ -32,7 +32,9 @@
 ##
 ## Configure touches `NEWS.md` and the Texinfo manual in the source tree
 ## to a fixed time (upstream's reproducible-build step); it changes no
-## content.
+## content. It does so unconditionally, so the build allows writes to the
+## source tree (`allowSourceWrites`, as alsa-lib and grep do); with the
+## source tree read-only the configure step is refused.
 ##
 ## ## Prior art
 ##
@@ -101,9 +103,12 @@ package libtasn1Source:
   build:
     setCurrentOwningPackageOverride("libtasn1Source")
     try:
+      # configure stamps two files of the source tree (see the header), so
+      # the source tree cannot be read-only for it.
       let pkg = autotools_package(
         srcDir = "./src",
-        configureOptions = @Libtasn1ConfigureOptions)
+        configureOptions = @Libtasn1ConfigureOptions,
+        allowSourceWrites = true)
       discard pkg.library("libTasn1")
     finally:
       clearCurrentOwningPackageOverride()

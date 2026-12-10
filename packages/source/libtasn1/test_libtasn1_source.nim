@@ -16,14 +16,18 @@ proc argValues(action: BuildActionDef; name: string): seq[string] =
       return arg.encodedValue.split('\x1f')
   @[]
 
-proc configureCommand(): string =
-  ## The shell command of the configure action the recipe emits.
+proc configureAction(): BuildActionDef =
+  ## The configure action the recipe emits.
   for action in registeredBuildActions():
     let argv = action.argValues("argv")
     if argv.len == 3 and argv[0 .. 1] == @["sh", "-c"] and
         "../src/configure " in argv[2]:
-      return argv[2]
+      return action
   raise newException(ValueError, "configure action not found")
+
+proc configureCommand(): string =
+  ## The shell command of the configure action the recipe emits.
+  configureAction().argValues("argv")[2]
 
 suite "libtasn1Source source recipe":
   test "pins the signed upstream release tarball":
@@ -60,6 +64,16 @@ suite "libtasn1Source source recipe":
       Libtasn1ConfigureOptions.join(" ") & " ")
     check "--disable-static" in command
     check "--disable-doc" in command
+
+  test "configure may stamp the source tree":
+    # Upstream's configure resets the mtimes of `NEWS.md` and
+    # `doc/libtasn1.texi` in the source tree; a read-only source tree makes
+    # that a refused source write and fails the build.
+    resetBuildActionRegistry()
+    buildLibtasn1SourcePackage()
+    for root in configureAction().readOnlyRoots:
+      checkpoint("read-only root: " & root)
+      check not root.endsWith("src")
 
   test "publishes the one library":
     resetBuildActionRegistry()
