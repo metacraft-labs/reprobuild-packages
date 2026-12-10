@@ -47,6 +47,7 @@ import ./mpc/repro
 import ./mpfr/repro
 import ./ncurses/repro
 import ./nettle/repro
+import ./libtasn1/repro
 import ./pam/repro
 import ./pcre2/repro
 import ./libpng/repro
@@ -171,6 +172,7 @@ checkRecipe("mpc", "mpcSource", buildMpcSourcePackage())
 checkRecipe("mpfr", "mpfrSource", buildMpfrSourcePackage())
 checkRecipe("ncurses", "ncursesSource", buildNcursesSourcePackage(), ["awk", "cmp"])
 checkRecipe("nettle", "nettleSource", buildNettleSourcePackage(), ["awk", "diff"])
+checkRecipe("libtasn1", "libtasn1Source", buildLibtasn1SourcePackage())
 checkRecipe("pam", "pamSource", buildPamSourcePackage())
 checkRecipe("pcre2", "pcre2Source", buildPcre2SourcePackage(), ["cmp"])
 checkRecipe("libpng", "libpngSource", buildLibpngSourcePackage())
