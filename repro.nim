@@ -145,7 +145,11 @@ package reprobuildPackages:
     var integrationTests: seq[BuildActionDef] = @[]
     for source in sourceTestFiles:
       let name = source.splitFile.name.replace('_', '-')
-      let integration = name == "test-kernel-config-has-attestation-knobs"
+      # The kernel configuration gates run kbuild's configuration phase on
+      # a real x86_64 kernel tree. The Android container one is opt-in and
+      # reports skipped unless REPRO_KERNEL_ANDROID_CONTAINER_OLDDEFCONFIG=1.
+      let integration = name in ["test-kernel-config-has-attestation-knobs",
+                                 "test-kernel-android-container-olddefconfig"]
       when not (defined(linux) and defined(amd64)):
         if integration:
           continue

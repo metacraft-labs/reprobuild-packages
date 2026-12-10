@@ -2,9 +2,10 @@
 ## Covers native build tools, the pinned upstream fetch, artifact kinds,
 ## and version metadata without compiling or booting the kernel.
 
-import std/[sequtils, unittest]
+import std/[sequtils, strutils, unittest]
 
 import repro_project_dsl
+import repro_dsl_stdlib/configurables  # `.value` of the configurable
 
 # Side-effect import: triggers the package macro which registers
 # fetch spec + make flags + executable + files artifacts under
@@ -109,3 +110,64 @@ suite "kernelSource — from-source recipe smoke test":
       "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.142.tar.xz"
     check vs[0].sourceRepository ==
       "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
+
+suite "kernelSource — Android container fragment, off by default":
+  # Unit checks on the request alone; whether ``olddefconfig`` keeps every
+  # symbol built in is the opt-in
+  # ``test_kernel_android_container_olddefconfig.nim``.
+
+  const script = "./src/scripts/config"
+  const file = "./src/.config"
+
+  test "the configurable defaults to off":
+    check not kernelAndroidContainer.value
+
+  test "off renders exactly the request the default kernel always had":
+    # The default kernel stays byte-identical: the renderer with the
+    # fragment off is the renderer with no fragment argument at all, and
+    # it requests none of the fragment's symbols.
+    let stock = kernelConfigCommand(script, file)
+    check kernelConfigCommand(script, file, androidContainer = false) == stock
+    let words = stock.splitWhitespace()
+    for symbol in KernelConfigAndroidContainer:
+      if symbol in KernelConfigEnabled:
+        continue
+      check symbol notin words
+
+  test "on appends the fragment and changes nothing before it":
+    let stock = kernelConfigCommand(script, file)
+    let android = kernelConfigCommand(script, file, androidContainer = true)
+    var suffix = ""
+    for symbol in KernelConfigAndroidContainer:
+      suffix.add(" --enable " & symbol)
+    check android == stock & suffix
+
+  test "the fragment is a separate list":
+    # Separate from the image kernel's lists, so switching it off can never
+    # take away a symbol the default kernel asks for, and with no entry
+    # repeated.
+    for symbol in KernelConfigAndroidContainer:
+      check symbol notin KernelConfigEnabled
+      check symbol notin KernelConfigDisabled
+      check KernelConfigAndroidContainer.count(symbol) == 1
+      check symbol in KernelAndroidContainerSymbols
+      check symbol == symbol.toUpperAscii()
+      check not symbol.startsWith("CONFIG_")
+
+  test "the fragment carries what an Android container needs":
+    # Spelled out HERE rather than read from the recipe, so removing a
+    # symbol from the recipe cannot quietly remove it from this check.
+    for symbol in [
+        "ANDROID_BINDER_IPC", "ANDROID_BINDERFS",       # binder, binderfs
+        "PSI",                                          # pressure stalls
+        "DMABUF_HEAPS", "DMABUF_HEAPS_SYSTEM",          # DMA-BUF heaps
+        "SYNC_FILE", "UHID", "FUSE_FS",
+        "TUN", "BRIDGE", "VETH",
+        "NF_NAT", "IP_NF_NAT",                          # netfilter NAT
+        "IP_NF_TARGET_MASQUERADE",                      # MASQUERADE
+        "NETFILTER_XT_TARGET_CHECKSUM"]:                # CHECKSUM
+      check symbol in KernelConfigAndroidContainer
+    # Built in, as resolved, together with what Kconfig selects for them.
+    for selected in ["NETFILTER_XT_NAT", "NETFILTER_XT_TARGET_MASQUERADE",
+                     "NF_NAT_MASQUERADE"]:
+      check selected in KernelAndroidContainerSymbols

@@ -350,10 +350,90 @@ const KernelConfigStrings*: seq[(string, string)] = @[
   ("MODULE_SIG_KEY", ""),
 ]
 
-func kernelConfigCommand*(configScript, configFile: string): string =
+# ---------------------------------------------------------------------------
+# Android container fragment — off by default
+# ---------------------------------------------------------------------------
+#
+# What a containerized Android runtime (one Android userspace per container,
+# sharing this kernel) needs from the host kernel beyond the image kernel
+# above. It is a SEPARATE list, rendered only when the package's
+# ``kernelAndroidContainer`` configurable is set; with it unset the rendered
+# ``scripts/config`` line, and so the default kernel, is exactly what it was
+# before this list existed.
+#
+# Every entry must resolve to ``=y``, never ``=m``: the attested boot loads
+# no modules (see the lockdown notes above), so a container feature built as
+# a module is a feature the attested kernel does not have. ``scripts/config
+# --enable`` writes ``=y``; ``olddefconfig`` can still demote a tristate to
+# ``=m`` or drop a symbol whose dependency is unmet, which is why the opt-in
+# test ``test_kernel_android_container_olddefconfig.nim`` checks the
+# RESOLVED configuration rather than this request.
+
+const KernelConfigAndroidContainer*: seq[string] = @[
+  # Binder IPC, and binderfs so each container mounts its own binder
+  # devices instead of sharing the host's.
+  "ANDROID_BINDER_IPC",
+  "ANDROID_BINDERFS",
+  # Pressure stall information: Android's low-memory killer daemon reads
+  # ``/proc/pressure/memory``. ``PSI_DEFAULT_DISABLED`` stays off, so it
+  # needs no ``psi=1`` on the measured command line.
+  "PSI",
+  # DMA-BUF heaps (``/dev/dma_heap/system``), the allocator Android's
+  # graphics and media buffers come from.
+  "DMABUF_HEAPS",
+  "DMABUF_HEAPS_SYSTEM",
+  # Explicit fences shared between the compositor and the container.
+  "SYNC_FILE",
+  # Input injected from the host into the container.
+  "UHID",
+  # FUSE, behind Android's emulated external storage.
+  "FUSE_FS",
+  # Container networking: a TUN device for VPN apps, a bridge on the host
+  # and a veth pair into the container.
+  "TUN",
+  "BRIDGE",
+  "VETH",
+  # NAT from the container's bridge out through the host, with iptables:
+  # MASQUERADE in the ``nat`` table, and CHECKSUM in ``mangle`` to fill in
+  # the checksums of the DHCP replies the host sends over the bridge.
+  #
+  # ``NETFILTER_ADVANCED`` is an ENABLER. x86_64 defconfig turns it off,
+  # and ``NETFILTER_XT_TARGET_CHECKSUM`` depends on it: without it the
+  # CHECKSUM target is dropped from the resolved configuration although
+  # it was requested. With it off, ``IP_NF_NAT`` and the MASQUERADE
+  # targets also default to ``m``; listing them here asks for ``y``.
+  "NETFILTER_ADVANCED",
+  "NF_CONNTRACK",
+  "NF_NAT",
+  "IP_NF_IPTABLES",
+  "IP_NF_NAT",
+  "IP_NF_TARGET_MASQUERADE",
+  "IP_NF_MANGLE",
+  "NETFILTER_XT_TARGET_CHECKSUM",
+]
+
+const KernelAndroidContainerSymbols*: seq[string] =
+  # Every requested symbol, plus the ones Kconfig ``select``s while
+  # resolving them, as they must appear in the RESOLVED configuration.
+  # ``IP_NF_NAT`` selects ``NETFILTER_XT_NAT``; ``IP_NF_TARGET_MASQUERADE``
+  # selects ``NETFILTER_XT_TARGET_MASQUERADE``, which selects
+  # ``NF_NAT_MASQUERADE``. They carry the code the requested symbols name,
+  # so a demotion of any of them to ``m`` is a missing feature too.
+  KernelConfigAndroidContainer & @[
+    "NETFILTER_XT_NAT",
+    "NETFILTER_XT_TARGET_MASQUERADE",
+    "NF_NAT_MASQUERADE",
+  ]
+
+func kernelConfigCommand*(configScript, configFile: string;
+                          androidContainer = false): string =
   ## Render the ``scripts/config`` invocation that turns a fresh
   ## ``defconfig`` into the ReproOS kernel configuration. Rendered rather
   ## than written out so the build and the tests cannot disagree.
+  ##
+  ## ``androidContainer`` appends ``KernelConfigAndroidContainer`` as
+  ## further ``--enable`` requests after everything else; it never
+  ## changes, reorders or removes what is rendered without it.
   var parts = @[configScript, "--file", configFile]
   for symbol in KernelConfigDisabled:
     parts.add("--disable")
@@ -367,6 +447,10 @@ func kernelConfigCommand*(configScript, configFile: string): string =
     # Single-quoted for the shell the build runs this line in; the values
     # declared above contain no single quote.
     parts.add("'" & value & "'")
+  if androidContainer:
+    for symbol in KernelConfigAndroidContainer:
+      parts.add("--enable")
+      parts.add(symbol)
   parts.join(" ")
 
 # ---------------------------------------------------------------------------
@@ -472,8 +556,13 @@ package kernelSource:
     ##     install target.
 
   config:
-    ## No prefix lifted from `makeFlags:`; flags inlined in the `build:` block.
-    discard
+    # No prefix lifted from `makeFlags:`; flags inlined in the `build:` block.
+    # (A plain comment: a doc comment here would become part of the
+    # description of the configurable below.)
+    #
+    ## Build the Android container fragment (``KernelConfigAndroidContainer``)
+    ## into the kernel. Off by default: the default kernel is unchanged.
+    kernelAndroidContainer: variant bool = false
   executable bzImage:
     ## ``arch/x86/boot/bzImage`` — the bootable kernel image; the
     ## activation layer's bootloader-menu generator (NDEM1) points
@@ -531,7 +620,8 @@ package kernelSource:
         ## helper for a version. Return a stable zero without launching pahole.
         "printf '#!/bin/sh\\necho 0\\n' > ./src/scripts/pahole-version.sh",
         "make -C ./src ARCH=x86_64 defconfig",
-        kernelConfigCommand("./src/scripts/config", "./src/.config"),
+        kernelConfigCommand("./src/scripts/config", "./src/.config",
+                            androidContainer = kernelAndroidContainer.value),
         "make -C ./src ARCH=x86_64 olddefconfig",
         "printf '\\n.PHONY: repro_install\\nrepro_install:\\n\t$(MAKE) ARCH=x86_64 INSTALL_MOD_PATH=$(DESTDIR) DEPMOD=true modules_install\\n\tmkdir -p $(DESTDIR)/usr/lib/reproos-kernel\\n\tcp arch/x86/boot/bzImage $(DESTDIR)/usr/lib/reproos-kernel/vmlinuz\\n\tcp System.map $(DESTDIR)/usr/lib/reproos-kernel/System.map\\n\tcp .config $(DESTDIR)/usr/lib/reproos-kernel/config\\n\t$(MAKE) -s ARCH=x86_64 kernelrelease > $(DESTDIR)/usr/lib/reproos-kernel/kernel.release\\n' >> ./src/Makefile",
       ]
