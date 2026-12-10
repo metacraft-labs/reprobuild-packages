@@ -38,8 +38,10 @@
 ##   mosquitto.org (2026-12-10). Upstream publishes an OpenPGP signature
 ##   (`.asc`, key A0D6EEA1DCAE49A635A3B2F0779B22DFB3E717B7) beside it but no
 ##   checksum.
-## * Build: built in the cloud sandbox (V2) is recorded in the commit that
-##   verified it; until then, not built.
+## * Build: built in the cloud sandbox (V2), 2026-12-10: a path-mode
+##   `repro build` against OpenSSL 3.6, then `mosquitto --version`,
+##   `pkg-config --modversion libmosquitto` and one message published and
+##   received through the broker on a loopback port.
 ##
 ## ## Prior art
 ##

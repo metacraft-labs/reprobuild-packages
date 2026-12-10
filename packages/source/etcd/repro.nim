@@ -26,8 +26,9 @@
 ##   byte-identical reproduction of it (`git archive` of tag `v3.6.17`,
 ##   commit 0689586e360e, through `gzip -n`); the unpacked tree equals the
 ##   source hash Nixpkgs pins for `etcd_3_6`.
-## * Build: built in the cloud sandbox (V2) is recorded in the commit that
-##   verified it; until then, not built.
+## * Build: built in the cloud sandbox (V2), 2026-12-10: a path-mode
+##   `repro build` with Go 1.26.11, then `etcd --version`, `etcdctl version`,
+##   `etcdutl version` and a put/get round trip on a loopback port.
 ##
 ## ## Prior art
 ##

@@ -19,8 +19,9 @@
 ##   commit 2a9066eb57ff, through `gzip -n`); it equals the digest Homebrew
 ##   records for the same archive URL, and the unpacked tree equals the
 ##   source hash Nixpkgs pins.
-## * Build: built in the cloud sandbox (V2) is recorded in the commit that
-##   verified it; until then, not built.
+## * Build: built in the cloud sandbox (V2), 2026-12-10: a path-mode
+##   `repro build` with Go 1.26.11, then `nats-server --version` and one
+##   message published and received through it on a loopback port.
 ##
 ## ## Prior art
 ##
