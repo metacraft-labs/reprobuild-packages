@@ -36,7 +36,7 @@
 ## puts a client-controlled variable such as `$path` in a pcrs pattern; for
 ## the third, upstream could not show more than a read of an uninitialized
 ## value. 0002 is the commit 0003 builds on. The patches change only C
-## sources, so they do not affect the regenerated `configure`.
+## sources and headers, so they do not affect the regenerated `configure`.
 ##
 ## `--sysconfdir=/etc/privoxy` and `--localstatedir=/var` are the system
 ## paths: the configuration, actions, filters and templates install under
@@ -60,7 +60,10 @@
 ## Prior art: Nixpkgs `pkgs/by-name/pr/privoxy/package.nix` (4.2.0). Spack
 ## has no privoxy package.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), with the patches applied,
+## against the catalog's pcre2, zlib and openssl: `privoxy` links
+## `libpcre2-8.so.0`, `libpcre2-posix.so.3`, `libz.so.1`, `libssl.so.3` and
+## `libcrypto.so.3`.
 
 import std/strutils
 
