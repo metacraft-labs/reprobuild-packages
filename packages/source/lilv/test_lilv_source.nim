@@ -19,7 +19,11 @@ proc encodedValues(arg: PublicCliArg): seq[string] =
     @[]
 
 proc setupOptions(): seq[string] =
+  ## Builds the package again for the configurables as currently set. The
+  ## target exports are reset too, or the second build's targets collide
+  ## with the first one's.
   resetBuildActionRegistry()
+  resetTargetExportRegistry()
   buildLilvSourcePackage()
   for action in registeredBuildActions():
     if action.call.packageName == "meson" and
@@ -104,3 +108,16 @@ suite "lilvSource source recipe":
     for artifact in artifacts[1 .. ^1]:
       check artifact.kind == dakExecutable
       check artifact.packageName == "lilvSource"
+
+  test "byte-compiles lilv.py at install time with reproducible pyc files":
+    discard setupOptions()
+    var mesonEdges = 0
+    for action in registeredBuildActions():
+      if action.call.packageName != "meson":
+        continue
+      inc mesonEdges
+      check ("SOURCE_DATE_EPOCH", "315532800") in action.env
+      check ("PYTHONNOUSERSITE", "1") in action.env
+    check mesonEdges > 0
+    for option in setupOptions():
+      check not option.startsWith("python.bytecompile")

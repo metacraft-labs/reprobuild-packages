@@ -19,7 +19,11 @@ proc encodedValues(arg: PublicCliArg): seq[string] =
     @[]
 
 proc setupOptions(): seq[string] =
+  ## Builds the package again for the configurables as currently set. The
+  ## target exports are reset too, or the second build's targets collide
+  ## with the first one's.
   resetBuildActionRegistry()
+  resetTargetExportRegistry()
   buildSordSourcePackage()
   for action in registeredBuildActions():
     if action.call.packageName == "meson" and

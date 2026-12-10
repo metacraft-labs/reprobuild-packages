@@ -63,6 +63,14 @@ const
     "libx11",
     "gtk3 >=3.14",
     "qt6-base >=6.2",
+    "libxkbcommon >=1.5",
+    "mesa >=23.3",
+  ]
+  SuilRuntimeDeps* = [
+    "lv2 >=1.18.4",
+    "libx11",
+    "gtk3 >=3.14",
+    "qt6-base >=6.2",
   ]
 
 func suilFeature(on: bool): string =
@@ -113,6 +121,12 @@ package suilSource:
     "gtk3 >=3.14"
     ## Qt6Widgets, for `suil_x11_in_qt6`.
     "qt6-base >=6.2"
+    ## Qt6Gui's pkg-config file requires xkbcommon and OpenGL, so a Qt 6
+    ## consumer builds against both. The engine adds these two to any
+    ## package that builds against qt6-base; they are named here so the
+    ## recipe states its whole build closure.
+    "libxkbcommon >=1.5"
+    "mesa >=23.3"
 
   config:
     ## Build the X11-in-GTK 3 wrapper module.

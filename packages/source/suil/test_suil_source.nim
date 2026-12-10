@@ -19,7 +19,11 @@ proc encodedValues(arg: PublicCliArg): seq[string] =
     @[]
 
 proc setupOptions(): seq[string] =
+  ## Builds the package again for the configurables as currently set. The
+  ## target exports are reset too, or the second build's targets collide
+  ## with the first one's.
   resetBuildActionRegistry()
+  resetTargetExportRegistry()
   buildSuilSourcePackage()
   for action in registeredBuildActions():
     if action.call.packageName == "meson" and
@@ -51,7 +55,7 @@ suite "suilSource source recipe":
     check registeredAuthoredNativeBuildDeps("suilSource") ==
       @SuilNativeBuildDeps
     check registeredBuildDeps("suilSource") == @SuilBuildDeps
-    check registeredRuntimeDeps("suilSource") == @SuilBuildDeps
+    check registeredRuntimeDeps("suilSource") == @SuilRuntimeDeps
 
   test "the toolkit configurables are registered and default to on":
     for key in [SuilGtk3ConfigKey, SuilQt6ConfigKey, SuilX11ConfigKey]:

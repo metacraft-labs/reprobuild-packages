@@ -34,6 +34,12 @@
 ##   path independent of Meson's `libdir`.
 ##
 ## Tests stay off: nixpkgs builds them but does not run them.
+##
+## `meson install` byte-compiles `lilv.py`, as nixpkgs leaves it doing: a
+## read-only store cannot get `.pyc` files written at run time.
+## `SOURCE_DATE_EPOCH` makes Python write hash-based `.pyc` files instead
+## of ones keyed by the source file's mtime, so the bytecode is
+## reproducible, as for the catalog's other Meson-built Python modules.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -49,6 +55,10 @@ const
   LilvConfigureOptions* = [
     "docs=disabled",
     "tests=disabled",
+  ]
+  LilvBuildEnv* = [
+    ("PYTHONNOUSERSITE", "1"),
+    ("SOURCE_DATE_EPOCH", "315532800"),
   ]
   LilvDefaultLv2Path* = "~/.lv2:/usr/local/lib/lv2:/usr/lib/lv2"
   LilvToolsConfigKey* = "package.lilvSource.tools"
@@ -166,7 +176,7 @@ package lilvSource:
         srcDir = "./src",
         configureOptions = lilvRequestedMesonOptions(),
         wrapMode = "nofallback",
-        extraEnv = @[("PYTHONNOUSERSITE", "1")])
+        extraEnv = @LilvBuildEnv)
       discard pkg.library("libLilv")
       discard pkg.executable("lv2ls")
       discard pkg.executable("lv2info")
