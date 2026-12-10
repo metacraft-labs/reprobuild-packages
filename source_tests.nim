@@ -246,6 +246,7 @@ const sourceTestFiles* = [
   "packages/source/wayland/test_wayland_source.nim",
   "packages/source/wireplumber/test_wireplumber_source.nim",
   "packages/source/wlroots/test_wlroots_source.nim",
+  "packages/source/xan/test_xan_source.nim",
   "packages/source/xcb-proto/test_xcb_proto_source.nim",
   "packages/source/xkbcomp/test_xkbcomp_source.nim",
   "packages/source/xkeyboard-config/test_xkeyboard_config_source.nim",
