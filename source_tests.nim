@@ -3,6 +3,7 @@ const sourceTestFiles* = [
   "packages/source/addlicense/test_addlicense_source.nim",
   "packages/source/adwaita-icon-theme/test_adwaita_icon_theme_source.nim",
   "packages/source/alsa-lib/test_alsa_lib_source.nim",
+  "packages/source/asciidoc/test_asciidoc_source.nim",
   "packages/source/at-spi2-core/test_at_spi2_core_source.nim",
   "packages/source/attica/test_attica_source.nim",
   "packages/source/autoconf/test_autoconf_source.nim",
