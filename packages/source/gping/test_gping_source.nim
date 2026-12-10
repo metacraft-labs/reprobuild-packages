@@ -39,8 +39,10 @@ suite "gping source recipe":
     check ("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1") in
       GpingReleaseProfileEnv
 
-  test "runs iputils' ping at run time":
-    check registeredRuntimeDeps(Pkg) == @["iputils"]
+  test "declares no runtime dependency it cannot resolve":
+    # iputils' `ping` is a run-time need the catalog cannot express yet: its
+    # `iputils` is a source recipe without an interface.
+    check registeredRuntimeDeps(Pkg).len == 0
 
 suite "gping vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"

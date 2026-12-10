@@ -32,10 +32,13 @@
 ## ## At run time
 ##
 ## gping runs `ping` from `PATH` (through the `pinger` crate) and accepts
-## only iputils' `ping`: it rejects GNU inetutils'. `iputils` is therefore a
-## runtime dependency. Raw-socket permission for `ping` belongs to the
-## system's configuration, not to this package. `--tcp` and `--cmd` do not
-## use `ping` at all.
+## only iputils' `ping`: it rejects GNU inetutils'. The recipe does not
+## declare that as a runtime dependency yet: the catalog's `iputils` is a
+## source recipe with no interface, so a declared dependency on it cannot be
+## resolved and would stop every build of this package. A system that runs
+## gping provides iputils' `ping`; raw-socket permission for it belongs to
+## the system's configuration, not to this package. `--tcp` and `--cmd` do
+## not use `ping` at all.
 ##
 ## ## Prior art
 ##
@@ -48,8 +51,9 @@
 ##
 ## ## Verification
 ##
-## Not built: the contract test beside this file checks the recipe, not a
-## build.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (rustc and cargo 1.97, gcc 15.2), and the
+## result answered `gping --version` with `gping 1.21.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -105,5 +109,6 @@ package gpingSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    # The `ping` gping runs; inetutils' `ping` is refused by upstream.
-    "iputils"
+    # iputils' `ping` is needed at run time; see the header for why it is
+    # not declared here.
+    discard
