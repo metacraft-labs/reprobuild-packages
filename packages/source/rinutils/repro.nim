@@ -10,7 +10,8 @@
 ## was computed over the bytes downloaded from the release page. It matches
 ## the hash Nixpkgs pins, and the file's SHA-512 matches the one in Fedora's
 ## package sources.
-## Not built.
+## Built in the cloud sandbox (V2): `repro build` in path mode, after which
+## `pkg-config --modversion librinutils` answers `0.10.3`.
 ##
 ## Source tree. Upstream's CMakeLists configures the RPM spec file
 ## `rinutils.spec` beside the sources, but a build here must leave the
