@@ -25,6 +25,18 @@
 ## Fedora does, instead of probing for systemd's pkg-config file. The man
 ## pages are generated with pod2man (Perl). The Wayland protocol headers
 ## ship pre-generated in the archive, so wayland-scanner is not needed.
+##
+## `SYSCONF_FORCE_NEW=1` always installs the default `dunstrc`: left to the
+## Makefile's probe, an existing file in the install tree leaves the
+## `install-dunstrc` rule undefined and `make install` fails. Upstream's
+## `install-dunst` also installs `dunstify.1` whether or not dunstify is
+## built; the recipe deletes that page after the install.
+##
+## `dunstctl` is a shell script: it calls `dbus-send` and `busctl`, and
+## `dunstctl rules` needs `jq`. nixpkgs wraps it with coreutils and dbus on
+## PATH; here those tools come from the host. nixpkgs also links librsvg so
+## that gdk-pixbuf can load SVG icons; the catalog has no librsvg recipe
+## yet, so SVG icons do not load.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -46,7 +58,11 @@ const
     "X11=0",
     "DUNSTIFY=0",
     "SYSTEMD=1",
+    "SYSCONF_FORCE_NEW=1",
   ]
+  DunstRemoveDunstifyManPage* =
+    "rm -f \"$REPRO_AUTOTOOLS_INSTALL_ROOT/usr/share/man/man1/dunstify.1\""
+    ## Upstream installs this page with the daemon's even when `DUNSTIFY=0`.
   DunstNativeBuildDeps* = [
     "make",
     "gcc >=11",
@@ -60,7 +76,7 @@ const
     "gdk-pixbuf",
     "cairo",
     "pango",
-    "wayland >=1.20",
+    "wayland",
     "wayland-protocols",
   ]
   DunstRuntimeDeps* = [
@@ -68,7 +84,7 @@ const
     "gdk-pixbuf",
     "cairo",
     "pango",
-    "wayland >=1.20",
+    "wayland",
     "dbus",
   ]
 
@@ -104,7 +120,7 @@ package dunstSource:
     ## pangocairo.
     "pango"
     ## wayland-client and wayland-cursor.
-    "wayland >=1.20"
+    "wayland"
     ## The Makefile asks pkg-config for its data directory.
     "wayland-protocols"
 
@@ -123,7 +139,8 @@ package dunstSource:
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = @DunstMakeVars,
-        skipConfigure = true)
+        skipConfigure = true,
+        postInstallCommands = @[DunstRemoveDunstifyManPage])
       discard pkg.executable("dunst")
     finally:
       clearCurrentOwningPackageOverride()
@@ -133,7 +150,7 @@ package dunstSource:
     "gdk-pixbuf"
     "cairo"
     "pango"
-    "wayland >=1.20"
+    "wayland"
     ## `dunstctl` talks to the daemon with dbus-send, and the daemon is
     ## activated through the session bus.
     "dbus"

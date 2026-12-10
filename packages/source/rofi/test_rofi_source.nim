@@ -53,6 +53,11 @@ suite "rofiSource source recipe":
     check registeredBuildDeps("rofiSource") == @RofiBuildDeps
     check registeredRuntimeDeps("rofiSource") == @RofiRuntimeDeps
 
+  test "asks for the wayland-protocols release with ext-foreign-toplevel-list":
+    # The Wayland backend always compiles that staging protocol, new in 1.32.
+    check "wayland-protocols >=1.32" in registeredBuildDeps("rofiSource")
+    check "wayland-protocols >=1.17" notin registeredBuildDeps("rofiSource")
+
   test "builds the Wayland backend without the X11 stack":
     let deps = registeredBuildDeps("rofiSource") &
       registeredAuthoredNativeBuildDeps("rofiSource")

@@ -24,7 +24,9 @@
 ## the package does not own a service manager.
 ##
 ## The `seccomp` configurable mirrors nixpkgs' Linux default (on). Off, wob
-## uses its portable `pledge` fallback and the build drops libseccomp.
+## uses its portable `pledge` fallback and does not link libseccomp. The
+## dependency lists below are static, so libseccomp stays declared (and
+## provisioned) either way; only the link follows the option.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -48,7 +50,7 @@ const
     "wayland-scanner",
   ]
   WobBuildDeps* = [
-    "wayland >=1.20",
+    "wayland",
     "wayland-protocols >=1.31",
     "inih",
     "libseccomp",
@@ -90,11 +92,12 @@ package wobSource:
     "wayland-scanner"
 
   buildDeps:
-    "wayland >=1.20"
+    "wayland"
     "wayland-protocols >=1.31"
     ## Parses `wob.ini`.
     "inih"
-    ## The seccomp sandbox; unused when the `seccomp` configurable is off.
+    ## The seccomp sandbox. Declared even with the `seccomp` configurable
+    ## off, when the build does not link it.
     "libseccomp"
 
   config:
@@ -118,6 +121,6 @@ package wobSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    "wayland >=1.20"
+    "wayland"
     "inih"
     "libseccomp"

@@ -51,11 +51,29 @@ suite "dunstSource source recipe":
     # libXScrnSaver; neither is declared.
     for dep in registeredBuildDeps("dunstSource"):
       check not dep.startsWith("libnotify")
+      check not dep.startsWith("wayland >=")
       check not dep.startsWith("libx")
     check "DUNSTIFY=0" in DunstMakeVars
     check "X11=0" in DunstMakeVars
     check "WAYLAND=1" in DunstMakeVars
     check ("VERSION=" & DunstVersion) in DunstMakeVars
+
+  test "installs the default dunstrc without the Makefile's probe":
+    # Left to the probe, an existing dunstrc leaves `install-dunstrc`
+    # undefined and `make install` fails.
+    check "SYSCONF_FORCE_NEW=1" in DunstMakeVars
+
+  test "removes the man page of the unbuilt dunstify":
+    check "man1/dunstify.1" in DunstRemoveDunstifyManPage
+    check DunstRemoveDunstifyManPage.startsWith("rm -f ")
+    resetBuildActionRegistry()
+    buildDunstSourcePackage()
+    var found = false
+    for action in registeredBuildActions():
+      for arg in action.call.arguments:
+        if DunstRemoveDunstifyManPage in arg.encodedValue:
+          found = true
+    check found
 
   test "drives the upstream Makefile without a configure step":
     resetBuildActionRegistry()
