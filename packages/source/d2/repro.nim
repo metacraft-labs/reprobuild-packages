@@ -48,8 +48,11 @@
 ## A smoke run renders SVG (`d2 in.d2 out.svg`); no other output format is
 ## exercised.
 ##
-## Not built yet: the digest is checked (the archive's contents are the
-## tag's tree) and the recipe contract is tested.
+## Built in the cloud sandbox (V2): `repro build packages/source/d2
+## --tool-provisioning=path` with Go 1.27.4 gave a static `d2` that prints
+## `v0.11.0` and renders a fixture to the same SVG document as the Linux
+## x86_64 release archive's `d2` (the two executables are not
+## byte-identical).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

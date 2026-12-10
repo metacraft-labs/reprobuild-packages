@@ -45,8 +45,9 @@
 ## realizes is the command, so it installs that alone. Spack has no pikchr
 ## package.
 ##
-## Not built yet: the digest and the archive's contents are checked, and the
-## recipe contract is tested.
+## Built in the cloud sandbox (V2): `repro build packages/source/pikchr
+## --tool-provisioning=path` with GNU make 4.4.1 and gcc 15.2.0, and the
+## built `pikchr --svg-only` rendered a fixture to an SVG document.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

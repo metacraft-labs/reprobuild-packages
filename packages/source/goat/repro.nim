@@ -40,8 +40,10 @@
 ## `-X` to pass; nixpkgs passes no `ldflags` either. A smoke run renders a
 ## diagram instead (`goat -i in.txt -o out.svg`, output starting `<svg`).
 ##
-## Not built yet: the digest is checked (the archive's contents are the
-## tag's tree) and the recipe contract is tested.
+## Built in the cloud sandbox (V2): `repro build packages/source/goat
+## --tool-provisioning=path` with Go 1.27.4 gave a static `goat` whose
+## embedded build information names `github.com/tdewolff/parse/v2` as its
+## one dependency, and it rendered a fixture to an SVG document.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

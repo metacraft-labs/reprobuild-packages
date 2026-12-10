@@ -32,8 +32,10 @@
 ## through. nixpkgs' `svgbob` likewise has no build inputs, features or
 ## options to mirror; Spack has no svgbob package.
 ##
-## Not built yet: the digest and the closure are checked, and the recipe
-## contract is tested.
+## Built in the cloud sandbox (V2): `repro build packages/source/svgbob
+## --tool-provisioning=path` with cargo and rustc 1.97.0 vendored the
+## manifest's 106 crates and built offline; `svgbob` and `svgbob_cli` both
+## print `svgbob 0.7.6` and render a fixture to the same SVG document.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
