@@ -3,10 +3,31 @@
 ## LXC is the userspace interface to the kernel's containment features:
 ## namespaces, cgroups, seccomp, capabilities and AppArmor/SELinux
 ## profiles. It installs `liblxc`, the `lxc-*` commands that drive it
-## (`lxc-start`, `lxc-attach`, `lxc-info`, ...), the setuid-free helpers
-## (`lxc-user-nic`, `lxc-usernsexec`, `lxc-monitord`), and the `lxc-net`
+## (`lxc-start`, `lxc-attach`, `lxc-info`, ...), the helpers
+## `lxc-user-nic`, `lxc-usernsexec` and `lxc-monitord`, and the `lxc-net`
 ## service that gives containers a NAT bridge. Android container runtimes on
 ## Linux start and attach to their container through these commands.
+##
+## ## Privileges
+##
+## Nothing this recipe installs is setuid or setgid. Upstream's Meson file
+## installs `lxc-user-nic` setuid root (mode 4755), so that unprivileged
+## users can attach a container's veth pair to a bridge. As the catalog's
+## other recipes drop their setuid bits at build time (util-linux's
+## `--disable-makeinstall-setuid`, iputils' `NO_SETCAP_OR_SUID`, libcap's
+## `RAISE_SETFCAP=no`), a source patch removes that `install_mode`, and the
+## patch step fails if any `meson.build` still asks for a setuid or setgid
+## mode, so a version bump that moves the line cannot slip it back in. After
+## `meson install`, a check fails the build if any file in the install tree
+## (other than a directory) is setuid or setgid; the staged artifacts and
+## the install mirror wait for it.
+##
+## Unprivileged containers therefore need privileges this package does not
+## grant: `lxc-user-nic` setuid root (for veth networking), and
+## `newuidmap`/`newgidmap` from shadow-utils, setuid or with file
+## capabilities (for the id maps `lxc-usernsexec` and `lxc-start` write).
+## The system configuration that enables unprivileged containers must grant
+## them explicitly. Privileged containers, started by root, need neither.
 ##
 ## The fetch pins the release tarball from linuxcontainers.org by its
 ## SHA-256; its detached signature verifies against Stéphane Graber's release
@@ -42,7 +63,23 @@
 ##
 ## `SOURCE_DATE_EPOCH` is set because `meson.build` otherwise stamps the
 ## configure step with the current time. It is the value the catalog's
-## Python recipes use.
+## Python recipes use. `meson.build` runs `sh` and requires `date`
+## (coreutils) to read it.
+##
+## Two outcomes are still decided by what the build environment provides,
+## not by an option:
+##
+##   * PAM: `meson.build` looks for libpam even with `pam-cgroup=false`
+##     (the lookup is only optional then), and when it finds one it adds
+##     `-lpam` to `lxc.pc`'s private libraries. This recipe does not
+##     declare pam, so that depends on whether the build environment has it.
+##   * `init.lxc.static`: the statically linked init is built only when a
+##     static libcap and a static libc link; otherwise only the dynamic
+##     `init.lxc` is installed.
+##
+## Some installed hooks and templates (`hooks/dhclient`, `templates/lxc-oci`,
+## ...) are bash scripts (`#!/bin/bash`); `bash` is not declared at run
+## time, so a system that uses them provides it.
 ##
 ## ## Not included
 ##
@@ -57,8 +94,11 @@
 ## are not declared as runtime dependencies here, as Nixpkgs does not:
 ## whatever enables the service provides them.
 
+import std/[os, strutils]
+
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
+import repro_dsl_stdlib/packages/sh
 import repro_dsl_stdlib/types/package_result
 
 const
@@ -95,7 +135,32 @@ const
     "ninja >=1.10",
     "gcc >=11",
     "pkg-config",
+    "sh",
+    "coreutils",
+    "sed",
+    "grep",
+    "find",
   ]
+  LxcSetuidInstallModePattern* = "install_mode: *\\[?'[^']*[sS]"
+    ## An extended regular expression for a Meson `install_mode` whose
+    ## permission string carries a setuid or setgid bit (`rwsr-xr-x`,
+    ## `rwxr-sr-x`, ...).
+  LxcSrcPatches* = [
+    # Install `lxc-user-nic` with Meson's default mode instead of 4755.
+    "sed -i \"/install_mode: 'rwsr-xr-x'/d\" src/src/lxc/cmd/meson.build",
+    # Fail if any `meson.build` still installs a setuid or setgid file.
+    # A grep that fails (status 2, or 127 without grep) fails the step too.
+    "if grep -rnE \"" & LxcSetuidInstallModePattern &
+      "\" --include=meson.build src; then " &
+      "echo 'a meson.build still installs a setuid or setgid file' >&2; " &
+      "exit 1; elif [ $? -ne 1 ]; then " &
+      "echo 'could not search the meson.build files' >&2; exit 1; fi",
+  ]
+    ## Each entry runs in the recipe's root, where `src/` is the unpacked
+    ## release (Meson's build tree is `build/`). The guard is an `if`, not
+    ## `! grep`: the patch script runs under `set -e`, which ignores a
+    ## negated command's status.
+  LxcNoSetidActionId* = "lxcSource.no_setuid_setgid"
   LxcBuildDeps* = [
     "libseccomp >=2.5",
     "libcap >=2.27",
@@ -110,10 +175,27 @@ const
     "dbus >=1.8",
   ]
 
+proc lxcShellQuote(value: string): string =
+  "'" & value.replace("'", "'\\''") & "'"
+
+proc lxcNoSetidCheckCommand*(installRoot, stamp: string): string =
+  ## The shell line that fails, listing them, when any file under
+  ## `installRoot` is setuid or setgid, and touches `stamp` otherwise.
+  ## Directories are skipped: a setgid directory grants no privilege, and a
+  ## new directory inherits the bit from a setgid parent.
+  let root = lxcShellQuote(installRoot)
+  "set -e; test -d " & root & "; " &
+    "found=$(find " & root & " ! -type d -perm /6000 -print); " &
+    "if [ -n \"$found\" ]; then " &
+    "echo 'setuid or setgid files in the install tree:' >&2; " &
+    "printf '%s\\n' \"$found\" >&2; exit 1; fi; " &
+    ": > " & lxcShellQuote(stamp)
+
 func lxcMesonOptions*(seccomp: bool = true; capabilities: bool = true;
                       openssl: bool = true; dbus: bool = true): seq[string] =
   ## The Meson options for one setting of the four configurables. Each
-  ## feature is spelt out, on or off, so none is left to a host probe.
+  ## feature is spelt out, on or off, so none of them is left to a host
+  ## probe (the header lists the two outcomes that still are).
   result = @LxcBaseMesonOptions
   result.add("seccomp=" & $seccomp)
   result.add("capabilities=" & $capabilities)
@@ -148,6 +230,14 @@ package lxcSource:
     "gcc >=11"
     ## Every library below is found through pkg-config.
     "pkg-config"
+    ## `meson.build` runs `sh` and requires `date` for the build date.
+    "sh"
+    "coreutils"
+    ## The source patch that drops the setuid install mode, and the check
+    ## that nothing installed is setuid or setgid.
+    "sed"
+    "grep"
+    "find"
 
   buildDeps:
     "libseccomp >=2.5"
@@ -184,10 +274,23 @@ package lxcSource:
         srcDir = "./src",
         configureOptions = lxcRequestedMesonOptions(),
         wrapMode = "nofallback",
-        extraEnv = @LxcBuildEnv)
-      discard pkg.executable("lxc")
-      discard pkg.library("libLxc")
-      pkg.installTreeMirror()
+        extraEnv = @LxcBuildEnv,
+        srcPatches = @LxcSrcPatches)
+      # Nothing is published until the install tree has been checked: the
+      # staged artifacts and the install mirror hang off the check instead
+      # of `meson install`.
+      let stamp = parentDir(pkg.destdir) / "no-setuid-setgid.stamp"
+      var checked = pkg
+      checked.installEdge = shell(
+        command = lxcNoSetidCheckCommand(pkg.destdir, stamp),
+        actionId = LxcNoSetidActionId,
+        deps = @[pkg.installEdge.id],
+        extraInputs = @[pkg.destdir],
+        extraOutputs = @[stamp],
+        commandStatsId = LxcNoSetidActionId)
+      discard checked.executable("lxc")
+      discard checked.library("libLxc")
+      checked.installTreeMirror()
     finally:
       clearCurrentOwningPackageOverride()
 

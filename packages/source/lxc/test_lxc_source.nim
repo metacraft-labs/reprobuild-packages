@@ -1,7 +1,9 @@
 ## Interface and graph-shape tests for the LXC source recipe.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, osproc, sequtils, strutils, tempfiles, unittest]
 
+when defined(reproProviderMode):
+  import repro_core
 import repro_project_dsl
 
 import ./repro
@@ -40,6 +42,56 @@ proc setupOptions(): seq[string] =
   let options = findMesonSetupAction().argByName("options").encodedValues()
   check options[0] == "libdir=lib"
   options[1 .. ^1]
+
+when defined(reproProviderMode):
+  proc dummyRequest(projectRoot: string): ProviderGraphRequest =
+    ProviderGraphRequest(
+      kind: prkGraphInvocation,
+      providerArtifactId: "test-provider",
+      entryPointId: "lxcSource.root",
+      entryPointBodyHash: "test-body",
+      reason: girExplicitUserRequest,
+      arguments: projectRoot,
+      namespace: "project")
+
+  proc extractActions(fragment: GraphFragment): seq[BuildActionDef] =
+    for node in fragment.nodes:
+      if node.kind == gnkAction:
+        result.add(decodeBuildActionPayload(toBytes(node.payload)))
+
+  proc findById(actions: seq[BuildActionDef]; id: string): BuildActionDef =
+    for action in actions:
+      if action.id == id:
+        return action
+    raise newException(ValueError, "action not found: " & id)
+
+proc argvText(action: BuildActionDef): string =
+  action.call.arguments.mapIt(it.encodedValue).join(" ")
+
+proc runSh(script, dir: string): int =
+  ## Run `script` with `sh -c` in `dir`; its exit status.
+  let p = startProcess("sh", workingDir = dir, args = ["-c", script],
+    options = {poUsePath, poParentStreams})
+  result = p.waitForExit()
+  p.close()
+
+proc writeMesonFile(root, rel, body: string) =
+  createDir(parentDir(root / rel))
+  writeFile(root / rel, body)
+
+const UpstreamUserNicBlock = """
+cmd_programs += executable(
+    'lxc-user-nic',
+    cmd_lxc_user_nic_sources,
+    include_directories: liblxc_includes,
+    dependencies: liblxc_dep,
+    install: true,
+    install_mode: 'rwsr-xr-x', # 4755
+    install_dir: lxclibexec)
+"""
+
+proc srcPatchScript(): string =
+  "set -e; " & LxcSrcPatches.join("; ")
 
 const ConfigKeys = [
   LxcSeccompConfigKey,
@@ -141,3 +193,104 @@ suite "lxcSource source recipe":
       check art.packageName == "lxcSource"
     check artifacts[0].kind == dakExecutable
     check artifacts[1].kind == dakLibrary
+
+  test "drops the setuid install mode of lxc-user-nic before configuring":
+    let tree = createTempDir("lxc-src-patch-", "")
+    defer: removeDir(tree)
+    writeMesonFile(tree, "src/src/lxc/cmd/meson.build", UpstreamUserNicBlock)
+    writeMesonFile(tree, "src/src/lxc/pam/meson.build",
+      "install_mode: 'rw-r--r--', # 644\n")
+    check runSh(srcPatchScript(), tree) == 0
+    let patched = readFile(tree / "src/src/lxc/cmd/meson.build")
+    check "install_mode" notin patched
+    check "'lxc-user-nic'" in patched
+    check "install_dir: lxclibexec" in patched
+
+  test "the source patch fails when a setuid or setgid mode is left":
+    # A release that moves or respells the line must not install the
+    # helper setuid unnoticed.
+    for mode in ["['rwsr-xr-x', 'root', 'root']", "'rwxr-sr-x'",
+                 "'rwSr--r--'"]:
+      let tree = createTempDir("lxc-src-guard-", "")
+      defer: removeDir(tree)
+      writeMesonFile(tree, "src/src/lxc/cmd/meson.build", "")
+      writeMesonFile(tree, "src/src/lxc/other/meson.build",
+        "    install_mode: " & mode & ",\n")
+      check runSh(srcPatchScript(), tree) != 0
+
+  test "fails the build when an installed file is setuid or setgid":
+    for bits in ["", "u+s", "g+s"]:
+      let root = createTempDir("lxc-install-", "")
+      defer: removeDir(root)
+      let tree = root / "out"
+      createDir(tree / "usr/libexec/lxc")
+      writeFile(tree / "usr/libexec/lxc/lxc-user-nic", "")
+      let stamp = root / "checked.stamp"
+      if bits.len > 0:
+        check runSh("chmod " & bits & " usr/libexec/lxc/lxc-user-nic",
+          tree) == 0
+      let status = runSh(lxcNoSetidCheckCommand(tree, stamp), root)
+      if bits.len == 0:
+        check status == 0
+        check fileExists(stamp)
+      else:
+        check status != 0
+        check not fileExists(stamp)
+
+  test "checks the install tree right after meson install":
+    rebuild()
+    var installId = ""
+    for action in registeredBuildActions():
+      if action.call.packageName == "meson" and
+          action.call.subcommand == "install":
+        installId = action.id
+    check installId.len > 0
+    var checks = 0
+    for action in registeredBuildActions():
+      if action.id == LxcNoSetidActionId:
+        inc checks
+        check action.deps == @[installId]
+        check "-perm /6000" in action.argvText()
+      elif installId in action.deps:
+        # Only the check may consume `meson install` directly.
+        check action.id == LxcNoSetidActionId
+    check checks == 1
+
+  when defined(reproProviderMode):
+    test "patches the source and publishes nothing before the check":
+      let projectRoot = currentSourcePath.parentDir
+      let packageDef = PackageDef(
+        packageName: "lxcSource",
+        sourceFile: projectRoot / "repro.nim",
+        hasDevEnv: false,
+        devEnvBodyHash: "",
+        toolUses: @[])
+      let actions = extractActions(buildPackageFragment(
+        packageDef,
+        dummyRequest(projectRoot),
+        proc() = buildLxcSourcePackage(),
+        includeDefault = false))
+
+      let patch = actions.findById("meson-patch-lxcSource").argvText()
+      for entry in LxcSrcPatches:
+        check entry in patch
+
+      var installId = ""
+      for action in actions:
+        if action.call.packageName == "meson" and
+            action.call.subcommand == "install":
+          installId = action.id
+      check installId.len > 0
+      let checkAction = actions.findById(LxcNoSetidActionId)
+      check checkAction.deps == @[installId]
+      let installRoot =
+        (projectRoot / "build" / "out").replace("\\", "/")
+      check installRoot in checkAction.argvText()
+
+      for id in ["autotools-stage-executable-lxcSource-lxc",
+                 "autotools-stage-library-lxcSource-libLxc",
+                 "install-mirror-lxcSource"]:
+        check actions.findById(id).deps == @[LxcNoSetidActionId]
+      for action in actions:
+        if installId in action.deps:
+          check action.id == LxcNoSetidActionId

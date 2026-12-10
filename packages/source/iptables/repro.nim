@@ -36,7 +36,14 @@
 ##     `-legacy` names still reach the legacy backend.
 ##   * off: `--disable-nftables`; only the legacy backend is built, the plain
 ##     names stay on `xtables-legacy-multi`, and libmnl and libnftnl are not
-##     linked.
+##     linked. They stay declared as dependencies, and `xtablesNftMulti`
+##     stays declared as an executable (it is only staged with the option
+##     on): a configuration value cannot remove a declared dependency or
+##     artifact here.
+##
+## `iptables-apply` (and its `ip6tables-apply` link) is a bash script
+## (`#!/bin/bash`); `bash` is not declared at run time, so a system that
+## uses it provides it.
 ##
 ## Nixpkgs also applies a patch for building against Linux 7.3 UAPI headers;
 ## the catalog's `linux-headers` is the 6.6 series, which does not need it.
