@@ -1,0 +1,7 @@
+# repro nimble vendor manifest v1
+# The nimble closure of INim 1.0.0: the two packages inim.nimble requires
+# (cligen >= 1.5.22, noise >= 0.1.4); neither requires another. Fields:
+# name, git URL, version, commit, sha256 of `git archive --format=tar
+# <commit>`, the modules' directory.
+cligen	https://github.com/c-blake/cligen	1.9.5	f082560a4bbd4afa1b35e9810b291d17c265b666	2a479dd7e51c14a0c885fa1d66dccf17c15a46ab1ca0b0b553d1142c7b9a0e73	.
+noise	https://github.com/jangko/nim-noise	v0.1.10	1062d35d38fcd4d8a3bcdee3003381e639786edf	e6f283dbdae1cd4dbc31ae3e7f6487904902381fb99d3de83f2552ff422e1f22	.

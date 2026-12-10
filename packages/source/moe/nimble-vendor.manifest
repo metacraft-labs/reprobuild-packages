@@ -1,0 +1,15 @@
+# repro nimble vendor manifest v1
+# The nimble closure of moe 0.4.0 at the revisions of its own nimble.lock:
+# the eight packages the compile imports. The lock also pins bearssl,
+# httputils and unittest2, which only chronos' TLS and HTTP modules and
+# test helpers import; moe imports none of those, so they are not fetched.
+# Fields: name, git URL, version, commit, sha256 of
+# `git archive --format=tar <commit>`, the modules' directory.
+chronos	https://github.com/status-im/nim-chronos	v4.2.0	0d00279e67ad9fadeb944944449adc89f052b8bd	c79e04931212124b50b0cdb8842b7544768553d5d077ebe230df5ec0ce3e1883	.
+jsony	https://github.com/treeform/jsony	1.1.5	ea811bec7fa50f5abd3088ba94cda74285e93f18	376e765aca52f5c8a7c5e1cebe87b1895652c62b2f85d9e22744ab1f41d993b8	src
+ncurses	https://github.com/walkre-niboshi/nim-ncurses	#1027fe13d091583608e7e7da3c3e0d13aceb4b11	1027fe13d091583608e7e7da3c3e0d13aceb4b11	8b3146afcce6d2beb85a0d12d85481f9cae5d4eede423a12a08e441b79b5723c	.
+parsetoml	https://github.com/NimParsers/parsetoml	v0.7.2	d297f5a81be2472905d367aa675dcbbca6e7a5d2	385298ea6f25769f5d6053c04620cd81b14ba4e6f1ebe5b24e56e7ad43d7e86e	src
+regex	https://github.com/nitely/nim-regex	v0.26.3	4593305ed1e49731fc75af1dc572dd2559aad19c	74b59c8b10ac133534141bff4d0b0d780576a0b53fd9bc1dfc11ad1c5bbf667b	src
+results	https://github.com/arnetheduck/nim-results	v0.5.1	df8113dda4c2d74d460a8fa98252b0b771bf1f27	23b3a1c3754a118c84241ad3f2283f87f8f299cdb6f9f9a5931d680fc609f21e	.
+stew	https://github.com/status-im/nim-stew	v0.2.0	79e4fa5a9d3374db17ed63622714d3e1094c7f34	ca38006b67bbcdd688f54b18052d44000de4ea7d81106c03e20f05d480011ed0	.
+unicodedb	https://github.com/nitely/nim-unicodedb	v0.13.2	66f2458710dc641dd4640368f9483c8a0ec70561	6d03006e5657b02afefdb117f9d7030c4b48cf3180a90470f0db4fbe4d396fcc	src

@@ -1,0 +1,10 @@
+# repro nimble vendor manifest v1
+# The nimble closure of ttop 1.6.2: the five packages ttop.nimble requires
+# (none requires another), at the revisions of Nixpkgs' ttop lock.json.
+# Fields: name, git URL, version, commit, sha256 of
+# `git archive --format=tar <commit>`, the modules' directory.
+asciigraph	https://github.com/nimbackup/asciigraph	#9f51fc4e94d0960ab63fa6ea274518159720aa69	9f51fc4e94d0960ab63fa6ea274518159720aa69	7db4bce392cbf7927674dc71eef60534f87541628d296057a344a38ce7bc9f9c	src
+illwill	https://github.com/johnnovak/illwill	v0.4.1	99a120f7f69868b94f5d35ce7e21dd12535de70c	e0354362906e14385d31483e6cae99fbc17e35e7d87afa57b5d30c2df5fcd980	.
+jsony	https://github.com/inv2004/jsony	#8770d7be70572f250bce69f2245dfbcf836a4d4b	8770d7be70572f250bce69f2245dfbcf836a4d4b	3eef8d1996f0b4c859518fc15c94578ba6257659e22b87d762bad3071d7f14f6	src
+parsetoml	https://github.com/NimParsers/parsetoml	v0.7.1	6e5e16179fa2db60f2f37d8b1af4128aaa9c8aaf	691f70f80b076572e3995ada6816279ea87a82d1984f14da6051a928ccbe8ac7	src
+zippy	https://github.com/guzba/zippy	0.10.16	a99f6a7d8a8e3e0213b3cad0daf0ea974bf58e3f	70577edba2d0dd17787abb07d4e496ff1dec888bf378d94218ccaa2a9194c677	src
