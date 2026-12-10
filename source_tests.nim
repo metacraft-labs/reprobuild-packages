@@ -172,6 +172,7 @@ const sourceTestFiles* = [
   "packages/source/musl/test_musl_source.nim",
   "packages/source/mutter/test_mutter_source.nim",
   "packages/source/nano/test_nano_source.nim",
+  "packages/source/ncdu/test_ncdu_source.nim",
   "packages/source/ncurses/test_ncurses_source.nim",
   "packages/source/nettle/test_nettle_source.nim",
   "packages/source/networkmanager/test_networkmanager_source.nim",
