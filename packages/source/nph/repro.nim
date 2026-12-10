@@ -30,7 +30,9 @@
 ## and a smoke run (``--version``, ``--check`` and Nixpkgs' check), with
 ## Nim 2.2.12 compiling against these 2.2.10 sources.
 ##
-## Two patches, both applied with ``sed`` before the compile:
+## Two patches, both applied with ``sed`` before the compile, each followed
+## by a ``grep`` that fails the build when it no longer applies (on a
+## version bump, ``sed`` alone would exit 0 having changed nothing):
 ##
 ## * nph imports the compiler as ``"$nim"/compiler/...``, the ``compiler/``
 ##   tree of whatever installation runs; the imports become
@@ -57,6 +59,16 @@ const
   NphCompilerVersion* = "2.2.10"
   NphCompilerRevision* = "bfeb3146d1638b39f69007a4ae5a23e23ae4e5ef"
     ## The commit tag ``v2.2.10`` of nim-lang/Nim names.
+
+const
+  NphImportPatch* = "sed -i 's|\"$nim\"/compiler/|compiler/|' src/*.nim && " &
+    "grep -q '^import compiler/' src/phast.nim && " &
+    "! grep -q '\"$nim\"/compiler' src/*.nim"
+    ## Every `"$nim"/compiler/` import becomes `compiler/`, and none is left.
+  NphVersionPatch* = "sed -i 's|gorge(\"git describe --long --dirty " &
+    "--always --tags\")|\"" & NphVersion & "\"|' src/nph.nim && " &
+    "grep -q '^  Version = \"" & NphVersion & "\"$' src/nph.nim"
+    ## The version is the release, not `git describe` at compile time.
 
 proc library(name, repository, commit, sha256, dest, searchPath: string):
     NimSourceArchive =
@@ -103,11 +115,7 @@ const NphProgram* = NimProgram(
       "deps/results", "deps/results"),
   ],
   entries: @[NimEntryPoint(source: "src/nph.nim", binary: "nph")],
-  prepare: @[
-    "sed -i 's|\"$nim\"/compiler/|compiler/|' src/*.nim",
-    "sed -i 's|gorge(\"git describe --long --dirty --always --tags\")|\"" &
-      NphVersion & "\"|' src/nph.nim",
-  ])
+  prepare: @[NphImportPatch, NphVersionPatch])
 
 package nphSource:
   versions:
@@ -123,6 +131,7 @@ package nphSource:
     ## The fetch and compile edges are `sh -c` programs.
     "sh"
     "sed"
+    "grep"
     "cp"
     "mkdir"
     "rm"
@@ -142,7 +151,7 @@ package nphSource:
   build:
     setCurrentOwningPackageOverride("nphSource")
     try:
-      emitNimProgramBuild(NphProgram, ["sed"])
+      emitNimProgramBuild(NphProgram, ["sed", "grep"])
     finally:
       clearCurrentOwningPackageOverride()
 
