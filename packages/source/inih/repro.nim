@@ -1,7 +1,7 @@
 ## inih, the small INI-file parser library, from its upstream tag archive.
 ##
-## wob reads its configuration file through inih (`dependency('inih')`), so
-## the library is here as wob's build dependency.
+## wob, the Wayland overlay bar, reads its configuration file through inih
+## (`dependency('inih')`); the library is here as that build dependency.
 ##
 ## Upstream publishes no release assets, only tags, so the fetch pins the
 ## GitHub tag archive. Its SHA-256 was computed over bytes downloaded from
@@ -9,7 +9,8 @@
 ## `inih-r63.tar.gz` they match; Homebrew records the same SHA-256 for this
 ## URL.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), in path mode with meson
+## from its release tarball; `pkg-config --modversion inih` reports 63.
 ##
 ## The Meson options follow the distributions: a shared library
 ## (`default_library=shared`, as Fedora and Arch build it) and no test
