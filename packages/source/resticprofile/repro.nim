@@ -6,7 +6,11 @@
 ## restic: the `restic` executable must be on `PATH`, or named in the
 ## profile, when it runs (see `packages/interfaces/resticprofile`).
 ##
-## Status: not built. Only the recipe's contract test has run.
+## Status: built in the cloud sandbox (V2). `repro build
+## --tool-provisioning=path`, with Go 1.27.4, built it in 3 minutes
+## (2026-12-10), a static executable; `resticprofile version` printed
+## `resticprofile version 0.35.0 commit
+## bd76ee376a908b55a36ba288aeb7504b9ec66860`.
 ##
 ## ## What the version pins
 ##

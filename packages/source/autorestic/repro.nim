@@ -6,7 +6,10 @@
 ## restic: the `restic` executable must be on `PATH` when it runs (see
 ## `packages/interfaces/autorestic`).
 ##
-## Status: not built. Only the recipe's contract test has run.
+## Status: built in the cloud sandbox (V2). `repro build
+## --tool-provisioning=path`, with Go 1.24.7, built it in 2 minutes
+## (2026-12-10), a static executable; `autorestic --version` printed
+## `autorestic version 1.8.3`.
 ##
 ## ## What the version pins
 ##

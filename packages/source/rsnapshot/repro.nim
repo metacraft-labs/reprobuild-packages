@@ -4,7 +4,12 @@
 ## local or remote directories by driving `rsync` (and `ssh` for remote
 ## sources). It is written in Perl; nothing is compiled.
 ##
-## Status: not built. Only the recipe's contract test has run.
+## Status: built in the cloud sandbox (V2). `repro build
+## --tool-provisioning=path`, with Perl 5.42.0 and rsync 3.5.2, built it in
+## 2 minutes (2026-12-10); `rsnapshot --version` printed `rsnapshot 1.5.1`,
+## both manual pages carry the date 2025-01-27, and two `alpha` runs of a
+## temporary configuration passed `configtest`, copied a directory
+## identically and hard-linked its unchanged file between the snapshots.
 ##
 ## ## What the version pins
 ##
