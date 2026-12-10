@@ -10,7 +10,8 @@
 ## `Cargo.lock` inside that `.crate`; its checksums are the registry's, as
 ## the lock records them.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2): `repro build --tool-provisioning=path`
+## with rustc 1.97.0, then `broot --version` answered `broot 1.62.0`.
 ##
 ## ## Features, and the prior art they mirror
 ##
