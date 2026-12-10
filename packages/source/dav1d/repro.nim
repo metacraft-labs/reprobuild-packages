@@ -15,8 +15,11 @@
 ## ships the `dav1d` CLI that a build is smoke-tested with. The examples
 ## (`dav1dplay`) need SDL2 and libplacebo, which the catalog does not carry,
 ## so they stay off and are not offered. `enableAsm` mirrors meson's
-## `enable_asm`; turning it off drops nasm from the build at a large decode
-## speed cost. Upstream tests are off: they fetch the `checkasm` subproject
+## `enable_asm`; turning it off builds the C code paths only, at a large
+## decode speed cost. nasm stays a declared build dependency either way,
+## also on hosts that never assemble x86: dependency blocks are resolved
+## when the recipe compiles, before any option is read, so the solver still
+## provisions it. Upstream tests are off: they fetch the `checkasm` subproject
 ## from git. `xxhash_muxer` is disabled so a stray host `xxhash.h` cannot
 ## change what the CLI is built with.
 
@@ -70,7 +73,8 @@ package dav1dSource:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
-    ## The x86 assembly; meson refuses nasm older than 2.14.
+    ## The x86 assembly; meson refuses nasm older than 2.14. Declared
+    ## whatever `enableAsm` says (see the module header).
     "nasm >=2.14"
 
   config:
