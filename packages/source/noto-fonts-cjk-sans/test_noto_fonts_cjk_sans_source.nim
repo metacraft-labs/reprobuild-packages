@@ -46,7 +46,7 @@ suite "Noto Sans CJK source recipe":
 
   test "installs with an interpreter and file tools, no compiler":
     let deps = registeredAuthoredNativeBuildDeps("notoFontsCjkSansSource")
-    check deps == @["sh", "rm", "mkdir", "cp", "python3"]
+    check deps == @["sh", "rm", "mkdir", "cp", "python3 >=3.10"]
     check registeredBuildDeps("notoFontsCjkSansSource").len == 0
     check registeredRuntimeDeps("notoFontsCjkSansSource").len == 0
 

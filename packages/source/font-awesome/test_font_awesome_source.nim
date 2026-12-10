@@ -44,7 +44,7 @@ suite "Font Awesome source recipe":
 
   test "installs with an interpreter and file tools, no compiler":
     let deps = registeredAuthoredNativeBuildDeps("fontAwesomeSource")
-    check deps == @["sh", "rm", "mkdir", "cp", "python3"]
+    check deps == @["sh", "rm", "mkdir", "cp", "python3 >=3.10"]
     check registeredBuildDeps("fontAwesomeSource").len == 0
     check registeredRuntimeDeps("fontAwesomeSource").len == 0
 

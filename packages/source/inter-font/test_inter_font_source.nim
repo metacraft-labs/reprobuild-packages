@@ -44,7 +44,7 @@ suite "Inter source recipe":
 
   test "installs with an interpreter and file tools, no compiler":
     let deps = registeredAuthoredNativeBuildDeps("interFontSource")
-    check deps == @["sh", "rm", "mkdir", "cp", "python3"]
+    check deps == @["sh", "rm", "mkdir", "cp", "python3 >=3.10"]
     check registeredBuildDeps("interFontSource").len == 0
     check registeredRuntimeDeps("interFontSource").len == 0
 
