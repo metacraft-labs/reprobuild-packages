@@ -12,7 +12,10 @@
 ##
 ## 0.26.9.29, upstream's latest release, from its PyPI sdist. The SHA-256 is
 ## the one PyPI publishes for the file, and it matched the bytes downloaded
-## on 2026-12-10. Not built yet.
+## on 2026-12-10. Built in the cloud sandbox (V2): a path-mode `repro build`
+## with `python-six` and `python-psutil` built from their recipes; every
+## command but `trash-rm` (which has no version flag) reports 0.26.9.29, and
+## a put / list / rm round trip worked.
 ##
 ## ## Dependencies
 ##

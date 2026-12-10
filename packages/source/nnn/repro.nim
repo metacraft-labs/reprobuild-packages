@@ -11,7 +11,9 @@
 ## attaches to the GitHub release (`nnn-v5.3.tar.gz`, top directory
 ## `nnn-5.3/`). Upstream publishes no checksum or signature file for it, so the
 ## SHA-256 below was computed over the bytes downloaded from that URL
-## (2026-12-10). Not built yet.
+## (2026-12-10). Not built yet: in the cloud sandbox the path-mode build of
+## the catalog's `ncurses`, which nnn links, failed for host reasons, so nnn
+## itself was not built.
 ##
 ## ## Build options
 ##

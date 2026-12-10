@@ -13,7 +13,9 @@
 ## sdist; it matched the bytes downloaded on 2026-12-10. Nixpkgs builds
 ## `python3Packages.psutil` from the same sdist with setuptools and no
 ## options; Spack's `py-psutil` likewise (its only variant-free build deps
-## are a C compiler and setuptools).
+## are a C compiler and setuptools). Built in the cloud sandbox (V2): a
+## path-mode `repro build` on 2026-12-10 with `python-setuptools` from its
+## recipe, smoke-tested by importing `psutil` (7.2.2) from the printed root.
 
 import repro_project_dsl
 

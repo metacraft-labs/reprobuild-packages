@@ -8,7 +8,9 @@
 ##
 ## 1.17.0, the latest release. The SHA-256 is the one PyPI publishes for the
 ## sdist. Nixpkgs builds `python3Packages.six` from the same sdist; Spack's
-## `py-six` likewise.
+## `py-six` likewise. Built in the cloud sandbox (V2): a path-mode
+## `repro build` on 2026-12-10, smoke-tested by importing `six` (1.17.0) from
+## the root the command prints.
 
 import repro_project_dsl
 

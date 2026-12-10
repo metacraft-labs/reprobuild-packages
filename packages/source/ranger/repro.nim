@@ -15,7 +15,8 @@
 ## matched the bytes downloaded on 2026-12-10. Nixpkgs currently tracks an
 ## unreleased snapshot (`1.9.4-unstable-2026-11-26`); Spack's
 ## `py-ranger-fm` stops at 1.9.3, which needs Python <=3.12 (1.9.4 dropped
-## `imghdr`). Not built yet.
+## `imghdr`). Built in the cloud sandbox (V2): a path-mode `repro build` on
+## 2026-12-10; `ranger --version` reports 1.9.4 and `rifle --help` runs.
 ##
 ## ## The launchers
 ##

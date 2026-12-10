@@ -17,6 +17,9 @@
 ## first: `git rev-parse <commit>^{tree}` is `LfTreeId` whatever git wrote the
 ## archive.
 ##
+## Not built yet: `go_package` fetches only `url:` sources and does not yet
+## unpack a `gitUrl:` archive, so a path-mode build stops at the fetch.
+##
 ## ## How the module closure is pinned
 ##
 ## By the `go.sum` inside the tree (ten modules, all linked into the binary),
