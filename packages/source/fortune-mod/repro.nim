@@ -18,8 +18,8 @@
 ##
 ## Built in the cloud sandbox (V2).
 ##
-## Upstream defect in 3.26.1: `unstr` tests a table's flags before
-## converting them from network byte order, so on a little-endian host it
+## Upstream defect in 3.26.1: `unstr` reads a table's header without
+## converting it from network byte order, so on a little-endian host it
 ## calls every sorted or randomized table "in file order" and stops. With
 ## `-c` it skips that test and writes the strings in table order, then
 ## exits 1 when it runs past the offsets for the same reason.
