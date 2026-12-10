@@ -2,7 +2,13 @@
 ## current kubectl context, and its companion `kubens`, which switches the
 ## current namespace. Two static executables from one module.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2), 2026-12-10,
+## `--tool-provisioning=path` with Go from the catalog's release archive
+## (1.26.10); `kubectx --version` and `kubens --version` reported 0.11.0,
+## and `kubectx` listed and switched the contexts of a local kubeconfig.
+## The source digest is published by packagers and was matched here (see
+## "The source digest" below); upstream publishes no checksum for its tag
+## archives.
 ##
 ## ## What the version pins
 ##
