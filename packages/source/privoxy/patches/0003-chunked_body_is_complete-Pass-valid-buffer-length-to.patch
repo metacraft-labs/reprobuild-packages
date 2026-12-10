@@ -1,0 +1,42 @@
+From 5b06bd9062b002de4f8aca3ac712c3e42e76da23 Mon Sep 17 00:00:00 2001
+From: Fabian Keil <fk@fabiankeil.de>
+Date: Sun, 20 Sep 2026 10:43:18 +0200
+Subject: [PATCH] chunked_body_is_complete(): Pass valid buffer length to
+ parse_chunk_size()
+
+Previously an unitialized variable was passed which could result in
+"Conditional jump or move depends on uninitialised value(s)" warnings
+from valgrind.
+
+It remains unclear if the issue could also be used to cause reads
+of unitialized memory or trigger crashes with ASAN or USAN.
+
+OVE-20261004-0001.
+---
+ jcc.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/jcc.c b/jcc.c
+index 383eff55..9506047c 100644
+--- a/jcc.c
++++ b/jcc.c
+@@ -1516,15 +1516,17 @@ static enum chunk_status chunked_body_is_complete(struct iob *iob, size_t *lengt
+ 
+    do
+    {
++      size_t data_left = (size_t)(iob->eod - p);
+       /*
+        * We need at least a single digit, followed by "\r\n",
+        * followed by an unknown amount of data, followed by "\r\n".
+        */
+-      if (p + 5 > iob->eod)
++      if (5 > data_left)
+       {
+          return CHUNK_STATUS_MISSING_DATA;
+       }
+-      if (JB_ERR_OK != parse_chunk_size(p, *length, &chunksize))
++
++      if (JB_ERR_OK != parse_chunk_size(p, data_left, &chunksize))
+       {
+          return CHUNK_STATUS_PARSE_ERROR;
+       }

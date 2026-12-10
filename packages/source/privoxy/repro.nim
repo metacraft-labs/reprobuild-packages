@@ -19,6 +19,25 @@
 ## (`buildDir = "src"`), with `GNUmakefile` and `config.h` as the configure
 ## outputs.
 ##
+## Patches (`patches/`, applied in order with `git apply` before
+## `autoheader`): three upstream fixes that came after 4.2.0. Each is the
+## commit as `git format-patch` writes it, and its `From` line names that
+## commit. Nixpkgs carries none of them.
+##
+##   0001  e8f6884f  OVE-20260829-0001  a pcrs job with too many submatches
+##                                      no longer corrupts memory
+##   0002  81fbde2a  -                  chunked_body_is_complete() always
+##                                      sets the length it hands back
+##   0003  5b06bd90  OVE-20261004-0001  ...and passes parse_chunk_size() the
+##                                      real buffer length, not that
+##                                      uninitialized value
+##
+## The first is reachable remotely only through a custom dynamic filter that
+## puts a client-controlled variable such as `$path` in a pcrs pattern; for
+## the third, upstream could not show more than a read of an uninitialized
+## value. 0002 is the commit 0003 builds on. The patches change only C
+## sources, so they do not affect the regenerated `configure`.
+##
 ## `--sysconfdir=/etc/privoxy` and `--localstatedir=/var` are the system
 ## paths: the configuration, actions, filters and templates install under
 ## `/etc/privoxy`. The install step also creates an empty log file under
@@ -43,6 +62,8 @@
 ##
 ## Build status: not built.
 
+import std/strutils
+
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
@@ -56,6 +77,34 @@ const
   PrivoxySourceSha256* =
     "6f91267f81f626c416994db89ab62f4d09246eebf4754b81186e13a18ee9028f"
   PrivoxySourceRepository* = "https://www.privoxy.org/git/privoxy.git"
+  # The patches in the order they are applied: the file under `patches/`,
+  # the upstream commit its `From` line names, and the advisory it fixes
+  # ("" for none).
+  PrivoxyPatchSet*: array[3, tuple[file, commit, advisory: string]] = [
+    ("0001-pcrs-Properly-deal-with-too-many-submatches.patch",
+      "e8f6884f9750941d9af6f90ffff6f72158c6514e", "OVE-20260829-0001"),
+    ("0002-chunked_body_is_complete-Always-initialize-length.patch",
+      "81fbde2a6c7cbc383ab031f0273fc9d628b66e1c", ""),
+    ("0003-chunked_body_is_complete-Pass-valid-buffer-length-to.patch",
+      "5b06bd9062b002de4f8aca3ac712c3e42e76da23", "OVE-20261004-0001"),
+  ]
+
+func patchFiles(patches: openArray[tuple[file, commit, advisory: string]]):
+    seq[string] =
+  for patch in patches:
+    result.add(patch.file)
+
+const
+  PrivoxyPatches* = patchFiles(PrivoxyPatchSet)
+  # Runs from the recipe root. `GIT_CEILING_DIRECTORIES` stops git at the
+  # extracted tree, so `git apply` patches it as a plain directory. A stamp
+  # per patch keeps a repeated configure from applying it twice.
+  PrivoxyPatchCommand* =
+    "(ceiling=\"$PWD\"; cd ./src && for p in " & PrivoxyPatches.join(" ") &
+      "; do if [ ! -f \".repro-applied-$p\" ]; then " &
+      "GIT_CEILING_DIRECTORIES=\"$ceiling\" git apply -p1 " &
+      "--whitespace=nowarn \"../patches/$p\"; " &
+      ": > \".repro-applied-$p\"; fi; done)"
   ## Regenerates `config.h.in` and `configure` from `configure.in`.
   PrivoxyAutogenCommand* = "(cd ./src && autoheader && autoconf)"
   PrivoxyBaseConfigureOptions* = [
@@ -80,6 +129,7 @@ const
     "touch",
     "cp",
     "rm",
+    "git",
   ]
   PrivoxyLibraryDeps* = [
     "pcre2",
@@ -142,6 +192,8 @@ package privoxySource:
     "touch"
     "cp"
     "rm"
+    ## Applies `patches/` as a plain patch tool (`git apply`).
+    "git"
 
   buildDeps:
     ## `libpcre2-8` and `libpcre2-posix`; configure fails without them.
@@ -172,7 +224,7 @@ package privoxySource:
         srcDir = "./src",
         buildDir = "src",
         configureOptions = privoxyRequestedConfigureOptions(),
-        srcPatches = @[PrivoxyAutogenCommand],
+        srcPatches = @[PrivoxyPatchCommand, PrivoxyAutogenCommand],
         makeVars = @PrivoxyMakeVars,
         postInstallCommands = @[PrivoxyPostInstallCommand],
         configureOutputFiles = @["GNUmakefile", "config.h"])

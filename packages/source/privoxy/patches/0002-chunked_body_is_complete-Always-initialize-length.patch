@@ -1,0 +1,23 @@
+From 81fbde2a6c7cbc383ab031f0273fc9d628b66e1c Mon Sep 17 00:00:00 2001
+From: Fabian Keil <fk@fabiankeil.de>
+Date: Sun, 20 Sep 2026 17:03:58 +0200
+Subject: [PATCH] chunked_body_is_complete(): Always initialize 'length'
+
+... even in cases where callers aren't supposed to read it.
+---
+ jcc.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/jcc.c b/jcc.c
+index 8a595001..383eff55 100644
+--- a/jcc.c
++++ b/jcc.c
+@@ -1512,6 +1512,8 @@ static enum chunk_status chunked_body_is_complete(struct iob *iob, size_t *lengt
+    unsigned int chunksize;
+    char *p = iob->cur;
+ 
++   *length = 0;
++
+    do
+    {
+       /*
