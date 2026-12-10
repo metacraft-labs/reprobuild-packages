@@ -60,6 +60,7 @@ const sourceTestFiles* = [
   "packages/source/gzip/test_gzip_source.nim",
   "packages/source/harfbuzz/test_harfbuzz_source.nim",
   "packages/source/html-xml-utils/test_html_xml_utils_source.nim",
+  "packages/source/htmltest/test_htmltest_source.nim",
   "packages/source/iana-tzdata/test_iana_tzdata_source.nim",
   "packages/source/icu/test_icu_source.nim",
   "packages/source/iproute2/test_iproute2_source.nim",
