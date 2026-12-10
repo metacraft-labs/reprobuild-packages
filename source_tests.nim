@@ -227,6 +227,7 @@ const sourceTestFiles* = [
   "packages/source/shadow-utils/test_shadow_utils_source.nim",
   "packages/source/shfmt/test_shfmt_source.nim",
   "packages/source/sonnet/test_sonnet_source.nim",
+  "packages/source/speedtest-cli/test_speedtest_cli_source.nim",
   "packages/source/sqlite/test_sqlite_source.nim",
   "packages/source/squashfs-tools/test_squashfs_tools_source.nim",
   "packages/source/strace/test_strace_source.nim",
