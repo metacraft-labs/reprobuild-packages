@@ -2,6 +2,10 @@
 
 import std/[sequtils, strutils, unittest]
 
+when defined(reproProviderMode):
+  import std/os
+  import repro_core
+
 import repro_project_dsl
 
 import ./repro
@@ -58,3 +62,35 @@ suite "pythonLibxml2Source source recipe":
     let artifacts = registeredArtifacts("pythonLibxml2Source")
     check artifacts.mapIt(it.artifactName) == @["pythonLibxml2Modules"]
     check artifacts[0].packageName == "pythonLibxml2Source"
+
+  when defined(reproProviderMode):
+    proc dummyRequest(projectRoot: string): ProviderGraphRequest =
+      ProviderGraphRequest(
+        kind: prkGraphInvocation,
+        providerArtifactId: "test-provider",
+        entryPointId: "pythonLibxml2Source.root",
+        entryPointBodyHash: "test-body",
+        reason: girExplicitUserRequest,
+        arguments: projectRoot,
+        namespace: "project")
+
+    test "mirrors the install tree, which itstool reads the module from":
+      let projectRoot = currentSourcePath.parentDir
+      let pkg = PackageDef(
+        packageName: "pythonLibxml2Source",
+        sourceFile: projectRoot / "repro.nim",
+        hasDevEnv: false,
+        devEnvBodyHash: "",
+        toolUses: @[])
+      let fragment = buildPackageFragment(
+        pkg,
+        dummyRequest(projectRoot),
+        proc() = buildPythonLibxml2SourcePackage(),
+        includeDefault = false)
+      var mirrors = 0
+      for node in fragment.nodes:
+        if node.kind == gnkAction:
+          let action = decodeBuildActionPayload(toBytes(node.payload))
+          if action.id == "install-mirror-pythonLibxml2Source":
+            inc mirrors
+      check mirrors == 1

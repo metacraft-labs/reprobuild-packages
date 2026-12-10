@@ -33,23 +33,92 @@ suite "itstoolSource source recipe":
     check registeredAuthoredNativeBuildDeps("itstoolSource") ==
       @ItstoolNativeBuildDeps
     check registeredBuildDeps("itstoolSource").len == 0
+    # The source patches run sed.
+    check "sed" in registeredAuthoredNativeBuildDeps("itstoolSource")
     check registeredRuntimeDeps("itstoolSource") == @ItstoolRuntimeDeps
 
-  test "configure finds the binding and the regex fix runs first":
+  test "configure finds the binding, after the source patches":
     resetBuildActionRegistry()
     buildItstoolSourcePackage()
     let scripts = configureScripts()
     check scripts.len == 1
-    check scripts[0].find(ItstoolRawRegexPatch) >= 0
-    check scripts[0].find(ItstoolRawRegexPatch) < scripts[0].find("/configure")
-    var sawPythonPath = false
-    for (name, value) in itstoolBuildEnvironment():
-      if name == "PYTHONPATH":
-        sawPythonPath = true
-        check "python-libxml2" in value
-        check value.endsWith("/usr/lib/python" & ItstoolPythonSeries &
-          "/site-packages")
-    check sawPythonPath
+    let bindingExport = itstoolPythonPathExport(itstoolBindingRoot())
+    for patch in [ItstoolRawRegexPatch, ItstoolRelativeDatadirPatch,
+        bindingExport]:
+      check scripts[0].find(patch) >= 0
+      check scripts[0].find(patch) < scripts[0].find("/configure")
+    check "python-libxml2" in itstoolBindingRoot()
+    check ("LD_LIBRARY_PATH", itstoolBindingRoot() / "usr" / "lib") in
+      itstoolBuildEnvironment(itstoolBindingRoot())
+
+  test "the binding path export works for any Python 3 minor version":
+    let dir = getTempDir() / "itstool-binding-export-test"
+    removeDir(dir)
+    let site = dir / "usr" / "lib" / "python3.12" / "site-packages"
+    createDir(site)
+    writeFile(site / "libxml2.py", "MARK = 'binding'\n")
+    let probe = itstoolPythonPathExport(dir) &
+      "; python3 -c 'import libxml2; print(libxml2.MARK)'"
+    let (output, code) = execCmdEx("env -u PYTHONPATH sh -c " &
+      quoteShell(probe))
+    check code == 0
+    check output.strip == "binding"
+    removeDir(dir)
+
+  test "the installed itstool is a wrapper that runs from anywhere":
+    let dir = getTempDir() / "itstool-wrapper-test"
+    removeDir(dir)
+    # A stand-in binding, built for another Python minor version.
+    let binding = dir / "binding"
+    let site = binding / "usr" / "lib" / "python3.12" / "site-packages"
+    createDir(site)
+    writeFile(site / "libxml2.py", "MARK = 'binding'\n")
+    # A stand-in script with upstream's DATADIR line, patched as the
+    # recipe patches the source.
+    createDir(dir / "src")
+    writeFile(dir / "src" / "itstool.in", [
+      "#!/usr/bin/env python3",
+      "DATADIR=\"@DATADIR@\"",
+      "import os, libxml2",
+      "print(libxml2.MARK)",
+      "print(os.path.realpath(DATADIR))",
+      "print(os.environ.get('XDG_DATA_DIRS', ''))",
+    ].join("\n") & "\n")
+    for round in 1 .. 2:
+      let (output, code) = execCmdEx("sh -c " &
+        quoteShell(ItstoolRelativeDatadirPatch), workingDir = dir)
+      check code == 0
+      if code != 0: echo output
+    let install = dir / "install"
+    createDir(install / "usr" / "bin")
+    createDir(install / "usr" / "share" / "itstool" / "its")
+    copyFile(dir / "src" / "itstool.in", install / "usr" / "bin" / "itstool")
+    let (wrapOutput, wrapCode) = execCmdEx("env REPRO_AUTOTOOLS_INSTALL_ROOT=" &
+      quoteShell(install) & " sh -c " & quoteShell(itstoolWrapCommand(binding)))
+    check wrapCode == 0
+    if wrapCode != 0: echo wrapOutput
+    check fileExists(install / "usr" / "bin" / ItstoolWrappedName)
+    check readFile(install / "usr" / "bin" / "itstool").startsWith("#!/bin/sh\n")
+    # The consumer sees the tree at another place, as the install mirror
+    # does, and has neither path set.
+    let moved = dir / "mirror"
+    moveDir(install, moved)
+    let tool = moved / "usr" / "bin" / "itstool"
+    let share = expandFilename(moved / "usr" / "share")
+    let (plain, plainCode) = execCmdEx("env -u PYTHONPATH -u XDG_DATA_DIRS " &
+      quoteShell(tool))
+    check plainCode == 0
+    check plain.splitLines()[0] == "binding"
+    check plain.splitLines()[1] == share
+    check plain.splitLines()[2] == ""
+    let (xdg, xdgCode) = execCmdEx("env -u PYTHONPATH XDG_DATA_DIRS=/elsewhere " &
+      quoteShell(tool))
+    check xdgCode == 0
+    let dataDirs = xdg.splitLines()[2].split(':')
+    check dataDirs.len == 2
+    check expandFilename(dataDirs[0]) == share
+    check dataDirs[1] == "/elsewhere"
+    removeDir(dir)
 
   test "the regex fix turns every affected pattern into a raw string":
     let dir = getTempDir() / "itstool-regex-patch-test"

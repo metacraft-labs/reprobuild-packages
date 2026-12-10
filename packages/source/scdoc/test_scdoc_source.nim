@@ -36,10 +36,13 @@ suite "scdocSource source recipe":
     check versions[0].sourceUrl == ScdocSourceUrl
     check versions[0].sourceRepository == ScdocSourceRepository
 
-  test "declares a C compiler and make, and nothing at run time":
+  test "declares its build tools, and nothing at run time":
     check registeredAuthoredNativeBuildDeps("scdocSource") ==
       @ScdocNativeBuildDeps
     check registeredBuildDeps("scdocSource").len == 0
+    # The Makefile writes scdoc.pc with sed and installs with install(1).
+    check "sed" in registeredAuthoredNativeBuildDeps("scdocSource")
+    check "install-file" in registeredAuthoredNativeBuildDeps("scdocSource")
     check registeredRuntimeDeps("scdocSource").len == 0
 
   test "drives the upstream Makefile without a configure step":

@@ -45,6 +45,8 @@ const
   ScdocNativeBuildDeps* = [
     "make",
     "gcc >=11",
+    "sed",
+    "install-file",
   ]
 
 package scdocSource:
@@ -63,6 +65,11 @@ package scdocSource:
     "make"
     ## Upstream compiles with `-std=c99 -pedantic -Wall -Wextra -Werror`.
     "gcc >=11"
+    ## The Makefile writes `scdoc.pc` from `scdoc.pc.in` with sed.
+    "sed"
+    ## `make install` runs install(1), which the standard library names
+    ## `install-file`.
+    "install-file"
 
   config:
     discard

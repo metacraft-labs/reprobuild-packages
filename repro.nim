@@ -170,6 +170,11 @@ package reprobuildPackages:
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
+      elif name == "test-itstool-source":
+        # Runs the recipe's source patches and install wrapper, and the
+        # wrapped script, against stand-in trees.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "sed", "mv", "chmod", "env", "python3"])
       elif integration:
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "make", "gcc", "binutils", "flex", "bison", "m4", "bc", "curl", "sha256sum",

@@ -119,6 +119,10 @@ package pythonLibxml2Source:
         configureOptions = @PythonLibxml2ConfigureOptions,
         extraEnv = @PythonLibxml2BuildEnv)
       discard pkg.files("pythonLibxml2Modules")
+      ## `files` registers the collection only; the mirror under
+      ## `.repro/output/install` is where itstool's build and wrapper
+      ## find the module.
+      pkg.installTreeMirror()
     finally:
       clearCurrentOwningPackageOverride()
 
