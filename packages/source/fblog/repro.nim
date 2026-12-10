@@ -33,7 +33,14 @@
 ## The digest is the SHA-256 crates.io publishes for the crate (the `cksum`
 ## in its sparse index); the download matched it (2026-12-10).
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path packages/source/fblog` with reprobuild 053c9e1,
+## cargo 1.99, rustc 1.99.1 and gcc 16.2 completed all six actions in
+## 180 s. The executable reports `fblog 4.17.0`; fed a three-line NDJSON
+## log it printed each entry's time, level and message, and the Lua filter
+## `level == "error" or duration_ms ~= nil` kept exactly the two matching
+## entries. Lua is linked in statically: the executable needs only the C
+## runtime (libc, libm, libgcc_s).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

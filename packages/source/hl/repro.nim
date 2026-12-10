@@ -74,7 +74,14 @@
 ## 0.36.5, the version the release-archive arm of `packages/interfaces/hl`
 ## fetches: an alternative realization of one package, not a second package.
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path packages/source/hl` with reprobuild 053c9e1,
+## cargo 1.99, rustc 1.99.1 and gcc 16.2 completed all six actions in
+## 384 s, cloning the `clap_mangen` git source and vendoring the 370 crates
+## from the manifest. The executable reports `hl 0.36.5` and rendered a
+## three-line NDJSON log as `[INF]`, `[WRN]` and `[ERR]` lines with their
+## fields; it links only the C runtime (libc, libgcc_s). The build script
+## left the tree's default config files unchanged.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -52,7 +52,12 @@
 ## 1.4.2, the version the release-archive arm of `packages/interfaces/ijq`
 ## fetches: an alternative realization of one package, not a second package.
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path packages/source/ijq` with reprobuild 053c9e1 and
+## Go 1.27.4 completed all five actions in 145 s. The static executable
+## reports `ijq 1.4.2`; driven through a pseudo-terminal with the filter
+## `.message` over a three-line NDJSON log, it ran `jq` from `PATH` and
+## wrote the three messages to standard output when Return was pressed.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

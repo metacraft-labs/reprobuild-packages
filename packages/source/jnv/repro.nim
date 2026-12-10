@@ -36,7 +36,12 @@
 ## The digest is the SHA-256 crates.io publishes for the crate (the `cksum`
 ## in its sparse index); the download matched it (2026-12-10).
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path packages/source/jnv` with reprobuild 053c9e1,
+## cargo 1.99, rustc 1.99.1 and gcc 16.2 completed all six actions in
+## 272 s, vendoring the 206 crates from the manifest and compiling them
+## offline. The executable reports `jnv 0.7.1` and links only the C runtime
+## (libc, libm, libgcc_s).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
