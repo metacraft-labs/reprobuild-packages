@@ -6,7 +6,10 @@
 ## the message catalogs are generated already, so the build is a plain
 ## configure and make.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## x86_64 on 2026-12-10, against the catalog's GnuTLS, Nettle and GMP built
+## from their source recipes; `mpop --version` reported 1.4.23 with
+## GnuTLS, and the executable links only libgnutls, libresolv and libc.
 ##
 ## ## Source and sha256
 ##
