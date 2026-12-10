@@ -3,8 +3,7 @@
 ## ## Realizations
 ##
 ## * Nix: `nixpkgs#jqp` at the catalog's shared nixpkgs pin, which carries
-##   0.8.0, the version the release archive below and the from-source
-##   realization (`packages/source/jqp`, `jqpSource`) pin too.
+##   0.8.0, the version the release archive below pins too.
 ## * Linux x86_64: upstream's build from the v0.8.0 GitHub release,
 ##   `jqp_Linux_x86_64.tar.gz`, a static executable (jqp evaluates queries
 ##   with the Go `gojq` library, so it needs no `jq`). The archive holds
