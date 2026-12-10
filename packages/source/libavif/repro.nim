@@ -12,7 +12,7 @@
 ## through `gzip -n` reproduces the same bytes, and Debian's `.dsc` records
 ## the same digest.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## Flags follow Nixpkgs' `libavif` for the decoder (`AVIF_CODEC_DAV1D=
 ## SYSTEM`; libavif 1.2 and later ignore the old `ON` spelling and build

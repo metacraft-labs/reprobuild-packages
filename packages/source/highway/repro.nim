@@ -10,7 +10,7 @@
 ## downloaded from that URL; a local `git archive` of the 1.4.0 tag
 ## reproduces them byte for byte.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## Options mirror Spack's `highway` variants `shared` (default on; upstream
 ## defaults to static) and `examples` (default off), plus upstream's

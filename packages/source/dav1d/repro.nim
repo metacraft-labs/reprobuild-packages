@@ -8,7 +8,7 @@
 ## the one upstream publishes beside it (`dav1d-1.5.5.tar.xz.sha256`); the
 ## downloaded bytes were checked against it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## Options mirror Nixpkgs' `dav1d` (`withTools`, `withExamples`,
 ## `useVulkan`): `withTools` is on here, unlike Nixpkgs, so the package
