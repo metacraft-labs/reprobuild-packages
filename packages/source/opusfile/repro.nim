@@ -9,7 +9,10 @@
 ## Digest: from upstream's published ``SHA256SUMS.txt`` in
 ## https://downloads.xiph.org/releases/opus/ ; the downloaded bytes match it.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode ``repro build``
+## against the from-source libogg, opus and openssl; ``pkg-config
+## --modversion opusfile opusurl`` answers 0.12, and ``libopusurl`` links
+## libssl and libcrypto.
 ##
 ## Fix: 0.12 is the latest release and predates upstream commit 0a4cd796
 ## ("Propagate allocation failure from ogg_sync_buffer", CVE-2022-47021),

@@ -7,7 +7,10 @@
 ## Digest: from upstream's published ``SHA256SUMS.txt`` in
 ## https://downloads.xiph.org/releases/opus/ ; the downloaded bytes match it.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode ``repro build``
+## against the from-source libogg, opus, opusfile, libopusenc and flac;
+## ``opusenc --version`` answers ``opusenc opus-tools 0.2 (using libopus
+## 1.6.1)``, and a FLAC file encodes to Opus and decodes back.
 ##
 ## Prior art: nixpkgs ``pkgs/by-name/op/opus-tools/package.nix`` (Autotools
 ## with autoreconf from the git tag; libogg, flac, opusfile, libopusenc and
