@@ -9,7 +9,9 @@
 ## SHA-256 of ``libopusenc-0.3.tar.gz``; the downloaded bytes match it.
 ## Upstream's ``SHA256SUMS.txt`` does not list 0.3.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode ``repro build``
+## against the from-source opus; ``pkg-config --modversion libopusenc``
+## answers 0.3.
 ##
 ## Prior art: nixpkgs ``pkgs/by-name/li/libopusenc/package.nix`` (Autotools
 ## with autoreconf from the git tag, libopus, pkg-config). The release

@@ -1,6 +1,6 @@
 ## Contract test for the from-source ``flacSource`` recipe.
 
-import std/[strutils, unittest]
+import std/unittest
 
 import repro_project_dsl
 
@@ -34,11 +34,9 @@ suite "flacSource from-source recipe":
     check "metaflac" in names
     check "libFLAC" in names
 
-  test "configure keeps the version out of git and skips documentation":
-    check "--disable-version-from-git" in FlacConfigureOptions
-    check "--disable-doxygen-docs" in FlacConfigureOptions
-    check "--disable-ogg" notin FlacConfigureOptions
-
-  test "a build without Ogg FLAC support is refused":
-    check FlacRequireOgg.contains("FLAC__HAS_OGG 1")
-    check FlacRequireOgg.contains("config.h")
+  test "CMake builds shared libraries with Ogg FLAC and no docs or tests":
+    check "BUILD_SHARED_LIBS=ON" in FlacCacheVars
+    check "WITH_OGG=ON" in FlacCacheVars
+    check "BUILD_DOCS=OFF" in FlacCacheVars
+    check "BUILD_TESTING=OFF" in FlacCacheVars
+    check "BUILD_CXXLIBS=ON" in FlacCacheVars

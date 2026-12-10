@@ -10,20 +10,24 @@
 ## https://downloads.xiph.org/releases/flac/ ; the downloaded bytes match it,
 ## and so does Spack's ``flac`` 1.5.0 entry.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode ``repro build``
+## against the from-source libogg; ``flac --version`` and
+## ``metaflac --version`` answer 1.5.0, and the libraries install under
+## ``lib64`` (CMake's ``GNUInstallDirs`` default for ``/usr``).
 ##
 ## Prior art: nixpkgs ``pkgs/by-name/fl/flac/package.nix`` (CMake, shared
 ## libraries, libogg) and Spack's ``flac`` (Autotools, ``libogg@1.1.2:``,
-## no variants). This recipe follows Spack's build system, which the
-## release tarball supports alongside CMake, so that all five Xiph codec
-## recipes share one shape. Neither exposes configuration options, so none
-## is offered here. Ogg FLAC support is on, as in both: a post-configure
-## check fails the build when ``configure`` did not find libogg, instead of
-## quietly building without it (upstream's probe only warns). Doxygen API
-## documentation, examples and static libraries are not built, and the
-## version string comes from the tarball rather than from any surrounding
-## git checkout (``--disable-version-from-git``). nixpkgs' patch only keeps
-## a test's output files and does not apply to an installed build.
+## no variants). This recipe follows nixpkgs' CMake build: the release
+## tarball's Autotools build makes libFLAC++ through a static convenience
+## archive of libFLAC, which its bundled libtool 2.4.7 refused to merge
+## ("object name conflicts in archive") under the catalog's build. Neither
+## exposes configuration options, so none is offered here. Ogg FLAC support
+## is on, as in both, and ``find_package(Ogg REQUIRED)`` fails the build
+## when libogg is missing instead of building without it. Doxygen API
+## documentation, examples and tests are not built; the man pages are the
+## pre-built ones in the tarball (no pandoc). nixpkgs' patch only keeps a
+## test's output files, and its ``-O3 -funroll-loops`` are what upstream's
+## Release flags already use.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -35,14 +39,17 @@ const
     "https://downloads.xiph.org/releases/flac/flac-" & FlacVersion & ".tar.xz"
   FlacSourceSha256* =
     "f2c1c76592a82ffff8413ba3c4a1299b6c7ab06c734dee03fd88630485c2b920"
-  FlacConfigureOptions* = @[
-    "--disable-static",
-    "--disable-doxygen-docs",
-    "--disable-examples",
-    "--disable-version-from-git",
+  FlacCacheVars* = @[
+    "BUILD_SHARED_LIBS=ON",
+    "BUILD_CXXLIBS=ON",
+    "BUILD_PROGRAMS=ON",
+    "BUILD_EXAMPLES=OFF",
+    "BUILD_TESTING=OFF",
+    "BUILD_DOCS=OFF",
+    "INSTALL_MANPAGES=ON",
+    "WITH_OGG=ON",
+    "CMAKE_BUILD_TYPE=Release",
   ]
-  ## Runs in the build directory after ``configure``: Ogg FLAC is required.
-  FlacRequireOgg* = "grep -q '^#define FLAC__HAS_OGG 1' config.h"
 
 package flacSource:
   versions:
@@ -57,13 +64,8 @@ package flacSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    "awk"
-    "diff"
-    "grep"
-    "autoconf"
-    "automake"
-    "libtool"
-    "make"
+    "cmake >=3.12"
+    "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
 
@@ -89,9 +91,8 @@ package flacSource:
   build:
     setCurrentOwningPackageOverride("flacSource")
     try:
-      let pkg = autotools_package(srcDir = "./src",
-        configureOptions = FlacConfigureOptions,
-        postConfigureCommands = @[FlacRequireOgg])
+      let pkg = cmake_package(srcDir = "./src", generator = "Ninja",
+        cacheVars = FlacCacheVars)
       discard pkg.executable("flac")
       discard pkg.executable("metaflac")
       discard pkg.library("libFLAC")

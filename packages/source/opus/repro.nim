@@ -12,7 +12,9 @@
 ## Digest: from upstream's published ``SHA256SUMS.txt`` in
 ## https://downloads.xiph.org/releases/opus/ ; the downloaded bytes match it.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode ``repro build``;
+## ``pkg-config --modversion opus`` answers 1.6.1, and a program linked
+## against the built library creates an encoder.
 ##
 ## Prior art: nixpkgs ``pkgs/by-name/li/libopus/package.nix`` (Meson, from
 ## the git tag plus a separate model download) and Spack's ``opus``
