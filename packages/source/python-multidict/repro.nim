@@ -5,7 +5,11 @@
 ## Source: the PyPI sdist of multidict 7.2.1, the newest release. Its SHA-256
 ## is the digest PyPI publishes for the file, and it matches the bytes
 ## downloaded from it. 7.x requires Python 3.11 or newer.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, with `repro
+## build --tool-provisioning=path` (reprobuild 053c9e1a) on x86_64 Linux and
+## Python 3.13.12: 130 s on 4 vCPU, most of it compiling the recipe; `python3`
+## imports multidict 7.2.1 from the module root `python-multidict` prints, and
+## its `MultiDict` is the pure-Python class of `multidict._multidict_py`.
 ##
 ## multidict ships a C accelerator (`multidict._multidict`) and a complete
 ## pure-Python implementation (`multidict._multidict_py`). With

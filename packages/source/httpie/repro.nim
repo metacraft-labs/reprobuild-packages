@@ -5,7 +5,12 @@
 ## Source: the PyPI sdist of httpie 3.2.4, the newest release. Its SHA-256 is
 ## the digest PyPI publishes for the file, and it matches the bytes downloaded
 ## from it.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, with `repro
+## build --tool-provisioning=path` (reprobuild 053c9e1a) on x86_64 Linux and
+## Python 3.13.12: 130 s on 4 vCPU, most of it compiling the recipe; under a
+## terminal, `http --offline POST example.org a=1` prints the request with its
+## JSON body `{"a": "1"}`, `http --version` answers 3.2.4, `https` and `httpie
+## cli plugins list` run, and the prefix holds no bytecode.
 ##
 ## ## The build
 ##

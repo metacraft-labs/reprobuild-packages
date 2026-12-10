@@ -11,7 +11,11 @@
 ## Source: `requests-2.34.2-py3-none-any.whl`, the newest release on PyPI.
 ## Its SHA-256 is the digest PyPI publishes for the file, and it matches
 ## the bytes downloaded from it.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, with `repro
+## build --tool-provisioning=path` (reprobuild 053c9e1a) on x86_64 Linux and
+## Python 3.13.12: 128 s on 4 vCPU, most of it compiling the recipe; `python3`
+## imports requests 2.34.2 from the module root `python-requests` prints, with
+## the module roots of the four packages it imports beside it.
 ##
 ## A wheel is a zip archive, so the fetch keeps the file whole (`dataFile`)
 ## and the build unpacks it with the interpreter's own `zipfile` module, as

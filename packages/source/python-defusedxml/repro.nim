@@ -4,7 +4,11 @@
 ## Source: the PyPI sdist of defusedxml 0.7.1, the newest stable release
 ## (0.8.0rc2 is a pre-release). Its SHA-256 is the digest PyPI publishes for
 ## the file, and it matches the bytes downloaded from it.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, with `repro
+## build --tool-provisioning=path` (reprobuild 053c9e1a) on x86_64 Linux and
+## Python 3.13.12: 152 s on 4 vCPU, most of it compiling the recipe; `python3`
+## imports `defusedxml.ElementTree` from the module root `python-defusedxml`
+## prints and parses XML with it.
 ##
 ## The build copies the sdist into a scratch directory inside `$out` and runs
 ## upstream's `setup.py build_py` there under the build host's `python3`, with

@@ -4,7 +4,11 @@
 ## Source: the PyPI sdist of PySocks 1.7.1, the newest release. Its SHA-256
 ## is the digest PyPI publishes for the file, and it matches the bytes
 ## downloaded from it.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, with `repro
+## build --tool-provisioning=path` (reprobuild 053c9e1a) on x86_64 Linux and
+## Python 3.13.12: 132 s on 4 vCPU, most of it compiling the recipe; `python3`
+## imports `socks` 1.7.1 and `sockshandler` from the module root
+## `python-pysocks` prints.
 ##
 ## PySocks is two top-level modules, `socks` and `sockshandler`. The build
 ## copies the sdist into a scratch directory inside `$out` and runs

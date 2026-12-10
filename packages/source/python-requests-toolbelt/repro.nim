@@ -4,7 +4,12 @@
 ## Source: the PyPI sdist of requests-toolbelt 1.0.0, the newest release. Its
 ## SHA-256 is the digest PyPI publishes for the file, and it matches the bytes
 ## downloaded from it.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, with `repro
+## build --tool-provisioning=path` (reprobuild 053c9e1a) on x86_64 Linux and
+## Python 3.13.12: 139 s on 4 vCPU, most of it compiling the recipe; `python3`
+## imports `requests_toolbelt.multipart.encoder` from the module root
+## `python-requests-toolbelt` prints, with the catalog's `python-requests` and
+## what it imports beside it.
 ##
 ## The package imports `requests` (`>=2.0.1,<3`). Like the catalog's other
 ## Python modules, the module root holds this project only; the consumer puts
