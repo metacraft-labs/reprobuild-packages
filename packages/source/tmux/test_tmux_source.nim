@@ -82,6 +82,15 @@ suite "tmuxSource dependency contract":
       check "--disable-dependency-tracking" notin
         tmuxConfigureOptions(sixel = sixel)
 
+  test "make install may write the man page it generates into the source":
+    # Upstream's install hook writes `tmux.1.mdoc` into `$(srcdir)`.
+    var installActions = 0
+    for action in registeredBuildActions():
+      if action.id.startsWith("autotools-make-install-tmuxSource-"):
+        inc installActions
+        check action.readOnlyRoots.len == 0
+    check installActions == 1
+
   test "the default TERM does not depend on the build host's terminfo":
     # Without `--with-TERM`, configure runs `setupterm` probes against
     # whatever terminfo database the build machine has.

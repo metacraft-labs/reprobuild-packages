@@ -160,7 +160,13 @@ package tmuxSource:
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = tmuxConfigureOptions(
-          sixel = tmuxSixelRequested()))
+          sixel = tmuxSixelRequested()),
+        # Upstream's install hook writes the man page it installs
+        # (`tmux.1.mdoc`, `tmux.1` with the sysconfdir filled in) beside
+        # `tmux.1` in `$(srcdir)`, even when the build runs out of tree.
+        # The source tree is otherwise read-only to these actions, and
+        # `make install` is refused without this.
+        allowSourceWrites = true)
       discard pkg.executable("tmux")
     finally:
       clearCurrentOwningPackageOverride()
