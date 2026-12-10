@@ -21,6 +21,7 @@ const sourceTestFiles* = [
   "packages/source/cmake/test_cmake_source.nim",
   "packages/source/cmark-gfm/test_cmark_gfm_source.nim",
   "packages/source/cmark/test_cmark_source.nim",
+  "packages/source/comrak/test_comrak_source.nim",
   "packages/source/coreutils/test_coreutils_source.nim",
   "packages/source/cpio/test_cpio_source.nim",
   "packages/source/create-dmg/test_create_dmg_source.nim",
