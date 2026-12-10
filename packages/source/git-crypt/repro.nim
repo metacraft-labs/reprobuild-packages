@@ -4,7 +4,10 @@
 ## page. Upstream publishes no checksum file for the tarball, so the SHA-256
 ## below was computed over the bytes downloaded on 2026-12-10.
 ##
-## Build status: not built.
+## Build status: not built. Its patch, make and install steps were replayed
+## by hand on 2026-12-10 against the host's OpenSSL 3: `git-crypt --version`
+## reported 0.8.0, and `git-crypt init` wrote `git-crypt smudge` as the
+## filter command.
 ##
 ## git-crypt has no configure step: its Makefile compiles nine C++ files and
 ## links them against OpenSSL's libcrypto. The build follows Nixpkgs

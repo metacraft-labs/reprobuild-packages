@@ -5,7 +5,10 @@
 ## Its SHA-256 is the `cksum` crates.io publishes for git-absorb 0.9.0 in its
 ## index, and it matched the bytes downloaded on 2026-12-10.
 ##
-## Build status: not built.
+## Build status: not built. Its cargo step was replayed by hand on 2026-12-10
+## (`cargo build --release --locked`, rustc 1.97, 51 s on two jobs): the
+## binary reported `git-absorb 0.9.0`, linked the host's zlib through
+## pkg-config, and created a `fixup!` commit in a test repository.
 ##
 ## ## The dependency closure
 ##

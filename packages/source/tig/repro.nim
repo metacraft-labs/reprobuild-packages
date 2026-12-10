@@ -7,7 +7,10 @@
 ## (`tig-2.6.1.tar.gz.sha256` on the release), and it matched the bytes
 ## downloaded on 2026-12-10.
 ##
-## Build status: not built.
+## Build status: not built. Its configure, make and `repro_install` steps
+## were replayed by hand on 2026-12-10 with the host's ncurses and readline:
+## the six installed files appeared and the program reported `tig version
+## 2.6.1`.
 ##
 ## The build follows Nixpkgs (`pkgs/by-name/ti/tig`) and Spack (`tig`):
 ## ncurses is required and readline is linked for the prompt's history and

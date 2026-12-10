@@ -5,7 +5,10 @@
 ## Its SHA-256 is the `cksum` crates.io publishes for gitui 0.28.1 in its
 ## index, and it matched the bytes downloaded on 2026-12-10.
 ##
-## Build status: not built.
+## Build status: not built. Its cargo step was replayed by hand on 2026-12-10
+## (`cargo build --release --locked` with the environment below, rustc
+## 1.97, 172 s on two jobs): the binary reported `gitui 0.28.1` and linked
+## the host's OpenSSL 3 and zlib, not a bundled OpenSSL.
 ##
 ## ## The dependency closure
 ##

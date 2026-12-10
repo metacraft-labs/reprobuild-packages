@@ -6,7 +6,9 @@
 ## computed over the bytes downloaded on 2026-12-10 and is the same digest
 ## Spack records for this version.
 ##
-## Build status: not built.
+## Build status: not built. Its `repro_install` step was replayed by hand on
+## 2026-12-10: `git filter-repo --version` ran and removed a path from a test
+## repository.
 ##
 ## git-filter-repo is one Python script. Nothing is compiled: upstream's
 ## Makefile `build` target only prints that. The release tarball also
