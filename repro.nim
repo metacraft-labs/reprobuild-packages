@@ -262,6 +262,22 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
+    ## The file-transfer tools' release-archive slices (croc, miniserve,
+    ## dufs), held to one identity shape, and croc to a release with
+    ## upstream's fixes for received files.
+    let transferInterfacesTest = buildNimUnittest.build(
+      source = "tests/test_transfer_tool_interfaces.nim",
+      binary = "build" / "test-bin" / ("build-test-transfer-tool-interfaces" & ExeExt),
+      actionId = "packages.build.transfer-tool-interfaces",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(transferInterfacesTest.action.id, ["gcc"])
+    let transferInterfacesTestRun = transferInterfacesTest.testBinary.run(
+      actionId = "packages.test-transfer-tool-interfaces",
+      after = @[transferInterfacesTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
     ## The catalog entries of `repro` and `ct` place their completion files
     ## where `repro home apply` finds them. Downloading the host's release
     ## archive is opt-in (`REPRO_PACKAGES_VERIFY_DOWNLOADS=1`).
@@ -402,6 +418,7 @@ package reprobuildPackages:
     discard target("test-platform-coverage", coverageTestRun)
     discard target("test-everyday-coverage", everydayCoverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
+    discard target("test-transfer-tool-interfaces", transferInterfacesTestRun)
     discard target("test-macos-app-contributions", macosAppsTestRun)
     discard target("test-catalog-entries-place-completion",
       completionEntriesTestRun)
@@ -410,7 +427,8 @@ package reprobuildPackages:
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
+        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
+        transferInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)
