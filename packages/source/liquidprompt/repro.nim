@@ -10,7 +10,7 @@
 ## downloaded tarball (2026-12-10) and matches GitHub's digest for the
 ## asset.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## The 2.3.0 script still sets `_LP_VERSION=(2 3 0 rc.1)`, so it reports
 ## itself as `2.3.0-rc.1`. Upstream did not bump it for the final release,

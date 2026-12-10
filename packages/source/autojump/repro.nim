@@ -10,7 +10,9 @@
 ## Two separate fetches and an archive of a full clone gave the same digest.
 ## The tree matches the hash nixpkgs pins for the same tag.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). The archive above was
+## placed in the fetch cache first, so that build checked its digest but
+## did not run the git fetch itself.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/au/autojump/package.nix` (python3, no
 ## patches, no override arguments) and Spack, which does not package it.
