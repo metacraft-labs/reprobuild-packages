@@ -9,7 +9,7 @@
 ## The release asset is upstream's own for 0.12.0, as its `release.yml`
 ## workflow names it. Of its two Linux x86_64 builds the static
 ## `-unknown-linux-musl` one is pinned, so it needs no library from the
-## host. The tar.gz holds `./rmpc` at its root beside `man/rmpc.1` and
+## host. The tar.gz holds `rmpc` at its root beside `man/rmpc.1` and
 ## `completions/`, so nothing is stripped. Only the Linux x86_64 asset is
 ## pinned here.
 ##
