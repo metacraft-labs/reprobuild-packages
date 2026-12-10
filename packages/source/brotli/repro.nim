@@ -12,7 +12,7 @@
 ## tag archive, and a local `git archive` of the tag piped through
 ## `gzip -n` reproduces it byte for byte.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## Options: `shared` mirrors Nixpkgs' `staticOnly` (inverted; upstream's
 ## `BUILD_SHARED_LIBS` defaults to on) and `withTools` upstream's
