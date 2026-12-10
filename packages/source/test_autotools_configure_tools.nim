@@ -36,6 +36,7 @@ import ./libgcrypt/repro
 import ./less/repro
 import ./strace/repro
 import ./nano/repro
+import ./hstr/repro
 import ./kbd/repro
 import "./libcap-ng/repro"
 import ./openssh/repro
@@ -160,6 +161,7 @@ checkRecipe("libgcrypt", "libgcryptSource", buildLibgcryptSourcePackage(), ["awk
 checkRecipe("less", "lessSource", buildLessSourcePackage(), ["awk"])
 checkRecipe("strace", "straceSource", buildStraceSourcePackage(), ["awk", "diff"])
 checkRecipe("nano", "nanoSource", buildNanoSourcePackage(), ["awk", "diff"])
+checkRecipe("hstr", "hstrSource", buildHstrSourcePackage(), ["awk", "diff"])
 checkRecipe("kbd", "kbdSource", buildKbdSourcePackage())
 checkRecipe("libcap-ng", "libcapNgSource", buildLibcapNgSourcePackage())
 checkRecipe("openssh", "opensshSource", buildOpensshSourcePackage(), ["awk", "diff"])
