@@ -14,7 +14,9 @@
 ## bytes downloaded for this recipe matched it. The interface's archive arm
 ## pins upstream's own Linux binary of the same version.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode build on
+## Linux x86_64 with rustc 1.97.0, whose binary served a file on
+## loopback with gzip and zstd encodings.
 ##
 ## ## The closure
 ##
@@ -40,10 +42,17 @@
 ## `cc` resolves `cl.exe` from the MSVC installation the dev environment
 ## activates, so `gcc` is declared everywhere else.
 ##
-## `shadow-rs` stamps the build time into `--version`; `SOURCE_DATE_EPOCH`
-## fixes it (to 1980-01-01, the value the catalog's Python convention
-## uses), so two builds of one source agree. A crate tarball has no git
-## history, so the git fields of `--version` stay empty. Its build script
+## `shadow-rs` records build metadata in the binary. `SOURCE_DATE_EPOCH`
+## fixes its build-time constants (to 1980-01-01, the value the catalog's
+## Python convention uses). Its git constants are not fixed: the crate
+## tarball has no git history, but shadow-rs looks for a repository upward
+## from the unpacked source, through both the `git` command and libgit2's
+## discovery (which ignores `GIT_CEILING_DIRECTORIES`). When the recipe is
+## built inside a git checkout, `--version` therefore prints that
+## checkout's HEAD commit as `Git commit` and that commit's date as `Built`,
+## and the binary changes with every commit of the checkout. Stopping it
+## needs a source patch that denies shadow-rs's git constants, which this
+## recipe does not carry yet. Its build script
 ## also runs `cargo tree` and `cargo metadata` in the crate's own
 ## directory. That nested cargo does not see the outer build's target
 ## directory, so it would write its rustc-version cache to `target/` inside
