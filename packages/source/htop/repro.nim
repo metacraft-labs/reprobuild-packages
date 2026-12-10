@@ -10,7 +10,7 @@
 ## digest below is the one in `htop-3.5.3.tar.xz.sha256`, and the
 ## downloaded bytes hash to it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Prior art, and where this differs
 ##
