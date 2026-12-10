@@ -12,6 +12,7 @@ const sourceTestFiles* = [
   "packages/source/boost/test_boost_source.nim",
   "packages/source/btrbk/test_btrbk_source.nim",
   "packages/source/btrfs-progs/test_btrfs_progs_source.nim",
+  "packages/source/bupstash/test_bupstash_source.nim",
   "packages/source/busybox/test_busybox_source.nim",
   "packages/source/bzip2/test_bzip2_source.nim",
   "packages/source/ca-certificates/test_ca_certificates_source.nim",
