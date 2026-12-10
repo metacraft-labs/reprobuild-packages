@@ -1,0 +1,24 @@
+[package]
+name = "react_compiler"
+description = "Rust implementation of the React Compiler"
+version = "0.0.1-oidc.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+repository = "https://github.com/facebook/react"
+
+[dependencies]
+react_compiler_ast = { version = "0.0.1-oidc.0", path = "../react_compiler_ast-0.0.1-oidc.0" }
+react_compiler_diagnostics = { version = "0.0.1-oidc.0", path = "../react_compiler_diagnostics-0.0.1-oidc.0" }
+react_compiler_hir = { version = "0.0.1-oidc.0", path = "../react_compiler_hir-0.0.1-oidc.0" }
+react_compiler_inference = { version = "0.0.1-oidc.0", path = "../react_compiler_inference-0.0.1-oidc.0" }
+react_compiler_lowering = { version = "0.0.1-oidc.0", path = "../react_compiler_lowering-0.0.1-oidc.0" }
+react_compiler_optimization = { version = "0.0.1-oidc.0", path = "../react_compiler_optimization-0.0.1-oidc.0" }
+react_compiler_reactive_scopes = { version = "0.0.1-oidc.0", path = "../react_compiler_reactive_scopes-0.0.1-oidc.0" }
+react_compiler_ssa = { version = "0.0.1-oidc.0", path = "../react_compiler_ssa-0.0.1-oidc.0" }
+react_compiler_typeinference = { version = "0.0.1-oidc.0", path = "../react_compiler_typeinference-0.0.1-oidc.0" }
+react_compiler_validation = { version = "0.0.1-oidc.0", path = "../react_compiler_validation-0.0.1-oidc.0" }
+indexmap = "2"
+rustc-hash = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
