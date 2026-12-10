@@ -38,8 +38,10 @@
 ## above; it also adds an `xhs` alias, which this recipe does not). Spack
 ## has no `xh` package.
 ##
-## Not built here; the per-package contract test checks the recipe's
-## declarations and closure.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (cargo and rustc 1.97.0, gcc 15.2) took 423 s;
+## the built command reported `xh 0.26.3 -native-tls +rustls`, and the
+## executable links no libssl or libcrypto and completed an HTTPS request.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

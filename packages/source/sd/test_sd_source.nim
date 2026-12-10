@@ -39,8 +39,10 @@ suite "sd source recipe":
     else:
       check deps.anyIt(it.startsWith("gcc"))
 
-  test "declares the git the fetch runs":
-    check registeredNativeBuildDeps("sdSource").anyIt(it == "git")
+  test "declares the git the fetch runs and the tar and gzip the vendor step runs":
+    let deps = registeredNativeBuildDeps("sdSource")
+    for tool in ["git", "tar", "gzip"]:
+      check tool in deps
 
   test "claims no C build tool the closure does not run":
     let deps = registeredNativeBuildDeps("sdSource")

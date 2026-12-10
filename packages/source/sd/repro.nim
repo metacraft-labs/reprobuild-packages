@@ -32,8 +32,10 @@
 ## Nixpkgs also installs the man page and completions from `gen/`; this
 ## recipe publishes the command only, like the catalog's other Rust CLIs.
 ##
-## Not built here; the per-package contract test checks the recipe's
-## declarations and closure.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (cargo and rustc 1.97.0, gcc 15.2) took 142 s;
+## the built command reported `sd 1.0.0`, and `echo a:a | sd a b` printed
+## `b:b`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -74,6 +76,11 @@ package sdSource:
     "rustc >=1.92"
     # The fetch clones the tagged commit and archives it.
     "git"
+    # The vendor step unpacks the `.crate` gzip tarballs (`tar -xzf`, tar
+    # execs gzip). A `.crate` source fetch brings both along; a git archive
+    # fetch does not.
+    "tar"
+    "gzip"
     when not defined(windows):
       # rustc links a native executable through `cc` from PATH on gnu and
       # darwin targets, and an action's PATH holds only what the recipe

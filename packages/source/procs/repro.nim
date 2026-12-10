@@ -32,8 +32,9 @@
 ## `procs` package. This recipe publishes the command only, not the man
 ## page or completions Nixpkgs generates by running it.
 ##
-## Not built here; the per-package contract test checks the recipe's
-## declarations and closure.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (cargo and rustc 1.97.0, gcc 15.2) took 433 s;
+## the built command reported `procs 0.14.12`, and `procs 1` listed PID 1.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -22,8 +22,10 @@
 ## option to mirror. This recipe publishes the command only, not the man
 ## page or completions.
 ##
-## Not built here; the per-package contract test checks the recipe's
-## declarations and closure.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (cargo and rustc 1.97.0, gcc 15.2) took 169 s;
+## the built command reported `hexyl 0.17.0`, and it dumped three bytes read
+## from stdin.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

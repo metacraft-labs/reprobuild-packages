@@ -20,8 +20,10 @@
 ## build inputs or feature flags). Spack has no `choose` package. The crate
 ## declares no Cargo features, so there is no option to mirror.
 ##
-## Not built here; the per-package contract test checks the recipe's
-## declarations and closure.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with
+## `--tool-provisioning=path` (cargo and rustc 1.97.0, gcc 15.2) took 85 s;
+## the built command reported `choose 1.3.7`, and `echo a:b | choose -f : 1`
+## printed `b`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
