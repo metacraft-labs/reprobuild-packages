@@ -19,6 +19,7 @@ const sourceTestFiles* = [
   "packages/source/cargo-sort/test_cargo_sort_source.nim",
   "packages/source/clingo/test_clingo_source.nim",
   "packages/source/cmake/test_cmake_source.nim",
+  "packages/source/cmark-gfm/test_cmark_gfm_source.nim",
   "packages/source/cmark/test_cmark_source.nim",
   "packages/source/coreutils/test_coreutils_source.nim",
   "packages/source/cpio/test_cpio_source.nim",
