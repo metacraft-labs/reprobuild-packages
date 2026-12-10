@@ -10,7 +10,7 @@
 ## checksums. The SHA-256 below is of the source tarball downloaded for this
 ## recipe; Nixpkgs and Debian (cpuid_20260503-1) record the same digest.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2); `cpuid -1` ran.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/cp/cpuid/package.nix` at
 ## c96e97a94b23cbc6535fa60c6c2cd363ceb1246f. Spack has no cpuid package

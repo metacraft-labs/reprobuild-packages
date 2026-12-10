@@ -11,7 +11,7 @@
 ## computed from that download. Its SHA-512 is the one in Fedora's `sources`
 ## file for hwinfo 26.0, and it unpacks to the tagged commit's tree.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2); `hwinfo --cpu` ran.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/hw/hwinfo/package.nix` at
 ## c96e97a94b23cbc6535fa60c6c2cd363ceb1246f. Spack has no hwinfo package

@@ -11,7 +11,7 @@
 ## cpufetch 1.07, its SHA-256 and size are the ones Debian records for
 ## `cpufetch_1.07.orig.tar.gz`, and it unpacks to the tagged commit's tree.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2); `cpufetch` ran.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/cp/cpufetch/package.nix` at
 ## c96e97a94b23cbc6535fa60c6c2cd363ceb1246f. Spack has no cpufetch package

@@ -12,7 +12,7 @@
 ## for `libx86emu_3.7.orig.tar.gz`, and it unpacks to the tagged commit's
 ## tree.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2); the hwinfo build links it.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/li/libx86emu/package.nix` at
 ## c96e97a94b23cbc6535fa60c6c2cd363ceb1246f. Spack has no libx86emu package

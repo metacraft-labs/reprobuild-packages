@@ -10,7 +10,7 @@
 ## because the host's HTTPS certificate has expired; the digest pins the
 ## bytes either way.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2); `sdparm --version` ran.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/sdparm/package.nix` at
 ## c96e97a94b23cbc6535fa60c6c2cd363ceb1246f. Spack has no sdparm package

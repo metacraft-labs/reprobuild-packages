@@ -9,7 +9,7 @@
 ## release, the current one included, under `old-versions/`, the URL Nixpkgs
 ## and Spack use; the host redirects it to `pyropus.ca.`.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2); `memtester 1M 1` passed.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/me/memtester/package.nix` and Spack
 ## `repos/spack_repo/builtin/packages/memtester/package.py`, at
