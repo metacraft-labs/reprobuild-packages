@@ -1,4 +1,4 @@
-## lsscsi built from its upstream release tag.
+## lsscsi built from its upstream release tarball.
 ##
 ## lsscsi lists SCSI devices and hosts (and NVMe namespaces and
 ## controllers) from the information the kernel publishes in sysfs, with
@@ -6,83 +6,69 @@
 ## on a system with no SCSI devices it prints nothing and exits normally.
 ## `--sysfsroot` and `--sysroot` point it at another sysfs or root.
 ##
-## Source: lsscsi 0.33, the release upstream tagged as `r0.33` on
-## 2026-09-13 ("release of version 0.33"). Upstream's download page still
-## offers 0.32 as its newest tarball and publishes no 0.33 archive, so the
-## fetch takes the tagged commit from upstream's git repository and pins
-## the `git archive --format=tar` stream of it. That SHA-256 was computed
-## over the archive of the commit fetched on 2026-12-10, by the same steps
-## the fetch edge runs, and came out the same with git 2.43.0 and 2.53.0.
-## The stream depends on git's tar writer as well as on the tree; the tree
-## id is `LsscsiTreeId`.
+## Source: lsscsi 0.32, the newest release tarball on upstream's site,
+## sg.danny.cz, and the version Nixpkgs and Spack package. Upstream
+## publishes no checksum or signature, so the SHA-256 below was computed over
+## the bytes downloaded on 2026-12-10; it equals the hash Nixpkgs and Spack
+## record for the same tarball. The site's HTTPS certificate had expired on
+## that date, so the tarball is fetched over plain HTTP and its integrity
+## rests on that pinned hash. Upstream has since tagged 0.33 (`r0.33`) in
+## its git repository but publishes no 0.33 archive, and the autotools
+## constructor fetches archives only, so this recipe stays on 0.32 until
+## one appears.
 ##
-## Build: the tag carries `configure.ac` but no generated `configure`, so
-## the build regenerates it with `autoreconf -fi` first, then runs the
-## default configure, as Nixpkgs and Spack (`AutotoolsPackage`) build
-## lsscsi 0.32 from its tarball. Neither exposes build options. Upstream
-## 0.33 also offers a CMake build; this recipe keeps to autotools.
+## Build: the tarball ships its generated `configure` (Autoconf 2.70), which
+## the build runs with the default options, as Nixpkgs and Spack
+## (`AutotoolsPackage`) do; neither exposes build options. Nixpkgs rewrites
+## `/usr` in the top-level `Makefile.in` to its store prefix; that file names
+## no `/usr` path in 0.32, and the `/usr` prefix here needs no rewrite.
 ##
-## Not built: this recipe has passed its contract test only.
+## Built in the cloud sandbox (V2) on 2026-12-10, with `repro build` taking
+## its tools from PATH and the kernel headers from their source recipe:
+## `lsscsi --version` reports release 0.32, and `lsscsi` exits normally with
+## no output both on a sysfs with no SCSI bus and with `--sysfsroot` pointed
+## at an empty directory.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 const
-  LsscsiVersion* = "0.33"
-  LsscsiTag* = "r0.33"
-  LsscsiRepository* = "https://github.com/doug-gilbert/lsscsi"
-  LsscsiCommit* = "3be528bad0890c061f6ae5b7f2d01b18a3e75645"
-    ## The commit the annotated tag `r0.33` points at.
-  LsscsiTreeId* = "208e6b29da0b01500643bb6c597b1d2472e15fe7"
-  LsscsiArchiveSha256* =
-    "f6b95ea6f1586fda105914809ab76b51f336e89a7a2907a0b702b5f9f5ac2ca2"
-    ## `git archive --format=tar <LsscsiCommit> | sha256sum`.
+  LsscsiVersion* = "0.32"
+  LsscsiSourceUrl* =
+    "http://sg.danny.cz/scsi/lsscsi-" & LsscsiVersion & ".tgz"
+  LsscsiSourceHash* =
+    "0a800e9e94dca2ab702d65d72777ae8cae078e3d74d0bcbed64ba0849e8029a1"
+  LsscsiSourceRepository* = "https://github.com/doug-gilbert/lsscsi"
   LsscsiNativeBuildDeps* = [
-    "git",
     "awk",
     "cmp",
     "diff",
-    "autoconf",
-    "automake",
-    "m4",
     "make",
     "gcc >=11",
     "linux-headers",
   ]
-  LsscsiRuntimeDeps* = [
-    "bash",
-  ]
 
 package lsscsiSource:
   versions:
-    "0.33":
-      sourceRevision = LsscsiTag
-      sourceUrl = LsscsiRepository
-      sourceRepository = LsscsiRepository
+    "0.32":
+      sourceRevision = "r" & LsscsiVersion
+      sourceUrl = LsscsiSourceUrl
+      sourceRepository = LsscsiSourceRepository
 
   fetch:
-    gitUrl: LsscsiRepository
-    gitRevision: LsscsiCommit
-    sha256: LsscsiArchiveSha256
-    # `git archive` has no top-level directory: the tree lands at `src/`.
-    extractStrip: 0
+    url: LsscsiSourceUrl
+    sha256: LsscsiSourceHash
+    extractStrip: 1
 
   nativeBuildDeps:
-    ## The fetch edge clones the tagged commit and archives it with git.
-    "git"
-    ## Helpers the generated `configure` and `config.status` run.
+    ## Helpers the shipped `configure` and `config.status` run.
     "awk"
     "cmp"
     "diff"
-    ## `configure` is generated from `configure.ac` before the build.
-    "autoconf"
-    "automake"
-    "m4"
     "make"
     "gcc >=11"
-    ## `<linux/major.h>`, `<linux/limits.h>` and, for the NVMe listing,
-    ## `<linux/nvme_ioctl.h>`.
+    ## `<linux/major.h>` and `<linux/limits.h>`.
     "linux-headers"
 
   config:
@@ -94,13 +80,7 @@ package lsscsiSource:
   build:
     setCurrentOwningPackageOverride("lsscsiSource")
     try:
-      let pkg = autotools_package(
-        srcDir = "./src",
-        patchHardcodedFile = true)
+      let pkg = autotools_package(srcDir = "./src")
       discard pkg.executable("lsscsi")
     finally:
       clearCurrentOwningPackageOverride()
-
-  runtimeDeps:
-    ## `ls_name_value`, the sysfs-listing helper script, is a Bash script.
-    "bash"

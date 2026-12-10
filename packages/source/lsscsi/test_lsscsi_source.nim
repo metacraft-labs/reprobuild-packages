@@ -21,37 +21,34 @@ proc configureAction(): BuildActionDef =
   raise newException(ValueError, "configure action not found")
 
 suite "lsscsiSource source recipe":
-  test "pins the tagged release commit as a git archive":
+  test "pins the upstream release tarball":
     let spec = registeredFetchSpec("lsscsiSource")
-    check spec.kind == dfkGitArchive
-    check spec.url == LsscsiRepository
-    check spec.gitRevision == LsscsiCommit
-    check spec.gitRevision.len == 40
-    check spec.hashHex == LsscsiArchiveSha256
+    check spec.kind == dfkTarball
+    check spec.url == "http://sg.danny.cz/scsi/lsscsi-0.32.tgz"
+    check spec.url == LsscsiSourceUrl
+    check spec.hashHex == LsscsiSourceHash
     check spec.hashAlg == dshaSha256
-    # `git archive` writes the tree at the archive root.
-    check spec.extractStrip == 0
+    check spec.extractStrip == 1
 
     let versions = registeredVersions("lsscsiSource")
     check versions.len == 1
     check versions[0].version == LsscsiVersion
-    check versions[0].sourceRevision == LsscsiTag
-    check versions[0].sourceUrl == LsscsiRepository
-    check versions[0].sourceRepository == LsscsiRepository
+    check versions[0].sourceRevision == "r0.32"
+    check versions[0].sourceUrl == LsscsiSourceUrl
+    check versions[0].sourceRepository == LsscsiSourceRepository
 
   test "declares the complete source dependency interface":
     check registeredAuthoredNativeBuildDeps("lsscsiSource") ==
       @LsscsiNativeBuildDeps
     check registeredBuildDeps("lsscsiSource").len == 0
-    check registeredRuntimeDeps("lsscsiSource") == @LsscsiRuntimeDeps
+    check registeredRuntimeDeps("lsscsiSource").len == 0
 
-  test "regenerates configure, then runs the default configure":
-    # The tagged tree has `configure.ac` and no generated `configure`.
+  test "runs the shipped configure with the default options":
     resetBuildActionRegistry()
     buildLsscsiSourcePackage()
     let script = configureAction().argValues("argv")[2]
-    check "autoreconf -fi" in script
-    check script.find("autoreconf -fi") < script.find("../src/configure ")
+    # The tarball ships `configure`; nothing regenerates it.
+    check "autoreconf" notin script
     check script.endsWith(
       "../src/configure --prefix=/usr && : > .repro-configure.stamp")
     for action in registeredBuildActions():
