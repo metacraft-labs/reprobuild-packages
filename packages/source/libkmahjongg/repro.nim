@@ -9,8 +9,18 @@
 ## built in the cloud sandbox.
 ##
 ## Version. 26.12.0 is the latest KDE Gear release. Its CMakeLists asks for
-## Qt 6.5 and KDE Frameworks 6.0 or later, so the catalog's Qt 6.8.1 and KDE
-## Frameworks 6.10.0 meet it on paper.
+## Qt 6.5 and KDE Frameworks 6.0 or later. With the patches below, its
+## sources compile against Qt 6.8.3 and KDE Frameworks 6.8.0 (checked outside
+## Reprobuild, with the nixos-24.11 packages), so the catalog's Qt 6.8.1 and
+## Frameworks 6.10.0 are expected to build it.
+##
+## API documentation. 26.12.0 includes `ECMGenerateQDoc` and calls
+## `ecm_generate_qdoc`, which first ship with extra-cmake-modules 6.11; the
+## catalog pins 6.10.0, whose CMake step stops there.
+## `LibkmahjonggSrcPatches` makes the include optional and calls
+## `ecm_generate_qdoc` only when it exists, so the build skips the QDoc API
+## documentation instead. Nixpkgs builds against a newer ECM and needs no
+## patch.
 ##
 ## SVGZ. Tile sets and backgrounds are installed as SVGZ, compressed by 7-Zip
 ## when CMake finds `7zz` and by `gzip -9 -n` otherwise, and shrunk by
@@ -54,6 +64,18 @@ const
     "qt6-base >=6.5",
     "qt6-svg >=6.5",
   ]
+  LibkmahjonggQDocInclude* = "include(ECMGenerateQDoc)"
+  LibkmahjonggQDocCall* =
+    "ecm_generate_qdoc(KMahjongglib libkmahjongg.qdocconf)"
+  LibkmahjonggSrcPatches* = [
+    # Build with extra-cmake-modules 6.10, which has no ECMGenerateQDoc (see
+    # the header). Each pattern matches one line of the 26.12.0 sources.
+    "sed -i 's/^" & LibkmahjonggQDocInclude & "$/" &
+      "include(ECMGenerateQDoc OPTIONAL)/' src/CMakeLists.txt",
+    "sed -i 's/^" & LibkmahjonggQDocCall & "$/" &
+      "if(COMMAND ecm_generate_qdoc)\\n    " & LibkmahjonggQDocCall &
+      "\\nendif()/' src/src/CMakeLists.txt",
+  ]
   LibkmahjonggCmakeOptions* = [
     "BUILD_TESTING=OFF",
     "BUILD_SVG_CHECKS=OFF",
@@ -83,7 +105,7 @@ package libkmahjonggSource:
     "gzip"
 
   buildDeps:
-    ## `find_package(ECM 6.0.0)`.
+    ## `find_package(ECM 6.0.0)`; 6.10 needs `LibkmahjonggSrcPatches`.
     "extra-cmake-modules >=6.0"
     ## Qt6 Core and Gui; Svg.
     "qt6-base >=6.5"
@@ -109,7 +131,8 @@ package libkmahjonggSource:
       let pkg = cmake_package(
         srcDir = "./src",
         generator = "Ninja",
-        cacheVars = @LibkmahjonggCmakeOptions)
+        cacheVars = @LibkmahjonggCmakeOptions,
+        srcPatches = @LibkmahjonggSrcPatches)
       discard pkg.library("libKMahjongg6")
     finally:
       clearCurrentOwningPackageOverride()

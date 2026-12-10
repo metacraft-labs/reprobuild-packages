@@ -1,5 +1,6 @@
-## Contract tests for the libkmahjongg source recipe: the pinned KDE Gear release, the
-## declared dependency interface, the CMake configuration and the artifacts.
+## Contract tests for the libkmahjongg source recipe: the pinned KDE Gear
+## release, the declared dependency interface, the CMake configuration and
+## the artifacts.
 
 import std/[sequtils, strutils, unittest]
 
@@ -32,8 +33,8 @@ suite "libkmahjonggSource source recipe":
   test "pins the KDE Gear 26.12.0 release tarball":
     let spec = registeredFetchSpec("libkmahjonggSource")
     check spec.url == LibkmahjonggSourceUrl
-    check spec.url.endsWith("/release-service/" & LibkmahjonggVersion & "/src/libkmahjongg-" &
-      LibkmahjonggVersion & ".tar.xz")
+    check spec.url.endsWith("/release-service/" & LibkmahjonggVersion &
+      "/src/libkmahjongg-" & LibkmahjonggVersion & ".tar.xz")
     check spec.hashHex == LibkmahjonggSourceHash
     check spec.hashAlg == dshaSha256
     check spec.kind == dfkTarball
@@ -64,6 +65,17 @@ suite "libkmahjonggSource source recipe":
     check "CMAKE_DISABLE_FIND_PACKAGE_7Zip=ON" in cacheVars
     check "CMAKE_DISABLE_FIND_PACKAGE_svgcleaner=ON" in cacheVars
     check "gzip" in LibkmahjonggNativeBuildDeps
+
+  test "builds with extra-cmake-modules 6.10, without the QDoc API docs":
+    check LibkmahjonggSrcPatches.len == 2
+    check LibkmahjonggSrcPatches[0] == "sed -i " &
+      "'s/^include(ECMGenerateQDoc)$/include(ECMGenerateQDoc OPTIONAL)/' " &
+      "src/CMakeLists.txt"
+    check LibkmahjonggSrcPatches[1] == "sed -i " &
+      "'s/^ecm_generate_qdoc(KMahjongglib libkmahjongg.qdocconf)$/" &
+      "if(COMMAND ecm_generate_qdoc)\\n" &
+      "    ecm_generate_qdoc(KMahjongglib libkmahjongg.qdocconf)\\n" &
+      "endif()/' src/src/CMakeLists.txt"
 
   test "publishes the artifacts":
     let artifacts = registeredArtifacts("libkmahjonggSource")
