@@ -79,7 +79,15 @@ const
     ## 119 467 578 bytes; see the header for how it was taken.
   DuckdbTreeId* = "1d0f4a422bcf67ebec3f7e9a91bfdc11eb9062b3"
     ## `git rev-parse <commit>^{tree}`, whatever git wrote the archive.
-  DuckdbBuildStatus* = "not built"
+  DuckdbBuildStatus* = "built in the cloud sandbox (V2)"
+    ## 2026-12-10, repro 0.2.38 (reprobuild 053c9e1), path-mode tools
+    ## (cmake 4.1.2, ninja 1.13.2, gcc 15.2.0), unlimited `--parallel`:
+    ## 1530 s for the whole `repro build` on 4 vCPU, host memory in use
+    ## peaking at 8.4 GB of 16 GB. The shell printed
+    ## `v2.0.1 (Cyanoptera) 8d78114e90`, ran `select 42`, summed a CSV
+    ## through `read_csv`, wrote and read Parquet, extracted JSON, and
+    ## refused `install httpfs` ("Installing external extensions is not
+    ## supported").
   DuckdbAutocompleteKey* = "package.duckdbSource.autocomplete"
   DuckdbExtensionLoadKey* = "package.duckdbSource.extensionLoad"
 
