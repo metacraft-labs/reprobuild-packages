@@ -10,7 +10,7 @@
 ## Source: the SourceForge release `linuxconsoletools-1.8.1.tar.bz2`
 ## (2022-05-21; there is no later release). Its SHA-256 is the one
 ## SourceForge publishes for the file, and the bytes downloaded for this
-## recipe hash to the same value. Status: not built.
+## recipe hash to the same value. Status: built in the cloud sandbox (V2).
 ##
 ## The project ships plain Makefiles and no configure step. The same make
 ## variables go to the build and the install, because `jscal-store` and

@@ -6,8 +6,8 @@
 ## distributions pin a commit; this recipe pins the commit nixpkgs pins and
 ## takes the file whole (`dataFile`) from that commit's raw URL, whose bytes
 ## cannot move under the pin. The version is the commit's date. The SHA-256
-## is of the bytes downloaded from that URL for this recipe. Status: not
-## built.
+## is of the bytes downloaded from that URL for this recipe. Status: built
+## in the cloud sandbox (V2).
 ##
 ## The build only installs the file, as `usr/share/gamecontrollerdb.txt`,
 ## the path nixpkgs uses. SDL reads no default location: a game loads the

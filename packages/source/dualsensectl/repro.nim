@@ -18,7 +18,10 @@
 ## Meson builds and installs the one program. Upstream installs no shell
 ## completions, so the bash and zsh completion files it ships are added to
 ## `meson.build` as `install_data`, as nixpkgs installs them in its
-## `postInstall`.
+## `postInstall`. `main.c` includes `<hidapi/hidapi.h>`, while hidapi's
+## pkg-config file names `include/hidapi` itself; the header is found
+## through hidapi's include root on the dependency search path (`CPATH`),
+## where nixpkgs' compiler wrapper puts every dependency's `include`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
