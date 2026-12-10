@@ -28,7 +28,7 @@
 ## that prefers Carlito for every `sans-serif` request; this recipe does not,
 ## so installing it does not change the default sans-serif face.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
@@ -50,6 +50,18 @@ const
     "Carlito-BoldItalic.ttf",
   ]
   CarlitoNativeBuildDeps* = ["mkdir", "cp", "ln", "rm"]
+
+const
+  CarlitoArtifact* = "carlitoFonts"
+  CarlitoFaceManifest* = block:
+    ## Lists the installed faces, relative to `$out`, in `$out/<artifact>`:
+    ## the regular file the standard provider's stage-copy publishes as
+    ## the artifact, since the fonts themselves are a directory tree. It
+    ## sits outside `$out/share`, so the install mirror leaves it out.
+    var command = "printf '%s\\n'"
+    for face in CarlitoFaces:
+      command.add " " & CarlitoFontDir & "/" & face
+    command & " > $out/" & CarlitoArtifact
 
 package carlitoSource:
   versions:
@@ -75,7 +87,7 @@ package carlitoSource:
   config:
     discard
 
-  files fonts:
+  files carlitoFonts:
     ## The four Carlito TTFs under `share/fonts/truetype/carlito`, the
     ## Calibri alias under `share/fontconfig/conf.avail` (enabled from
     ## `etc/fonts/conf.d`) and the OFL text.
@@ -88,6 +100,7 @@ package carlitoSource:
       # `etc/fonts/conf.d` the way distributions do, as a link into
       # `conf.avail`.
       shell "rm -rf ${OUT_MIRROR}/usr ${OUT_MIRROR}/etc && mkdir -p ${OUT_MIRROR}/usr ${OUT_MIRROR}/etc/fonts/conf.d && cp -a $out/share ${OUT_MIRROR}/usr/ && ln -s ../../../usr/share/fontconfig/conf.avail/30-calibri.conf ${OUT_MIRROR}/etc/fonts/conf.d/30-calibri.conf"
+      shell CarlitoFaceManifest
 
   runtimeDeps:
     discard

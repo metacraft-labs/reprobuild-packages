@@ -30,7 +30,7 @@
 ## Fedora additionally ships a snippet that prefers Caladea for every `serif`
 ## request; this recipe does not, so it leaves the default serif face alone.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
@@ -52,6 +52,18 @@ const
     "Caladea-BoldItalic.ttf",
   ]
   CaladeaNativeBuildDeps* = ["mkdir", "cp", "ln", "rm"]
+
+const
+  CaladeaArtifact* = "caladeaFonts"
+  CaladeaFaceManifest* = block:
+    ## Lists the installed faces, relative to `$out`, in `$out/<artifact>`:
+    ## the regular file the standard provider's stage-copy publishes as
+    ## the artifact, since the fonts themselves are a directory tree. It
+    ## sits outside `$out/share`, so the install mirror leaves it out.
+    var command = "printf '%s\\n'"
+    for face in CaladeaFaces:
+      command.add " " & CaladeaFontDir & "/" & face
+    command & " > $out/" & CaladeaArtifact
 
 package caladeaSource:
   versions:
@@ -77,7 +89,7 @@ package caladeaSource:
   config:
     discard
 
-  files fonts:
+  files caladeaFonts:
     ## The four Caladea TTFs under `share/fonts/truetype/caladea`, the
     ## Cambria alias under `share/fontconfig/conf.avail` (enabled from
     ## `etc/fonts/conf.d`) and the OFL text.
@@ -90,6 +102,7 @@ package caladeaSource:
       # `etc/fonts/conf.d` the way distributions do, as a link into
       # `conf.avail`.
       shell "rm -rf ${OUT_MIRROR}/usr ${OUT_MIRROR}/etc && mkdir -p ${OUT_MIRROR}/usr ${OUT_MIRROR}/etc/fonts/conf.d && cp -a $out/share ${OUT_MIRROR}/usr/ && ln -s ../../../usr/share/fontconfig/conf.avail/30-cambria.conf ${OUT_MIRROR}/etc/fonts/conf.d/30-cambria.conf"
+      shell CaladeaFaceManifest
 
   runtimeDeps:
     discard

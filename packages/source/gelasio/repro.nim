@@ -34,7 +34,7 @@
 ## `share/fonts/truetype`; it has no options and no alias snippet. Spack,
 ## Debian and Fedora have no package.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
@@ -47,6 +47,7 @@ const
     "f126f2956ebd08d1f1696a173b52b2512c27a05302a241725b6fbc6c86f1c443"
   GelasioSourceRepository* = "https://github.com/SorkinType/Gelasio"
   GelasioTexLiveRevision* = "77677"
+  GelasioArchiveDir* = "fonts/opentype/sorkin/gelasio"
   GelasioFontDir* = "share/fonts/opentype/gelasio"
   GelasioFontconfigSnippet* = "30-georgia.conf"
   GelasioFaces* = [
@@ -60,6 +61,26 @@ const
     "Gelasio-BoldItalic.otf",
   ]
   GelasioNativeBuildDeps* = ["mkdir", "cp", "ln", "rm"]
+
+const GelasioCopyFaces* = block:
+  ## Copies every face in `GelasioFaces` by name, so an archive that lacks
+  ## one fails the build instead of installing fewer faces.
+  var command = "cp"
+  for face in GelasioFaces:
+    command.add " " & GelasioArchiveDir & "/" & face
+  command & " $out/" & GelasioFontDir & "/"
+
+const
+  GelasioArtifact* = "gelasioFonts"
+  GelasioFaceManifest* = block:
+    ## Lists the installed faces, relative to `$out`, in `$out/<artifact>`:
+    ## the regular file the standard provider's stage-copy publishes as
+    ## the artifact, since the fonts themselves are a directory tree. It
+    ## sits outside `$out/share`, so the install mirror leaves it out.
+    var command = "printf '%s\\n'"
+    for face in GelasioFaces:
+      command.add " " & GelasioFontDir & "/" & face
+    command & " > $out/" & GelasioArtifact
 
 package gelasioSource:
   versions:
@@ -86,19 +107,20 @@ package gelasioSource:
   config:
     discard
 
-  files fonts:
+  files gelasioFonts:
     ## The eight Gelasio OTFs under `share/fonts/opentype/gelasio`, the
     ## Georgia alias under `share/fontconfig/conf.avail` (enabled from
     ## `etc/fonts/conf.d`) and the OFL text.
     build:
       shell "mkdir -p $out/share/fonts/opentype/gelasio $out/share/fontconfig/conf.avail $out/share/licenses/gelasio"
-      shell "cp fonts/opentype/sorkin/gelasio/*.otf $out/share/fonts/opentype/gelasio/"
+      shell GelasioCopyFaces
       shell "cp $extracted/../30-georgia.conf $out/share/fontconfig/conf.avail/30-georgia.conf"
       shell "cp $extracted/../OFL.txt $out/share/licenses/gelasio/OFL.txt"
       # The install mirror: `usr/` from `$out`, and the alias enabled in
       # `etc/fonts/conf.d` the way distributions do, as a link into
       # `conf.avail`.
       shell "rm -rf ${OUT_MIRROR}/usr ${OUT_MIRROR}/etc && mkdir -p ${OUT_MIRROR}/usr ${OUT_MIRROR}/etc/fonts/conf.d && cp -a $out/share ${OUT_MIRROR}/usr/ && ln -s ../../../usr/share/fontconfig/conf.avail/30-georgia.conf ${OUT_MIRROR}/etc/fonts/conf.d/30-georgia.conf"
+      shell GelasioFaceManifest
 
   runtimeDeps:
     discard

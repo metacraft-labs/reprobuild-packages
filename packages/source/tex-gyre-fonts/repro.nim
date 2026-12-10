@@ -27,7 +27,7 @@
 ## `*.otf` under `share/fonts/opentype`; its newer `tex-gyre.<family>` set
 ## fetches 2.609 per family. Neither has options. Spack has no package.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
@@ -46,8 +46,65 @@ const
     "adventor", "bonum", "chorus", "cursor", "heros", "heroscn", "pagella",
     "schola", "termes",
   ]
-  TexGyreFaceCount* = 33
+  ## The 33 OTFs at the top of the zip: four styles of each family, except
+  ## Chorus, which has its medium italic only.
+  TexGyreFaces* = [
+    "texgyreadventor-bold.otf",
+    "texgyreadventor-bolditalic.otf",
+    "texgyreadventor-italic.otf",
+    "texgyreadventor-regular.otf",
+    "texgyrebonum-bold.otf",
+    "texgyrebonum-bolditalic.otf",
+    "texgyrebonum-italic.otf",
+    "texgyrebonum-regular.otf",
+    "texgyrechorus-mediumitalic.otf",
+    "texgyrecursor-bold.otf",
+    "texgyrecursor-bolditalic.otf",
+    "texgyrecursor-italic.otf",
+    "texgyrecursor-regular.otf",
+    "texgyreheros-bold.otf",
+    "texgyreheros-bolditalic.otf",
+    "texgyreheros-italic.otf",
+    "texgyreheros-regular.otf",
+    "texgyreheroscn-bold.otf",
+    "texgyreheroscn-bolditalic.otf",
+    "texgyreheroscn-italic.otf",
+    "texgyreheroscn-regular.otf",
+    "texgyrepagella-bold.otf",
+    "texgyrepagella-bolditalic.otf",
+    "texgyrepagella-italic.otf",
+    "texgyrepagella-regular.otf",
+    "texgyreschola-bold.otf",
+    "texgyreschola-bolditalic.otf",
+    "texgyreschola-italic.otf",
+    "texgyreschola-regular.otf",
+    "texgyretermes-bold.otf",
+    "texgyretermes-bolditalic.otf",
+    "texgyretermes-italic.otf",
+    "texgyretermes-regular.otf",
+  ]
   TexGyreNativeBuildDeps* = ["mkdir", "cp", "rm", "unzip"]
+
+const TexGyreUnzipFaces* = block:
+  ## Extracts every face in `TexGyreFaces` by name from the fetched zip
+  ## (`$extracted/source`); `unzip` fails when a named member is missing,
+  ## so an archive that lacks one fails the build.
+  var command = "unzip -q -o $extracted/source"
+  for face in TexGyreFaces:
+    command.add " " & face
+  command & " -d $out/" & TexGyreFontDir
+
+const
+  TexGyreArtifact* = "texGyreFonts"
+  TexGyreFaceManifest* = block:
+    ## Lists the installed faces, relative to `$out`, in `$out/<artifact>`:
+    ## the regular file the standard provider's stage-copy publishes as
+    ## the artifact, since the fonts themselves are a directory tree. It
+    ## sits outside `$out/share`, so the install mirror leaves it out.
+    var command = "printf '%s\\n'"
+    for face in TexGyreFaces:
+      command.add " " & TexGyreFontDir & "/" & face
+    command & " > $out/" & TexGyreArtifact
 
 package texGyreFontsSource:
   versions:
@@ -73,16 +130,15 @@ package texGyreFontsSource:
   config:
     discard
 
-  files fonts:
+  files texGyreFonts:
     ## The 33 TeX Gyre OTFs under `share/fonts/opentype/tex-gyre` and the
     ## GUST Font License text.
     build:
       shell "mkdir -p $out/share/fonts/opentype/tex-gyre $out/share/licenses/tex-gyre-fonts"
-      # The fetched zip is `$extracted/source`. It has no top directory;
-      # `-j` keeps the OTFs flat even if a later release adds one.
-      shell "unzip -q -o -j $extracted/source '*.otf' -d $out/share/fonts/opentype/tex-gyre"
+      shell TexGyreUnzipFaces
       shell "cp $extracted/../GUST-FONT-LICENSE.txt $out/share/licenses/tex-gyre-fonts/GUST-FONT-LICENSE.txt"
       shell "rm -rf ${OUT_MIRROR}/usr && mkdir -p ${OUT_MIRROR}/usr && cp -a $out/share ${OUT_MIRROR}/usr/"
+      shell TexGyreFaceManifest
 
   runtimeDeps:
     discard

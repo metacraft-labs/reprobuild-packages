@@ -17,7 +17,7 @@
 ## it has no options. Arch splits OTF and TTF into two packages. Spack has no
 ## package. Like nixpkgs, this recipe installs both formats.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
@@ -29,6 +29,8 @@ const
   LibertinusSourceHash* =
     "250677c929d3775a30913643594379af264ac2ef2801035aa1dcbe30b9be23a6"
   LibertinusSourceRepository* = "https://github.com/alerque/libertinus"
+  LibertinusArchiveOtfDir* = "static/OTF"
+  LibertinusArchiveTtfDir* = "static/TTF"
   LibertinusOpentypeDir* = "share/fonts/opentype/libertinus"
   LibertinusTruetypeDir* = "share/fonts/truetype/libertinus"
   LibertinusFaces* = [
@@ -48,6 +50,34 @@ const
     "LibertinusKeyboard-Regular",
   ]
   LibertinusNativeBuildDeps* = ["mkdir", "cp", "rm"]
+
+proc libertinusCopy(sourceDir, extension, destDir: string): string =
+  ## `cp` of every face in `LibertinusFaces` by name, so an archive that
+  ## lacks one fails the build instead of installing fewer faces.
+  result = "cp"
+  for face in LibertinusFaces:
+    result.add " " & sourceDir & "/" & face & extension
+  result.add " $out/" & destDir & "/"
+
+const
+  LibertinusCopyOtf* =
+    libertinusCopy(LibertinusArchiveOtfDir, ".otf", LibertinusOpentypeDir)
+  LibertinusCopyTtf* =
+    libertinusCopy(LibertinusArchiveTtfDir, ".ttf", LibertinusTruetypeDir)
+
+const
+  LibertinusArtifact* = "libertinusFonts"
+  LibertinusFaceManifest* = block:
+    ## Lists the installed faces, relative to `$out`, in `$out/<artifact>`:
+    ## the regular file the standard provider's stage-copy publishes as
+    ## the artifact, since the fonts themselves are a directory tree. It
+    ## sits outside `$out/share`, so the install mirror leaves it out.
+    var command = "printf '%s\\n'"
+    for face in LibertinusFaces:
+      command.add " " & LibertinusOpentypeDir & "/" & face & ".otf"
+    for face in LibertinusFaces:
+      command.add " " & LibertinusTruetypeDir & "/" & face & ".ttf"
+    command & " > $out/" & LibertinusArtifact
 
 package libertinusSource:
   versions:
@@ -72,15 +102,16 @@ package libertinusSource:
   config:
     discard
 
-  files fonts:
+  files libertinusFonts:
     ## The fourteen faces as OTF under `share/fonts/opentype/libertinus` and
     ## as TTF under `share/fonts/truetype/libertinus`, and the OFL text.
     build:
       shell "mkdir -p $out/share/fonts/opentype/libertinus $out/share/fonts/truetype/libertinus $out/share/licenses/libertinus"
-      shell "cp static/OTF/*.otf $out/share/fonts/opentype/libertinus/"
-      shell "cp static/TTF/*.ttf $out/share/fonts/truetype/libertinus/"
+      shell LibertinusCopyOtf
+      shell LibertinusCopyTtf
       shell "cp OFL.txt $out/share/licenses/libertinus/OFL.txt"
       shell "rm -rf ${OUT_MIRROR}/usr && mkdir -p ${OUT_MIRROR}/usr && cp -a $out/share ${OUT_MIRROR}/usr/"
+      shell LibertinusFaceManifest
 
   runtimeDeps:
     discard

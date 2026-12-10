@@ -32,7 +32,7 @@
 ## way. Spack has no package. This recipe installs Pardo's fonts instead,
 ## which need no font compiler and cover every weight.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
@@ -45,6 +45,7 @@ const
     "b856cce3a5bd8efa9db549189ca194deeaadd515f7a2b479dbc20c3c57869efb"
   EbGaramondSourceRepository* = "https://github.com/octaviopardo/EBGaramond12"
   EbGaramondTexLiveRevision* = "77677"
+  EbGaramondArchiveDir* = "fonts/opentype/public/ebgaramond"
   EbGaramondFontDir* = "share/fonts/opentype/eb-garamond"
   EbGaramondFaces* = [
     "EBGaramond-Regular.otf",
@@ -60,6 +61,26 @@ const
     "EBGaramond-Initials.otf",
   ]
   EbGaramondNativeBuildDeps* = ["mkdir", "cp", "rm"]
+
+const EbGaramondCopyFaces* = block:
+  ## Copies every face in `EbGaramondFaces` by name, so an archive that
+  ## lacks one fails the build instead of installing fewer faces.
+  var command = "cp"
+  for face in EbGaramondFaces:
+    command.add " " & EbGaramondArchiveDir & "/" & face
+  command & " $out/" & EbGaramondFontDir & "/"
+
+const
+  EbGaramondArtifact* = "ebGaramondFonts"
+  EbGaramondFaceManifest* = block:
+    ## Lists the installed faces, relative to `$out`, in `$out/<artifact>`:
+    ## the regular file the standard provider's stage-copy publishes as
+    ## the artifact, since the fonts themselves are a directory tree. It
+    ## sits outside `$out/share`, so the install mirror leaves it out.
+    var command = "printf '%s\\n'"
+    for face in EbGaramondFaces:
+      command.add " " & EbGaramondFontDir & "/" & face
+    command & " > $out/" & EbGaramondArtifact
 
 package ebGaramondSource:
   versions:
@@ -85,14 +106,15 @@ package ebGaramondSource:
   config:
     discard
 
-  files fonts:
+  files ebGaramondFonts:
     ## The eleven OTFs under `share/fonts/opentype/eb-garamond` and the OFL
     ## text.
     build:
       shell "mkdir -p $out/share/fonts/opentype/eb-garamond $out/share/licenses/eb-garamond"
-      shell "cp fonts/opentype/public/ebgaramond/*.otf $out/share/fonts/opentype/eb-garamond/"
+      shell EbGaramondCopyFaces
       shell "cp $extracted/../OFL.txt $out/share/licenses/eb-garamond/OFL.txt"
       shell "rm -rf ${OUT_MIRROR}/usr && mkdir -p ${OUT_MIRROR}/usr && cp -a $out/share ${OUT_MIRROR}/usr/"
+      shell EbGaramondFaceManifest
 
   runtimeDeps:
     discard
