@@ -1,8 +1,10 @@
 ## `dufs` from source: a file server for a directory, with uploads, search,
 ## WebDAV, range requests, access control and optional TLS.
 ##
-## Not built: the contract test beside this file checks the recipe's
-## declarations; no build of it has been run yet.
+## Not built with repro: the contract test beside this file checks the
+## recipe's declarations. A direct `cargo build --release --locked` of this
+## source (rustc 1.99) produced a `dufs` reporting `dufs 0.47.0` and linking
+## no OpenSSL.
 ##
 ## ## Source
 ##
