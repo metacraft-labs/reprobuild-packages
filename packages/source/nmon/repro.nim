@@ -22,7 +22,11 @@
 ## does not record when each was taken. 16s, the previous release and the
 ## one Nixpkgs and Fedora package, still writes the lines.
 ##
-## Not built: no repro build of this recipe has run yet.
+## Built in the cloud sandbox (V2): a path-mode `repro build` on x86_64
+## Linux, against the catalog's ncurses and linux-headers built from source.
+## Run by its full path under `env -i`, `nmon -V` printed `nmon version
+## 16t`, and `nmon -F <file> -s 1 -c 1` recorded one snapshot whose
+## `AAA,progname` line reads `nmon`.
 ##
 ## ## Build
 ##

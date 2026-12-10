@@ -6,8 +6,13 @@
 ## 7.2.2 (uploaded 2026-01-28, tag `release-7.2.2`) is the latest release.
 ## The SHA-256 is the digest PyPI publishes for `psutil-7.2.2.tar.gz`. The
 ## file downloaded on 2026-12-10 matched it (493,740 bytes), and Spack's
-## `py-psutil` 7.2.2 pins the same digest. Not built: no repro build of this
-## recipe has run yet.
+## `py-psutil` 7.2.2 pins the same digest.
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` on x86_64
+## Linux, with the host's Python 3.13 and the catalog's python-setuptools,
+## python-packaging and linux-headers built from source. With the published
+## module root on `PYTHONPATH`, `import psutil` reported 7.2.2 and read the
+## CPU count, memory and process list.
 ##
 ## ## Build
 ##

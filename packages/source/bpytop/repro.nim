@@ -10,8 +10,11 @@
 ##
 ## 1.0.68 (2021-12-22, tag `v1.0.68`) is the latest release. The SHA-256 is
 ## the digest PyPI publishes for `bpytop-1.0.68.tar.gz`. The file downloaded
-## on 2026-12-10 matched it (78,658 bytes). Not built: no repro build of
-## this recipe has run yet.
+## on 2026-12-10 matched it (78,658 bytes).
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` on x86_64
+## Linux, with this catalog's python-psutil build supplying the module. The
+## installed `bpytop -v` printed version 1.0.68 with psutil 7.2.2.
 ##
 ## ## Layout
 ##

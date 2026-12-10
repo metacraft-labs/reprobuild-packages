@@ -19,7 +19,13 @@
 ## copy, Homebrew and the Arch User Repository pin the same SHA-256 for
 ## the GitHub URL, and
 ## `git archive --prefix=gotop-4.2.0/ v4.2.0 | gzip -cn` regenerates the
-## same bytes. Not built: no repro build of this recipe has run yet.
+## same bytes.
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` on x86_64
+## Linux with Go 1.24. GitHub answered the archive URL with HTTP 403 there,
+## so the build read the same bytes, checked against the digest above, from
+## its fetch cache. The program is statically linked, and `gotop --version`
+## printed `gotop v4.2.0 (Hadean)`.
 ##
 ## ## Build
 ##
