@@ -5,8 +5,10 @@
 ##
 ## 0.86.0, the newest release the catalog's Go can build. 0.87.0 and later
 ## declare `go 1.27.x` in `go.mod`, and the catalog's `go` stops at 1.26.10;
-## moving to them waits on a Go 1.27 toolchain in the catalog. This is the
-## version `packages/interfaces/dnsproxy` fetches as a release binary.
+## moving this recipe to them waits on a Go 1.27 toolchain in the catalog.
+## The release-binary arms in `packages/interfaces/dnsproxy` do not wait:
+## they fetch 0.87.1. Move this recipe to the newest release, and its
+## `go` requirement with it, once the catalog's `go` carries 1.27.
 ##
 ## Upstream publishes no checksums. The fetch pins GitHub's tag archive. Its
 ## SHA-256 was computed over bytes produced here (the tag archived from a

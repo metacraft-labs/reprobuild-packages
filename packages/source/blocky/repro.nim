@@ -4,8 +4,10 @@
 ##
 ## 0.36.0, the newest release the catalog's Go can build. 0.37.0 and later
 ## declare `go 1.27.x` in `go.mod`, and the catalog's `go` stops at 1.26.10;
-## moving to them waits on a Go 1.27 toolchain in the catalog. This is the
-## version `packages/interfaces/blocky` fetches as a release binary.
+## moving this recipe to them waits on a Go 1.27 toolchain in the catalog.
+## The release-binary arms in `packages/interfaces/blocky` do not wait:
+## they fetch 0.38.0. Move this recipe to the newest release, and its
+## `go` requirement with it, once the catalog's `go` carries 1.27.
 ##
 ## Upstream publishes checksums for its binary archives only, so the source
 ## fetch pins GitHub's tag archive. Its SHA-256 was computed over bytes
