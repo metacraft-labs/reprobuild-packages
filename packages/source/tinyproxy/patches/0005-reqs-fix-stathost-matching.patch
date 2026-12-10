@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hanjinpeng <hanjinpeng@kylinos.cn>
+Date: Thu, 17 Sep 2026 06:45:54 -0400
+Subject: [PATCH] reqs: fix stathost matching
+
+is_stathost() advanced both pointers even when the compared characters
+differed, which caused three problems:
+
+ - a host differing from StatHost only in the last character matched,
+   e.g. "tinyproxy.statz" was served the stats page for
+   StatHost "tinyproxy.stats";
+ - for a host shorter than StatHost the host pointer was moved past
+   the terminating NUL and read out of bounds (reported by ASan as
+   heap-buffer-overflow for "GET http://tinyproxy.stat/");
+ - the comparison was case-sensitive although host names are not.
+
+Compare the prefix with strncasecmp() and check the following
+character explicitly.
+---
+ src/reqs.c | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/src/reqs.c b/src/reqs.c
+index 3e43e13..5a72d68 100644
+--- a/src/reqs.c
++++ b/src/reqs.c
+@@ -324,10 +324,12 @@ static int send_connect_method_response (struct conn_s *connptr)
+ static int is_stathost (const char* host)
+ {
+         const char *p = config->stathost;
+-        const char *q = host;
+-        if (!p || !q) return 0;
+-        while (*p && *(p++) == *(q++));
+-        return *p == 0 && (*q == 0 || *q == ':');
++        size_t l;
++        if (!p || !host) return 0;
++        l = strlen (p);
++        /* host names are case-insensitive */
++        return strncasecmp (p, host, l) == 0
++               && (host[l] == 0 || host[l] == ':');
+ }
+ 
+ /*
