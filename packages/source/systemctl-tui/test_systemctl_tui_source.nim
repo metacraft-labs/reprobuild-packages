@@ -45,13 +45,16 @@ suite "systemctl-tui source recipe":
     check artifacts[0].kind == dakExecutable
     check SystemctlTuiMember == "systemctl-tui"
 
-  test "declares the Rust toolchain, the linker driver and git, nothing else":
+  test "declares the Rust toolchain, the linker driver, git and the crate unpackers, nothing else":
     let deps = registeredAuthoredNativeBuildDeps("systemctlTuiSource")
     check deps == @SystemctlTuiNativeBuildDeps
     check deps.anyIt(it.startsWith("cargo"))
     check deps.anyIt(it.startsWith("rustc"))
     check deps.anyIt(it.startsWith("gcc"))
     check "git" in deps
+    # The vendor step runs `tar -xzf` on every `.crate`, and tar execs gzip.
+    check "tar" in deps
+    check "gzip" in deps
     for absent in ["cmake", "meson", "go", "pkg-config", "perl", "clang"]:
       check not deps.anyIt(it.startsWith(absent))
     # zbus talks D-Bus in pure Rust: no libdbus, no libsystemd.

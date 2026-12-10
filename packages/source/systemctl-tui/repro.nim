@@ -68,6 +68,9 @@ const
     "gcc >=11",
     # The source is a `git archive` of the pinned commit.
     "git",
+    # The vendor step unpacks the `.crate` gzip tarballs (tar execs gzip).
+    "tar",
+    "gzip",
   ]
 
 package systemctlTuiSource:
@@ -90,6 +93,8 @@ package systemctlTuiSource:
     "rustc >=1.88"
     "gcc >=11"
     "git"
+    "tar"
+    "gzip"
 
   config:
     discard
