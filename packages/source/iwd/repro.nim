@@ -27,7 +27,15 @@
 ## that Nixpkgs applies (`pkgs/by-name/iw/iwd/package.nix`), byte for byte
 ## as published at
 ## https://github.com/abhinavagarwal07/iwd-security-poc/tree/1d646278412ef446f30cb58025590e6ff5945cb0/patches
-## They change only `src/rrm.c`, `src/ie.c` and `src/ft.c`. `git apply` is
+## They change only `src/rrm.c`, `src/ie.c` and `src/ft.c`. They close
+## CVE-2026-115696 (the stack buffer overflow in the RRM beacon report,
+## patch 0001), CVE-2026-115697 (the HE Capabilities off-by-one, 0002) and
+## CVE-2026-115698 (the FTE sub-element underflow, 0004); 0003 fixes the
+## `mde_equal()` self-comparison. Upstream has released no fix: there is no
+## iwd commit after the 3.12 tag, and the patches come from the reporter,
+## not from an upstream review. When iwd is bumped, drop each patch the new
+## release already contains. `.gitattributes` keeps the patches byte-exact
+## (they have whitespace-only context lines). `git apply` is
 ## run with repository discovery stopped at the recipe root, and a patch
 ## that is already applied is skipped, so a repeated configure step finds
 ## the same tree. Nixpkgs' `no_netdev_group.diff` is not applied: it removes

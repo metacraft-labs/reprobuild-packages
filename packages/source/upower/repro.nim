@@ -23,7 +23,10 @@
 ## `/usr/lib/systemd/system`, the D-Bus policy in
 ## `/usr/share/dbus-1/system.d` and the bus activation file in
 ## `/usr/share/dbus-1/system-services`. The udev rules and hwdb entries go
-## to `/usr/lib/udev`, and `UPower.conf` to `/etc/UPower`.
+## to `/usr/lib/udev`, and `UPower.conf` to `/etc/UPower`. The polkit rule
+## `/usr/share/polkit-1/rules.d/org.freedesktop.upower.rules` is installed
+## too; it allows only `root` the login1 `*-ignore-inhibit` actions, so it
+## grants no other user anything.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/up/upower/package.nix` builds the same
 ## release with the same backend and directories. Differences:

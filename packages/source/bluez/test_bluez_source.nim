@@ -48,8 +48,13 @@ suite "bluezSource source recipe":
     check registeredAuthoredNativeBuildDeps("bluezSource") ==
       @BluezNativeBuildDeps
     check registeredBuildDeps("bluezSource") == @BluezBuildDeps
-    check registeredRuntimeDeps("bluezSource") == @BluezBuildDeps
+    check registeredRuntimeDeps("bluezSource") == @BluezRuntimeDeps
     check "ell >=0.39" in registeredBuildDeps("bluezSource")
+
+  test "takes the CUPS backend directory from the catalog's CUPS":
+    check "--enable-cups" in BluezConfigureOptions
+    check "cups" in registeredBuildDeps("bluezSource")
+    check "cups" notin registeredRuntimeDeps("bluezSource")
 
   test "installs units, D-Bus policy and udev files under its own /usr":
     resetBuildActionRegistry()
@@ -96,6 +101,8 @@ suite "bluezSource source recipe":
     check BluezExtraToolsCommand in script
     check "REPRO_AUTOTOOLS_INSTALL_ROOT" in script
     check "build/tools/*" in BluezExtraToolsCommand
+    check "[ ! -x build/tools/btmgmt ]" in BluezExtraToolsCommand
+    check "exit 1" in BluezExtraToolsCommand
 
   test "publishes the client and the library":
     let artifacts = registeredArtifacts("bluezSource")

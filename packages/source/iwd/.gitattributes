@@ -1,0 +1,3 @@
+# Byte-exact on every checkout: `git apply` needs each patch to match the
+# fetched sources, including its whitespace-only context lines.
+patches/*.patch -text

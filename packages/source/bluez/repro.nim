@@ -44,7 +44,19 @@
 ## * Like Nixpkgs, the diagnostic programs BlueZ builds but does not
 ##   install (`btmgmt`, `obexctl`, `avinfo`, `btinfo`, ...) are copied from
 ##   `tools/` into `/usr/bin` after `make install`. `gatttool`, which
-##   Nixpkgs also copies, no longer exists in 5.88.
+##   Nixpkgs also copies, no longer exists in 5.88. The step fails when
+##   `build/tools/btmgmt` is missing, so a moved build directory cannot
+##   make it copy nothing and still succeed.
+## * The zsh completion for `bluetoothctl` (`_bluetoothctl`) is installed,
+##   as upstream does by default.
+##
+## The CUPS backend directory: `--enable-cups` makes configure ask
+## `pkg-config cups --variable=cups_serverbin` where to install the
+## `bluetooth` backend, and fall back to `$(libdir)/cups/backend`. `cups` is
+## a build dependency so that the answer comes from the catalog's CUPS
+## (`/usr/lib/cups`, the same as the fallback) and never from a `cups.pc`
+## that happens to be on the build host. It is not a runtime dependency:
+## the backend is run by `cupsd`, and BlueZ needs nothing from CUPS.
 ##
 ## Spack has no BlueZ package.
 ##
@@ -91,7 +103,9 @@ const
     "--with-udevdir=/usr/lib/udev",
   ]
   BluezExtraToolsCommand* =
-    "for f in build/tools/*; do " &
+    "if [ ! -x build/tools/btmgmt ]; then " &
+      "echo 'bluez: build/tools/btmgmt not found' >&2; exit 1; fi; " &
+      "for f in build/tools/*; do " &
       "if [ -f \"$f\" ] && [ -x \"$f\" ]; then " &
       "install -Dm755 \"$f\" " &
       "\"$REPRO_AUTOTOOLS_INSTALL_ROOT/usr/bin/${f##*/}\"; fi; done"
@@ -103,7 +117,7 @@ const
     "gcc >=11",
     "pkg-config",
   ]
-  BluezBuildDeps* = [
+  BluezRuntimeDeps* = [
     "glib2 >=2.36",
     "dbus >=1.10",
     "eudev >=3.2",
@@ -113,6 +127,7 @@ const
     "libical",
     "readline >=6.0",
   ]
+  BluezBuildDeps* = @BluezRuntimeDeps & @["cups"]
 
 proc bluezConfigureOptions*(experimental: bool): seq[string] =
   ## The configure options for one build; `experimental` adds
@@ -163,6 +178,8 @@ package bluezSource:
     "libical"
     ## `bluetoothctl` and the other interactive clients.
     "readline >=6.0"
+    ## Only for `cups.pc`'s `cups_serverbin`, the CUPS backend directory.
+    "cups"
 
   config:
     ## Passes `--enable-experimental` (Nixpkgs' `enableExperimental`).
