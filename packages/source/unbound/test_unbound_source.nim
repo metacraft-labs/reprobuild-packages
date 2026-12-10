@@ -33,6 +33,10 @@ suite "unboundSource source recipe":
       @UnboundNativeBuildDeps
     check registeredBuildDeps("unboundSource") == @UnboundBuildDeps
     check registeredRuntimeDeps("unboundSource") == @UnboundBuildDeps
+    # An out-of-tree configure regenerates the configuration lexer and
+    # parser, so both generators are build tools.
+    check "flex" in UnboundNativeBuildDeps
+    check "bison" in UnboundNativeBuildDeps
     # The mini-event loop replaces libevent; neither it nor a second
     # crypto library is a dependency.
     for dep in registeredBuildDeps("unboundSource"):

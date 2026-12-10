@@ -10,7 +10,8 @@
 ## beside the tarball (`ldns-1.9.2.tar.gz.sha256`); it matched the bytes
 ## downloaded on 2026-12-10, and the tarball's PGP signature verified. The
 ## CVE-2026-10846 patch upstream lists beside the release is already part of
-## 1.9.1 and later, so none is applied. Not built.
+## 1.9.1 and later, so none is applied. Built in the cloud sandbox (V2):
+## `repro build --tool-provisioning=path`, then `drill -v`.
 ##
 ## ## Configuration
 ##

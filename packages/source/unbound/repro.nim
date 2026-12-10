@@ -12,7 +12,8 @@
 ## 1.26.3, the current release. The SHA-256 is the one upstream publishes
 ## beside the tarball (`unbound-1.26.3.tar.gz.sha256`); it matched the bytes
 ## downloaded on 2026-12-10, and the tarball's PGP signature verified. Not
-## built.
+## built with `repro`: its configure line and build were run by hand in the
+## cloud sandbox, where `unbound-checkconf` accepted a sample configuration.
 ##
 ## ## Configuration
 ##
@@ -27,7 +28,10 @@
 ## * No nettle: nixpkgs' "slim" second libunbound build, linked against
 ##   nettle instead of OpenSSL, is not reproduced.
 ##
-## Kept from nixpkgs: OpenSSL and expat (both required), `--sysconfdir=/etc`,
+## Kept from nixpkgs: flex and bison, OpenSSL and expat (all required: the
+## release ships its configuration lexer and parser pregenerated, but
+## configure looks for them in the build directory, so an out-of-tree build
+## like this one generates them again), `--sysconfdir=/etc`,
 ## `--localstatedir=/var`, the daemon and tools installed under `usr/bin`
 ## (`--sbindir`), `--enable-pie` and `--enable-relro-now`. The default root
 ## trust anchor is `/etc/unbound/root.key`, which `unbound-anchor` creates.
@@ -76,6 +80,8 @@ const
   UnboundNativeBuildDeps* = [
     "make",
     "gcc >=11",
+    "flex",
+    "bison",
     "pkg-config",
     "sed",
     "grep",
@@ -137,6 +143,11 @@ package unboundSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
+    ## configure looks for the pregenerated `util/configlexer.c` in the
+    ## build directory, not the source tree, and refuses to go on without a
+    ## lexer and a parser generator to make it.
+    "flex"
+    "bison"
     ## Read for the OpenSSL and expat include directories.
     "pkg-config"
     "sed"
