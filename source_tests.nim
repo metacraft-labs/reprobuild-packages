@@ -16,6 +16,7 @@ const sourceTestFiles* = [
   "packages/source/ca-certificates/test_ca_certificates_source.nim",
   "packages/source/cairo/test_cairo_source.nim",
   "packages/source/cargo-edit/test_cargo_edit_source.nim",
+  "packages/source/cargo-machete/test_cargo_machete_source.nim",
   "packages/source/cargo-nextest/test_cargo_nextest_source.nim",
   "packages/source/cargo-sort/test_cargo_sort_source.nim",
   "packages/source/cargo-watch/test_cargo_watch_source.nim",
