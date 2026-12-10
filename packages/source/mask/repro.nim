@@ -13,7 +13,9 @@
 ## it in the registry index (`cksum`), and the bytes downloaded on 2026-12-10
 ## match it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode build
+## (`--tool-provisioning=path`, Rust 1.97.0) on x86_64 Linux, then
+## `mask --version` and one task run from a `maskfile.md`.
 ##
 ## ## Against Nixpkgs and Spack
 ##

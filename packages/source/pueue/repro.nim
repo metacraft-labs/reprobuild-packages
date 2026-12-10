@@ -14,7 +14,10 @@
 ## downloaded on 2026-12-10 match it. 4.0.5 declares `rust-version = "1.88"`,
 ## which the catalog's Rust toolchain satisfies.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode build
+## (`--tool-provisioning=path`, Rust 1.97.0) on x86_64 Linux, then a round
+## trip through the daemon: `pueued -d`, `pueue add`, `pueue status` (the
+## task succeeded), `pueue log` (its output) and `pueue shutdown`.
 ##
 ## ## Against Nixpkgs and Spack
 ##

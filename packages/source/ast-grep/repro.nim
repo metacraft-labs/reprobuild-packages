@@ -16,7 +16,10 @@
 ## downloaded on 2026-12-10 match it. 0.51.3 declares
 ## `rust-version = "1.90.0"`, which the catalog's Rust toolchain satisfies.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode build
+## (`--tool-provisioning=path`, Rust 1.97.0) on x86_64 Linux, then
+## `ast-grep --version` and `sg run -p 'console.log($A)'` (and `$$$A`) over a
+## JavaScript fixture, with `ast-grep` on `PATH` for the `sg` launcher.
 ##
 ## ## Two commands
 ##

@@ -17,7 +17,10 @@
 ## Windows archives in `packages/contributions/tree-sitter*` are upstream's
 ## 0.27.0.
 ##
-## Build status: not built.
+## Build status: not built. A path-mode build (`--tool-provisioning=path`)
+## stops at tool resolution: the `libclang` identity has only a Nix
+## realization, and path mode realizes a library only through an
+## `environmentPrefix` arm, which it does not have yet.
 ##
 ## ## Features, against Nixpkgs and Spack
 ##
