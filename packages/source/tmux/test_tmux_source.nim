@@ -75,6 +75,13 @@ suite "tmuxSource dependency contract":
       check not nativeDeps.anyIt(it.startsWith(absent))
     check "ac_cv_prog_found_yacc=yes" in tmuxConfigureOptions()
 
+  test "keeps dependency tracking, which creates compat/ out of tree":
+    # Only the dependency-tracking setup in config.status creates the
+    # directory the `LIBOBJS` replacement objects are compiled into.
+    for sixel in [false, true]:
+      check "--disable-dependency-tracking" notin
+        tmuxConfigureOptions(sixel = sixel)
+
   test "the default TERM does not depend on the build host's terminfo":
     # Without `--with-TERM`, configure runs `setupterm` probes against
     # whatever terminfo database the build machine has.

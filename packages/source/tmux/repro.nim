@@ -55,7 +55,14 @@ const
     ## The key of the `sixel` option the `config:` block declares.
 
   TmuxBaseConfigureOptions* = [
-    "--disable-dependency-tracking",
+    # No `--disable-dependency-tracking` here, unlike the catalog's other
+    # autotools recipes. The build runs outside the source tree, and the
+    # replacement functions configure picks for this libc (`compat/*.o`,
+    # from `LIBOBJS`) have no rule that creates their `compat/` directory.
+    # Only dependency tracking makes config.status create `compat/.deps`
+    # and with it `compat/`. Without it, make stops with "can't create
+    # compat/freezero.o".
+    #
     # The same paths nixpkgs passes: the server reads `/etc/tmux.conf`.
     "--sysconfdir=/etc",
     "--localstatedir=/var",
