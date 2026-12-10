@@ -38,7 +38,11 @@
 ##
 ## ## Verification
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build` in path mode on Linux
+## x86_64, with Rust 1.97.0 and gcc 15.2 from the build host, the 125 crates
+## vendored from the manifest beside this file and
+## `cargo build --locked --offline`. The resulting binary reports
+## `bore-cli 0.6.0` and links only libc and libgcc_s.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -66,7 +66,9 @@
 ##
 ## ## Verification
 ##
-## Not built: checked by its contract test only.
+## Not built: path-mode `repro build` has no realization for the `libclang`
+## build dependency (a library identity with only a Nix arm), and the build
+## host could not evaluate Nix. Checked by its contract test only.
 
 import std/strutils
 

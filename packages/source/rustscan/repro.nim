@@ -61,7 +61,12 @@
 ##
 ## ## Verification
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build` in path mode on Linux
+## x86_64, with Rust 1.97.0 and gcc 15.2 from the build host, the 266 crates
+## vendored from the manifest beside this file and
+## `cargo build --locked --offline`. The resulting binary reports
+## `rustscan 2.4.1` and links only libc, libm and libgcc_s. Before the source
+## write above was declared, the same build failed on it.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

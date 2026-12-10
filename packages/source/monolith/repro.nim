@@ -55,7 +55,12 @@
 ##
 ## ## Verification
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build` in path mode on Linux
+## x86_64, with Rust 1.97.0 and gcc 15.2 from the build host, the 463 crates
+## vendored from the manifest beside this file and
+## `cargo build --locked --offline`, AWS-LC compiled by `aws-lc-sys` with the
+## C compiler alone. The resulting binary reports `monolith 2.12.0` and links
+## only libc, libm and libgcc_s.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

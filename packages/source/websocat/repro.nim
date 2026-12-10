@@ -55,7 +55,13 @@
 ##
 ## ## Verification
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build` in path mode on Linux
+## x86_64, with Rust 1.97.0 and gcc 15.2 from the build host, the catalog's
+## OpenSSL built by its own recipe (`openssl` and `zlib` realized from
+## source), the 222 crates vendored from the manifest beside this file and
+## `cargo build --locked --offline`. The resulting binary reports
+## `websocat 1.14.2`, carries OpenSSL statically and needs only libc and
+## libgcc_s at run time.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
