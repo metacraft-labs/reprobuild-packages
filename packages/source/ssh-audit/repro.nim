@@ -1,4 +1,7 @@
-## ssh-audit 3.9.0, installed from its PyPI source distribution. Not built.
+## ssh-audit 3.9.0, installed from its PyPI source distribution. Built in
+## the cloud sandbox (V2): a `repro build` of this directory with PATH-provided
+## tools on 2026-12-10; the installed `ssh-audit` audited a local Dropbear
+## 2026.95 server.
 ##
 ## Source: https://files.pythonhosted.org/packages/b4/95/0dc036428ef8d76e2c812cbec9e69c2020230da32ea0e699908735894a2f/ssh_audit-3.9.0.tar.gz,
 ## the latest release (2026-07-04). The SHA-256 below is the digest PyPI
