@@ -26,7 +26,8 @@
 ##     rewrites `-ltermcap` to `-lncurses` for the same probe.)
 ##   * `RPATH=` keeps configure's `-Wl,-R<slang lib dir>` (a directory on the
 ##     build machine) out of the binary; `libslang.so.2` is found in
-##     `/usr/lib` at run time.
+##     `/usr/lib` at run time. (The engine's install mirror still sets a
+##     RUNPATH of its own, as described in the slang recipe.)
 ##   * The Makefiles call `/bin/cp` and `/bin/rm` by absolute path; the
 ##     patch uses PATH, as nixpkgs does. It also installs the binary without
 ##     `install -s`, which would exec `strip`: stripping is left to whatever

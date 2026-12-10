@@ -37,9 +37,15 @@
 ##     slang recipe; terminal handling is S-Lang's.
 ##   * `RPATH=` keeps configure's `-Wl,-R<slang lib dir>` (a directory on the
 ##     build machine) out of the binary; `libslang.so.2` is found in
-##     `/usr/lib` at run time.
+##     `/usr/lib` at run time. (The engine's install mirror still sets a
+##     RUNPATH of its own, as described in the slang recipe.)
 ##   * The Makefiles call `/bin/cp` and `/bin/rm` by absolute path; the
 ##     patch uses PATH, as nixpkgs does.
+##   * Serial make, compile and install, as nixpkgs builds jed (it does not
+##     set `enableParallelBuilding`). In parallel, `make install` runs the
+##     binary and the data directory targets at once, and jedsoft's
+##     `mkinsdir.sh` (test, then `mkdir`) fails when both create the same
+##     parent directory.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -130,6 +136,8 @@ package jedSource:
         srcDir = "./src",
         buildDir = "src",
         configureOptions = jedConfigureOptions(),
+        # The install's directory targets race in parallel (see above).
+        makeJobs = 1,
         makeVars = @JedMakeVars,
         srcPatches = @JedSourcePatches)
       discard pkg.executable("jed")

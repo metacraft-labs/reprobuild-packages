@@ -93,7 +93,7 @@ suite "mostSource build arguments":
     check configureScript().contains(
       "s|$(INSTALL) -s $(OBJDIR)/most|$(INSTALL) $(OBJDIR)/most|")
 
-  test "no build-tree rpath reaches the binary":
+  test "configure's S-Lang rpath is cleared for the compile and the install":
     var makes = 0
     for action in emitted():
       if action.call.packageName == "make":

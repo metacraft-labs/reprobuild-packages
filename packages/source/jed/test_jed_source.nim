@@ -92,7 +92,15 @@ suite "jedSource build arguments":
   test "the terminfo choice does not depend on the build machine":
     check "s|^TERMCAP=-ltermcap$|TERMCAP=|" in configureScript()
 
-  test "no build-tree rpath reaches the binary":
+  test "make runs serially, for the compile and the install":
+    var makes = 0
+    for action in emitted():
+      if action.call.packageName == "make":
+        inc makes
+        check ("MAKEFLAGS", "-j1") in action.env
+    check makes == 2
+
+  test "configure's S-Lang rpath is cleared for the compile and the install":
     var makes = 0
     for action in emitted():
       if action.call.packageName == "make":

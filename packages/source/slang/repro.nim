@@ -22,10 +22,13 @@
 ##     nixpkgs. The PCRE module links the catalog's PCRE1 (`pcre`), which
 ##     nixpkgs turns off (`--without-pcre`); here it is on because PCRE1 is
 ##     already in this catalog for the Nim compiler, so the module costs no
-##     new library. The Oniguruma and iconv modules stay off, as they
-##     effectively are in nixpkgs on Linux, where neither library is an
-##     input: no catalog recipe provides Oniguruma, and slang's iconv probe
-##     looks for a separate `libiconv`.
+##     new library. The Oniguruma module stays off: Oniguruma is not a
+##     nixpkgs input either, and no catalog recipe provides it. The iconv
+##     module is built against the C library's `iconv`, as in nixpkgs on
+##     Linux (which adds `libiconv` on Darwin only): `--without-iconv` only
+##     stops configure looking for a separate GNU `libiconv`, and its
+##     fallback then finds `iconv` in glibc, so the module links nothing
+##     beyond libc.
 ##   * `slsh` keeps slang's own line editor, upstream's default. (nixpkgs
 ##     passes `--with-readline=<dir>`, which configure reads as "not gnu", so
 ##     its `slsh` uses the same editor.)
@@ -40,6 +43,9 @@
 ##     would bake those build-machine mirror paths into `slsh` and the
 ##     modules. `SlangMakeVars` clears it, as the jed and most recipes do:
 ##     installed, the libraries sit in the loader's default `/usr/lib`.
+##     (The engine's install mirror then sets each ELF's RUNPATH itself,
+##     `$ORIGIN` and the dependency mirrors, so that the mirror runs in
+##     place; that RUNPATH is the engine's, not this build's.)
 ##   * serial make, as Spack builds it (`parallel = False`).
 ##
 ## ## Terminfo
@@ -95,7 +101,7 @@ const
   ]
   SlangMakeVars* = [
     "MISC_TERMINFO_DIRS=" & SlangTerminfoDir,
-    # No build-machine library directories in the installed RUNPATHs.
+    # Drops configure's RPATH, the module library directories.
     "RPATH=",
   ]
 

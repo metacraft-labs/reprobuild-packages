@@ -120,12 +120,13 @@ suite "slangSource build arguments":
       if action.call.packageName != "make":
         continue
       let vars = action.argByName("vars").encodedValues()
+      check ("MAKEFLAGS", "-j1") in action.env
       if action.argByName("targets").encodedValues().len == 0:
         inc builds
         check "MISC_TERMINFO_DIRS=/usr/share/terminfo" in vars
     check builds == 1
 
-  test "no build-machine directory reaches an installed RUNPATH":
+  test "configure's module RPATH is cleared for the compile and the install":
     var makes = 0
     for action in emitted():
       if action.call.packageName == "make":
