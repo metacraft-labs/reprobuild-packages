@@ -38,6 +38,9 @@ const
   FswatchNlsConfigKey* = "package.fswatchSource.nls"
     ## The key of the `nls` configurable the `config:` block declares.
   FswatchNativeBuildDeps* = [
+    "awk",
+    "diff",
+    "cmp",
     "make",
     "gcc >=11",
   ]
@@ -67,6 +70,10 @@ package fswatchSource:
     extractStrip: 1
 
   nativeBuildDeps:
+    ## `configure` and `config.status` run awk, diff and cmp.
+    "awk"
+    "diff"
+    "cmp"
     "make"
     ## C++17: configure requires it, and libfswatch is C++.
     "gcc >=11"
