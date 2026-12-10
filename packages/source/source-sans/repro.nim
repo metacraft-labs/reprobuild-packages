@@ -11,7 +11,7 @@
 ## Digest: upstream publishes no checksums for its release assets, so the
 ## SHA-256 below was computed over the 2,387,997 bytes downloaded from that URL
 ## on 2026-12-10.
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2).
 ##
 ## The archive is a zip, which the fetch step does not unpack, so it is fetched
 ## whole (``dataFile``) and the build unpacks it with Python's ``zipfile``
