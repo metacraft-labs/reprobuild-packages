@@ -11,8 +11,12 @@
 ## crates.io index records for `joshuto` 0.9.9, and the crate downloaded
 ## from static.crates.io matches it (1 467 565 bytes, 2026-12-10).
 ##
-## Not built: the contract test beside this file checks the declaration;
-## no build of this recipe has run.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with tools
+## from PATH (cargo and rustc 1.97.0, GCC 15.2) completed in 352 s.
+## `joshuto --version` printed `joshuto-0.9.9` and the build time that
+## `SOURCE_DATE_EPOCH` pins; its branch and commit lines named the
+## enclosing catalog checkout, as described below. joshuto has no mode
+## that lists a directory without its interactive interface.
 ##
 ## ## The dependency closure
 ##
@@ -102,7 +106,16 @@ package joshutoSource:
   build:
     setCurrentOwningPackageOverride("joshutoSource")
     try:
-      let pkg = cargo_package(extraEnv = JoshutoBuildEnv)
+      var env = JoshutoBuildEnv
+      # shadow-rs's build script also runs `cargo tree` from the crate's
+      # directory. That cargo does not see the `--target-dir` the build
+      # passes, so it would cache rustc's details in a `target/` inside the
+      # read-only source tree; CARGO_TARGET_DIR sends it to the build's own
+      # target directory.
+      let providerRoot = activeProviderProjectRoot()
+      if providerRoot.len > 0:
+        env.add(("CARGO_TARGET_DIR", cargoTargetDir(providerRoot)))
+      let pkg = cargo_package(extraEnv = env)
       discard pkg.executable("joshuto")
     finally:
       clearCurrentOwningPackageOverride()

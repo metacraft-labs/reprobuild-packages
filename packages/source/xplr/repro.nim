@@ -8,8 +8,11 @@
 ## for `xplr` 1.2.2, and the crate downloaded from static.crates.io matches
 ## it (163 819 bytes, 2026-12-10).
 ##
-## Not built: the contract test beside this file checks the declaration;
-## no build of this recipe has run.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` with tools
+## from PATH (cargo and rustc 1.97.0, GCC 15.2) completed in 817 s.
+## `xplr --version` printed `xplr 1.2.2`, and
+## `xplr <dir> --on-load SelectAll PrintSelectionAndQuit` printed the
+## directory's entries and exited.
 ##
 ## ## The dependency closure
 ##
