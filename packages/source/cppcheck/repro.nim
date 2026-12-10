@@ -35,7 +35,9 @@
 ## beside `cppcheck`, needs Python's pygments, which the catalog does not
 ## package yet.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2); smoke-tested by finding an out-of-
+## bounds index in a known-bad file, with `std.cfg` loaded from beside the
+## executable.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

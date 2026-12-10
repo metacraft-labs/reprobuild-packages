@@ -18,7 +18,8 @@
 ## and a configurable cannot add a dependency. The two C build scripts left,
 ## zstd-sys and blake3, need only a C compiler.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2); smoke-tested by compiling a file
+## twice through a local-disk server, the second time a cache hit.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

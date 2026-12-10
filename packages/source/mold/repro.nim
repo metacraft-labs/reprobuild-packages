@@ -23,7 +23,8 @@
 ## mold finds `mold-wrapper.so`, the preload library behind `mold -run`, next
 ## to itself or at `../lib/mold/`, so the install can be relocated.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2); smoke-tested by linking and running
+## a program through `gcc -B`, and with `mold -run`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

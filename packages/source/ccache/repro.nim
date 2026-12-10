@@ -14,19 +14,21 @@
 ## 4.14 bundles neither. `DEPS=LOCAL` turns a missing dependency into a
 ## configure error instead of a download. blake3, fmt, tl-expected and
 ## cpp-httplib are ccache's bundled copies, forced so that a copy on the
-## build host cannot be picked up instead. Remote storage: HTTP (plain HTTP through the bundled
-## cpp-httplib, upstream's default) is on. Redis is off: it needs hiredis,
-## which the catalog does not package, so Spack's `redis` variant (on by
-## default there) is not offered as a configurable. Tests and the asciidoctor-built
-## documentation are off, as in Spack. Developer mode, which upstream turns
-## on when a `CI` variable is set, is forced off.
+## build host cannot be picked up instead. Remote storage: HTTP (plain HTTP
+## through the bundled cpp-httplib, upstream's default) is on. Redis is
+## off: it needs hiredis, which the catalog does not package, so Spack's
+## `redis` variant (on by default there) is not offered as a configurable.
+## Tests and the asciidoctor-built documentation are off, as in Spack.
+## Developer mode, which upstream turns on when a `CI` variable is set, is
+## forced off.
 ##
 ## The system configuration file is `/etc/ccache.conf` and helper programs
 ## are searched under `/usr/libexec`, the locations a `/usr` install uses.
 ## Without those two settings ccache would compile in its staging install
 ## prefix, a path inside the build tree.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2); smoke-tested by compiling a file
+## twice, the second time a direct-mode cache hit.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

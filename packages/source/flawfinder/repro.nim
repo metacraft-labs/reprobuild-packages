@@ -20,7 +20,8 @@
 ## is the `flawfinder.1.gz` the archive ships, which `setup.py` installs
 ## too.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2); smoke-tested by reporting a `strcpy`
+## call in a small C file.
 
 import repro_project_dsl
 

@@ -30,7 +30,8 @@
 ## back to the core JSON::PP and IO::Uncompress::Gunzip. Spack's `xs` and
 ## `doc` variants exist only for lcov 2.5 and later.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2); smoke-tested by capturing a gcov run
+## of a small program with `lcov` and rendering it with `genhtml`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
