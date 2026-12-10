@@ -232,6 +232,7 @@ const sourceTestFiles* = [
   "packages/source/sqlite/test_sqlite_source.nim",
   "packages/source/squashfs-tools/test_squashfs_tools_source.nim",
   "packages/source/strace/test_strace_source.nim",
+  "packages/source/stress-ng/test_stress_ng_source.nim",
   "packages/source/sudo/test_sudo_source.nim",
   "packages/source/sway/test_sway_source.nim",
   "packages/source/syntax-highlighting/test_syntax_highlighting_source.nim",
