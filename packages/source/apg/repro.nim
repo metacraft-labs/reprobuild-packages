@@ -45,11 +45,12 @@
 ## Spack has no apg package, and the 2.2.3 Makefile has no build options
 ## besides the ones above.
 ##
-## Not built with repro: a path-mode build cannot supply libxcrypt, and its
-## recipe needs libtool, which the sandbox lacked. The patched sources were
-## compiled outside repro with GCC 13.3 against the host's libxcrypt; `apg`,
-## `apg -y` and `apg -r` with a dictionary line that starts with whitespace
-## all ran.
+## Built in the cloud sandbox (V2): a path-mode build with libxcrypt built
+## from its recipe. `apg`, `apgbfm` and `apg -r` with a dictionary line that
+## starts with whitespace ran. `apg -y` crashed: it salts crypt() for
+## traditional DES, which the catalog's libxcrypt leaves out (it enables only
+## the strong hashes), and apg uses crypt()'s NULL result unchecked. Built
+## outside repro against the host's libxcrypt, which has DES, `apg -y` ran.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
