@@ -51,11 +51,18 @@ suite "soft-serve source recipe":
     check artifacts[0].artifactName == "soft"
     check artifacts[0].kind == dakExecutable
 
-  test "declares go at the go.mod toolchain floor and nothing else":
+  test "declares go at the go.mod toolchain floor and no C compiler":
     # cgo is off (the SQLite driver is pure Go), so a C compiler here would
     # be a dependency the recipe does not declare. `toolchain go1.26.10` is
     # the floor: an older `go` would try to download that toolchain.
-    check registeredNativeBuildDeps("softServeSource") == @["go >=1.26.10"]
+    # The fetch step adds its own tools (curl, tar, ...) to this list;
+    # the recipe's own declaration is the one Go constraint.
+    let deps = registeredNativeBuildDeps("softServeSource")
+    check deps.filterIt(it == "go" or it.startsWith("go ")) == @["go >=1.26.10"]
+    for dep in deps:
+      check not dep.startsWith("gcc")
+      check not dep.startsWith("clang")
+      check not dep.startsWith("zig")
 
   test "declares the tools the server runs":
     # `git` serves every fetch and push; the hooks it writes run in bash.

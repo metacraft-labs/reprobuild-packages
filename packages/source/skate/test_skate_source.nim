@@ -49,10 +49,17 @@ suite "skate source recipe":
     check artifacts[0].artifactName == "skate"
     check artifacts[0].kind == dakExecutable
 
-  test "declares go at the go.mod floor and nothing else":
+  test "declares go at the go.mod floor and no C compiler":
     # cgo is off (Badger is pure Go), so a C compiler here would be a
     # dependency the recipe does not declare.
-    check registeredNativeBuildDeps("skateSource") == @["go >=1.26.7"]
+    # The fetch step adds its own tools (curl, tar, ...) to this list;
+    # the recipe's own declaration is the one Go constraint.
+    let deps = registeredNativeBuildDeps("skateSource")
+    check deps.filterIt(it == "go" or it.startsWith("go ")) == @["go >=1.26.7"]
+    for dep in deps:
+      check not dep.startsWith("gcc")
+      check not dep.startsWith("clang")
+      check not dep.startsWith("zig")
 
   test "passes no -X stamp: 1.1.0 has no variable to receive one":
     # A stamp would compile and do nothing, and the recipe would look as if

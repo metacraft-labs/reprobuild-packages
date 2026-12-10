@@ -56,10 +56,17 @@ suite "gum source recipe":
     check artifacts[0].artifactName == "gum"
     check artifacts[0].kind == dakExecutable
 
-  test "declares go at the go.mod floor and nothing else":
+  test "declares go at the go.mod floor and no C compiler":
     # cgo is off, so a C compiler here would be a dependency the recipe
     # does not declare.
-    check registeredNativeBuildDeps("gumSource") == @["go >=1.26.7"]
+    # The fetch step adds its own tools (curl, tar, ...) to this list;
+    # the recipe's own declaration is the one Go constraint.
+    let deps = registeredNativeBuildDeps("gumSource")
+    check deps.filterIt(it == "go" or it.startsWith("go ")) == @["go >=1.26.7"]
+    for dep in deps:
+      check not dep.startsWith("gcc")
+      check not dep.startsWith("clang")
+      check not dep.startsWith("zig")
 
   test "stamps what upstream's release build stamps":
     # `gum --version` then prints `gum version v2.0.2 (879f048)`, the same

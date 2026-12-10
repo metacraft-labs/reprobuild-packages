@@ -63,11 +63,18 @@ suite "freeze source recipe":
     check artifacts[0].artifactName == "freeze"
     check artifacts[0].kind == dakExecutable
 
-  test "declares go at the go.mod floor and nothing else":
+  test "declares go at the go.mod floor and no C compiler":
     # cgo is off, so a C compiler here would be a dependency the recipe
     # does not declare. `toolchain go1.24.1` is the floor: an older `go`
     # would try to download that toolchain.
-    check registeredNativeBuildDeps("freezeSource") == @["go >=1.24.1"]
+    # The fetch step adds its own tools (curl, tar, ...) to this list;
+    # the recipe's own declaration is the one Go constraint.
+    let deps = registeredNativeBuildDeps("freezeSource")
+    check deps.filterIt(it == "go" or it.startsWith("go ")) == @["go >=1.24.1"]
+    for dep in deps:
+      check not dep.startsWith("gcc")
+      check not dep.startsWith("clang")
+      check not dep.startsWith("zig")
 
   test "stamps what upstream's release build stamps":
     # `freeze --version` then prints `freeze version v0.2.2 (80921ba)`,
