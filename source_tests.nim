@@ -166,6 +166,7 @@ const sourceTestFiles* = [
   "packages/source/libxshmfence/test_libxshmfence_source.nim",
   "packages/source/lilv/test_lilv_source.nim",
   "packages/source/linux-headers/test_linux_headers_source.nim",
+  "packages/source/linuxconsoletools/test_linuxconsoletools_source.nim",
   "packages/source/llm-api-proxy/test_llm_api_proxy_source.nim",
   "packages/source/lv2/test_lv2_source.nim",
   "packages/source/lvm2/test_lvm2_source.nim",
