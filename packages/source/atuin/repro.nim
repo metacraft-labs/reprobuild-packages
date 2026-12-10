@@ -62,10 +62,15 @@
 ## SQLite (`libsqlite3-sys`, through sqlx), zstd (`zstd-sys`), `ring` and
 ## the tree-sitter grammars, all compiled by the `cc` crate with `gcc`.
 ## TLS is `native-tls`, so `openssl-sys` links OpenSSL. It comes from the
-## catalog's `openssl` recipe, linked statically (`OPENSSL_STATIC`), the
-## way `packages/source/vaultwarden` links it, rather than from upstream's
+## catalog's `openssl` recipe, as in `packages/source/vaultwarden` and
+## `packages/source/llm-api-proxy`, rather than from upstream's
 ## `vendored-tls` feature (`openssl-src`, a second OpenSSL build driven by
-## a build script). Nixpkgs links its shared `openssl`.
+## a build script). Those two link it statically only when cross-compiling
+## and use the shared library natively; this recipe links it statically
+## (`OPENSSL_STATIC`) on the native build too, the first to do so, so the
+## executable loads no `libssl` from the install prefix of the machine that
+## built it. The `openssl` recipe installs `libssl.a` and `libcrypto.a`
+## beside its shared objects. Nixpkgs links its shared `openssl`.
 ##
 ## The build scripts of `atuin` and `atuin-daemon` stamp the output of
 ## `git rev-parse HEAD` into `atuin --version`. The crate has no `.git`, so
@@ -82,14 +87,14 @@
 ## with `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>`. The build is
 ## `--locked --offline`.
 ##
-## Built in the cloud sandbox (V2), in part: a `--tool-provisioning=path`
-## build with `rustc` 1.99.1 and the default configurables passed, and the
-## executable answered `--version` and `init zsh`. That path profile cannot
-## build the `openssl` recipe (its `zlib` dependency is a library), so for
-## that build only `atuinEnv` was edited to point `openssl-sys` at
-## Nixpkgs' shared OpenSSL 3.5.9; the static link against the catalog's
-## `openssl` is not built. A rebuild with `GIT_DIR` set printed
-## `atuin 18.27.0 (NO_GIT)`.
+## Built in the cloud sandbox (V2), 2026-12-10, as committed: `repro build
+## packages/source/atuin --tool-provisioning=path` with `rustc` 1.99.1 and
+## the default configurables, after `packages/source/openssl` was built
+## with `--tool-provisioning-for zlib=from-source --tool-provisioning-for
+## zig=tarball` (the path profile has no realization of the `zlib` library
+## otherwise). The executable links neither `libssl` nor `libcrypto`
+## dynamically, prints `atuin 18.27.0 (NO_GIT)`, and `atuin init zsh`
+## prints the zsh integration.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

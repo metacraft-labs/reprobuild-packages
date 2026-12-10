@@ -11,6 +11,21 @@ import repro_project_dsl
 import repro_project_dsl/cargo_vendor
 import ./repro
 
+proc cargoAction(prefix: string): BuildActionDef =
+  ## The `prefix`* edge the recipe's build block registers.
+  resetBuildActionRegistry()
+  buildAtuinSourcePackage()
+  for action in registeredBuildActions():
+    if action.id.startsWith(prefix):
+      return action
+  raise newException(ValueError, "no action " & prefix & "*")
+
+proc argValue(action: BuildActionDef; name: string): string =
+  for arg in action.call.arguments:
+    if arg.name == name:
+      return arg.encodedValue
+  ""
+
 suite "atuin source recipe":
   test "pins the crates.io release":
     let spec = registeredFetchSpec("atuinSource")
@@ -49,6 +64,21 @@ suite "atuin source recipe":
     check ("OPENSSL_DIR", "/prefix") in env
     check ("OPENSSL_STATIC", "1") in env
     check ("OPENSSL_NO_VENDOR", "1") in env
+
+  test "the build and install edges use the features and environment":
+    # The helpers above are only what the build block passes: without
+    # `noDefaultFeatures` cargo adds check-update, octavo and wrapped-gfx,
+    # and without the environment openssl-sys looks for a system OpenSSL
+    # and the version stamp reads the enclosing checkout.
+    for prefix in ["cargo-build-", "cargo-install-"]:
+      let action = cargoAction(prefix)
+      check action.argValue("noDefaultFeatures") == "true"
+      check action.argValue("features") == "client,sync,daemon,ai,pty-proxy"
+      check ("OPENSSL_NO_VENDOR", "1") in action.env
+      check ("OPENSSL_STATIC", "1") in action.env
+      check ("GIT_DIR", AtuinNoGitDir) in action.env
+      check action.env.anyIt(it[0] == "OPENSSL_DIR" and
+        it[1].endsWith("packages/source/openssl/.repro/output/install/usr"))
 
   test "the version stamp does not read an enclosing git checkout":
     check ("GIT_DIR", AtuinNoGitDir) in atuinEnv("/prefix")
