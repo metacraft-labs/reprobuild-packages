@@ -51,6 +51,10 @@ suite "atuin source recipe":
     check ("OPENSSL_STATIC", "1") in env
     check ("OPENSSL_DIR", "/prefix") in env
 
+  test "stamps no enclosing repository's commit into the version":
+    check ("GIT_DIR", AtuinNoGitDir) in atuinEnv("/prefix")
+    check not dirExists(AtuinNoGitDir)
+
 suite "atuin vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"
 

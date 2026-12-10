@@ -17,8 +17,6 @@
 ## `rust-version = "1.95.0"`: the catalog's default Rust release (1.94) is
 ## too old, so the range below selects the newer one.
 ##
-## Status: not built.
-##
 ## ## Features, and the prior art they mirror
 ##
 ## No default features, then `ai`, `client`, `daemon`, `pty-proxy` and
@@ -53,10 +51,22 @@
 ## executable carries both libraries, the crates' default.
 ##
 ## The build scripts of `atuin` and `atuin-daemon` run `git rev-parse HEAD`
-## and fall back to the plain version when `git` is absent. `git` is not
-## declared, so the action's PATH has none and the version string is the
-## same on every build; with it, the build would stamp this catalog's own
-## commit.
+## and stamp the answer into `atuin --version`. The fetched `.crate` carries
+## no `.git`, so with `git` on `PATH` the answer is the commit of whatever
+## repository encloses the build: this catalog's own checkout, which would
+## change the executable with every commit here (observed in a build with
+## `git` on `PATH`: `atuin 18.27.0 (<this catalog's HEAD>)`). The recipe
+## sets `GIT_DIR` to a path that does not exist, so the command fails and
+## the scripts stamp their fallback, `NO_GIT`, which `--version` omits.
+##
+## Status: not built with `repro`. The path-mode build stops at the sibling
+## openssl recipe, which `--tool-provisioning=path` cannot realize (its
+## `zlib` is a library), and the cloud sandbox could not fetch the pinned
+## nixpkgs for `--tool-provisioning=nix`. The same `cargo build --locked
+## --offline` over this recipe's vendored closure and feature list, with a
+## Nix-store OpenSSL 3.6.1 in place of the sibling recipe, compiled in 12.5
+## minutes, and the executable answered `atuin --version`, `atuin init zsh`
+## and `atuin init bash`.
 
 import std/strutils
 
@@ -80,12 +90,18 @@ const
   OpensslRecipe = "openssl"
     ## The sibling recipe `openssl-sys` links.
 
+const AtuinNoGitDir* = "/nonexistent/atuin-build-has-no-git-repository"
+  ## `GIT_DIR` for the build: a repository that does not exist, so the
+  ## build scripts' `git rev-parse HEAD` fails whatever `git` is on PATH.
+
 proc atuinEnv*(opensslPrefix: string): seq[(string, string)] =
   ## Where `openssl-sys` finds OpenSSL, linked statically, and never the
-  ## vendored `openssl-src` build.
+  ## vendored `openssl-src` build; and no git repository for the version
+  ## stamp to read.
   @[("OPENSSL_NO_VENDOR", "1"),
     ("OPENSSL_DIR", opensslPrefix),
-    ("OPENSSL_STATIC", "1")]
+    ("OPENSSL_STATIC", "1"),
+    ("GIT_DIR", AtuinNoGitDir)]
 
 package atuinSource:
   versions:
