@@ -12,7 +12,9 @@
 ## Upstream publishes a PGP signature beside each tarball but no checksum,
 ## so the SHA-256 was computed over the `.tar.xz` downloaded on 2026-12-10,
 ## whose signature verified. It equals the digest Arch's PKGBUILD and
-## nixpkgs record for the same file. Not built.
+## nixpkgs record for the same file. Not built with `repro`: its make
+## variables were run by hand in the cloud sandbox, where `dnsmasq --test`
+## accepted a sample configuration with DNSSEC and DHCP.
 ##
 ## ## Build
 ##
