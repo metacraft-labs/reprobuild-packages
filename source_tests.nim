@@ -181,6 +181,7 @@ const sourceTestFiles* = [
   "packages/source/openssl/test_openssl_source.nim",
   "packages/source/pam/test_pam_source.nim",
   "packages/source/pango/test_pango_source.nim",
+  "packages/source/pari/test_pari_source.nim",
   "packages/source/parted/test_parted_source.nim",
   "packages/source/patchelf/test_patchelf_source.nim",
   "packages/source/pcre/test_pcre_source.nim",
