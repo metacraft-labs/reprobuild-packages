@@ -22,6 +22,14 @@ suite "ruff source recipe":
   test "the fetch edge has the git it runs":
     check "git" in registeredNativeBuildDeps("ruffSource")
 
+  test "the vendor step has the tar and gzip it runs":
+    # A git fetch brings no decompressor, and the vendor step's PATH holds
+    # only what the recipe declares: without these the build stopped at
+    # `tar (child): gzip: Cannot exec`.
+    let deps = registeredNativeBuildDeps("ruffSource")
+    check "tar" in deps
+    check "gzip" in deps
+
   test "publishes the single command":
     let artifacts = registeredArtifacts("ruffSource")
     check artifacts.len == 1
@@ -79,6 +87,8 @@ suite "ruff vendored closure":
     proc vendored(name: string): bool =
       dirs.anyIt(it.startsWith(name & "-") and it.len > name.len + 1 and
         it[name.len + 1] in {'0'..'9'})
+    # zstd-sys is locked (through `zip`) though a Linux build of `ruff`
+    # does not compile it; the vendor step unpacks the whole lock.
     for present in ["tikv-jemalloc-sys", "zstd-sys", "psm"]:
       check vendored(present)
     # No TLS stack at all: ruff makes no network requests.

@@ -14,7 +14,16 @@
 ## its SHA-256. The digest below is the one PyPI's JSON API reports for the
 ## sdist, and it matched the bytes downloaded to generate the manifest.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` on x86_64 Linux with cargo and rustc 1.99.1 and
+## gcc 16.2.0 from nixpkgs, 1344 s on 4 vCPU. `uv --version` and
+## `uvx --version` report 0.13.13, `uv init` writes a project, `uv self
+## update` refuses (the feature is off), and the binary links only glibc and
+## libgcc_s. aws-lc-sys built with its `cc` builder: no `cmake` was on PATH.
+##
+## `uvx` runs the `uv` installed beside it, so it works from the install tree
+## (`usr/bin/uv` and `usr/bin/uvx` together) and not from a directory that
+## holds only the `uvx` artifact.
 ##
 ## ## The dependency closure
 ##

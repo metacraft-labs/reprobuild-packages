@@ -17,7 +17,11 @@
 ## bytes depend on git's tar writer as well as on the tree, so a mismatch
 ## after a git upgrade is checked against `RuffTreeId` first.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` on x86_64 Linux with cargo and rustc 1.99.1 and
+## gcc 16.2.0 from nixpkgs, 611 s on 4 vCPU; the binary reports
+## `ruff 0.17.6`, reports F401 on a file with an unused import, and links
+## only glibc and libgcc_s.
 ##
 ## ## The dependency closure
 ##
@@ -37,14 +41,14 @@
 ## defaults. Neither exposes an option, and the `ruff` crate has no feature
 ## table: its allocator (jemalloc on Linux and macOS, mimalloc on Windows) is
 ## chosen by target. So this recipe has no `config:` options either. It
-## follows Nixpkgs's package selection and lets `tikv-jemalloc-sys` and
-## `zstd-sys` build their bundled C with the declared compiler.
+## follows Nixpkgs's package selection and lets `tikv-jemalloc-sys` build its
+## bundled jemalloc with the declared compiler. (`zstd-sys` is in the lock,
+## but a Linux build of `ruff` does not compile it.)
 ##
 ## ## The C toolchain
 ##
 ## `tikv-jemalloc-sys` runs jemalloc's own `configure` and `make`, which is
-## why `make` is declared; `zstd-sys` and `psm` compile through the `cc`
-## crate.
+## why `make` is declared; `psm` compiles through the `cc` crate.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -88,6 +92,11 @@ package ruffSource:
     "make"
     # The fetch edge takes the source with `git fetch` and `git archive`.
     "git"
+    # The vendor step unpacks 492 `.crate` gzip tarballs (`tar -xzf`, and
+    # tar execs gzip). A recipe fetching a `.tar.gz` gets both from its
+    # fetch; this one fetches with git, so it names them.
+    "tar"
+    "gzip"
 
   config:
     discard

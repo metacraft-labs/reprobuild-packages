@@ -16,7 +16,11 @@
 ## downloaded to generate the manifest. Its `Cargo.lock` is byte-identical to
 ## the one in upstream's PyPI sdist.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` on x86_64 Linux with cargo and rustc 1.99.1 and
+## gcc 16.2.0 from nixpkgs, 403 s on 4 vCPU; the binary reports
+## `maturin 1.16.0`, offers `upload`, `new` and `generate-ci`, and links only
+## glibc and libgcc_s.
 ##
 ## ## The dependency closure
 ##
