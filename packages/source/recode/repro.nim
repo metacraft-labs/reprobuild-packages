@@ -22,9 +22,12 @@
 ##
 ## * `src/iconvdecl.h` is never shipped; `python3 tables.py -i` writes it
 ##   from the output of `iconv -l`. Without an `iconv` program the table is
-##   silently empty and recode loses every iconv-backed charset, so the
-##   `iconv` program is a native build dependency, as `libiconv` is in
-##   Nixpkgs. Configure also refuses to run without Python 3.8 or later.
+##   silently empty and recode loses every iconv-backed charset, so the C
+##   library's `iconv` program (the catalog's `iconv`, glibc's on Linux) is a
+##   native build dependency. recode links the C library's iconv(3), so the
+##   list matches what it can open. Nixpkgs lists `libiconv` instead, which
+##   on glibc is a header-only package (`libcIconv`) with no `iconv`
+##   program. Configure also refuses to run without Python 3.8 or later.
 ## * `recode.1` is rebuilt by `build-aux/x-to-1`, which needs Perl. With
 ##   help2man missing it keeps the shipped page.
 ##
@@ -34,7 +37,8 @@
 ## is no configure switch for them.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/re/recode/package.nix`, whose inputs are
-## python3, perl, flex, texinfo, libiconv and libintl (part of glibc here).
+## python3, perl, flex, texinfo, libiconv and libintl (part of glibc here);
+## `iconv` replaces its `libiconv`, as explained above.
 ## Spack does not package recode. Neither exposes a build option.
 
 import repro_project_dsl
@@ -56,7 +60,10 @@ const
     "make >=4.3",
     "python3 >=3.8",
     "perl",
-    "libiconv",
+    "iconv",
+    "awk",
+    "cmp",
+    "diff",
   ]
 
 package recodeSource:
@@ -79,9 +86,13 @@ package recodeSource:
     "python3 >=3.8"
     ## `build-aux/x-to-1` regenerates the `recode.1` man page.
     "perl"
-    ## The `iconv` program: `tables.py -i` lists its charsets into
-    ## `src/iconvdecl.h`.
-    "libiconv"
+    ## The C library's `iconv` program: `tables.py -i` lists its charsets
+    ## into `src/iconvdecl.h`.
+    "iconv"
+    ## `configure` and `config.status` run awk, cmp and diff.
+    "awk"
+    "cmp"
+    "diff"
 
   config:
     discard
