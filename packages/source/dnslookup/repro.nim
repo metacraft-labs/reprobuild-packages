@@ -38,7 +38,15 @@
 ## By the `go.sum` inside the tarball, verified by `go mod download`; see
 ## `go_package`'s docstring and `packages/source/shfmt`.
 ##
-## Status: not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` of this
+## directory with the host's tools (`--tool-provisioning=path`) and the
+## catalog's go.dev Go 1.26.10 archive (`--tool-provisioning-for go=tarball`).
+## GitHub's archive host refused the sandbox, so the fetch read the archive
+## described above from its scratch directory, and the recipe's sha256 check
+## passed on it. The executable is static, built with `CGO_ENABLED=0` and
+## `-trimpath`. `dnslookup --version` printed `dnslookup
+## v1.12.0`, and a plain-DNS query to a local responder printed the `A`
+## record it answered.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

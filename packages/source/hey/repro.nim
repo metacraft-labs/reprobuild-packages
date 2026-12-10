@@ -36,10 +36,17 @@
 ## ## How the dependency closure is pinned
 ##
 ## By the `go.sum` inside the tarball (golang.org/x/net and x/text),
-## verified by `go mod download`; see
-## `go_package`'s docstring and `packages/source/shfmt`.
+## verified by `go mod download`; see `go_package`'s docstring and
+## `packages/source/shfmt`.
 ##
-## Status: not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` of this
+## directory with the host's tools (`--tool-provisioning=path`) and the
+## catalog's go.dev Go 1.25.4 archive (`--tool-provisioning-for go=tarball`).
+## GitHub's archive host refused the sandbox, so the fetch read the archive
+## described above from its scratch directory, and the recipe's sha256 check
+## passed on it. The executable is static, built with `CGO_ENABLED=0` and
+## `-trimpath`. `hey -n 20 -c 2` against a local `python3 -m http.server`
+## reported 20 responses, all with status 200.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

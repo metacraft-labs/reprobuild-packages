@@ -43,7 +43,15 @@
 ## their closure), verified by `go mod download`; see `go_package`'s
 ## docstring and `packages/source/shfmt`.
 ##
-## Status: not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` of this
+## directory with the host's tools (`--tool-provisioning=path`) and the
+## catalog's go.dev Go 1.25.4 archive (`--tool-provisioning-for go=tarball`).
+## GitHub's archive host refused the sandbox, so the fetch read the archive
+## described above from its scratch directory, and the recipe's sha256 check
+## passed on it. The executable is static, built with `CGO_ENABLED=0` and
+## `-trimpath`. `grpcurl -version` printed `grpcurl v1.9.4`.
+## `list` and `describe` read a sample service from a local `.proto` file
+## (`-import-path`, `-proto`); no gRPC server ran in the sandbox to call.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

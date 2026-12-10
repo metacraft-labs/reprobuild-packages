@@ -51,7 +51,18 @@
 ## verified by `go mod download`; see `go_package`'s docstring and
 ## `packages/source/shfmt`.
 ##
-## Status: not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` of this
+## directory with the host's tools (`--tool-provisioning=path`) and the
+## catalog's go.dev Go 1.25.4 archive (`--tool-provisioning-for go=tarball`).
+## GitHub's archive host refused the sandbox, so the fetch read the archive
+## described above from its scratch directory, and the recipe's sha256 check
+## passed on it. The executable is static, built with `CGO_ENABLED=0` and
+## `-trimpath`. `curlie version` printed `curlie 1.8.2
+## (2025-03-02T17:20:11Z)`. A request to a local `python3 -m http.server`,
+## made through the host's curl 8.5.0, printed the `200 OK` response's
+## headers and body. It ran under a pseudo-terminal: like HTTPie, curlie
+## sends a piped standard input as the request body, so a GET from a
+## script needs a terminal on stdin.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
