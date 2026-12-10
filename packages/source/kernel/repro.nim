@@ -368,85 +368,301 @@ const KernelConfigStrings*: seq[(string, string)] = @[
 # ``=m`` when a dependency is modular, and drops a request whose
 # dependency is unmet, both without a word; the opt-in gate
 # ``test_kernel_config_android_container.nim`` resolves the real
-# configuration and fails on either.
+# configuration and fails on either. The one string the fragment sets,
+# ``ANDROID_BINDER_DEVICES``, is set empty.
+#
+# Not requested: what describes a phone rather than a desktop host (USB
+# gadget, cpufreq, wakelocks, sound, file-based encryption, SELinux as the
+# default LSM), and what mainline does not carry (``ASHMEM`` left staging
+# in 5.18 and the runtime falls back to memfd; the ``quota2`` netfilter
+# match exists only in Android's kernel fork).
 
 const KernelAndroidContainerEnabled*: seq[string] = @[
   # Binder IPC, and binderfs so each container mounts its own binder
-  # devices instead of sharing the host's ``/dev/binder``.
-  "ANDROID_BINDER_IPC",
+  # devices (``ANDROID_BINDER_DEVICES`` below is empty, so no global
+  # device is shared by every process on the host).
   "ANDROID_BINDERFS",
-  # Pressure stall information: Android's low-memory killer reads
-  # ``/proc/pressure/memory``.
+  "ANDROID_BINDER_IPC",
+  #
+  # Pressure stall information: the low-memory killer reads
+  # ``/proc/pressure``. ``PSI_DEFAULT_DISABLED`` stays off, so it works
+  # without a boot parameter (the command line is measured).
   "PSI",
-  # DMA-BUF heaps (``/dev/dma_heap/system``), which the graphics
-  # allocator uses for buffers, and explicit fences (sync_file).
+  #
+  # Devices the runtime opens: FUSE for emulated storage, DMA-BUF heaps
+  # and explicit fences (sync_file, sw_sync) for graphics buffers, uhid
+  # for forwarded input, TUN for VPN apps, EROFS for read-only partition
+  # images.
   "DMABUF_HEAPS",
   "DMABUF_HEAPS_SYSTEM",
-  "SYNC_FILE",
-  # Input forwarded from the host as a virtual HID device.
-  "UHID",
-  # Emulated shared storage (``/sdcard``) is a FUSE filesystem.
+  "EROFS_FS",
   "FUSE_FS",
-  # VPN apps (TUN), and the container's network: a host bridge with a
-  # veth pair into the container.
+  "SW_SYNC",
+  "SYNC_FILE",
   "TUN",
-  "BRIDGE",
-  "VETH",
-  # The container's outbound traffic is NATed on the host with
-  # iptables: MASQUERADE in the ``nat`` table, and CHECKSUM in the
-  # ``mangle`` table so DHCP replies over the veth carry a filled-in
-  # checksum.
+  "UHID",
   #
-  # ``NETFILTER_ADVANCED`` is an ENABLER: the CHECKSUM target depends on
-  # it, and it is off in x86_64 defconfig, so without it
-  # ``NETFILTER_XT_TARGET_CHECKSUM`` is dropped from the resolved config.
+  # cgroup controllers the runtime's init and memory management use.
+  "CGROUP_BPF",
+  "MEMCG",
+  #
+  # User namespaces for an unprivileged container.
+  "USER_NS",
+  #
+  # eBPF: the runtime's network and traffic accounting load BPF programs.
+  "BPF_JIT",
+  "BPF_SYSCALL",
+  #
+  # What the container manager probes for: checkpoint/restore and the
+  # socket diagnostics interfaces.
+  "CHECKPOINT_RESTORE",
+  "INET_DIAG",
+  "NETLINK_DIAG",
+  "PACKET_DIAG",
+  "UNIX_DIAG",
+  #
+  # The container's network: a host bridge with a veth pair into the
+  # container, and NAT on the host. MASQUERADE in the ``nat`` table and
+  # CHECKSUM in the ``mangle`` table, for IPv4 and IPv6, through either
+  # iptables backend: the legacy xtables one, or nftables (``NFT_COMPAT``
+  # runs xtables targets such as CHECKSUM under ``iptables-nft``).
+  #
+  # ``NETFILTER_ADVANCED`` is an ENABLER: the CHECKSUM target and most
+  # matches below depend on it, and it is off in x86_64 defconfig.
   # ``NF_CONNTRACK``, ``NF_NAT``, ``IP_NF_IPTABLES`` and ``IP_NF_MANGLE``
   # are ``y`` in defconfig today; they are named so a future defconfig
-  # that makes one modular cannot demote the targets above them.
-  # ``IP_NF_TARGET_MASQUERADE`` is ``m`` in defconfig, which is exactly
-  # the demotion this list exists to override.
-  "NETFILTER_ADVANCED",
-  "NF_CONNTRACK",
-  "NF_NAT",
+  # that makes one modular cannot demote what depends on them.
+  # ``IP_NF_NAT`` and ``IP_NF_TARGET_MASQUERADE`` are ``m`` in defconfig,
+  # which is exactly the demotion this list overrides.
+  "BRIDGE",
+  "IP6_NF_NAT",
+  "IP6_NF_TARGET_MASQUERADE",
   "IP_NF_IPTABLES",
+  "IP_NF_MANGLE",
   "IP_NF_NAT",
   "IP_NF_TARGET_MASQUERADE",
-  "NETFILTER_XT_TARGET_MASQUERADE",
-  "IP_NF_MANGLE",
+  "MACVLAN",
+  "NETFILTER_ADVANCED",
+  "NETFILTER_XT_MATCH_COMMENT",
   "NETFILTER_XT_TARGET_CHECKSUM",
+  "NETFILTER_XT_TARGET_MASQUERADE",
+  "NFT_COMPAT",
+  "NFT_MASQ",
+  "NFT_NAT",
+  "NF_CONNTRACK",
+  "NF_NAT",
+  "NF_TABLES",
+  "NF_TABLES_INET",
+  "NF_TABLES_IPV4",
+  "NF_TABLES_IPV6",
+  "VETH",
+  "VLAN_8021Q",
+  #
+  # Android's own network stack inside the container: policy routing,
+  # the netfilter matches, targets and conntrack helpers its firewall
+  # rules use, traffic control for tethering and data-saver, IPsec/XFRM
+  # for VPNs, and socket destruction. ``NET_ACT_MIRRED`` is an ENABLER:
+  # ``IFB`` depends on it (or on ``NFT_FWD_NETDEV``).
+  "CRYPTO_CHACHA20POLY1305",
+  "CRYPTO_ECB",
+  "CRYPTO_SHA1",
+  "CRYPTO_XCBC",
+  "DUMMY",
+  "IFB",
+  "INET6_IPCOMP",
+  "INET_DIAG_DESTROY",
+  "INET_ESP",
+  "INET_UDP_DIAG",
+  "IP6_NF_MATCH_RPFILTER",
+  "IP6_NF_RAW",
+  "IPV6_MIP6",
+  "IPV6_MULTIPLE_TABLES",
+  "IPV6_OPTIMISTIC_DAD",
+  "IPV6_ROUTER_PREF",
+  "IPV6_ROUTE_INFO",
+  "IPV6_VTI",
+  "IP_NF_ARPFILTER",
+  "IP_NF_ARPTABLES",
+  "IP_NF_ARP_MANGLE",
+  "IP_NF_MATCH_ECN",
+  "IP_NF_MATCH_TTL",
+  "IP_NF_RAW",
+  "IP_NF_SECURITY",
+  "IP_NF_TARGET_NETMAP",
+  "IP_NF_TARGET_REDIRECT",
+  "NETFILTER_XT_MATCH_BPF",
+  "NETFILTER_XT_MATCH_CONNLIMIT",
+  "NETFILTER_XT_MATCH_CONNMARK",
+  "NETFILTER_XT_MATCH_HASHLIMIT",
+  "NETFILTER_XT_MATCH_HELPER",
+  "NETFILTER_XT_MATCH_IPRANGE",
+  "NETFILTER_XT_MATCH_LENGTH",
+  "NETFILTER_XT_MATCH_LIMIT",
+  "NETFILTER_XT_MATCH_MAC",
+  "NETFILTER_XT_MATCH_MARK",
+  "NETFILTER_XT_MATCH_OWNER",
+  "NETFILTER_XT_MATCH_PKTTYPE",
+  "NETFILTER_XT_MATCH_QUOTA",
+  "NETFILTER_XT_MATCH_SOCKET",
+  "NETFILTER_XT_MATCH_STATISTIC",
+  "NETFILTER_XT_MATCH_STRING",
+  "NETFILTER_XT_MATCH_TIME",
+  "NETFILTER_XT_MATCH_U32",
+  "NETFILTER_XT_TARGET_CLASSIFY",
+  "NETFILTER_XT_TARGET_CONNMARK",
+  "NETFILTER_XT_TARGET_CT",
+  "NETFILTER_XT_TARGET_IDLETIMER",
+  "NETFILTER_XT_TARGET_MARK",
+  "NETFILTER_XT_TARGET_NFQUEUE",
+  "NETFILTER_XT_TARGET_TPROXY",
+  "NETFILTER_XT_TARGET_TRACE",
+  "NET_ACT_BPF",
+  "NET_ACT_MIRRED",
+  "NET_ACT_POLICE",
+  "NET_CLS_BPF",
+  "NET_CLS_MATCHALL",
+  "NET_CLS_U32",
+  "NET_EMATCH_U32",
+  "NET_IPGRE_DEMUX",
+  "NET_IPVTI",
+  "NET_KEY",
+  "NET_SCH_HTB",
+  "NET_SCH_INGRESS",
+  "NET_SCH_TBF",
+  "NF_CONNTRACK_AMANDA",
+  "NF_CONNTRACK_EVENTS",
+  "NF_CONNTRACK_H323",
+  "NF_CONNTRACK_NETBIOS_NS",
+  "NF_CONNTRACK_PPTP",
+  "NF_CONNTRACK_SANE",
+  "NF_CONNTRACK_TFTP",
+  "NF_CT_PROTO_DCCP",
+  "NF_CT_PROTO_SCTP",
+  "NF_CT_PROTO_UDPLITE",
+  "NF_SOCKET_IPV4",
+  "NF_SOCKET_IPV6",
+  "XFRM_INTERFACE",
+  "XFRM_MIGRATE",
+  "XFRM_STATISTICS",
 ]
 
-const KernelAndroidContainerSymbols*: seq[string] = @[
-  # The symbols that must be ``y`` in the RESOLVED configuration when the
-  # fragment is on: every requested symbol, plus what Kconfig ``select``s
-  # for them. The selected ones are never requested, so a check that
-  # finds them read a resolved config, not the requested one.
-  "ANDROID_BINDER_IPC",
-  "ANDROID_BINDERFS",
-  "PSI",
+const KernelAndroidContainerStrings*: seq[(string, string)] = @[
+  # No global binder device: binderfs allocates devices per mount, so
+  # each container gets its own and none is shared with the host.
+  ("ANDROID_BINDER_DEVICES", ""),
+]
+
+const KernelAndroidContainerBaseline*: seq[string] = @[
+  # What the container also needs and the default kernel already builds
+  # in, so the fragment does not request it. The opt-in gate checks it
+  # with the fragment on, so a default that stops building one in is
+  # caught there rather than in a container that fails to start.
+  "ADVISE_SYSCALLS",
+  "AIO",
+  "BINFMT_ELF",
+  "BINFMT_SCRIPT",
+  "BLK_DEV_INITRD",
+  "BLK_DEV_LOOP",
+  "BLOCK",
+  "CGROUPS",
+  "CGROUP_CPUACCT",
+  "CGROUP_DEVICE",
+  "CGROUP_FREEZER",
+  "CGROUP_SCHED",
+  "CPUSETS",
+  "CROSS_MEMORY_ATTACH",
+  "CRYPTO_AES",
+  "CRYPTO_CBC",
+  "CRYPTO_CMAC",
+  "CRYPTO_CTR",
+  "CRYPTO_GCM",
+  "CRYPTO_HMAC",
+  "CRYPTO_MD5",
+  "CRYPTO_NULL",
+  "CRYPTO_SHA256",
+  "CRYPTO_SHA512",
+  "DRM",
+  "EPOLL",
+  "EVENTFD",
+  "FHANDLE",
+  "FILE_LOCKING",
+  "FUTEX",
+  "HIGH_RES_TIMERS",
+  "INET",
+  "INET6_ESP",
+  "INOTIFY_USER",
+  "INPUT",
+  "INPUT_EVDEV",
+  "IP6_NF_FILTER",
+  "IP6_NF_IPTABLES",
+  "IP6_NF_MANGLE",
+  "IP6_NF_TARGET_REJECT",
+  "IPC_NS",
+  "IPV6",
+  "IP_ADVANCED_ROUTER",
+  "IP_MULTICAST",
+  "IP_MULTIPLE_TABLES",
+  "IP_NF_FILTER",
+  "IP_NF_TARGET_REJECT",
+  "MEMBARRIER",
+  "MEMFD_CREATE",
+  "MMU",
+  "MULTIUSER",
+  "NAMESPACES",
+  "NET",
+  "NETDEVICES",
+  "NETFILTER",
+  "NETFILTER_XT_MATCH_CONNTRACK",
+  "NETFILTER_XT_MATCH_POLICY",
+  "NETFILTER_XT_MATCH_STATE",
+  "NETFILTER_XT_TARGET_CONNSECMARK",
+  "NETFILTER_XT_TARGET_NFLOG",
+  "NETFILTER_XT_TARGET_SECMARK",
+  "NETFILTER_XT_TARGET_TCPMSS",
+  "NET_CLS_ACT",
+  "NET_EMATCH",
+  "NET_NS",
+  "NET_SCHED",
+  "NF_CONNTRACK_FTP",
+  "NF_CONNTRACK_IRC",
+  "NF_CONNTRACK_SECMARK",
+  "NF_CT_NETLINK",
+  "PACKET",
+  "PID_NS",
+  "POSIX_TIMERS",
+  "PROC_FS",
+  "SECCOMP",
+  "SECCOMP_FILTER",
+  "SHMEM",
+  "SIGNALFD",
+  "SYSFS",
+  "TASKSTATS",
+  "TASK_IO_ACCOUNTING",
+  "TASK_XACCT",
+  "TIMERFD",
+  "TMPFS",
+  "TTY",
+  "UNIX",
+  "UNIX98_PTYS",
+  "UTS_NS",
+  "XFRM_USER",
+]
+
+const KernelAndroidContainerSelected*: seq[string] = @[
+  # Never requested: Kconfig ``select``s them for the symbols above. A
+  # check that finds them read a resolved config, not the requested one.
   "DMA_SHARED_BUFFER",
-  "DMABUF_HEAPS",
-  "DMABUF_HEAPS_SYSTEM",
-  "SYNC_FILE",
-  "UHID",
-  "FUSE_FS",
-  "TUN",
-  "BRIDGE",
   "STP",
   "LLC",
-  "VETH",
-  "NETFILTER_ADVANCED",
-  "NF_CONNTRACK",
-  "NF_NAT",
   "NF_NAT_MASQUERADE",
-  "IP_NF_IPTABLES",
-  "IP_NF_NAT",
   "NETFILTER_XT_NAT",
-  "IP_NF_TARGET_MASQUERADE",
-  "NETFILTER_XT_TARGET_MASQUERADE",
-  "IP_NF_MANGLE",
-  "NETFILTER_XT_TARGET_CHECKSUM",
 ]
+
+const KernelAndroidContainerSymbols*: seq[string] =
+  # Every symbol that must be ``y`` in the RESOLVED configuration when the
+  # fragment is on.
+  KernelAndroidContainerEnabled & KernelAndroidContainerBaseline &
+    KernelAndroidContainerSelected
 
 const KernelAndroidContainerConfigKey* = "package.kernelSource.androidContainer"
   ## The key of the ``androidContainer`` configurable the ``config:`` block
@@ -478,6 +694,10 @@ func kernelConfigCommand*(configScript, configFile: string;
     for symbol in KernelAndroidContainerEnabled:
       parts.add("--enable")
       parts.add(symbol)
+    for (symbol, value) in KernelAndroidContainerStrings:
+      parts.add("--set-str")
+      parts.add(symbol)
+      parts.add("'" & value & "'")
   parts.join(" ")
 
 proc androidContainerRequested*(): bool =

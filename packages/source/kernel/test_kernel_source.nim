@@ -166,9 +166,13 @@ suite "kernelSource — Android container fragment, off by default":
     for symbol in KernelAndroidContainerEnabled:
       tail.add("--enable")
       tail.add(symbol)
+    for (symbol, value) in KernelAndroidContainerStrings:
+      tail.add("--set-str")
+      tail.add(symbol)
+      tail.add("'" & value & "'")
     check android == default & " " & tail.join(" ")
 
-  test "the fragment asks for every symbol =y and nothing else":
+  test "the fragment asks for every symbol =y and sets only its strings":
     # ``scripts/config --enable`` writes ``=y``. A ``--module`` or
     # ``--disable`` in the fragment would ask for a module the attested
     # boot cannot load, or remove something the default kernel has.
@@ -177,17 +181,29 @@ suite "kernelSource — Android container fragment, off by default":
     let added = android[default.len .. ^1]
     check not added.contains("--module")
     check not added.contains("--disable")
-    check not added.contains("--set-")
     check added.count("--enable ") == KernelAndroidContainerEnabled.len
+    check added.count("--set-") == KernelAndroidContainerStrings.len
+    check added.count("--set-str ") == KernelAndroidContainerStrings.len
+
+  test "no global binder device: binderfs is the only source of them":
+    check ("ANDROID_BINDER_DEVICES", "") in KernelAndroidContainerStrings
+    check kernelConfigCommand(script, file, androidContainer = true).endsWith(
+      " --set-str ANDROID_BINDER_DEVICES ''")
 
   test "the fragment does not contradict the default lists":
     for symbol in KernelAndroidContainerEnabled:
       check symbol notin KernelConfigDisabled
+      check symbol notin KernelAndroidContainerBaseline
       for (name, _) in KernelConfigStrings:
         check symbol != name
+    for (name, _) in KernelAndroidContainerStrings:
+      check name notin KernelConfigDisabled
+      for (other, _) in KernelConfigStrings:
+        check name != other
 
   test "the fragment lists are well formed":
-    for list in [KernelAndroidContainerEnabled, KernelAndroidContainerSymbols]:
+    for list in [KernelAndroidContainerEnabled, KernelAndroidContainerBaseline,
+                 KernelAndroidContainerSelected, KernelAndroidContainerSymbols]:
       check list.deduplicate().len == list.len
       for symbol in list:
         check symbol.len > 0
@@ -204,8 +220,12 @@ suite "kernelSource — Android container fragment, off by default":
     for symbol in ["ANDROID_BINDER_IPC", "ANDROID_BINDERFS", "PSI",
                    "DMABUF_HEAPS", "DMABUF_HEAPS_SYSTEM", "SYNC_FILE",
                    "UHID", "FUSE_FS", "TUN", "BRIDGE", "VETH",
-                   "IP_NF_NAT", "NETFILTER_XT_TARGET_MASQUERADE",
-                   "IP_NF_MANGLE", "NETFILTER_XT_TARGET_CHECKSUM"]:
+                   "IP_NF_NAT", "IP_NF_TARGET_MASQUERADE",
+                   "NETFILTER_XT_TARGET_MASQUERADE", "IP_NF_MANGLE",
+                   "NETFILTER_XT_TARGET_CHECKSUM", "IP6_NF_NAT",
+                   "IP6_NF_TARGET_MASQUERADE", "NF_TABLES", "NFT_NAT",
+                   "NFT_MASQ", "NFT_COMPAT", "NET_ACT_MIRRED", "IFB",
+                   "MEMCG", "CGROUP_BPF", "BPF_SYSCALL", "USER_NS"]:
       check symbol in KernelAndroidContainerEnabled
 
   test "the registered build renders the default configuration":

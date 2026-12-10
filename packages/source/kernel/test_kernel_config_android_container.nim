@@ -192,6 +192,7 @@ else:
       # makes ``IP_NF_NAT`` a module) and ``y`` only once ``IP_NF_NAT=y``
       # is resolved. A gate that read the requested file fails here.
       for selected in ["STP", "LLC"]:
+        check selected in KernelAndroidContainerSelected
         check selected notin KernelAndroidContainerEnabled
         check not android.requested.hasKey(selected)
         check android.resolved.getOrDefault(selected, "") == "y"
@@ -223,6 +224,12 @@ else:
     test "pressure stall information is on without a boot parameter":
       check android.resolved.getOrDefault("PSI", "") == "y"
       check android.resolved.getOrDefault("PSI_DEFAULT_DISABLED", "n") == "n"
+
+    test "binderfs is the only source of binder devices":
+      check android.resolved.getOrDefault("ANDROID_BINDER_DEVICES", "") == "\"\""
+      for (symbol, value) in KernelAndroidContainerStrings:
+        check android.resolved.getOrDefault(symbol, "<absent>") ==
+          "\"" & value & "\""
 
     test "the gate fails on a symbol demoted to a module":
       # Falsifiability floor: the same resolution with one symbol forced
