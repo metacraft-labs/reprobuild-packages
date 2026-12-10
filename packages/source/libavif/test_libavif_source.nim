@@ -7,6 +7,27 @@ import repro_project_dsl
 import ./repro
 import "../../interfaces/libavif/repro" as libavifInterface
 
+proc argByName(action: BuildActionDef; name: string): PublicCliArg =
+  for arg in action.call.arguments:
+    if arg.name == name:
+      return arg
+  raise newException(ValueError, "no argument named '" & name & "'")
+
+proc encodedValues(arg: PublicCliArg): seq[string] =
+  if arg.encodedValue.len > 0:
+    arg.encodedValue.split('\x1f')
+  else:
+    @[]
+
+proc configureCacheVars(): seq[string] =
+  ## The cache entries of the cmake configure action the recipe emits.
+  for action in registeredBuildActions():
+    if action.call.packageName == "cmake" and
+        action.call.executableName == "cmakeBin" and
+        action.call.subcommand == "configure":
+      return action.argByName("cacheVars").encodedValues()
+  raise newException(ValueError, "cmake configure action not found")
+
 suite "libavifSource source recipe":
   test "the canonical interface names the library":
     discard libavifInterface.libavif
@@ -49,9 +70,16 @@ suite "libavifSource source recipe":
     check "AVIF_LIBYUV=OFF" in LibavifCacheVars
     check "AVIF_BUILD_APPS=OFF" in LibavifCacheVars
 
-  test "lowers to a CMake build":
+  test "configures CMake with the default options":
     resetBuildActionRegistry()
     buildLibavifSourcePackage()
+    let vars = configureCacheVars()
+    for v in [
+        "BUILD_SHARED_LIBS=ON", "AVIF_CODEC_DAV1D=SYSTEM",
+        "AVIF_CODEC_AOM=OFF", "AVIF_LIBYUV=OFF", "AVIF_BUILD_APPS=OFF",
+        "AVIF_BUILD_TESTS=OFF", "FETCHCONTENT_FULLY_DISCONNECTED=ON",
+        "CMAKE_BUILD_TYPE=Release", "CMAKE_INSTALL_LIBDIR=lib"]:
+      check v in vars
     for action in registeredBuildActions():
       check action.call.packageName notin ["meson", "autotools"]
 

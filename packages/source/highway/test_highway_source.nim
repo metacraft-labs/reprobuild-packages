@@ -7,6 +7,27 @@ import repro_project_dsl
 import ./repro
 import "../../interfaces/highway/repro" as highwayInterface
 
+proc argByName(action: BuildActionDef; name: string): PublicCliArg =
+  for arg in action.call.arguments:
+    if arg.name == name:
+      return arg
+  raise newException(ValueError, "no argument named '" & name & "'")
+
+proc encodedValues(arg: PublicCliArg): seq[string] =
+  if arg.encodedValue.len > 0:
+    arg.encodedValue.split('\x1f')
+  else:
+    @[]
+
+proc configureCacheVars(): seq[string] =
+  ## The cache entries of the cmake configure action the recipe emits.
+  for action in registeredBuildActions():
+    if action.call.packageName == "cmake" and
+        action.call.executableName == "cmakeBin" and
+        action.call.subcommand == "configure":
+      return action.argByName("cacheVars").encodedValues()
+  raise newException(ValueError, "cmake configure action not found")
+
 suite "highwaySource source recipe":
   test "the canonical interface names the core and contrib libraries":
     discard highwayInterface.highway
@@ -51,9 +72,16 @@ suite "highwaySource source recipe":
     check "BUILD_SHARED_LIBS=OFF" in highwayCacheVars(false, true, false)
     check "HWY_ENABLE_CONTRIB=OFF" in highwayCacheVars(true, false, false)
 
-  test "lowers to a CMake build":
+  test "configures CMake with the default options":
     resetBuildActionRegistry()
     buildHighwaySourcePackage()
+    let vars = configureCacheVars()
+    for v in [
+        "BUILD_SHARED_LIBS=ON", "HWY_ENABLE_CONTRIB=ON",
+        "HWY_ENABLE_EXAMPLES=OFF", "HWY_ENABLE_TESTS=OFF",
+        "BUILD_TESTING=OFF", "HWY_SYSTEM_GTEST=ON", "HWY_ENABLE_INSTALL=ON",
+        "CMAKE_BUILD_TYPE=Release", "CMAKE_INSTALL_LIBDIR=lib"]:
+      check v in vars
     for action in registeredBuildActions():
       check action.call.packageName notin ["meson", "autotools"]
 

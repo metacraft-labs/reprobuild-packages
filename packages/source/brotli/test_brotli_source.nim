@@ -7,6 +7,27 @@ import repro_project_dsl
 import ./repro
 import "../../interfaces/brotli/repro" as brotliInterface
 
+proc argByName(action: BuildActionDef; name: string): PublicCliArg =
+  for arg in action.call.arguments:
+    if arg.name == name:
+      return arg
+  raise newException(ValueError, "no argument named '" & name & "'")
+
+proc encodedValues(arg: PublicCliArg): seq[string] =
+  if arg.encodedValue.len > 0:
+    arg.encodedValue.split('\x1f')
+  else:
+    @[]
+
+proc configureCacheVars(): seq[string] =
+  ## The cache entries of the cmake configure action the recipe emits.
+  for action in registeredBuildActions():
+    if action.call.packageName == "cmake" and
+        action.call.executableName == "cmakeBin" and
+        action.call.subcommand == "configure":
+      return action.argByName("cacheVars").encodedValues()
+  raise newException(ValueError, "cmake configure action not found")
+
 suite "brotliSource source recipe":
   test "the canonical interface names the three libraries and the CLI":
     discard brotliInterface.brotli
@@ -49,16 +70,17 @@ suite "brotliSource source recipe":
     check "BUILD_SHARED_LIBS=OFF" in brotliCacheVars(false, true)
     check "BROTLI_BUILD_TOOLS=OFF" in brotliCacheVars(true, false)
 
-  test "lowers to a CMake build":
+  test "configures CMake with the default options":
     resetBuildActionRegistry()
     buildBrotliSourcePackage()
-    var sawCmake = false
+    let vars = configureCacheVars()
+    for v in [
+        "BUILD_SHARED_LIBS=ON", "BROTLI_BUILD_TOOLS=ON",
+        "BROTLI_DISABLE_TESTS=ON", "BUILD_TESTING=OFF",
+        "CMAKE_BUILD_TYPE=Release", "CMAKE_INSTALL_LIBDIR=lib"]:
+      check v in vars
     for action in registeredBuildActions():
       check action.call.packageName notin ["meson", "autotools"]
-      if action.call.packageName == "cmake" or
-          action.id.contains("cmake"):
-        sawCmake = true
-    check sawCmake
 
   test "exports the three libraries and the CLI":
     let artifacts = registeredArtifacts("brotliSource")
