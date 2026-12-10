@@ -9,8 +9,7 @@
 ## GitHub release asset); their SHA-512 matches the one Arch Linux records
 ## for the same tarball.
 ##
-## Build status: built in the cloud sandbox (V2) -- see the commit that
-## records the run; until then, read this as not built.
+## Build status: not built.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/wa/wavpack/package.nix` (5.9.0,
 ## autotools from the git snapshot through autoreconf, `libiconv` input, no

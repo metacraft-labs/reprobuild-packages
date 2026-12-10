@@ -13,8 +13,7 @@
 ## `git archive --prefix=libcue-2.4.4/ v2.4.4` of the upstream repository
 ## (tag commit f08d4ecfbe3c18f1478cae9f74e946731a963de6).
 ##
-## Build status: not built (this sandbox cannot download GitHub tag
-## archives).
+## Build status: not built.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/li/libcue/package.nix` (2.3.0, CMake,
 ## `cmake bison flex`, no patches, no override arguments; its `postPatch`

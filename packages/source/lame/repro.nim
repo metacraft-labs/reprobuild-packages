@@ -14,8 +14,7 @@
 ## (`best_release.json`); it matches the bytes downloaded from SourceForge,
 ## as do the published SHA-1 and MD5.
 ##
-## Build status: built in the cloud sandbox (V2) -- see the commit that
-## records the run; until then, read this as not built.
+## Build status: not built.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/la/lame/package.nix` (4.0, autotools,
 ## override arguments `decoderSupport`, `frontendSupport`, `mp3rtpSupport`,

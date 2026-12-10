@@ -13,8 +13,7 @@
 ## signature (`.sig`, key D021FF8ECF4BE09719D61A27231C4CBC60D5CAFE) checks
 ## out over the same bytes.
 ##
-## Build status: built in the cloud sandbox (V2) -- see the commit that
-## records the run; until then, read this as not built.
+## Build status: not built.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/mp/mpg123/package.nix` (autotools, no
 ## patches, `--with-audio=<jack,pulse,alsa>,dummy`, override arguments

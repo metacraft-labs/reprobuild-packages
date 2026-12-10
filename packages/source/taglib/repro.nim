@@ -10,8 +10,7 @@
 ## the GitHub release asset); FreeBSD ports and Homebrew record the same
 ## SHA-256 for the same file, and Fedora the matching SHA-512.
 ##
-## Build status: built in the cloud sandbox (V2) -- see the commit that
-## records the run; until then, read this as not built.
+## Build status: not built.
 ##
 ## TagLib 2 needs the header-only utfcpp library. The release tarball
 ## vendors it under `3rdparty/utfcpp`, but upstream's CMake only falls back
