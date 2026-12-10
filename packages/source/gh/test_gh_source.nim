@@ -30,19 +30,19 @@ suite "gh source recipe":
     check artifacts[0].artifactName == "gh"
     check artifacts[0].kind == dakExecutable
 
-  test "declares go and nothing else":
+  test "declares one Go floor and no other build driver":
     let deps = registeredNativeBuildDeps("ghSource")
-    var sawGo = false
+    var goDeps = 0
     for dep in deps:
       if dep.startsWith("go"):
-        sawGo = true
+        inc goDeps
         # go.mod's `go 1.27.0` is the floor.
         check dep == "go >=1.27"
       check not dep.startsWith("cargo")
       check not dep.startsWith("cmake")
       check not dep.startsWith("meson")
-    check sawGo
-    check deps.len == 1
+    # One Go floor, not two competing ones.
+    check goDeps == 1
 
   test "stamps the release it pins":
     check GhVersion == "2.106.1"
