@@ -46,7 +46,10 @@
 ##     (The engine's install mirror then sets each ELF's RUNPATH itself,
 ##     `$ORIGIN` and the dependency mirrors, so that the mirror runs in
 ##     place; that RUNPATH is the engine's, not this build's.)
-##   * serial make, as Spack builds it (`parallel = False`).
+##   * serial make is asked for, as Spack builds it (`parallel = False`).
+##     The engine currently gives `make` a `-j` width of its own, which
+##     overrides the `MAKEFLAGS` that `makeJobs` sets (see the jed recipe);
+##     the sandbox build passed under it.
 ##
 ## ## Terminfo
 ##

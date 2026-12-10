@@ -92,6 +92,11 @@ suite "jedSource build arguments":
   test "the terminfo choice does not depend on the build machine":
     check "s|^TERMCAP=-ltermcap$|TERMCAP=|" in configureScript()
 
+  test "the install's directory script survives a parallel make":
+    let script = configureScript()
+    check "src/autoconf/mkinsdir.sh" in script
+    check "|mkdir -p " in script
+
   test "make runs serially, for the compile and the install":
     var makes = 0
     for action in emitted():

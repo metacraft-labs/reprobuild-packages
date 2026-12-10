@@ -41,11 +41,14 @@
 ##     RUNPATH of its own, as described in the slang recipe.)
 ##   * The Makefiles call `/bin/cp` and `/bin/rm` by absolute path; the
 ##     patch uses PATH, as nixpkgs does.
-##   * Serial make, compile and install, as nixpkgs builds jed (it does not
-##     set `enableParallelBuilding`). In parallel, `make install` runs the
-##     binary and the data directory targets at once, and jedsoft's
-##     `mkinsdir.sh` (test, then `mkdir`) fails when both create the same
-##     parent directory.
+##   * In a parallel make, `make install` runs its binary and data directory
+##     targets at once, and jedsoft's `mkinsdir.sh` (test, then `mkdir`)
+##     fails when both create the same parent directory; the patch makes
+##     its `mkdir` a `mkdir -p`. `makeJobs = 1` also asks for serial make,
+##     as nixpkgs builds jed (it does not set `enableParallelBuilding`), but
+##     the engine gives `make` a `-j` width of its own, which overrides the
+##     `MAKEFLAGS` that `makeJobs` sets, so the patch is what keeps the
+##     install safe.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -76,6 +79,8 @@ const
     # Terminfo, never the build-host-dependent termcap fallback.
     "sed -i 's|^TERMCAP=-ltermcap$|TERMCAP=|' src/configure",
     "sed -i 's|/bin/cp|cp|; s|/bin/rm|rm|' src/src/Makefile.in src/autoconf/Makefile.in",
+    # Two install targets may create the same parent directory at once.
+    "sed -i 's|mkdir \"$pathcomp\"|mkdir -p \"$pathcomp\"|' src/autoconf/mkinsdir.sh",
   ]
   JedMakeVars* = [
     "RPATH=",
@@ -136,7 +141,8 @@ package jedSource:
         srcDir = "./src",
         buildDir = "src",
         configureOptions = jedConfigureOptions(),
-        # The install's directory targets race in parallel (see above).
+        # Serial, as nixpkgs builds it; the engine may still widen make,
+        # hence the mkinsdir.sh patch (see above).
         makeJobs = 1,
         makeVars = @JedMakeVars,
         srcPatches = @JedSourcePatches)
