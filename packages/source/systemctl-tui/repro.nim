@@ -43,7 +43,10 @@
 ## crate in the workspace declares a cargo feature, so the recipe exposes no
 ## option, and, like nixpkgs, it does not build the GUI member.
 ##
-## Not built yet.
+## Built in the cloud sandbox (V2): a path-mode build vendored the 340
+## crates, ran `cargo build --release --locked --offline` for the
+## `systemctl-tui` member, and the installed binary printed
+## `systemctl-tui 0.8.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
