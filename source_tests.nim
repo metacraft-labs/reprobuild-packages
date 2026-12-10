@@ -209,6 +209,7 @@ const sourceTestFiles* = [
   "packages/source/python-msgspec/test_python_msgspec_source.nim",
   "packages/source/python-valkey/test_python_valkey_source.nim",
   "packages/source/python3-with-modules/test_python3_with_modules_source.nim",
+  "packages/source/q-dns/test_q_dns_source.nim",
   "packages/source/qcoro6/test_qcoro6_source.nim",
   "packages/source/qt6-base/test_qt6_base_source.nim",
   "packages/source/qt6-declarative/test_qt6_declarative_source.nim",
