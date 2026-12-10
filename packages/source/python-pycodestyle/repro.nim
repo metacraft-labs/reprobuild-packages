@@ -11,10 +11,11 @@
 ## The SHA-256 below is the digest PyPI publishes for the sdist; the bytes
 ## downloaded on 2026-12-10 match it. Built in the cloud sandbox (V2).
 ##
-## Prior art: Nixpkgs (`pkgs/development/python-modules/pycodestyle`) and
-## Spack (`py-pycodestyle`) build the same release with setuptools and apply
-## no patches. Spack also declares setuptools as a run dependency, which
-## pycodestyle does not import, so none is declared here.
+## Prior art: Nixpkgs (`pkgs/development/python-modules/pycodestyle`)
+## builds this release and Spack's `py-pycodestyle` (newest 2.14.0) an
+## earlier one, both with setuptools and no patches. Spack also declares
+## setuptools as a run dependency, which pycodestyle does not import, so
+## none is declared here.
 
 import repro_project_dsl
 

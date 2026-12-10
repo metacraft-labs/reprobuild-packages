@@ -14,7 +14,7 @@
 ##
 ## Prior art: Nixpkgs (`pkgs/development/python-modules/mccabe`) and Spack
 ## (`py-mccabe`) build the same sdist with setuptools and apply no patches
-## to 0.7.0. Neither declares a run dependency.
+## to 0.7.0. Neither declares a run dependency other than Python.
 
 import repro_project_dsl
 
