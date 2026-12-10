@@ -42,7 +42,7 @@
 ## 2026-12-10, whose detached signature (`.sig`) verifies with the GNU
 ## keyring (key E9FE8AE950CB07F5BEB2E805036A75309D33E5B5, Tom Tromey). GNU
 ## publishes no checksum file; the SHA-256 equals the one Nixpkgs and Spack
-## record for this release. Status: not built.
+## record for this release. Status: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
