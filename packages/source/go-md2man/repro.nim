@@ -1,6 +1,7 @@
 ## `go-md2man` from source: Markdown to roff man pages.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build produced a static
+## `go-md2man` that converted a Markdown page to roff, from a file and stdin.
 ##
 ## ## What the version pins
 ##

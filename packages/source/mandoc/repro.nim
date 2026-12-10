@@ -1,6 +1,8 @@
 ## `mandoc` from source: the BSD formatter for mdoc(7) and man(7) pages.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build against the zlib source
+## recipe produced a `mandoc` that rendered an mdoc page with `-Tutf8`, read a
+## gzip-compressed page, and found nothing to report with `-Tlint`.
 ##
 ## ## What the version pins
 ##

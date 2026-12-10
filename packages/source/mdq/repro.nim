@@ -1,7 +1,8 @@
 ## `mdq` from source: select and filter parts of Markdown documents, like jq
 ## does for JSON (yshavit/mdq).
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build produced an `mdq` that
+## reports version 0.10.0 and selects list items from a Markdown file.
 ##
 ## ## What the version pins
 ##

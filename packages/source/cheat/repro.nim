@@ -1,6 +1,7 @@
 ## `cheat` from source: interactive cheatsheets on the command line.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build with Go 1.26 produced a
+## static `cheat` that reports version 5.1.0.
 ##
 ## ## What the version pins
 ##
