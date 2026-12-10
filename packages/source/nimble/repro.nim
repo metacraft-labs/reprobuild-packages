@@ -1,11 +1,11 @@
 ## ``nimble`` -- the Nim package manager (nim-lang/nimble), built from
-## upstream's v0.28.0 tag, its latest release. A source realization of the
+## upstream's v0.28.1 tag, its latest release. A source realization of the
 ## standard library's ``nimble`` interface, which this catalog does not
 ## redefine.
 ##
 ## Sources, each the GitHub archive of one commit:
 ##
-## * nimble at the commit tag ``v0.28.0`` names;
+## * nimble at the commit tag ``v0.28.1`` names;
 ## * its eight git submodules under ``vendor/`` (zippy, sat, checksums,
 ##   chronos, results, stew, httputils, bearssl), each at the commit the tag
 ##   records for it, and BearSSL's C sources, nim-bearssl's own submodule,
@@ -29,14 +29,24 @@
 ## pinned here too. Built in the cloud sandbox (V2): a path-mode build and a
 ## smoke run.
 ##
-## One patch, applied with ``sed`` before the compile: ``nimblepkg/tools``
-## imports ``"$nim" / compiler/nimblecmd``, the ``compiler/`` tree of
-## whatever installation runs; it becomes ``compiler/nimblecmd``, found in
-## the pinned fork sources on the search path.
+## Patches, applied with ``sed`` before the compile, each followed by a
+## ``grep -q`` that fails the build when it no longer applies:
+##
+## * ``nimblepkg/tools`` imports ``"$nim" / compiler/nimblecmd``, the
+##   ``compiler/`` tree of whatever installation runs; it becomes
+##   ``compiler/nimblecmd``, found in the pinned fork sources on the search
+##   path;
+## * with the ``useSystemNim`` configurable (on by default), nimble's
+##   options start with ``useSystemNim: true``, the behaviour of its
+##   ``--useSystemNim`` flag: it builds with the ``nim`` the profile puts on
+##   PATH and never resolves, downloads or vendors a Nim of its own from a
+##   lock file or a ``requires "nim"``. Nixpkgs has the same option
+##   (``useSystemNim ? true``) and passes the flag from a wrapper; a
+##   compiled-in default needs no wrapper script.
 ##
 ## The compile reads upstream's ``src/nimble.nim.cfg`` (the vendored paths,
 ## the in-tree ``pubgrub``, ``-d:nimcore``, ``-d:zippyNoSimd``) and adds
-## ``-d:git_revision_override=v0.28.0``, which Nixpkgs passes too, so
+## ``-d:git_revision_override=v0.28.1``, which Nixpkgs passes too, so
 ## ``nimble --version`` names the tag instead of running ``git rev-parse``
 ## in whatever repository encloses the build tree. TLS is chronos over the
 ## bundled BearSSL, compiled in; no OpenSSL is linked (upstream's static
@@ -52,9 +62,9 @@ import repro_dsl_stdlib/operations/pinned_fetch
 import ../nim_program_source
 
 const
-  NimbleVersion* = "0.28.0"
-  NimbleRevision* = "d208ed8bf5dce7f2bb9841a43659b82b8152a6c5"
-    ## The commit tag ``v0.28.0`` names.
+  NimbleVersion* = "0.28.1"
+  NimbleRevision* = "9d01187fd7f350e91e108b5e4ad9373dfe3c8f6e"
+    ## The commit tag ``v0.28.1`` names.
   NimbleCompilerRevision* = "10fef47b85dc02d4b09b5ae023a0f6dd84b5b93a"
     ## The Nim fork's revision, the one the ``nim-fork`` recipe builds.
 
@@ -63,13 +73,13 @@ proc vendored(name, repository, commit, sha256, dest, searchPath: string):
   NimSourceArchive(archive: githubCommitArchive(name, repository, commit,
     sha256), dest: dest, searchPath: searchPath)
 
-const NimbleProgram* = NimProgram(
+const NimbleProgramBase* = NimProgram(
   package: "nimbleSource",
   sourcesId: "nimble",
   archives: @[
     NimSourceArchive(archive: githubCommitArchive("nimble", "nim-lang/nimble",
       NimbleRevision,
-      "38bf619a0661730742a3e3bd06088eb271f5bf5064cc1ac71c60249bfbfaa62e")),
+      "21329500bcbea90ebb28fa403ad7b5c32138d0bf3c1d66ceb5538e6f39eb3624")),
     vendored("zippy", "guzba/zippy",
       "bcb8c1e1be6abb0a0e35a3c6040cdd9391cc993f",
       "d2283a8de48af729d46e78ec240449e26e32f49b566988fb6e8969fe53e0e135",
@@ -120,15 +130,33 @@ const NimbleProgram* = NimProgram(
   ],
   entries: @[NimEntryPoint(source: "src/nimble.nim", binary: "nimble")],
   flags: @["-d:git_revision_override=v" & NimbleVersion],
-  prepare: @[
-    "sed -i 's|from \"$nim\" / compiler/nimblecmd|from compiler/nimblecmd|' " &
-      "src/nimblepkg/tools.nim",
-  ],
   forkCompiler: true)
+  ## Everything but the patches, which depend on the configuration.
+
+const
+  NimbleUseSystemNimConfigKey* = "package.nimbleSource.useSystemNim"
+    ## The key of the ``useSystemNim`` configurable of the ``config:`` block.
+  NimbleImportPatch* = "sed -i 's|from \"$nim\" / compiler/nimblecmd|" &
+    "from compiler/nimblecmd|' src/nimblepkg/tools.nim && " &
+    "grep -q '^from compiler/nimblecmd import' src/nimblepkg/tools.nim"
+  NimbleUseSystemNimPatch* = "sed -i 's|^    solver: skPubGrub$|" &
+    "    solver: skPubGrub, useSystemNim: true|' " &
+    "src/nimblepkg/options.nim && grep -q " &
+    "'^    solver: skPubGrub, useSystemNim: true$' src/nimblepkg/options.nim"
+
+proc nimbleProgram*(useSystemNim: bool): NimProgram =
+  ## The build of nimble, with or without the compiled-in `useSystemNim`.
+  result = NimbleProgramBase
+  result.prepare = @[NimbleImportPatch]
+  if useSystemNim:
+    result.prepare.add(NimbleUseSystemNimPatch)
+
+const NimbleProgram* = nimbleProgram(useSystemNim = true)
+  ## The default build.
 
 package nimbleSource:
   versions:
-    "0.28.0":
+    "0.28.1":
       sourceRevision = NimbleRevision
       sourceUrl = NimbleProgram.archives[0].archive.url
       sourceRepository = "https://github.com/nim-lang/nimble"
@@ -142,8 +170,9 @@ package nimbleSource:
     "sh"
     ## nim-bearssl applies its C-source patch with `git apply`.
     "git"
-    ## The import rewrite before the compile.
+    ## The patches before the compile, and their checks.
     "sed"
+    "grep"
     "cp"
     "mkdir"
     "rm"
@@ -155,7 +184,10 @@ package nimbleSource:
     "mv"
 
   config:
-    discard
+    ## Build with the profile's `nim` and never fetch one (on by default,
+    ## as in Nixpkgs); off builds upstream's default, which may resolve and
+    ## download a Nim of its own.
+    useSystemNim: bool = true
 
   executable nimble:
     discard
@@ -163,7 +195,9 @@ package nimbleSource:
   build:
     setCurrentOwningPackageOverride("nimbleSource")
     try:
-      emitNimProgramBuild(NimbleProgram, ["git", "sed"])
+      emitNimProgramBuild(
+        nimbleProgram(readConfigurable[bool](NimbleUseSystemNimConfigKey)),
+        ["git", "sed", "grep"])
     finally:
       clearCurrentOwningPackageOverride()
 
