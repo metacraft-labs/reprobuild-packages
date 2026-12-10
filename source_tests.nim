@@ -240,6 +240,7 @@ const sourceTestFiles* = [
   "packages/source/tar/test_tar_source.nim",
   "packages/source/test_autotools_configure_tools.nim",
   "packages/source/test_source_recipe_paths.nim",
+  "packages/source/the_silver_searcher/test_the_silver_searcher_source.nim",
   "packages/source/tree-sitter-runtime/test_tree_sitter_runtime_source.nim",
   "packages/source/ugrep/test_ugrep_source.nim",
   "packages/source/util-linux/test_util_linux_source.nim",
