@@ -245,6 +245,7 @@ const sourceTestFiles* = [
   "packages/source/vaultwarden/test_vaultwarden_source.nim",
   "packages/source/vim/test_vim_source.nim",
   "packages/source/wayland/test_wayland_source.nim",
+  "packages/source/websocat/test_websocat_source.nim",
   "packages/source/wireplumber/test_wireplumber_source.nim",
   "packages/source/wlroots/test_wlroots_source.nim",
   "packages/source/xcb-proto/test_xcb_proto_source.nim",
