@@ -11,7 +11,10 @@
 ## pinned below was computed from those same verified bytes (Spack pins the
 ## same SHA-256 for 0.197).
 ##
-## Verification: not built; digest and archive contents checked, recipe
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the catalog's zlib, bzip2, xz and zstd built from source;
+## `eu-readelf --version` reports 0.197 and `pkg-config --modversion libelf
+## libdw` reports 0.197. Digest and archive contents checked, recipe
 ## contract tests pass.
 ##
 ## Build: the release tarball ships a generated `configure` and every
@@ -69,6 +72,7 @@ const
     "grep",
     "diff",
     "find",
+    "sort",
   ]
   ElfutilsBuildDeps* = [
     "zlib >=1.2",
@@ -134,6 +138,8 @@ package elfutilsSource:
     "diff"
     ## The `-Werror` source patch.
     "find"
+    ## libcpu's `%.mnemonics` rule pipes its table through `sort -u`.
+    "sort"
 
   buildDeps:
     ## zlib is mandatory; bzip2, xz (liblzma) and zstd are the other
