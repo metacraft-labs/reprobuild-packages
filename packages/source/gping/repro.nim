@@ -40,7 +40,8 @@
 ## Nixpkgs exposes no override options for it and Spack has no package, so
 ## there is no option to mirror.
 ##
-## Not built: checked by its contract test only (V1).
+## Built in the cloud sandbox (V2): `repro build packages/source/gping` with
+## `--tool-provisioning=path`, then `gping --version` (2026-12-10).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
