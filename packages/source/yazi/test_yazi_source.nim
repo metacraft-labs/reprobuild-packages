@@ -1,5 +1,6 @@
-## The `yazi` from-source recipe: a `git archive` of the v26.9.1 commit, two
-## workspace members, and the vendored crate closure of the tag's lock.
+## The `yazi` from-source recipe: a `git archive` of the v26.9.1 commit, the
+## `yazi-fm` workspace member, and the vendored crate closure of the tag's
+## lock.
 
 import std/[os, strutils, unittest]
 
@@ -22,11 +23,14 @@ suite "yazi source recipe":
     check versions[0].version == "26.9.1"
     check versions[0].sourceRevision == YaziCommit
 
-  test "publishes yazi and ya":
+  test "publishes yazi, from one cargo_package call":
+    # One call per package: each emits the package's single fetch action, so
+    # a second call (for `ya`) would duplicate that graph node.
     let artifacts = registeredArtifacts("yaziSource")
-    check artifacts.len == 2
+    check artifacts.len == 1
     check artifacts[0].artifactName == "yazi"
-    check artifacts[1].artifactName == "ya"
+    check readFile(currentSourcePath().parentDir / "repro.nim").count(
+      "cargo_package(") == 1
     for artifact in artifacts:
       check artifact.packageName == "yaziSource"
       check artifact.kind == dakExecutable

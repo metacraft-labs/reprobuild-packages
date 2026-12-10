@@ -1,11 +1,13 @@
 ## `yazi` from source: the terminal file manager written in Rust, built on
-## async I/O, and `ya`, its plugin and package manager.
+## async I/O.
 ##
-## Upstream: https://github.com/sxyazi/yazi. A 31-member cargo workspace; the
-## two commands come from the members `yazi-fm` (`yazi`) and `yazi-cli`
-## (`ya`), upstream's `default-members`. Each is built through `cargo_package`
-## with `package` / `installPath` naming its member, the shape `llm-api-proxy`
-## uses for one member of a workspace.
+## Upstream: https://github.com/sxyazi/yazi. A 31-member cargo workspace;
+## `yazi` comes from the member `yazi-fm`, built through `cargo_package` with
+## `package` / `installPath` naming it, the shape `llm-api-proxy` uses for one
+## member of a workspace. `ya`, the plugin and package manager from the
+## member `yazi-cli`, is not built: a package takes one `cargo_package` call
+## (each call emits the package's one fetch action), so `ya` needs a recipe
+## of its own.
 ##
 ## ## What the version pins
 ##
@@ -19,6 +21,10 @@
 ## upgrade is checked against the tree first: `git rev-parse <commit>^{tree}`
 ## is `YaziTreeId` whatever git wrote the archive. The archive's NAR hash is
 ## the one Nixpkgs pins for the same tag.
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` on 2026-12-10
+## (about 23 minutes on four cores); `yazi --version` reports 26.9.1 with the
+## stamped commit and date.
 ##
 ## ## The dependency closure
 ##
@@ -80,7 +86,7 @@ const
     ## them are still being added to the catalog.
 
 proc yaziBuildEnv*(): seq[(string, string)] =
-  ## The environment both cargo steps run with (see the header).
+  ## The environment the cargo steps run with (see the header).
   @[
     ("JEMALLOC_SYS_WITH_LG_PAGE", "16"),
     ("JEMALLOC_SYS_WITH_MALLOC_CONF", "narenas:1"),
@@ -123,9 +129,6 @@ package yaziSource:
   executable yazi:
     discard
 
-  executable ya:
-    discard
-
   build:
     setCurrentOwningPackageOverride("yaziSource")
     try:
@@ -134,11 +137,6 @@ package yaziSource:
         installPath = "yazi-fm",
         extraEnv = yaziBuildEnv())
       discard fm.executable("yazi")
-      let cli = cargo_package(
-        package = "yazi-cli",
-        installPath = "yazi-cli",
-        extraEnv = yaziBuildEnv())
-      discard cli.executable("ya")
     finally:
       clearCurrentOwningPackageOverride()
 
