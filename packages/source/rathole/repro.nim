@@ -114,6 +114,10 @@ package ratholeSource:
     # The Rust half of the toolchain.
     "cargo >=1.92"
     "rustc >=1.92"
+    # The vendor step unpacks every `.crate` with `tar -xzf`, and tar
+    # execs gzip, as in `packages/source/llm-api-proxy`.
+    "tar"
+    "gzip"
     when not defined(windows):
       # `ring` and the build script's `libgit2-sys` and `libz-sys` compile
       # C through the `cc` crate. On the msvc target `cc` resolves `cl.exe`

@@ -55,6 +55,9 @@ suite "wstunnel source recipe":
     let deps = registeredNativeBuildDeps("wstunnelSource")
     check deps.anyIt(it.startsWith("cargo"))
     check deps.anyIt(it.startsWith("rustc"))
+    # The vendor step's `tar -xzf` execs gzip.
+    check deps.anyIt(it.startsWith("tar"))
+    check deps.anyIt(it.startsWith("gzip"))
     when defined(windows):
       check not deps.anyIt(it.startsWith("gcc"))
     else:
