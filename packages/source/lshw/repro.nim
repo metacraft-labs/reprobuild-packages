@@ -13,7 +13,10 @@
 ## generated `lshw.spec`, which nixpkgs' fetch of the GitHub tag does not
 ## carry.
 ##
-## Build status: not built.
+## Build status: not built with `repro` (no V2 run). The build commands this
+## recipe drives were run by hand with the same variables, against the pinned
+## source, on Linux x86_64 (2026-12-10): `lshw -version` printed `B.02.20`,
+## and the binary does not link libresolv.
 ##
 ## ## Build shape
 ##

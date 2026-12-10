@@ -7,13 +7,15 @@
 ## ## Source and digest
 ##
 ## Version 9.65, upstream's latest release, from the SourceForge file area.
-## SourceForge publishes an MD5 and a SHA-1 for the file
-## (`6d6d039d61ec995b1ec72ddce0b1853b`, `3bc0916493f2f485c6371ec0fd16418d0e1fa636`),
-## and the tarball downloaded for this recipe (2026-12-10, 140,425 bytes)
+## SourceForge publishes an MD5 (`6d6d039d61ec995b1ec72ddce0b1853b`) and a
+## SHA-1 (`3bc0916493f2f485c6371ec0fd16418d0e1fa636`) for the file, and the
+## tarball downloaded for this recipe (2026-12-10, 140,425 bytes)
 ## matches both. The SHA-256 below was computed over those bytes; nixpkgs'
 ## `fetchurl` of the same file pins the same digest.
 ##
-## Build status: not built.
+## Build status: not built with `repro` (no V2 run). The build commands this
+## recipe drives were run by hand with the same variables, against the pinned
+## source, on Linux x86_64 (2026-12-10): `hdparm -V` printed `hdparm v9.65`.
 ##
 ## ## Build shape
 ##

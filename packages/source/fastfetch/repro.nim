@@ -18,7 +18,10 @@
 ## the archive. The same tree is what nixpkgs' `fastfetch-unwrapped` fetches
 ## for 2.72.0 (its NAR hash matches this tree).
 ##
-## Build status: not built.
+## Build status: not built with `repro` (no V2 run). The build commands this
+## recipe drives were run by hand with the same variables, against the pinned
+## source, on Linux x86_64 (2026-12-10): `fastfetch --version` printed
+## `fastfetch 2.72.0 (x86_64)` and `fastfetch --pipe` exited 0.
 ##
 ## ## Build shape
 ##

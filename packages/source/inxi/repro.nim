@@ -14,7 +14,10 @@
 ## 719,510 bytes; a second download gave the same digest). nixpkgs fetches
 ## the same tag from Codeberg, and its NAR hash matches the extracted tree.
 ##
-## Build status: not built.
+## Build status: not built with `repro` (no V2 run). The build commands this
+## recipe drives were run by hand with the same variables, against the pinned
+## source, on Linux x86_64 (2026-12-10): `inxi --version` printed `inxi
+## 3.3.41-00 (2026-07-01)` and `inxi -c0 -S` exited 0.
 ##
 ## ## Build shape
 ##

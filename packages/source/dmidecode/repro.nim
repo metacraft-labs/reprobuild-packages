@@ -12,7 +12,10 @@
 ## downloaded for this recipe (2026-12-10, 74,700 bytes); nixpkgs' `fetchurl`
 ## of the same URL pins the same digest.
 ##
-## Build status: not built.
+## Build status: not built with `repro` (no V2 run). The build commands this
+## recipe drives were run by hand with the same variables, against the pinned
+## source, on Linux x86_64 (2026-12-10): `dmidecode --version` printed `3.7`;
+## the install held the four programs, their man pages and their completions.
 ##
 ## ## Build shape
 ##
