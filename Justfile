@@ -52,6 +52,17 @@ coverage *args:
 coverage-check:
   just coverage --check
 
+# Which everyday desktop applications (tools/everyday-reference.tsv: the
+# installer's activities and the most-installed user-facing projects of
+# Debian, Flathub, Homebrew and Arch) this catalog realizes on Linux x86_64,
+# and how: from source, by archive, only via Nix or a macOS bundle, by name
+# only, or not at all. A report, not a gate.
+everyday-coverage *args:
+  nim c -r --hints:off --warnings:off \
+    --out:"$PWD/build/everyday-coverage" \
+    --nimcache:"$PWD/build/nimcache-everyday-coverage" \
+    tools/everyday_coverage.nim {{args}}
+
 # Install the macOS application definitions for real -- download, verify
 # (bundle id, version, signature, Developer ID team, notarization), place in a
 # SCRATCH ~/Applications, roll back -- with the engine's apply pipeline linked
