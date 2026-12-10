@@ -65,7 +65,13 @@
 ##
 ## License: MIT (the module code it links: BSD-3-Clause, Apache-2.0, MIT).
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build with Go 1.26.10 from
+## the catalog's `go` release archive. `gocryptfs -version` printed
+## `gocryptfs v2.7.0 without_openssl; go-fuse
+## v2.12.1-0.20261018182834-2d50fff207d7; 2026-11-11 go1.26.10 linux/amd64`,
+## the release archive's line except for the Go version; `-init` and `-info`
+## ran on a scratch directory, and `gocryptfs-xray -dumpmasterkey` accepted
+## the right password and refused a wrong one. Mounting was not tried.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

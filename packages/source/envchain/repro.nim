@@ -34,7 +34,9 @@
 ## Run without arguments, `envchain` prints `envchain version 1.1.0` and
 ## its usage, and exits 2.
 ##
-## Not built.
+## Not built: in path mode its libraries (libsecret, GLib, readline,
+## ncurses) have to come from their own source recipes, and building that
+## closure did not fit in the sandbox session.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

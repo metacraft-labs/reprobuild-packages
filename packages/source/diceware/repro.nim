@@ -33,7 +33,9 @@
 ## like the catalog's other pure-Python module recipes. Spack has no
 ## diceware package.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build, after which
+## `diceware --version` printed `diceware 1.0.1` and `diceware -n 4` ran
+## from the install tree.
 
 import repro_project_dsl
 

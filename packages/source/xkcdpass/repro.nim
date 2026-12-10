@@ -32,7 +32,8 @@
 ## `xkcdpass` has no `--version` option; `xkcdpass --help` or
 ## `xkcdpass -n 4` smoke-test it.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode build, after which
+## `xkcdpass --help` and `xkcdpass -n 4` ran from the install tree.
 
 import repro_project_dsl
 
