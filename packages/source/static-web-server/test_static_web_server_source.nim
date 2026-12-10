@@ -63,6 +63,9 @@ suite "static-web-server source recipe":
     check ("LIBGIT2_NO_PKG_CONFIG", "1") in StaticWebServerBuildEnv
     check ("LIBZ_SYS_STATIC", "1") in StaticWebServerBuildEnv
     check StaticWebServerBuildEnv.anyIt(it[0] == "SOURCE_DATE_EPOCH")
+    # shadow-rs's nested `cargo tree` would otherwise cache rustc's version
+    # in `target/` under the read-only source tree.
+    check ("CARGO_CACHE_RUSTC_INFO", "0") in StaticWebServerBuildEnv
     # Asking zstd-sys for pkg-config would undo the bundled build.
     check not StaticWebServerBuildEnv.anyIt(it[0] == "ZSTD_SYS_USE_PKG_CONFIG")
     check not StaticWebServerBuildEnv.anyIt(it[0] == "LIBGIT2_NO_VENDOR")

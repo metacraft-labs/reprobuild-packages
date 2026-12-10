@@ -35,15 +35,20 @@
 ## the recipe pins all four to the sources their crates bundle:
 ## `LIBGIT2_NO_PKG_CONFIG=1` makes `libgit2-sys` skip its system probe,
 ## `LIBZ_SYS_STATIC=1` builds `libz-sys`'s zlib, and `zstd-sys` builds its
-## bundled zstd unless asked for pkg-config. The binary then links only
-## libc. On the msvc target `cc` resolves `cl.exe` from the MSVC
-## installation the dev environment activates, so `gcc` is declared
-## everywhere else.
+## bundled zstd unless asked for pkg-config. The binary then needs only
+## the C runtime (glibc's libc and libm, and libgcc_s). On the msvc target
+## `cc` resolves `cl.exe` from the MSVC installation the dev environment
+## activates, so `gcc` is declared everywhere else.
 ##
 ## `shadow-rs` stamps the build time into `--version`; `SOURCE_DATE_EPOCH`
 ## fixes it (to 1980-01-01, the value the catalog's Python convention
 ## uses), so two builds of one source agree. A crate tarball has no git
-## history, so the git fields of `--version` stay empty.
+## history, so the git fields of `--version` stay empty. Its build script
+## also runs `cargo tree` and `cargo metadata` in the crate's own
+## directory. That nested cargo does not see the outer build's target
+## directory, so it would write its rustc-version cache to `target/` inside
+## the source tree; `CARGO_CACHE_RUSTC_INFO=0` turns that cache off, and
+## the source tree stays read-only.
 ##
 ## nixpkgs also patches `response.rs` so files with the Nix store's mtime
 ## (epoch + 1 s) get no `Last-Modified` header; that is specific to the Nix
@@ -68,6 +73,7 @@ const
     ("LIBGIT2_NO_PKG_CONFIG", "1"),
     ("LIBZ_SYS_STATIC", "1"),
     ("SOURCE_DATE_EPOCH", "315532800"),
+    ("CARGO_CACHE_RUSTC_INFO", "0"),
   ]
 
 package staticWebServerSource:
