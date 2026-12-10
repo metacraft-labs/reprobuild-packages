@@ -69,11 +69,14 @@ suite "nmonSource source recipe":
     check compile.count("-D ") == 1
     check "-D \"$platform\"" in compile
 
-  test "links ncursesw with the split-tinfo fallback and libm":
+  test "links the catalog ncurses' wide and terminfo libraries and libm":
     let compile = buildCommands().filterIt("gcc " in it)[0]
+    check NmonNcurseswLibs == "-lncursesw -ltinfow"
     check NmonNcurseswLibs in compile
-    check "pkg-config --libs ncursesw" in NmonNcurseswLibs
-    check "echo -lncursesw -ltinfow" in NmonNcurseswLibs
+    # pkg-config would answer for another ncurses (the catalog's installs no
+    # .pc file); a binary linked against two ncurses builds crashes.
+    check "pkg-config" notin compile
+    check "pkg-config" notin registeredAuthoredNativeBuildDeps("nmonSource")
     # Libraries come after the source file, so an `--as-needed` linker
     # still keeps them.
     check compile.find("nmon16t.c") < compile.find(NmonNcurseswLibs)

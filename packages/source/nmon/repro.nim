@@ -32,12 +32,15 @@
 ## `uname -m`, as upstream's Makefile does: `X86`, `ARM`, `POWER` or
 ## `MAINFRAME`. The flags follow Nixpkgs (`-O2 -Wall`). Nixpkgs also passes
 ## `-D JFS -D GETUSER -D LARGEMEM`, but no 16-series source reads those
-## defines, so they are left out. The link uses pkg-config's flags for
-## `ncursesw` where an `ncursesw.pc` exists, and `-lncursesw -ltinfow` where
-## none does. The catalog's ncurses is the wide-character build, with the
-## terminfo routines in a separate library and no `.pc` files. nmon includes
-## `<ncurses.h>` and calls only the narrow-character API, which
-## `libncursesw` also provides.
+## defines, so they are left out. The link names the catalog ncurses'
+## libraries, `-lncursesw -ltinfow`, as the catalog's gdisk recipe does. The
+## catalog's ncurses is the wide-character build, with the terminfo
+## routines in a separate library and no `.pc` files. The recipe does not
+## ask pkg-config, because the answer would describe another ncurses: in a
+## build that used the host's pkg-config, nmon linked the catalog's
+## `libncursesw` together with the host's `libtinfo` and crashed when it
+## started. nmon includes `<ncurses.h>` and calls only the narrow-character
+## API, which `libncursesw` also provides.
 ##
 ## No manual page is installed. Upstream ships none (its help text is
 ## `nmon -h`), and Nixpkgs installs only the program.
@@ -62,8 +65,7 @@ const
   NmonSourceRepository* = "https://sourceforge.net/projects/nmon/"
   NmonSourceFile* = "nmon" & NmonVersion & ".c"
   NmonCflags* = "-O2 -Wall"
-  NmonNcurseswLibs* =
-    "$(pkg-config --libs ncursesw 2>/dev/null || echo -lncursesw -ltinfow)"
+  NmonNcurseswLibs* = "-lncursesw -ltinfow"
   NmonPlatformDefine* =
     "case \"$(uname -m)\" in " &
       "x86_64) platform=X86 ;; " &
@@ -78,7 +80,6 @@ const
       NmonNcurseswLibs & " -lm"
   NmonNativeBuildDeps* = [
     "gcc >=11",
-    "pkg-config",
     "sh",
     "mkdir",
     "uname",
@@ -107,9 +108,6 @@ package nmonSource:
   nativeBuildDeps:
     ## Compiles and links the single source file.
     "gcc >=11"
-    ## Supplies `ncursesw`'s link flags where the ncurses build installs a
-    ## `.pc` file; the link falls back to `-lncursesw -ltinfow` otherwise.
-    "pkg-config"
     "sh"
     "mkdir"
     ## Picks the platform define, as upstream's Makefile does.

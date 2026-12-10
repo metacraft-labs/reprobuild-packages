@@ -75,9 +75,12 @@ suite "atopSource source recipe":
     for action in registeredBuildActions():
       check action.call.packageName notin ["meson", "cmake"]
 
-  test "links ncursesw with its split terminfo library when no .pc exists":
-    check AtopNcurseswLibs.contains("$(PKG_CONFIG) --libs ncursesw")
-    check AtopNcurseswLibs.contains("echo -lncursesw -ltinfow")
+  test "links the catalog ncurses' wide and terminfo libraries by name":
+    check AtopNcurseswLibs == "-lncursesw -ltinfow"
+    # pkg-config would answer for another ncurses (the catalog's installs no
+    # .pc file), and mixing two ncurses builds crashes the program.
+    check "PKG_CONFIG" notin AtopNcurseswLibs
+    check "NCURSESW_LIBS=-lncursesw -ltinfow" in AtopMakeVars
     resetBuildActionRegistry()
     buildAtopSourcePackage()
     let script = prepareScript()

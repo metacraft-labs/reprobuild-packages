@@ -22,11 +22,13 @@
 ## zlib, libm and librt are linked by name. ncurses is hard-coded as
 ## `-lncursesw`, which does not link against an ncurses whose terminfo
 ## routines live in a separate `libtinfow`, as the catalog's ncurses build
-## does (`--with-termlib`). As Gentoo's patch does, the link names
-## `$(NCURSESW_LIBS)` instead: pkg-config's answer for `ncursesw` where an
-## `ncursesw.pc` exists, `-lncursesw -ltinfow` where it does not (the
-## catalog's ncurses installs no `.pc` files). Spack appends `-ltinfo` for
-## the same reason. The tarball ships `versdate.h`, so the build embeds the
+## does (`--with-termlib`). The link names `$(NCURSESW_LIBS)` instead,
+## set to `-lncursesw -ltinfow` as in the catalog's gdisk recipe. Gentoo's
+## patch asks pkg-config for that value, and Spack appends `-ltinfo`. This
+## recipe does not ask pkg-config: the catalog's ncurses installs no `.pc`
+## files, so an answer would describe some other ncurses, such as the
+## host's. A program linked against parts of two ncurses builds crashes when
+## it starts. The tarball ships `versdate.h`, so the build embeds the
 ## release date, not the time it ran.
 ##
 ## Upstream's install targets also write systemd units, `/etc/default/atop`
@@ -58,10 +60,9 @@ const
   AtopSourceHash* =
     "ea182f84c9f52ca922e5af4f17dff97ff424400a4f2f92393317a6af66e6a874"
   AtopSourceRepository* = "https://github.com/Atoptool/atop"
-  AtopNcurseswLibs* =
-    "$(shell $(PKG_CONFIG) --libs ncursesw 2>/dev/null || " &
-      "echo -lncursesw -ltinfow)"
-    ## What `$(NCURSESW_LIBS)` expands to inside upstream's Makefile.
+  AtopNcurseswLibs* = "-lncursesw -ltinfow"
+    ## What `$(NCURSESW_LIBS)` expands to inside upstream's Makefile: the
+    ## catalog ncurses' wide-character and terminfo libraries.
   AtopMakeVars* = [
     "NCURSESW_LIBS=" & AtopNcurseswLibs,
   ]
@@ -133,8 +134,7 @@ package atopSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
-    ## The Makefile reads GLib's compile and link flags, and ncursesw's
-    ## where it has a `.pc` file, through pkg-config.
+    ## The Makefile reads GLib's compile and link flags through pkg-config.
     "pkg-config"
     ## The source patches edit and extend the Makefile; the Makefile's
     ## compiler probe greps the preprocessor's macros.
