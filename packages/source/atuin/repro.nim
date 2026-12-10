@@ -88,8 +88,8 @@
 ## build the `openssl` recipe (its `zlib` dependency is a library), so for
 ## that build only `atuinEnv` was edited to point `openssl-sys` at
 ## Nixpkgs' shared OpenSSL 3.5.9; the static link against the catalog's
-## `openssl` is not built. The `GIT_DIR` setting came after that build and
-## is checked by the contract test only.
+## `openssl` is not built. A rebuild with `GIT_DIR` set printed
+## `atuin 18.27.0 (NO_GIT)`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
