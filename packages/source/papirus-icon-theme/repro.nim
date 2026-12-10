@@ -16,7 +16,11 @@
 ##  `git archive --prefix=papirus-icon-theme-20260801/ 20260801 | gzip -n`
 ##  over the upstream tag reproduces the same bytes.)
 ##
-## Not built (V1 only).
+## Built in the cloud sandbox (V2): a path-mode `repro build` installed
+## the three themes with all 51,655 symlinks intact (none dangling) and no
+## icon cache. That run took the archive from a local copy of the same
+## bytes, and left out the breeze-icons runtime dependency, which path mode
+## would look for on PATH.
 ##
 ## ## Build shape
 ##
