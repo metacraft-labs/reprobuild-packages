@@ -13,7 +13,8 @@
 ##   Nixpkgs `perlPackages.YAMLTiny` (1.74: no inputs, no patches,
 ##   tests on) and Spack `perl-yaml-tiny` (1.74, no variants). 1.77 is newer
 ##   than both; it fixes a regular expression with pathological backtracking.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

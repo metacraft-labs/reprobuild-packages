@@ -11,7 +11,8 @@
 ##   spack-packages 852af93548689ecc6a27fe971c923e68eb613e81:
 ##   Nixpkgs `perlPackages.ClassInspector` (1.36: no inputs, tests on);
 ##   Spack `perl-class-inspector` (1.36, no variants).
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

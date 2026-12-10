@@ -14,7 +14,8 @@
 ##   Nixpkgs `perlPackages.SyntaxKeywordTry` (0.30: propagates
 ##   XSParseKeyword, tests on). Spack has no recipe. 0.31 is upstream's
 ##   latest.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

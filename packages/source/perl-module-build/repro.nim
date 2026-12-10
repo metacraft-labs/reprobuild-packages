@@ -13,7 +13,8 @@
 ##   Nixpkgs `perlPackages.ModuleBuild` (0.4234: built through
 ##   `Makefile.PL`, tests on); Spack `perl-module-build` (0.4234, no
 ##   variants).
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

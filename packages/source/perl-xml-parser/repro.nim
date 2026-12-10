@@ -5,8 +5,11 @@
 ##
 ## Expat comes from the catalog's `expat` library. When the engine names its
 ## prefix (`DEP_EXPAT_PREFIX`), the recipe passes it as `EXPATLIBPATH` and
-## `EXPATINCPATH`, the same flags Nixpkgs and Spack pass; otherwise
-## `Makefile.PL` finds expat through pkg-config or the compiler's search path.
+## `EXPATINCPATH`, the same flags Nixpkgs and Spack pass, puts its library
+## directory on `LD_LIBRARY_PATH` for the probe (as Spack does) and adds it to
+## the runpath of `Expat.so` through `LDDLFLAGS`, so the module loads without
+## `LD_LIBRARY_PATH`; otherwise `Makefile.PL` finds expat through pkg-config
+## or the compiler's search path.
 ## `Makefile.PL` compiles and runs an expat probe and writes no `Makefile` when
 ## it fails, which the shared configure step turns into an error.
 ##
@@ -27,13 +30,22 @@
 ##   from 2.55, `EXPATLIBPATH` / `EXPATINCPATH`, the expat library directory
 ##   on `LD_LIBRARY_PATH` for the probe). 2.61 is newer than both; since 2.48
 ##   the encoding maps are installed through File::ShareDir.
-## * Verification: not built.
+## * Verification: not built. The engine's path mode cannot hand this
+##   sandbox the catalog `expat` library, so the recipe's steps were run by
+##   hand against the catalog `expat` build output instead: 745 tests pass and
+##   the module parses a document without `LD_LIBRARY_PATH`.
 
 import repro_project_dsl
 import ../perl_module_support
 
 const PerlXmlParserEnvironment =
-  "if [ -n \"${DEP_EXPAT_PREFIX:-}\" ]; then export EXPATLIBPATH=\"$DEP_EXPAT_PREFIX/lib\" EXPATINCPATH=\"$DEP_EXPAT_PREFIX/include\"; fi; "
+  "REPRO_PERL_LDDLFLAGS=\"$(perl -MConfig -e 'print $Config{lddlflags}')\"; " &
+  "if [ -n \"${DEP_EXPAT_PREFIX:-}\" ]; then " &
+  "export EXPATLIBPATH=\"$DEP_EXPAT_PREFIX/lib\" EXPATINCPATH=\"$DEP_EXPAT_PREFIX/include\" " &
+  "LD_LIBRARY_PATH=\"$DEP_EXPAT_PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"; " &
+  "REPRO_PERL_LDDLFLAGS=\"$REPRO_PERL_LDDLFLAGS -Wl,-rpath,$DEP_EXPAT_PREFIX/lib\"; fi; "
+
+const PerlXmlParserConfigureArgs = ["LDDLFLAGS=\"$REPRO_PERL_LDDLFLAGS\""]
 
 package perlXmlParserSource:
   versions:
@@ -76,6 +88,7 @@ package perlXmlParserSource:
       perlDistribution("perl-xml-parser",
         moduleDeps = ["perl-file-sharedir"],
         buildModuleDeps = ["perl-file-sharedir-install"],
+        configureArgs = PerlXmlParserConfigureArgs,
         environment = PerlXmlParserEnvironment,
         runTests = readConfigurable[bool]("package.perlXmlParserSource.runTests"))
 

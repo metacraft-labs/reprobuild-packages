@@ -21,6 +21,10 @@ suite "perlXmlParserSource recipe contract":
     check not actions[base + 4].command.contains("$(perl-file-sharedir-install)")
     check actions[base].command.contains("EXPATLIBPATH")
 
+  test "links Expat.so with a runpath to the expat library":
+    check actions[base].command.contains("-Wl,-rpath,$DEP_EXPAT_PREFIX/lib")
+    check actions[base].command.contains("LDDLFLAGS=\"$REPRO_PERL_LDDLFLAGS\"")
+
   test "declares the tools its steps and wrappers run":
     let native = registeredNativeBuildDeps("perlXmlParserSource")
     for tool in PerlStepTools:

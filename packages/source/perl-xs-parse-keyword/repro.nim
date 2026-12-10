@@ -15,7 +15,8 @@
 ##   Nixpkgs `perlPackages.XSParseKeyword` (0.48: built with
 ##   ExtUtilsCChecker, propagates FileShareDir, tests on). Spack has no
 ##   recipe. 0.51 is upstream's latest.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

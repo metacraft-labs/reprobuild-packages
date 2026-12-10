@@ -33,7 +33,11 @@
 ##   run; no gettext; `make check` disabled because it upset `make
 ##   install`). The recipe runs `make check` by default (it passes on its
 ##   own tree); `runTests = false` matches both.
-## * Verification: not built.
+## * Verification: not built. It needs `perl-xml-parser`, which the
+##   engine's path mode could not build in the cloud sandbox; the recipe's
+##   steps were run by hand there against a hand-built XML::Parser: its
+##   self-test passes, and `intltoolize`, `intltool-merge` and
+##   `intltool-extract` work.
 
 import repro_project_dsl
 

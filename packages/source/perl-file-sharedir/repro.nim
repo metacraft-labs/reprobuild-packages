@@ -14,7 +14,8 @@
 ##   ClassInspector, builds with FileShareDirInstall, tests on); Spack
 ##   `perl-file-sharedir` (1.118: perl-class-inspector at run time,
 ##   perl-file-sharedir-install to build).
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

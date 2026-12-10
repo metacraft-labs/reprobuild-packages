@@ -19,7 +19,8 @@
 ##   Nixpkgs `perlPackages.LocaleGettext` (1.07: gettext as a build
 ##   input for libintl on non-glibc hosts, `LANG=C` so the tests that need an
 ##   installed non-C locale skip, tests on). Spack has no recipe.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

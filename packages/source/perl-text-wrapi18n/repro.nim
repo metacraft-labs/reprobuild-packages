@@ -16,7 +16,8 @@
 ##   Nixpkgs `perlPackages.TextWrapI18N` (0.06: propagates
 ##   TextCharWidth, replaces the hard-coded `/usr/bin/locale`, tests on).
 ##   Spack has no recipe.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

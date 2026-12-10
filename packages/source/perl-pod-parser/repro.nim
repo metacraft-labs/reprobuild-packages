@@ -12,7 +12,8 @@
 ##   spack-packages 852af93548689ecc6a27fe971c923e68eb613e81:
 ##   Nixpkgs `perlPackages.PodParser` (1.66: no inputs, tests on);
 ##   Spack `perl-pod-parser` (1.67, no variants). 1.67 is upstream's latest.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 import ../perl_module_support

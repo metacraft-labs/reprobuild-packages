@@ -33,7 +33,8 @@
 ##   PodParser, YAMLTiny and SyntaxKeywordTry; builds the full
 ##   documentation; tests on except on musl and Darwin). Spack
 ##   (spack-packages 852af93548689ecc6a27fe971c923e68eb613e81) has no po4a.
-## * Verification: not built.
+## * Verification: built in the cloud sandbox (V2), with the dev shell's
+##   `perl` 5.42.
 
 import repro_project_dsl
 
