@@ -126,6 +126,21 @@ gap is `UNCLASSIFIED`. `just coverage-check` fails on exactly that, and on a
 declaration for a cell the catalog has since covered. So the gate does not
 forbid gaps; it forbids unexamined ones.
 
+## Everyday desktop coverage
+
+`just everyday-coverage` reports how much of an everyday desktop this catalog
+can put on Linux x86_64. `tools/everyday-reference.tsv` lists the
+applications: the ReproOS installer's twelve curated activities, and the
+most-installed user-facing projects of Debian popcon, Flathub, Homebrew (casks
+and formulae) and Arch pkgstats, with the date each was read. For each one the
+report prints the strongest route the catalog offers: `source` (a recipe under
+`packages/source/`), `archive` (a Linux x86_64 `tarball` realization),
+`nix-or-macos` (only nixpkgs, a macOS app bundle or another platform's
+archive), `name-only` (declared, realized by nothing) or `absent`, then the
+counts per category and per source. It reads every interface here and every
+package module of reprobuild's standard library. It is a report, not a gate,
+and a `source` row says a recipe exists, not that a build of it was run.
+
 ## macOS applications
 
 `packages/interfaces/` also defines the macOS GUI applications a workstation

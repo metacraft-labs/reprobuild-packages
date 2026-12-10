@@ -1,0 +1,232 @@
+# The everyday applications a ReproOS desktop is expected to offer, for
+# `just everyday-coverage` (tools/everyday_coverage.nim). A coverage report,
+# not a gate: a row here is a question the report answers, not a promise.
+#
+# package   the catalog identity where the catalog has the project under some
+#           spelling (`node`, `rg`, `signal`, `networkmanager`), else the
+#           project's usual name. `a|b` is one application offered in either
+#           form; the report classifies it by the better-realized one.
+# category  for installer rows, the installer activity or activities that list
+#           it; for the rest, `desktop-app`/`cli-tool` after the source that
+#           first named it.
+# sources   `installer`: the twelve activities of the ReproOS installer's
+#           curated catalog (81 applications). The popularity sources each
+#           contribute their 40 most-installed user-facing projects
+#           (libraries, runtimes, fonts, drivers, daemons and the base system
+#           left out), all fetched 2026-12-10:
+#             debian-popcon     popcon.debian.org by_inst, sections web graphics
+#                               sound video editors mail gnome kde net utils
+#             flathub           flathub.org /api/v2/collection/popular
+#             homebrew-cask     formulae.brew.sh cask-install 365d (2025-12-10 .. 2026-12-10)
+#             homebrew-formula  formulae.brew.sh install 365d (2025-12-10 .. 2026-12-10)
+#             arch-pkgstats     pkgstats.archlinux.de /api/packages (month 202611)
+# package	category	sources
+age	privacy-security	installer
+audacious	media	installer
+audacity	creative	installer
+bitwarden	privacy-security	installer,flathub
+blender	creative	installer,homebrew-cask
+btop	system-tools,system-administration	installer
+caddy	home-server	installer
+darktable	creative,photography	installer
+discord	communication	installer,flathub,homebrew-cask
+distrobox	system-administration	installer
+docker	development,home-server	installer,homebrew-formula
+docker-compose	development	installer,homebrew-formula
+dolphin|nautilus	daily-computing	installer,debian-popcon
+dxvk	gaming	installer
+element-desktop	communication	installer
+file-roller|ark	daily-computing	installer,debian-popcon
+firefox	daily-computing	installer,flathub,homebrew-cask,arch-pkgstats,debian-popcon
+gamemode	gaming	installer
+gh	development	installer,homebrew-formula
+gimp	creative	installer,flathub,arch-pkgstats
+git	development	installer,homebrew-formula,arch-pkgstats
+gnome-calculator|kcalc	daily-computing	installer
+gnupg	privacy-security	installer,homebrew-formula,arch-pkgstats,debian-popcon
+gphoto2	photography	installer
+gpodder	media	installer
+htop	system-tools,system-administration	installer,homebrew-formula,arch-pkgstats,debian-popcon
+hugin	photography	installer
+inkscape	creative	installer
+iotop	system-administration	installer
+jellyfin	home-server	installer
+joplin	office	installer
+jq	development	installer,homebrew-formula,arch-pkgstats,debian-popcon
+just	development	installer,homebrew-formula
+kdenlive	creative	installer,flathub
+keepassxc	privacy-security	installer
+konsole|gnome-terminal	system-tools	installer,debian-popcon
+kontact|evolution	office	installer,debian-popcon
+krita	creative	installer
+kubectl	development	installer,homebrew-formula
+libreoffice	office	installer
+libreoffice-viewer	daily-computing	installer
+lsof	system-tools	installer,arch-pkgstats,debian-popcon
+lutris	gaming	installer,flathub
+mangohud	gaming	installer
+metacraft-inbox	communication	installer
+micro	system-tools	installer
+mpv	media	installer,arch-pkgstats
+mullvad-vpn	privacy-security	installer
+ncdu	system-tools	installer
+neovim	development	installer,homebrew-formula
+nethogs	system-administration	installer
+networkmanager	system-tools	installer,arch-pkgstats,debian-popcon
+nfs-utils	home-server	installer
+nmap	system-administration	installer,homebrew-formula,arch-pkgstats
+node	development	installer,homebrew-formula,arch-pkgstats
+obs-studio	creative	installer,flathub
+okular|evince	daily-computing	installer,debian-popcon
+pinentry	privacy-security	installer
+protonup-qt	gaming	installer,flathub
+python3	development	installer,homebrew-formula,arch-pkgstats
+rapid-photo-downloader	photography	installer
+rawtherapee	photography	installer
+rg	development	installer,homebrew-formula,arch-pkgstats
+samba	home-server	installer
+signal	communication	installer
+slack	communication	installer,homebrew-cask
+steam	gaming	installer,flathub,arch-pkgstats
+strawberry|rhythmbox	media	installer
+syncthing	home-server	installer
+taskwarrior	office	installer
+thunderbird	daily-computing,office	installer
+tmux	development	installer,homebrew-formula
+tor	privacy-security	installer
+vagrant	system-administration	installer
+virt-manager	system-administration	installer
+vlc	media	installer,flathub,homebrew-cask,arch-pkgstats
+vscode|vscodium	development	installer,flathub,homebrew-cask
+wine-staging	gaming	installer
+wireguard-tools	privacy-security	installer
+wireshark	system-administration	installer
+zoom	communication	installer,homebrew-cask
+1password	desktop-app	homebrew-cask
+actionlint	cli-tool	homebrew-formula
+awscli	cli-tool	homebrew-formula
+baobab	desktop-app	debian-popcon
+bat	cli-tool	homebrew-formula
+bazaar	desktop-app	flathub
+bc	cli-tool	arch-pkgstats
+betterdisplay	desktop-app	homebrew-cask
+bottles	desktop-app	flathub
+brave-browser	desktop-app	flathub,homebrew-cask
+bruno	desktop-app	homebrew-cask
+busybox	desktop-app	debian-popcon
+chatgpt	desktop-app	homebrew-cask
+chromium	desktop-app	flathub
+claude-desktop	desktop-app	homebrew-cask
+colima	cli-tool	homebrew-formula
+dbeaver	desktop-app	homebrew-cask
+docker-desktop	desktop-app	homebrew-cask
+dolphin-emulator	desktop-app	flathub
+drawio	desktop-app	homebrew-cask
+evolution-plugin-bogofilter	desktop-app	debian-popcon
+evolution-plugin-pstimport	desktop-app	debian-popcon
+evolution-plugins	desktop-app	debian-popcon
+extension-manager	desktop-app	flathub
+fastfetch	cli-tool	homebrew-formula
+fd	cli-tool	homebrew-formula,arch-pkgstats
+ffmpeg	cli-tool	homebrew-formula,arch-pkgstats,debian-popcon
+flatpak	cli-tool	arch-pkgstats
+flatseal	desktop-app	flathub
+frei0r	cli-tool	homebrew-formula
+fwupd	cli-tool	arch-pkgstats
+fwupd-efi	cli-tool	arch-pkgstats
+fzf	cli-tool	homebrew-formula,arch-pkgstats
+gdb	cli-tool	arch-pkgstats
+gear-lever	desktop-app	flathub
+ghostty	desktop-app	homebrew-cask
+git-lfs	cli-tool	homebrew-formula
+gnome-browser-connector	desktop-app	debian-popcon
+gnome-calendar	desktop-app	debian-popcon
+gnome-characters	desktop-app	debian-popcon
+gnome-clocks	desktop-app	debian-popcon
+gnome-contacts	desktop-app	debian-popcon
+gnome-font-viewer	desktop-app	debian-popcon
+gnome-logs	desktop-app	debian-popcon
+gnome-maps	desktop-app	debian-popcon
+gnome-remote-desktop	desktop-app	debian-popcon
+gnome-shell	desktop-app	debian-popcon
+gnome-software	desktop-app	debian-popcon
+gnome-sound-recorder	desktop-app	debian-popcon
+gnome-sushi	desktop-app	debian-popcon
+gnome-system-monitor	desktop-app	debian-popcon
+gnome-tweaks	desktop-app	debian-popcon
+gnome-weather	desktop-app	debian-popcon
+go	cli-tool	homebrew-formula,arch-pkgstats
+google-antigravity	desktop-app	homebrew-cask
+google-chrome	desktop-app	flathub,homebrew-cask
+google-cloud-sdk	desktop-app	homebrew-cask
+heroic-games-launcher	desktop-app	flathub
+iina	desktop-app	homebrew-cask
+iterm2	desktop-app	homebrew-cask
+kdnssd	cli-tool	arch-pkgstats
+kicad	desktop-app	flathub
+kidletime	cli-tool	arch-pkgstats
+kpty	cli-tool	arch-pkgstats
+kuserfeedback	cli-tool	arch-pkgstats
+lazygit	cli-tool	homebrew-formula
+lima	cli-tool	homebrew-formula
+lm-studio	desktop-app	homebrew-cask
+localsend	desktop-app	flathub,homebrew-cask
+lynx	desktop-app	debian-popcon
+maccy	desktop-app	homebrew-cask
+maven	cli-tool	homebrew-formula
+melonds	desktop-app	flathub
+minder	desktop-app	flathub
+mint	cli-tool	homebrew-formula
+mission-center	desktop-app	flathub
+mitmproxy	desktop-app	homebrew-cask
+mole	cli-tool	homebrew-formula
+mypaint-brushes	cli-tool	arch-pkgstats
+mysql	cli-tool	homebrew-formula
+nm-connection-editor	desktop-app	debian-popcon
+notion	desktop-app	homebrew-cask
+obsidian	desktop-app	flathub,homebrew-cask
+onlyoffice	desktop-app	flathub
+openmpi	cli-tool	arch-pkgstats
+openpmix	cli-tool	arch-pkgstats
+openucx	cli-tool	arch-pkgstats
+orbstack	desktop-app	homebrew-cask
+passim	cli-tool	arch-pkgstats
+pavucontrol	cli-tool	arch-pkgstats
+podman	cli-tool	homebrew-formula
+postman	desktop-app	homebrew-cask
+powertop	desktop-app	debian-popcon
+ppsspp	desktop-app	flathub
+prism-launcher	desktop-app	flathub
+protonplus	desktop-app	flathub
+protontricks	desktop-app	flathub
+protonvpn	desktop-app	flathub
+prrte	cli-tool	arch-pkgstats
+qbittorrent	desktop-app	flathub
+raycast	desktop-app	homebrew-cask
+rclone	cli-tool	homebrew-formula
+rectangle	desktop-app	homebrew-cask
+retroarch	desktop-app	flathub
+ripgrep-all	cli-tool	arch-pkgstats
+rustc	cli-tool	homebrew-formula
+sane	cli-tool	arch-pkgstats
+seahorse	desktop-app	debian-popcon
+shellcheck	cli-tool	homebrew-formula
+shotwell	desktop-app	debian-popcon
+simple-scan	desktop-app	debian-popcon
+sober	desktop-app	flathub
+spotify	desktop-app	flathub,homebrew-cask
+stats	desktop-app	homebrew-cask
+stremio	desktop-app	flathub
+tailscale	desktop-app	homebrew-cask
+telegram	desktop-app	flathub
+totem	desktop-app	debian-popcon
+tree-sitter	cli-tool	homebrew-formula,arch-pkgstats
+utm	desktop-app	homebrew-cask
+warp	desktop-app	homebrew-cask
+watchman	cli-tool	homebrew-formula
+whatsapp	desktop-app	homebrew-cask
+wine	desktop-app	homebrew-cask
+yt-dlp	cli-tool	homebrew-formula,arch-pkgstats
+zed-editor	desktop-app	homebrew-cask
+zen	desktop-app	flathub
+zsh	cli-tool	homebrew-formula,arch-pkgstats

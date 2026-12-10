@@ -4,8 +4,7 @@
 ## Why it is here: an installed reprobuild compiles providers and profiles
 ## itself, with the compiler it was built by, so the prefix
 ## ``repro build --target=<triple> .#prefix`` assembles carries this fork
-## under ``nim/`` (reprobuild-pm Distribution-And-Packaging.md §5.3,
-## decision N, approved by Zahary Karadjov, 2026-11-03).
+## under ``nim/``.
 ##
 ## What it builds, and what it does not: ``compiler/nim.nim``, compiled by
 ## the BUILD host's fork with the flags of reprobuild's own derivation
@@ -13,8 +12,13 @@
 ## -d:nimKochBootstrap --skipUserCfg --skipParentCfg --noNimblePath``), for
 ## the target when one is active. The installation tree -- ``lib/``,
 ## ``config/`` and the vendored ``dist/`` -- is target-neutral and is copied
-## from the sources. No csources stage 0: the build host's fork already is a
-## compiler of this revision. No ``nimpretty``: an appliance formats nothing.
+## from the sources. One ``dist/`` tree is committed in the fork itself
+## rather than pinned here: ``dist/nim-exec-protocols``, the writer and
+## registry ``std/unittest`` imports in a test-only build
+## (``-d:entrypoint=tests``) to write the program's Executable Protocol Note;
+## it arrives with the fork's archive. No csources stage 0: the build host's
+## fork already is a compiler of this revision. No ``nimpretty``: an
+## appliance formats nothing.
 ##
 ## The sources are the trees reprobuild's own fork derivation builds from,
 ## as GitHub archives pinned by sha256: ``flake.lock``'s ``nim-fork-src``,
@@ -47,13 +51,13 @@ import repro_dsl_stdlib/types/package_result
 import ../source_recipe_paths
 
 const
-  NimForkRevision* = "7f04ee8e5fc51e1f532845fec2a81be584965b16"
+  NimForkRevision* = "10fef47b85dc02d4b09b5ae023a0f6dd84b5b93a"
     ## reprobuild `flake.lock`, input `nim-fork-src`.
   NimForkVersion* = "2.3.1"
   NimForkSource* = PinnedArchive(name: "nim",
     url: "https://github.com/metacraft-labs/nim/archive/" & NimForkRevision &
       ".tar.gz",
-    sha256: "d97b0f52adafe6ddb7daca8fbe6df9be8495982bff9f9a959dc7fb284b830074",
+    sha256: "def2d4854b79aa892a6b8c24afb5055d1926dbf3a582a5a9558a6e2997c7517f",
     kind: pakTarball, stripComponents: 1)
   NimForkDist* = [
     ## `(dist/<directory>, archive)`: the trees the fork compiler imports,

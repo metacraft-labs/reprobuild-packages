@@ -230,6 +230,23 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
+    ## The everyday-coverage report's counting rules, run against a fixture
+    ## catalog: source beats archive, alternatives, per-category counts.
+    let everydayCoverageTest = buildNimUnittest.build(
+      source = "tests/test_everyday_coverage.nim",
+      binary = "build" / "test-bin" / ("build-test-everyday-coverage" & ExeExt),
+      actionId = "packages.build.everyday-coverage",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims", "tools/everyday_coverage.nim",
+                      "tools/everyday-reference.tsv",
+                      "tests/fixtures/everyday-coverage/catalog.nim"])
+    appendRegisteredActionToolIdentityRefs(everydayCoverageTest.action.id, ["gcc"])
+    let everydayCoverageTestRun = everydayCoverageTest.testBinary.run(
+      actionId = "packages.test-everyday-coverage",
+      after = @[everydayCoverageTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
     ## The lint tools' release-archive slices, held to one identity shape:
     ## URL, `packageId`, platform and `lockIdentity` all agree.
     let lintInterfacesTest = buildNimUnittest.build(
@@ -383,6 +400,7 @@ package reprobuildPackages:
     discard target("test-source-graph", graphTestRun)
     discard target("test-tier-realizations", tierTestRun)
     discard target("test-platform-coverage", coverageTestRun)
+    discard target("test-everyday-coverage", everydayCoverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
     discard target("test-macos-app-contributions", macosAppsTestRun)
     discard target("test-catalog-entries-place-completion",
@@ -392,7 +410,7 @@ package reprobuildPackages:
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
+        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)
