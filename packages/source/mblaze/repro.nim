@@ -5,7 +5,9 @@
 ## no configure step, so the make variables below are passed on the make
 ## command line for both the build and the install.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## x86_64 on 2026-12-10 with GCC 15.2 and GNU make 4.4.1; the installed
+## tools then read a fixture Maildir (`test_mblaze_source.nim`).
 ##
 ## ## Source and sha256
 ##
