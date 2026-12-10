@@ -4,7 +4,7 @@
 ## random quotation, `strfile` indexes a quotation file into the `.dat`
 ## table `fortune` reads, and `unstr` turns a table back into text. The
 ## release also installs `rot`, the ROT13 filter the offensive set uses, and
-## 45 quotation databases.
+## (with the default configuration) 44 quotation databases.
 ##
 ## ## Source and digest
 ##
@@ -16,7 +16,13 @@
 ## that ships its generated man pages, which is why this recipe needs no
 ## DocBook toolchain.
 ##
-## Not built.
+## Built in the cloud sandbox (V2).
+##
+## Upstream defect in 3.26.1: `unstr` tests a table's flags before
+## converting them from network byte order, so on a little-endian host it
+## calls every sorted or randomized table "in file order" and stops. With
+## `-c` it skips that test and writes the strings in table order, then
+## exits 1 when it runs past the offsets for the same reason.
 ##
 ## ## Build
 ##

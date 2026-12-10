@@ -12,7 +12,7 @@
 ## bytes downloaded from that URL for this recipe. Nixpkgs pins the same
 ## digest for the same URL.
 ##
-## Not built.
+## Built in the cloud sandbox (V2).
 ##
 ## ## Build
 ##

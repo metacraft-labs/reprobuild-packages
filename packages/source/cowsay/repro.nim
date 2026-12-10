@@ -16,7 +16,7 @@
 ## `archive/refs/tags/v3.8.4.tar.gz`, and the uncompressed tar is
 ## byte-identical to `git archive --prefix=cowsay-3.8.4/ v3.8.4`.
 ##
-## Not built.
+## Built in the cloud sandbox (V2).
 ##
 ## ## Build
 ##
