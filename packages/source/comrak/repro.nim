@@ -15,7 +15,11 @@
 ## serde 1.0.229, which crates.io has since yanked; a yanked crate still
 ## downloads and the vendored, `--locked` build does not consult the index.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). A path-mode `repro build`
+## of this recipe with cargo and rustc 1.97 and GCC 15.2 vendored the 170
+## crates of the manifest, compiled the bundled Oniguruma and installed
+## `comrak`, whose `--version` reports 1.4.0, and it rendered a test
+## document with the expected headings.
 ##
 ## ## What the closure needs
 ##

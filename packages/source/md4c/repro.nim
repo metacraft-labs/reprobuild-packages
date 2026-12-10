@@ -15,7 +15,10 @@
 ## GitHub archive of this tag, and the bytes match the SHA-512 Fedora's
 ## `md4c` package records for it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). A path-mode `repro build`
+## of this recipe with GCC 15.2, CMake 4.1 and Ninja 1.13 installed
+## `md2html`, whose `--version` reports 0.6.0, and it rendered a test
+## document with the expected headings.
 ##
 ## nixpkgs (`pkgs/by-name/md/md4c`, still at 0.5.3) passes no CMake options,
 ## so upstream's defaults hold: shared libraries, the HTML renderer and

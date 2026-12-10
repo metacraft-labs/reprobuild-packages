@@ -12,7 +12,12 @@
 ## `discount` formula and FreeBSD's `textproc/discount` port pin for the
 ## same tarball.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). A path-mode `repro build`
+## of this recipe with GCC 15.2 and GNU make 4.4 installed `markdown`, whose
+## `-V` reports `discount 3.0.2.0 GHC=INPUT` (no branch), and it rendered a
+## test document with the expected headings. `install.everything` also
+## installs upstream's `theme` sample program, which the recipe does not
+## publish as an artifact.
 ##
 ## Configure flags follow nixpkgs (`pkgs/by-name/di/discount`): a shared
 ## library, `--debian-glitch` (deterministic e-mail address mangling instead

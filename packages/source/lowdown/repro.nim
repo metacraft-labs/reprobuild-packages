@@ -12,7 +12,10 @@
 ## same bytes; it equals the SHA-256 Homebrew's `lowdown` formula, FreeBSD's
 ## `textproc/lowdown` port and Void Linux's template pin for this tarball.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). A path-mode `repro build`
+## of this recipe with GCC 15.2 and GNU make 4.4 installed `lowdown`, whose
+## `--version` reports 3.2.1, `lowdown-diff` and `liblowdown.so.5`, and
+## `lowdown` rendered a test document with the expected headings.
 ##
 ## ## Make dialect
 ##

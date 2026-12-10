@@ -13,7 +13,10 @@
 ## `cmark` formula pins for the GitHub URL below, and the bytes match the
 ## BLAKE2B and SHA-512 in Gentoo's Manifest for the same archive.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). A path-mode `repro build`
+## of this recipe with GCC 15.2, CMake 4.1 and Ninja 1.13 installed `cmark`,
+## whose `--version` reports 0.31.2, and it rendered a test document with
+## the expected headings.
 ##
 ## CMake options follow nixpkgs (`pkgs/by-name/cm/cmark`), which passes
 ## `-DCMARK_STATIC=OFF` so the executable links the shared library. 0.31

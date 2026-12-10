@@ -14,7 +14,10 @@
 ## and Homebrew's `cmark-gfm` formula both pin for the GitHub archive of
 ## this tag.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2). A path-mode `repro build`
+## of this recipe with GCC 15.2, CMake 4.1 and Ninja 1.13 installed
+## `cmark-gfm`, whose `--version` reports 0.29.0.gfm.14, and it rendered a
+## test document with the expected headings.
 ##
 ## CMake options follow nixpkgs (`pkgs/by-name/cm/cmark-gfm`, still at
 ## gfm.13), which passes none: the shared and the static libraries are both
