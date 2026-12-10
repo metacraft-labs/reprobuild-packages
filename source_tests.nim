@@ -209,6 +209,7 @@ const sourceTestFiles* = [
   "packages/source/python-ghp-import/test_python_ghp_import_source.nim",
   "packages/source/python-gobject/test_python_gobject_source.nim",
   "packages/source/python-httpx-socks/test_python_httpx_socks_source.nim",
+  "packages/source/python-markdown/test_python_markdown_source.nim",
   "packages/source/python-mergedeep/test_python_mergedeep_source.nim",
   "packages/source/python-mkdocs-get-deps/test_python_mkdocs_get_deps_source.nim",
   "packages/source/python-msgspec/test_python_msgspec_source.nim",

@@ -1,7 +1,16 @@
 ## Python-Markdown module sourced from the official PyPI release.
 ##
 ## GObject Introspection uses this pure-Python package while generating
-## documentation metadata embedded in GIR output.
+## documentation metadata embedded in GIR output, and MkDocs renders every
+## page with it.
+##
+## The module root also carries the sdist's `Markdown.egg-info`, the metadata
+## setuptools wrote into it. Python-Markdown finds its own built-in extensions
+## by short name (`toc`, `tables`, `fenced_code`, ...) through the
+## `markdown.extensions` entry points listed there, and `importlib.metadata`
+## reads an `.egg-info` directory on `sys.path` as it reads a wheel's
+## dist-info. Without it `markdown.Markdown(extensions=["toc"])` fails with
+## "No module named 'toc'", and so does every MkDocs build.
 
 import repro_project_dsl
 
@@ -23,7 +32,8 @@ package pythonMarkdownSource:
   executable `python-markdown`:
     build:
       shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/markdown $out/share/python-modules/"
+      shell "cp -a $extracted/markdown $extracted/Markdown.egg-info " &
+        "$out/share/python-modules/"
       shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-markdown"
       shell "chmod +x $out/bin/python-markdown"
 
