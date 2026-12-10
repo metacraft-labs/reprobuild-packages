@@ -1,6 +1,6 @@
 ## Contract tests for the rinutils source recipe: the pinned release, the
-## declared dependency interface, the CMake configuration and the absence of
-## compiled artifacts.
+## declared dependency interface, the CMake configuration, the source patch
+## and the absence of compiled artifacts.
 
 import std/[strutils, unittest]
 
@@ -59,6 +59,16 @@ suite "rinutilsSource source recipe":
       check option in cacheVars
     check "WITH_TEST_SUITE=OFF" in cacheVars
     check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
+
+  test "configures the RPM spec file into the build tree":
+    check RinutilsSrcPatches.len == 1
+    let patch = RinutilsSrcPatches[0]
+    check patch.startsWith("sed -i 's|^")
+    check patch.endsWith("|' src/CMakeLists.txt")
+    check r"\${CMAKE_CURRENT_SOURCE_DIR}/\${CPACK_PACKAGE_NAME}\.spec$|" in
+      patch
+    check r"|\1${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_NAME}.spec|" in
+      patch
 
   test "registers no compiled artifact (header-only)":
     check registeredArtifacts("rinutilsSource").len == 0

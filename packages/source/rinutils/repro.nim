@@ -12,6 +12,11 @@
 ## package sources.
 ## Not built.
 ##
+## Source tree. Upstream's CMakeLists configures the RPM spec file
+## `rinutils.spec` beside the sources, but a build here must leave the
+## fetched sources untouched, so `RinutilsSrcPatches` writes it to the
+## build tree instead. Nothing installs it.
+##
 ## Prior art: Nixpkgs (`pkgs/by-name/ri/rinutils`) builds it with CMake and
 ## Perl, which `cmake/Shlomif_Common.cmake` requires at configure time. Its
 ## `postPatch` works around a `librinutils.pc.in` bug that 0.10.3 fixes
@@ -42,6 +47,14 @@ const
     # `librinutils.pc` and the `Rinutils` CMake package go under
     # `<prefix>/lib`, where the consumers' search paths look.
     "CMAKE_INSTALL_LIBDIR=lib",
+  ]
+  RinutilsSrcPatches* = [
+    # Configure the RPM spec file into the build tree, not beside the
+    # sources (see the header). The pattern matches one line of the 0.10.3
+    # CMakeLists.txt.
+    r"sed -i 's|^\( *\)\${CMAKE_CURRENT_SOURCE_DIR}/" &
+      r"\${CPACK_PACKAGE_NAME}\.spec$|\1${CMAKE_CURRENT_BINARY_DIR}/" &
+      r"${CPACK_PACKAGE_NAME}.spec|' src/CMakeLists.txt",
   ]
 
 package rinutilsSource:
@@ -80,7 +93,8 @@ package rinutilsSource:
       let pkg = cmake_package(
         srcDir = "./src",
         generator = "Ninja",
-        cacheVars = @RinutilsCmakeOptions)
+        cacheVars = @RinutilsCmakeOptions,
+        srcPatches = @RinutilsSrcPatches)
       pkg.installTreeMirror()
     finally:
       clearCurrentOwningPackageOverride()
