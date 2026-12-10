@@ -34,7 +34,9 @@
 ##   has no yadm package.
 ## * Tests: upstream's suite (`make test`) runs pytest inside upstream's
 ##   container image; it is not run here.
-## * Verification: not built yet.
+## * Verification: built in the cloud sandbox (V2), with `repro build` and
+##   the host's GNU make 4.4.1 on PATH; the build-output test then ran
+##   `yadm version` in a temporary home.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

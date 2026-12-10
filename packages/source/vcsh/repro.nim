@@ -42,7 +42,10 @@
 ##   declares none.
 ## * Tests: upstream's test suite needs `prove` with Shell::Command and
 ##   Test::Most, which the catalog does not provide; it is not run.
-## * Verification: not built yet.
+## * Verification: built in the cloud sandbox (V2), with `repro build` and
+##   the host's GNU make 4.4.1 on PATH; the build-output test then created
+##   a repository with `vcsh init`, committed a fixture file to it and
+##   listed it, with the host's git 2.53.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

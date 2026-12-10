@@ -49,7 +49,10 @@
 ##   Neither exposes a build option, so this recipe has none. It does not
 ##   run the tests Nixpkgs runs (above), and it leaves out IO::Stringy, which
 ##   only upstream's alternative `Build.PL` installer names.
-## * Verification: not built yet.
+## * Verification: built in the cloud sandbox (V2), with `repro build` and
+##   the host's Perl 5.42.0 and GNU make 4.4.1 on PATH; the build-output
+##   test then stowed a fixture package into a temporary home, found no
+##   bad links with `chkstow` and unstowed it.
 
 import std/strutils
 

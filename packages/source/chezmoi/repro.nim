@@ -34,7 +34,11 @@
 ##   has no chezmoi package. Neither exposes a build option, so this recipe
 ##   declares none.
 ## * Tests: upstream's Go test suite is not run (Nixpkgs disables it too).
-## * Verification: not built yet.
+## * Verification: built in the cloud sandbox (V2), with `repro build` and
+##   Go 1.26.10 provisioned from its release tarball; the build-output test
+##   then checked the version stamp and the missing `upgrade` command, and
+##   ran `init`, `managed`, `apply` and `verify` against a fixture source
+##   directory.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -39,7 +39,10 @@
 ##   f13cc2263db2091fb4650f8029eb334455cbde33 (1.3.6 from the same URL, no
 ##   inputs, no configure flags, the RCM_LIB patch above). Spack has no rcm
 ##   package. Neither exposes a build option, so this recipe has none.
-## * Verification: not built yet.
+## * Verification: built in the cloud sandbox (V2), with `repro build` and
+##   the host's GNU make 4.4.1 on PATH; the build-output test then ran
+##   `lsrc`, `rcup` and `rcdn` through symlinks in a directory on PATH,
+##   against a fixture dotfiles directory in a temporary home.
 
 import std/strutils
 
