@@ -60,7 +60,7 @@ suite "upowerSource source recipe":
     check registeredAuthoredNativeBuildDeps("upowerSource") ==
       @UpowerNativeBuildDeps
     check registeredBuildDeps("upowerSource") == @UpowerBuildDeps
-    check registeredRuntimeDeps("upowerSource") == @UpowerBuildDeps
+    check registeredRuntimeDeps("upowerSource") == @UpowerRuntimeDeps
 
   test "installs units, D-Bus files and udev data under its own /usr":
     let options = setupOptions()
