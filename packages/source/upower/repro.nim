@@ -84,10 +84,18 @@ const
     "python3",
     "gettext",
     "gobject-introspection",
+    "ldd >=2.42",
   ]
   UpowerBuildDeps* = [
     "glib2 >=2.76",
+    "gobject-introspection",
     "glib2-introspection",
+    "libgudev >=238",
+    "eudev >=3.2",
+    "polkit >=0.103",
+  ]
+  UpowerRuntimeDeps* = [
+    "glib2 >=2.76",
     "libgudev >=238",
     "eudev >=3.2",
     "polkit >=0.103",
@@ -140,9 +148,16 @@ package upowerSource:
     "gettext"
     ## g-ir-scanner and g-ir-compiler.
     "gobject-introspection"
+    ## g-ir-scanner runs ldd on its temporary introspection binary; the
+    ## catalog's relocatable ldd works where glibc's `/lib` loader paths do
+    ## not, as for pango and gtk4.
+    "ldd >=2.42"
 
   buildDeps:
     "glib2 >=2.76"
+    ## `gobject-introspection-1.0.pc`, which the introspection feature
+    ## looks up.
+    "gobject-introspection"
     ## GLib's GIR files, which UPowerGlib-1.0.gir includes.
     "glib2-introspection"
     "libgudev >=238"
@@ -184,8 +199,8 @@ package upowerSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
+    ## The libraries `upowerd` and `libupower-glib` link.
     "glib2 >=2.76"
-    "glib2-introspection"
     "libgudev >=238"
     "eudev >=3.2"
     "polkit >=0.103"
