@@ -11,7 +11,7 @@
 ## v0.13.0 tag piped through `gzip -n` reproduces the same bytes, and
 ## Homebrew, Conan and FreeBSD record the same digest for the tag archive.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## Flags follow Nixpkgs' `libjxl` (`JPEGXL_FORCE_SYSTEM_BROTLI`, `_HWY`,
 ## `_LCMS2`, `JPEGXL_ENABLE_SKCMS=OFF`) and Spack's (system brotli and
