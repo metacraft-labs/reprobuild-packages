@@ -35,8 +35,9 @@
 ## test-only `test-defaults` feature. This recipe follows Spack's feature set
 ## -- `performance` without `test-defaults` -- and Nixpkgs's package
 ## selection. It lets the `*-sys` crates build their bundled C (jemalloc,
-## zstd, aws-lc, ring, blake3) with the declared C compiler instead of linking
-## catalog libraries, so the binary depends on nothing beyond libc.
+## zstd, aws-lc, blake3) with the declared C compiler instead of linking
+## catalog libraries, so the binary depends on nothing beyond libc. (`ring`
+## is in the lock but is not reached by a Linux build with these features.)
 ##
 ## Two options, in `config:`:
 ##

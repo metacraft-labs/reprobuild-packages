@@ -100,7 +100,6 @@ suite "uv vendored closure":
     proc vendored(name: string): bool =
       dirs.anyIt(it.startsWith(name & "-") and it.len > name.len + 1 and
         it[name.len + 1] in {'0'..'9'})
-    for present in ["tikv-jemalloc-sys", "zstd-sys", "aws-lc-sys", "ring",
-                    "blake3"]:
+    for present in ["tikv-jemalloc-sys", "zstd-sys", "aws-lc-sys", "blake3"]:
       check vendored(present)
     check not vendored("openssl-sys")

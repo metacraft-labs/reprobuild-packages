@@ -1,4 +1,4 @@
-## The `ruff` from-source recipe: the pinned sdist, the one command, the
+## The `ruff` from-source recipe: the pinned release commit, the one command, the
 ## declared toolchain and the vendored closure.
 
 import std/[os, sequtils, strutils, unittest]
@@ -8,13 +8,19 @@ import repro_project_dsl/cargo_vendor
 import ./repro
 
 suite "ruff source recipe":
-  test "pins upstream's PyPI sdist":
+  test "pins the commit of upstream's release tag":
+    # Not the PyPI sdist: it drops workspace members its Cargo.lock still
+    # lists, which `cargo build --locked` refuses.
     let spec = registeredFetchSpec("ruffSource")
-    check spec.url == RuffSdistUrl
-    check spec.url.startsWith("https://files.pythonhosted.org/")
-    check spec.url.endsWith("/ruff-" & RuffVersion & ".tar.gz")
-    check spec.hashHex == RuffSdistSha256
-    check spec.extractStrip == 1
+    check spec.kind == dfkGitArchive
+    check spec.gitRevision == RuffCommit
+    check RuffCommit.len == 40
+    check spec.hashHex == RuffArchiveSha256
+    check spec.extractStrip == 0
+    check RuffGitUrl == "https://github.com/astral-sh/ruff.git"
+
+  test "the fetch edge has the git it runs":
+    check "git" in registeredNativeBuildDeps("ruffSource")
 
   test "publishes the single command":
     let artifacts = registeredArtifacts("ruffSource")
@@ -33,7 +39,7 @@ suite "ruff source recipe":
     check deps.anyIt(it == "make" or it.startsWith("make "))
 
   test "ruff is a Rust build, not a Python one":
-    # The sdist is a maturin project, but the binary is a plain cargo
+    # Upstream ships ruff as a maturin project, but the binary is a plain cargo
     # build: neither Python nor maturin is needed to produce it.
     let deps = registeredNativeBuildDeps("ruffSource") &
       registeredBuildDeps("ruffSource")
