@@ -206,6 +206,7 @@ const sourceTestFiles* = [
   "packages/source/python-gobject/test_python_gobject_source.nim",
   "packages/source/python-httpx-socks/test_python_httpx_socks_source.nim",
   "packages/source/python-msgspec/test_python_msgspec_source.nim",
+  "packages/source/python-setuptools/test_python_setuptools_source.nim",
   "packages/source/python-valkey/test_python_valkey_source.nim",
   "packages/source/python3-with-modules/test_python3_with_modules_source.nim",
   "packages/source/qcoro6/test_qcoro6_source.nim",
