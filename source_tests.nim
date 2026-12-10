@@ -177,7 +177,6 @@ const sourceTestFiles* = [
   "packages/source/nim-atlas/test_nim_atlas_source.nim",
   "packages/source/nim-fork/test_nim_fork_source.nim",
   "packages/source/nimble/test_nimble_source.nim",
-  "packages/source/nimlangserver/test_nimlangserver_source.nim",
   "packages/source/ninja/test_ninja_source.nim",
   "packages/source/nixfmt/test_nixfmt_source.nim",
   "packages/source/nph/test_nph_source.nim",

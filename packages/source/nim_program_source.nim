@@ -1,5 +1,5 @@
 ## Shared shape of the recipes that build a Nim program from pinned source
-## archives (`nimble`, `nim-atlas`, `nph`, `c2nim`, `nimlangserver`).
+## archives (`nimble`, `nim-atlas`, `nph`, `c2nim`).
 ##
 ## Nim programs name their dependencies in a `.nimble` file, a
 ## `nimble.lock` or git submodules, and nimble or atlas would clone them at
