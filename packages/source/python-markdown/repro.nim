@@ -11,6 +11,9 @@
 ## reads an `.egg-info` directory on `sys.path` as it reads a wheel's
 ## dist-info. Without it `markdown.Markdown(extensions=["toc"])` fails with
 ## "No module named 'toc'", and so does every MkDocs build.
+##
+## Built in the cloud sandbox (V2) on 2026-12-10: a `repro build` of this
+## recipe with `--tool-provisioning=path`, then MkDocs' strict builds with it.
 
 import repro_project_dsl
 

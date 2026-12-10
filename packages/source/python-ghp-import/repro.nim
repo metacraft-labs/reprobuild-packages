@@ -7,8 +7,9 @@
 ## console script is not exported: the module is what MkDocs uses.
 ##
 ## The sha256 is the digest PyPI publishes for this sdist; it matched the bytes
-## downloaded on 2026-12-10. Not built: the contract test beside this file
-## checks the recipe's declarations, not a build.
+## downloaded on 2026-12-10. Built in the cloud sandbox (V2) on 2026-12-10: a
+## `repro build` of this recipe with `--tool-provisioning=path`, then an import
+## of its modules from the root its command prints.
 ##
 ## Prior art: nixpkgs `pkgs/development/python-modules/ghp-import/default.nix`
 ## at afcc6a9 and Spack's

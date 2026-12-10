@@ -43,8 +43,11 @@
 ## optional `prebuild_index` uses.
 ##
 ## The sha256 is the digest PyPI publishes for this sdist; it matched the
-## bytes downloaded on 2026-12-10. Not built: the contract test beside this
-## file checks the recipe's declarations, not a build.
+## bytes downloaded on 2026-12-10. Built in the cloud sandbox (V2) on
+## 2026-12-10: a `repro build` of this recipe with `--tool-provisioning=path`,
+## each recipe it copies built the same way and on PATH, then `mkdocs new`
+## and `mkdocs build --strict` with both built-in themes, every module loaded
+## from `share/mkdocs`.
 ##
 ## Prior art: nixpkgs `pkgs/development/python-modules/mkdocs/default.nix`
 ## at afcc6a9 (1.6.1 with the same thirteen direct dependencies, the patch
