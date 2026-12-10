@@ -11,7 +11,9 @@
 ## 6408 3373 E9E1 DE99 7EBB  E778 4B82 D0B8 2930 237D, and the digest equals
 ## the one nixpkgs records for the same file.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the slang recipe, after which `most --version` prints
+## `MOST version 5.2.0 (S-Lang version 2.3.3)`.
 ##
 ## ## Build
 ##

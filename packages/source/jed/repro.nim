@@ -13,7 +13,9 @@
 ## has the NAR hash nixpkgs pins for the same release
 ## (`sha256-vzeX0P+2+IuKtrX+2lQDeJj7VMDS6XurD2pb2jhxy2Q=`).
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the slang recipe, after which the built `jed -batch` opens a
+## file, appends a line and saves it.
 ##
 ## ## Build
 ##

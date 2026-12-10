@@ -7,7 +7,9 @@
 ## checksum crates.io records for it (the `cksum` of `kibi` 0.3.3 in the
 ## registry index), and the crate downloaded on 2026-12-10 hashes to it.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## (cargo and rustc 1.97.0 from PATH), after which `kibi --version` prints
+## `kibi 0.3.3`.
 ##
 ## ## Build
 ##

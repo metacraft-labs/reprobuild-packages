@@ -11,7 +11,9 @@
 ## 6408 3373 E9E1 DE99 7EBB  E778 4B82 D0B8 2930 237D, and the digest equals
 ## the one nixpkgs and Spack record for the same file.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the catalog's libpng, zlib and pcre recipes, after which
+## `slsh --version` reports S-Lang 2.3.3.
 ##
 ## ## Build
 ##
