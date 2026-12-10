@@ -9,7 +9,8 @@
 ## (`../nimble_vendor.nim`). Its SHA-256 below was taken from bytes
 ## downloaded with git (git 2.43.0); the commit's tree is `TtopTreeId`, and
 ## the archive's NAR hash equals the `fetchFromGitHub` hash of Nixpkgs'
-## `ttop`, so both build the same tree. Not built.
+## `ttop`, so both build the same tree. Built in the cloud sandbox (V2): a
+## path-mode `repro build`, after which `ttop --version` printed `1.6.2`.
 ##
 ## ## The dependency closure
 ##

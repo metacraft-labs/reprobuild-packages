@@ -9,7 +9,8 @@
 ## `git archive --format=tar` of that commit, fetched with git
 ## (`../nimble_vendor.nim`). Its SHA-256 below was taken from bytes
 ## downloaded with git (git 2.43.0); the commit's tree is `InimTreeId`.
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build`, after which
+## `inim --help` ran and piping `echo 1+2` into `inim` printed `3`.
 ##
 ## ## The dependency closure
 ##
@@ -34,7 +35,9 @@
 ## so a working `nim` and C compiler are its run-time dependencies, and
 ## `inim --help` is the check that needs neither. Its `--withTools` mode
 ## `include`s `inimpkg/commands.nim` by a path relative to the working
-## directory, which this recipe does not install.
+## directory, which this recipe does not install. INim creates
+## `~/.config/inim` when it starts but not `~/.config` itself, so under a
+## home without that directory it stops before the first prompt.
 
 import repro_project_dsl
 
