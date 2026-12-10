@@ -12,7 +12,8 @@
 ## `Serif2.003` tag and against the per-file SHA-256 in upstream's SPDX
 ## manifest.
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): `repro build` with
+## `--tool-provisioning=path`, then `fc-query` on every installed font file.
 ##
 ## Prior art. Nixpkgs (`pkgs/by-name/no/noto-fonts-cjk-serif/package.nix`) fetches the `Serif2.003` tag and,
 ## by default (`static ? false`), installs `Serif/Variable/OTC/*.otf.ttc`

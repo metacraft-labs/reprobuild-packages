@@ -9,7 +9,8 @@
 ## Upstream publishes no checksum for the zip (the npm integrity value covers
 ## the web package, which carries no OTF files).
 ##
-## Verification: not built.
+## Verification: built in the cloud sandbox (V2): `repro build` with
+## `--tool-provisioning=path`, then `fc-query` on every installed font file.
 ##
 ## Prior art. Nixpkgs (`pkgs/data/fonts/font-awesome/default.nix`) fetches the
 ## git tag and installs `otfs/*.otf` into `share/fonts/opentype`; it keeps one

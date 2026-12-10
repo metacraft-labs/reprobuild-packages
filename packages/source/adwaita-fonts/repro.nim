@@ -11,7 +11,10 @@
 ## the tarball on download.gnome.org, and checked against the downloaded
 ## bytes. Nixpkgs pins the same digest.
 ##
-## Verification: not built.
+## Verification: not built. A path-provisioned `repro build` stops before the
+## recipe runs: the engine cannot choose between its `meson` realizations
+## (`bin/meson` and `meson.py`), and the adwaita-icon-theme recipe stops
+## at the same point.
 ##
 ## Prior art. Nixpkgs (`pkgs/by-name/ad/adwaita-fonts/package.nix`) fetches
 ## the same tarball and runs upstream's meson install with meson and ninja,
