@@ -68,8 +68,12 @@
 ## a build script). Nixpkgs links its shared `openssl`.
 ##
 ## The build scripts of `atuin` and `atuin-daemon` stamp the output of
-## `git rev-parse HEAD`. A build action's `PATH` holds no `git`, so the
-## stamp is upstream's `NO_GIT` rather than this catalog's own commit.
+## `git rev-parse HEAD` into `atuin --version`. The crate has no `.git`, so
+## the `git` that answers is the one of whatever checkout encloses the
+## build directory: a path-mode build of this recipe printed this
+## catalog's own commit. The build sets `GIT_DIR` to a path that does not
+## exist, so `git` fails and the stamp is upstream's `NO_GIT` (and plain
+## `18.27.0` for the daemon) wherever it is built.
 ##
 ## ## The dependency closure
 ##
@@ -78,7 +82,14 @@
 ## with `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>`. The build is
 ## `--locked --offline`.
 ##
-## Not built: the recipe's contracts are checked, not a build of it.
+## Built in the cloud sandbox (V2), in part: a `--tool-provisioning=path`
+## build with `rustc` 1.99.1 and the default configurables passed, and the
+## executable answered `--version` and `init zsh`. That path profile cannot
+## build the `openssl` recipe (its `zlib` dependency is a library), so for
+## that build only `atuinEnv` was edited to point `openssl-sys` at
+## Nixpkgs' shared OpenSSL 3.5.9; the static link against the catalog's
+## `openssl` is not built. The `GIT_DIR` setting came after that build and
+## is checked by the contract test only.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -115,13 +126,19 @@ proc atuinConfiguredFeatures*(): seq[string] =
     if readConfigurable[bool](key):
       result.add(feature)
 
+const AtuinNoGitDir* = "/var/empty/repro-no-git"
+  ## A `GIT_DIR` that does not exist, so the build scripts' `git rev-parse
+  ## HEAD` fails instead of reading an enclosing checkout.
+
 proc atuinEnv*(opensslPrefix: string): seq[(string, string)] =
   ## Points `openssl-sys` at the catalog's OpenSSL and links it statically,
   ## so the executable loads no `libssl` from the install prefix of the
-  ## machine that built it.
+  ## machine that built it, and keeps the version stamp off any enclosing
+  ## git checkout.
   @[("OPENSSL_NO_VENDOR", "1"),
     ("OPENSSL_DIR", opensslPrefix),
-    ("OPENSSL_STATIC", "1")]
+    ("OPENSSL_STATIC", "1"),
+    ("GIT_DIR", AtuinNoGitDir)]
 
 package atuinSource:
   versions:

@@ -50,6 +50,10 @@ suite "atuin source recipe":
     check ("OPENSSL_STATIC", "1") in env
     check ("OPENSSL_NO_VENDOR", "1") in env
 
+  test "the version stamp does not read an enclosing git checkout":
+    check ("GIT_DIR", AtuinNoGitDir) in atuinEnv("/prefix")
+    check not dirExists(AtuinNoGitDir)
+
   test "the default features are Nixpkgs' set":
     check atuinConfiguredFeatures() ==
       @["client", "sync", "daemon", "ai", "pty-proxy"]
