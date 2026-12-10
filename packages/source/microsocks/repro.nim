@@ -18,6 +18,19 @@
 ## default `cc`, which can be another compiler on the build host. The
 ## Makefile already compiles with `-std=c99`, the flag Spack's recipe adds.
 ##
+## Defaults: without arguments the server listens on 0.0.0.0, port 1080,
+## and asks no client for credentials, so it relays for anyone who can
+## reach it. The recipe ships no service or configuration, so nothing
+## listens until someone runs it; whoever does should bind it with `-i`
+## (an address, or 127.0.0.1) and require credentials with `-u`/`-P`,
+## optionally exempting known addresses with `-w`.
+##
+## Upstream fixes after 1.0.5 that this recipe does not carry, none with a
+## CVE: 7e83778 and 69f004a (a connection whose thread cannot be created is
+## cleaned up, then retried after a pause), c4efa32 (an interrupted write
+## to the peer is retried) and 3cad85a (a poll error no longer drops
+## buffered data). Nixpkgs carries none of them either.
+##
 ## Prior art: Nixpkgs `pkgs/by-name/mi/microsocks/package.nix` (1.0.5, no
 ## patches or options, a hand-written install of the binary) and Spack
 ## `microsocks/package.py` (1.0.2, `make install prefix=...`). Neither
@@ -78,7 +91,9 @@ package microsocksSource:
     discard
 
   executable microsocks:
-    ## The SOCKS5 server (`microsocks -i <listenip> -p <port>`).
+    ## The SOCKS5 server (`microsocks -i <listenip> -p <port>`). It listens
+    ## on 0.0.0.0:1080 without authentication unless given `-i` and
+    ## `-u`/`-P` (and optionally `-w`).
     discard
 
   build:

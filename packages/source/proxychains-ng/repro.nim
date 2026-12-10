@@ -34,6 +34,16 @@
 ## The recipe appends a `repro_install` target that runs all three, as the
 ## bash and bzip2 recipes do for theirs.
 ##
+## Install layout: `proxychains4` finds `libproxychains4.so` by searching
+## the directory it was run from (when run by path), then `LIB_DIR`
+## (`/usr/lib` here), then `/lib`, `/usr/lib`, `/usr/local/lib` and
+## `/lib64`. It never searches the current directory: configure enables
+## `SUPER_SECURE` by default (CVE-2015-3887). The staged
+## `usr/lib/libproxychains4.so` therefore has to end up at
+## `/usr/lib/libproxychains4.so`; run from the staged tree, the launcher
+## reports "couldnt locate libproxychains4.so". Preloading the library
+## directly works anywhere (`LD_PRELOAD=<path>/libproxychains4.so`).
+##
 ## Prior art: Nixpkgs `pkgs/by-name/pr/proxychains-ng/package.nix` (4.17;
 ## its one option, `darwinHookMethod`, applies to macOS only). Spack has no
 ## proxychains-ng package.
