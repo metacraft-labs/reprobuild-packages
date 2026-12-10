@@ -50,12 +50,11 @@
 ##
 ## ## The source digest
 ##
-## `KrewSourceSha256` is the digest conda-forge
-## (`kubectl-krew-feedstock`) publishes for this archive; Alpine
-## (`testing/kubectl-krew`) records the matching SHA-512. github.com
-## archive downloads are refused from the sandbox this recipe was written
-## in, so the bytes were reproduced from the tag the way GitHub produces
-## them (`git archive --prefix=krew-0.5.0/ v0.5.0 | gzip -cn`) and hash to
+## `KrewSourceSha256` is the digest conda-forge (`kubectl-krew-feedstock`)
+## publishes for this archive; Alpine (`testing/kubectl-krew`) records the
+## matching SHA-512. The archive downloaded from this URL on 2026-12-10 is
+## identical to the bytes reproduced from the tag the way GitHub produces them
+## (`git archive --prefix=krew-0.5.0/ v0.5.0 | gzip -cn`), and both hash to
 ## both.
 ##
 ## ## How the dependency closure is pinned

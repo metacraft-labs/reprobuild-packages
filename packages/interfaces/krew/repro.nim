@@ -13,8 +13,9 @@
 ##   (https://github.com/kubernetes-sigs/krew/releases/tag/v0.5.0):
 ##   `krew-linux_<arch>.tar.gz`, each holding `./LICENSE` and the
 ##   executable `./krew-linux_<arch>`, named for its platform, with no
-##   directory around them. The slices declare that file as the executable,
-##   and the package's command is still `krew`.
+##   directory around them. The slices declare that file as the executable
+##   and `krew` as its alias, so realize places a copy named `krew` beside
+##   it and the package's command on PATH is `krew`.
 ## * From source: `packages/source/krew` builds the same 0.5.0.
 ##
 ## Each SHA-256 below is the one upstream publishes beside the archive
@@ -40,6 +41,7 @@ package krew:
       sha256 = "5d5a221fffdf331d1c5c68d9917530ecd102e0def5b5a6d62eeed1c404efb28a",
       archiveType = "tar.gz",
       executablePath = "krew-linux_amd64",
+      executableAlias = "krew",
       packageId = "krew@" & KrewVersion,
       cpu = "x86_64",
       os = "linux",
@@ -51,6 +53,7 @@ package krew:
       sha256 = "ab7a98b992424e76b6c162f8b67fb76c4b1e243598aa2807bdf226752f964548",
       archiveType = "tar.gz",
       executablePath = "krew-linux_arm64",
+      executableAlias = "krew",
       packageId = "krew@" & KrewVersion,
       cpu = "aarch64",
       os = "linux",

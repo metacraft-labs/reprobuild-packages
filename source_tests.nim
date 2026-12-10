@@ -247,6 +247,7 @@ const sourceTestFiles* = [
   "packages/source/taplo/test_taplo_source.nim",
   "packages/source/tar/test_tar_source.nim",
   "packages/source/test_autotools_configure_tools.nim",
+  "packages/source/test_k3d_interface.nim",
   "packages/source/test_source_recipe_paths.nim",
   "packages/source/tree-sitter-runtime/test_tree_sitter_runtime_source.nim",
   "packages/source/util-linux/test_util_linux_source.nim",

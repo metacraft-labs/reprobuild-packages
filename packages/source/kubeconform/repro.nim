@@ -44,11 +44,11 @@
 ## ## The source digest
 ##
 ## `KubeconformSourceSha256` is the digest Homebrew
-## (`Formula/k/kubeconform.rb`) publishes for this archive. github.com
-## archive downloads are refused from the sandbox this recipe was written
-## in, so the bytes were reproduced from the tag the way GitHub produces
-## them (`git archive --prefix=kubeconform-0.8.0/ v0.8.0 | gzip -cn`) and
-## hash to Homebrew's value.
+## (`Formula/k/kubeconform.rb`) publishes for this archive. The archive
+## downloaded from this URL on 2026-12-10 is identical to the bytes reproduced
+## from the tag the way GitHub produces them (`git archive
+## --prefix=kubeconform-0.8.0/ v0.8.0 | gzip -cn`), and both hash to
+## Homebrew's value.
 ##
 ## ## How the dependency closure is pinned
 ##

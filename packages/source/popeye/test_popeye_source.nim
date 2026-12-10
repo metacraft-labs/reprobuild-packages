@@ -40,12 +40,15 @@ suite "popeye source recipe":
     check artifacts[0].kind == dakExecutable
 
   test "declares go and nothing else":
-    # `go.mod` declares `go 1.23.0`, a minimum toolchain. cgo is off, so no
-    # C compiler is involved; a competing driver here would make the
-    # from-source-go convention decline the recipe. The list also carries
-    # the tools the fetch step runs, which the constructor adds.
+    # `go.mod` declares `go 1.23.0`, a language floor only; the recipe asks
+    # for Go 1.26, so tarball mode cannot pick the catalog's out-of-support
+    # Go 1.23. cgo is off, so no C compiler is involved; a competing driver
+    # here would make the from-source-go convention decline the recipe. The
+    # list also carries the tools the fetch step runs, which the constructor
+    # adds.
     let deps = registeredNativeBuildDeps("popeyeSource")
-    check "go >=1.23" in deps
+    check "go >=1.26" in deps
+    check "go >=1.23" notin deps
     for dep in deps:
       for other in ["cargo", "cmake", "meson", "gcc", "clang", "zig"]:
         check not dep.startsWith(other)

@@ -43,13 +43,13 @@
 ##
 ## ## The source digest
 ##
-## `KubectxSourceSha256` is the digest Homebrew (`Formula/k/kubectx.rb`),
-## the krew index (`plugins/ctx.yaml`) and MacPorts publish for this
-## archive; Arch, Alpine and Gentoo record the matching SHA-512. github.com
-## archive downloads are refused from the sandbox this recipe was written
-## in, so the bytes were reproduced from the tag the way GitHub produces
-## them (`git archive --prefix=kubectx-0.11.0/ v0.11.0 | gzip -cn`) and
-## hash to the published values (527548 bytes, as MacPorts records).
+## `KubectxSourceSha256` is the digest Homebrew (`Formula/k/kubectx.rb`), the
+## krew index (`plugins/ctx.yaml`) and MacPorts publish for this archive;
+## Arch, Alpine and Gentoo record the matching SHA-512. The archive downloaded
+## from this URL on 2026-12-10 is identical to the bytes reproduced from the
+## tag the way GitHub produces them (`git archive --prefix=kubectx-0.11.0/
+## v0.11.0 | gzip -cn`), and both hash to the published values (527548 bytes,
+## as MacPorts records).
 ##
 ## ## How the dependency closure is pinned
 ##

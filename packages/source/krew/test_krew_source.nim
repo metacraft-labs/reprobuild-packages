@@ -90,6 +90,9 @@ suite "krew interface":
       # top level, beside `LICENSE`.
       check slice.stripComponents == 0
       check slice.executablePath == "krew-linux_" & arch
+      # The file's own name is what lands on PATH; the alias makes the
+      # command `krew`, as the source build and the Nix arm name it.
+      check slice.executableAlias == "krew"
       check slice.packageId == "krew@" & KrewVersion
       check slice.detail.version == KrewVersion
       check slice.lockIdentity == "tarball:krew@" & KrewVersion &

@@ -40,13 +40,12 @@
 ##
 ## ## The source digest
 ##
-## github.com archive downloads are refused from the sandbox this recipe
-## was written in, so the bytes were reproduced from the tag the way GitHub
-## produces them (`git archive --prefix=sealed-secrets-0.40.0/ v0.40.0 |
-## gzip -cn`). Their SHA-512 is the one Alpine (`testing/kubeseal`)
-## records for this archive, and the unpacked tree has the NAR hash of
-## Nixpkgs' `src` for 0.40.0; no packager publishes a SHA-256 of it, so
-## `KubesealSourceSha256` is computed over those bytes.
+## The archive downloaded from this URL on 2026-12-10 is identical to the
+## bytes reproduced from the tag the way GitHub produces them (`git archive
+## --prefix=sealed-secrets-0.40.0/ v0.40.0 | gzip -cn`). Their SHA-512 is the
+## one Alpine (`testing/kubeseal`) records for this archive, and the unpacked
+## tree has the NAR hash of Nixpkgs' `src` for 0.40.0; no packager publishes a
+## SHA-256 of it, so `KubesealSourceSha256` is computed over those bytes.
 ##
 ## ## How the dependency closure is pinned
 ##

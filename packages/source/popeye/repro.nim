@@ -13,8 +13,10 @@
 ## popeye 0.22.1, upstream's latest release, from its tag archive (commit
 ## `PopeyeCommit`): the same release `packages/interfaces/popeye` fetches
 ## as binaries. `go.mod` declares module `github.com/derailed/popeye` and
-## `go 1.23.0`, a minimum toolchain (https://go.dev/doc/toolchain); the
-## command is the module root.
+## `go 1.23.0`, a language floor only (https://go.dev/doc/toolchain); the
+## recipe asks for Go 1.26, so the build gets the catalog's supported Go
+## rather than the oldest Go that compiles it, whose `net/http` and
+## `crypto/tls` are out of support. The command is the module root.
 ##
 ## ## How the version is stamped
 ##
@@ -40,11 +42,10 @@
 ## ## The source digest
 ##
 ## `PopeyeSourceSha256` is the digest Homebrew publishes for this archive
-## (`Formula/p/popeye.rb`); Arch and Alpine record the matching SHA-512.
-## github.com archive downloads are refused from the sandbox this recipe
-## was written in, so the bytes were reproduced from the tag the way GitHub
-## produces them (`git archive --prefix=popeye-0.22.1/ v0.22.1 | gzip -cn`)
-## and hash to all three.
+## (`Formula/p/popeye.rb`); Arch and Alpine record the matching SHA-512. The
+## archive downloaded from this URL on 2026-12-10 is identical to the bytes
+## reproduced from the tag the way GitHub produces them (`git archive
+## --prefix=popeye-0.22.1/ v0.22.1 | gzip -cn`), and both hash to all three.
 ##
 ## ## How the dependency closure is pinned
 ##
@@ -85,9 +86,9 @@ package popeyeSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    # `go.mod` says `go 1.23.0`: a minimum, not a preference. cgo is off,
-    # so Go is the whole toolchain.
-    "go >=1.23"
+    # `go.mod` says `go 1.23.0`, a language floor; the recipe asks for the
+    # catalog's supported Go 1.26. cgo is off, so Go is the whole toolchain.
+    "go >=1.26"
 
   config:
     discard
