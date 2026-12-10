@@ -73,3 +73,17 @@ suite "pythonDbusSource source recipe":
     check "dbus >=1.8" in deps
     check "glib2 >=2.40" in deps
     check "tests=disabled" in DbusPythonConfigureOptions
+
+  test "byte-compiles at install time with hash-based, reproducible pyc files":
+    resetBuildActionRegistry()
+    buildPythonDbusSourcePackage()
+    var mesonEdges = 0
+    for action in registeredBuildActions():
+      if action.call.packageName != "meson":
+        continue
+      inc mesonEdges
+      check ("SOURCE_DATE_EPOCH", "315532800") in action.env
+    check mesonEdges > 0
+    # Byte-compilation stays on: the store is read-only at run time.
+    for option in findMesonSetupAction().argByName("options").encodedValues():
+      check not option.startsWith("python.bytecompile")

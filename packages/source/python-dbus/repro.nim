@@ -7,6 +7,13 @@
 ## `dbus-python.h` and `dbus-python.pc` are installed under the prefix
 ## like any other Meson project. `python=python3` makes Meson build against
 ## the catalog interpreter on PATH instead of the one Meson itself runs on.
+##
+## `meson install` byte-compiles the installed Python sources, as Nixpkgs
+## and Spack leave it doing: a read-only store cannot get `.pyc` files
+## written at run time. `SOURCE_DATE_EPOCH` makes Python write hash-based
+## `.pyc` files instead of ones keyed by the source file's mtime, so the
+## bytecode is reproducible. The value is the one the engine's Python
+## convention and Nixpkgs use.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -24,6 +31,10 @@ const
     "tests=disabled",
     "doc=disabled",
     "installed_tests=false",
+  ]
+  DbusPythonBuildEnv* = [
+    ("PYTHONNOUSERSITE", "1"),
+    ("SOURCE_DATE_EPOCH", "315532800"),
   ]
   DbusPythonNativeBuildDeps* = [
     "meson >=0.60",
@@ -81,7 +92,7 @@ package pythonDbusSource:
         srcDir = "./src",
         configureOptions = @DbusPythonConfigureOptions,
         wrapMode = "nofallback",
-        extraEnv = @[("PYTHONNOUSERSITE", "1")])
+        extraEnv = @DbusPythonBuildEnv)
       discard pkg.files("dbusPythonModules")
       pkg.installTreeMirror()
     finally:
