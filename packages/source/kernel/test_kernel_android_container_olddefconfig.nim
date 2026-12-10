@@ -97,10 +97,12 @@ else:
         check android.requested.getOrDefault(symbol, "") == "y"
 
     test "the verdict was taken from the resolved config, not the requested one":
-      # Kconfig ``select``s these while resolving the request; they are
-      # never requested, so finding them proves which file was read.
-      for selected in ["NETFILTER_XT_NAT", "NETFILTER_XT_TARGET_MASQUERADE",
-                       "NF_NAT_MASQUERADE"]:
+      # Kconfig ``select``s these tristates while resolving the request.
+      # They are never requested, and x86_64 defconfig leaves them modular,
+      # so finding them built in proves which file was read.
+      # (``NF_NAT_MASQUERADE`` is a selected bool that defconfig already
+      # turns on, so it witnesses nothing here; the first test checks it.)
+      for selected in ["NETFILTER_XT_NAT", "NETFILTER_XT_TARGET_MASQUERADE"]:
         check selected notin KernelConfigAndroidContainer
         check selected in KernelAndroidContainerSymbols
         check android.requested.getOrDefault(selected, "n") != "y"
