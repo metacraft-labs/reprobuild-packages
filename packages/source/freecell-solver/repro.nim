@@ -1,0 +1,153 @@
+## freecell-solver -- Shlomi Fish's solver for FreeCell, Baker's Game, Eight
+## Off, Seahaven Towers, Simple Simon and related solitaire games, built from
+## its 6.16.0 release tarball.
+##
+## It provides `libfreecell-solver`, which KPatience links for its FreeCell,
+## Simple Simon and similar hints and winnable deals, and the `fc-solve`
+## command with its range and DBM solvers.
+##
+## Digest: upstream publishes no SHA-256, so it was computed over the bytes
+## downloaded from fc-solve.shlomifish.org (served from SourceForge). The
+## MD5 that SourceForge publishes for the file matches, the SHA-256 matches
+## the hash Nixpkgs pins, and the SHA-512 matches the one in Fedora's package
+## sources.
+## Not built.
+##
+## Build-time generators. CMake stops unless Perl can load the CPAN module
+## Moo, and the C code generators in `scripts/` also need Path::Tiny and
+## Template (Template Toolkit). The catalog has no identities for Perl
+## modules, so the `perl` that builds this recipe must already carry them, as
+## the Nixpkgs build gets them from `perl.pkgs`. The generators that write
+## `param.c` and the command-line tables need only Python's standard library
+## and `gperf`.
+##
+## Python modules. When `python3` is on the PATH, upstream's CMakeLists
+## insists that the six and pysol_cards modules import, although only the
+## test boards (the `boards` target, which only the test suite builds) use
+## them. `FreecellSolverSrcPatches` asks for them only when
+## `FCS_WITH_TEST_SUITE` is on. The helper scripts installed next to
+## `fc-solve` (`make_pysol_freecell_board.py` and friends) still import
+## pysol_cards, random2 and six at run time. None of those modules is in the
+## catalog, so they are not declared, and those scripts do not run until
+## they are.
+##
+## Prior art: Nixpkgs (`pkgs/by-name/fr/freecell-solver`) builds with CMake,
+## Ninja, gperf, Perl with Moo, Path::Tiny and Template Toolkit, pkg-config,
+## Python 3 with the modules above, gmp and rinutils. It passes
+## `FCS_WITH_TEST_SUITE=OFF` and `BUILD_STATIC_LIBRARY=OFF`, mirrored here,
+## and applies no patches. Spack has no freecell-solver package. Other
+## choices made here:
+## - `FCS_AVOID_TCMALLOC=ON`, so that an installed gperftools on the build
+##   machine cannot change the link. Nixpkgs has no gperftools input either.
+## - The DBM solvers stay on (`FCS_ENABLE_DBM_SOLVER`, upstream's default),
+##   so gmp is a build and run-time dependency, as in Nixpkgs.
+## - Documentation stays on (`FCS_BUILD_DOCS`, upstream's default). It
+##   installs the man page and the AsciiDoc files shipped in the tarball.
+
+import repro_project_dsl
+import repro_dsl_stdlib/constructors
+import repro_dsl_stdlib/types/package_result
+
+const
+  FreecellSolverVersion* = "6.16.0"
+  FreecellSolverSourceUrl* =
+    "https://fc-solve.shlomifish.org/downloads/fc-solve/" &
+    "freecell-solver-6.16.0.tar.xz"
+  FreecellSolverSourceHash* =
+    "71b8882e68f1be62529069018d0c732b75078669077c96348279575849f34313"
+  FreecellSolverSourceRepository* = "https://github.com/shlomif/fc-solve"
+  FreecellSolverSourceRevision* = "freecell-solver-6.16.0"
+  FreecellSolverNativeBuildDeps* = [
+    "cmake >=3.15",
+    "ninja >=1.10",
+    "gcc >=11",
+    "perl >=5.14",
+    "python3 >=3.6",
+    "gperf >=3.0",
+    "pkg-config",
+  ]
+  FreecellSolverBuildDeps* = [
+    "rinutils >=0.10",
+    "gmp >=6.0",
+  ]
+  FreecellSolverRuntimeDeps* = [
+    "gmp >=6.0",
+  ]
+  FreecellSolverCmakeOptions* = [
+    "FCS_WITH_TEST_SUITE=OFF",
+    "BUILD_STATIC_LIBRARY=OFF",
+    "FCS_AVOID_TCMALLOC=ON",
+    "CMAKE_BUILD_TYPE=Release",
+    "CMAKE_INSTALL_LIBDIR=lib",
+  ]
+  FreecellSolverPythonModuleCheck* =
+    "IF (NOT \"${_PYTHON3}\" STREQUAL \"_PYTHON3-NOTFOUND\")"
+  FreecellSolverTestOnlyPythonModuleCheck* =
+    "IF (FCS_WITH_TEST_SUITE AND NOT \"${_PYTHON3}\" STREQUAL " &
+    "\"_PYTHON3-NOTFOUND\")"
+  FreecellSolverSrcPatches* = [
+    # Ask for the test boards' Python modules only with the test suite on
+    # (see the header). The pattern matches one line of the 6.16.0
+    # CMakeLists.txt.
+    "sed -i 's/^" & FreecellSolverPythonModuleCheck & "$/" &
+      FreecellSolverTestOnlyPythonModuleCheck & "/' src/CMakeLists.txt",
+  ]
+
+package freecellSolverSource:
+  versions:
+    "6.16.0":
+      sourceRevision = FreecellSolverSourceRevision
+      sourceUrl = FreecellSolverSourceUrl
+      sourceRepository = FreecellSolverSourceRepository
+
+  fetch:
+    url: FreecellSolverSourceUrl
+    sha256: FreecellSolverSourceHash
+    extractStrip: 1
+
+  nativeBuildDeps:
+    "cmake >=3.15"
+    "ninja >=1.10"
+    "gcc >=11"
+    ## The configure-time C code generators; they need the CPAN modules
+    ## Moo, Path::Tiny and Template (see the header).
+    "perl >=5.14"
+    ## `patsolve/param.py`, run at configure time, standard library only.
+    "python3 >=3.6"
+    ## CMake stops if `gperf` is not on the PATH.
+    "gperf >=3.0"
+    "pkg-config"
+
+  buildDeps:
+    ## `find_package(Rinutils)`; without it, CMake tries a `git clone`.
+    "rinutils >=0.10"
+    ## The DBM solvers (`FCS_ENABLE_DBM_SOLVER`, on by default).
+    "gmp >=6.0"
+
+  config:
+    discard
+
+  library `libfreecell-solver`:
+    ## `libfreecell-solver.so.0`, `freecell-solver/*.h` and
+    ## `libfreecell-solver.pc`, which KPatience looks up.
+    discard
+
+  executable `fc-solve`:
+    discard
+
+  build:
+    setCurrentOwningPackageOverride("freecellSolverSource")
+    try:
+      let pkg = cmake_package(
+        srcDir = "./src",
+        generator = "Ninja",
+        cacheVars = @FreecellSolverCmakeOptions,
+        srcPatches = @FreecellSolverSrcPatches)
+      discard pkg.library("libfreecell-solver")
+      discard pkg.executable("fc-solve")
+    finally:
+      clearCurrentOwningPackageOverride()
+
+  runtimeDeps:
+    ## `dbm-fc-solver` and `depth-dbm-fc-solver` link libgmp.
+    "gmp >=6.0"

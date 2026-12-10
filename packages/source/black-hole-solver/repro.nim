@@ -1,0 +1,116 @@
+## black-hole-solver -- Shlomi Fish's solver for the Black Hole, Golf and
+## All in a Row solitaire games, built from its 1.14.0 release tarball.
+##
+## It provides `libblack_hole_solver`, which KPatience links for its Golf and
+## Black Hole hints and winnable deals, and the `black-hole-solve` command.
+##
+## Digest: upstream publishes no checksum, so the SHA-256 was computed over
+## the bytes downloaded from fc-solve.shlomifish.org. It matches the hash
+## Nixpkgs pins, and the file's SHA-512 matches the one in Fedora's package
+## sources.
+## Not built.
+##
+## Build-time generators. `scripts/gen-c-lookup-files.pl` needs the CPAN
+## module Path::Tiny, and `scripts/source_filter.py` needs only the Python
+## standard library. The catalog has no identities for Perl modules, so the
+## `perl` that builds this recipe must already carry Path::Tiny, as the
+## Nixpkgs build gets from `perl.withPackages (ps: [ ps.PathTiny ])`.
+##
+## Prior art: Nixpkgs (`pkgs/by-name/bl/black-hole-solver`) uses CMake, Perl
+## with Path::Tiny, pkg-config, Python 3 and rinutils, sets no CMake options
+## and applies no patches. Spack has no black-hole-solver package. Choices
+## made here:
+## - `FCS_WITH_TEST_SUITE=OFF`, because the tests do not run in the build.
+## - `FCS_AVOID_TCMALLOC=ON`, so that an installed gperftools on the build
+##   machine cannot change the link. Nixpkgs has no gperftools input either.
+## - The bundled xxHash stays (`USE_SYSTEM_XXHASH` OFF), as upstream and
+##   Nixpkgs ship it.
+## - Only the shared library is built (`BUILD_STATIC_LIBRARY` OFF), as
+##   upstream and Nixpkgs default to.
+
+import repro_project_dsl
+import repro_dsl_stdlib/constructors
+import repro_dsl_stdlib/types/package_result
+
+const
+  BlackHoleSolverVersion* = "1.14.0"
+  BlackHoleSolverSourceUrl* =
+    "https://fc-solve.shlomifish.org/downloads/fc-solve/" &
+    "black-hole-solver-1.14.0.tar.xz"
+  BlackHoleSolverSourceHash* =
+    "5c47bd093dbb160f4b090fd670ab7c12b4371d39b17b3bbd8c6c4a12975557c0"
+  BlackHoleSolverSourceRepository* =
+    "https://github.com/shlomif/black-hole-solitaire"
+  BlackHoleSolverSourceRevision* = "c-solver/releases/1.14.0"
+  BlackHoleSolverNativeBuildDeps* = [
+    "cmake >=3.15",
+    "ninja >=1.10",
+    "gcc >=11",
+    "perl >=5.14",
+    "python3 >=3.6",
+    "pkg-config",
+  ]
+  BlackHoleSolverBuildDeps* = [
+    "rinutils >=0.10",
+  ]
+  BlackHoleSolverCmakeOptions* = [
+    "FCS_WITH_TEST_SUITE=OFF",
+    "FCS_AVOID_TCMALLOC=ON",
+    "USE_SYSTEM_XXHASH=OFF",
+    "BUILD_STATIC_LIBRARY=OFF",
+    "CMAKE_BUILD_TYPE=Release",
+    "CMAKE_INSTALL_LIBDIR=lib",
+  ]
+
+package blackHoleSolverSource:
+  versions:
+    "1.14.0":
+      sourceRevision = BlackHoleSolverSourceRevision
+      sourceUrl = BlackHoleSolverSourceUrl
+      sourceRepository = BlackHoleSolverSourceRepository
+
+  fetch:
+    url: BlackHoleSolverSourceUrl
+    sha256: BlackHoleSolverSourceHash
+    extractStrip: 1
+
+  nativeBuildDeps:
+    "cmake >=3.15"
+    "ninja >=1.10"
+    "gcc >=11"
+    ## `scripts/gen-c-lookup-files.pl` runs at configure time and needs
+    ## Path::Tiny (see the header).
+    "perl >=5.14"
+    ## `scripts/source_filter.py`, standard library only.
+    "python3 >=3.6"
+    "pkg-config"
+
+  buildDeps:
+    ## `find_package(Rinutils)`; without it, CMake tries a `git clone`.
+    "rinutils >=0.10"
+
+  config:
+    discard
+
+  library libblack_hole_solver:
+    ## `libblack_hole_solver.so.1`, `black-hole-solver/*.h` and
+    ## `libblack-hole-solver.pc`, which KPatience looks up.
+    discard
+
+  executable `black-hole-solve`:
+    discard
+
+  build:
+    setCurrentOwningPackageOverride("blackHoleSolverSource")
+    try:
+      let pkg = cmake_package(
+        srcDir = "./src",
+        generator = "Ninja",
+        cacheVars = @BlackHoleSolverCmakeOptions)
+      discard pkg.library("libblack_hole_solver")
+      discard pkg.executable("black-hole-solve")
+    finally:
+      clearCurrentOwningPackageOverride()
+
+  runtimeDeps:
+    discard
