@@ -341,6 +341,20 @@ package reprobuildPackages:
       cacheable = false)
     discard target("test-rustup-contribution", rustupTestRun)
 
+    let esbuildTest = buildNimUnittest.build(
+      source = "tests/test_esbuild_contribution.nim",
+      binary = "build" / "test-bin" / ("build-esbuild-contribution" & ExeExt),
+      actionId = "packages.build.esbuild-contribution",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(esbuildTest.action.id, ["gcc"])
+    let esbuildTestRun = esbuildTest.testBinary.run(
+      actionId = "packages.test-esbuild-contribution",
+      after = @[esbuildTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+    discard target("test-esbuild-contribution", esbuildTestRun)
+
     ## `config.nims` alone must resolve the reprobuild DSL and what it
     ## imports: the Justfile recipes run a bare `nim`, which gets no other
     ## search path. The test execs the real `nim` on a probe module at run
@@ -412,5 +426,5 @@ package reprobuildPackages:
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
         coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
-        configNimsTestRun] & generatorTestRuns &
+        esbuildTestRun, configNimsTestRun] & generatorTestRuns &
         sourceTests)

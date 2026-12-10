@@ -72,6 +72,13 @@ registration and range selection everywhere; on Windows x86_64 it also
 realizes the genuine binary in a private store and requires manager
 `--version` and `--help`. A metadata-only run does not qualify native execution.
 
+Import `packages/contributions/esbuild/repro` to add esbuild 0.28.2's own
+executables, the `@esbuild/<platform>` npm archives, for Linux, macOS and
+Windows on x86_64 and ARM64. They sit beside the standard library's Nix
+realization of the same interface. `test-esbuild-contribution` checks
+registration, range selection and the published records; it neither
+downloads an archive nor runs an executable.
+
 ## Consumers and how they reach the catalog
 
 A `uses:` name reprobuild's stdlib does not bundle is looked up here, as
