@@ -8,7 +8,7 @@
 ## `tests/fixtures/sql-over-files` that the other SQL-over-files recipes run
 ## too.
 
-import std/[os, strutils, unittest]
+import std/[json, os, strutils, unittest]
 
 import repro_core/ambient_execution
 import repro_test_support/reasoned_skip
@@ -126,12 +126,14 @@ suite "sq build output":
         " TMPDIR=" & quoteShell(scratch) & " "
       let sq = env & quoteShell(bin) & " --config " &
         quoteShell(scratch / "config")
-      # A second line may announce a newer release when the network is
-      # reachable.
-      let version = uncontrolledExecCmdEx(sq & " version")
+      # The plain form appends "Update available: ..." to the version when
+      # the network is reachable; the JSON form keeps each stamp in a field.
+      let version = uncontrolledExecCmdEx(sq & " version --json")
       check version.exitCode == 0
-      check version.output.splitLines()[0].strip() == "sq v" &
-        sqRecipe.SqVersion
+      let stamps = parseJson(version.output)
+      check stamps["version"].getStr() == "v" & sqRecipe.SqVersion
+      check stamps["commit"].getStr() == sqRecipe.SqShortCommit
+      check stamps["timestamp"].getStr() == sqRecipe.SqCommitDate
       let kind = uncontrolledExecCmdEx("file -b " & quoteShell(bin))
       check "statically linked" in kind.output
       # Native SQL over standard input, which sq names `data`; without
