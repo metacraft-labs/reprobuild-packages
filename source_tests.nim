@@ -33,6 +33,7 @@ const sourceTestFiles* = [
   "packages/source/dprint/test_dprint_source.nim",
   "packages/source/duktape/test_duktape_source.nim",
   "packages/source/e2fsprogs/test_e2fsprogs_source.nim",
+  "packages/source/editorconfig-checker/test_editorconfig_checker_source.nim",
   "packages/source/eudev/test_eudev_source.nim",
   "packages/source/expat/test_expat_source.nim",
   "packages/source/extra-cmake-modules/test_extra_cmake_modules_source.nim",
