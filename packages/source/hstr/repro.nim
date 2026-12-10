@@ -7,7 +7,8 @@
 ## checksum file: the SHA-256 below was computed over the downloaded
 ## tarball (2026-12-10) and matches GitHub's digest for the asset.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2), against the catalog's
+## ncurses and readline built from their own recipes.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/hs/hstr/package.nix` (autoreconfHook
 ## and pkg-config; readline, ncurses and gettext; no patches, no override
