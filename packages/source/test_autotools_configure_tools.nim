@@ -68,6 +68,7 @@ import ./audit/repro
 import ./freetype/repro
 import ./icu/repro
 import ./libunistring/repro
+import ./lnav/repro
 
 when defined(reproProviderMode):
   import std/[os, sets]
@@ -197,3 +198,4 @@ checkRecipe("freetype", "freetypeSource", buildFreetypeSourcePackage())
 checkRecipe("icu", "icuSource", buildIcuSourcePackage(), ["awk", "diff"])
 checkRecipe("libunistring", "libunistringSource",
   buildLibunistringSourcePackage())
+checkRecipe("lnav", "lnavSource", buildLnavSourcePackage())
