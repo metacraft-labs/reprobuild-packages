@@ -3,7 +3,14 @@
 ## Caladea has the same glyph widths as Cambria, so a document set in Cambria
 ## keeps its line and page breaks when Caladea stands in for it. The
 ## fontconfig snippet beside this recipe makes the substitution:
-## `fc-match Cambria` answers Caladea.
+## `fc-match Cambria` answers Caladea. Stock fontconfig 2.18.3 already maps
+## Cambria to Caladea in its own `30-metric-aliases.conf`; the snippet keeps
+## the substitution with an older fontconfig and with a configuration that
+## leaves that file out.
+##
+## The build reads `30-cambria.conf` from the recipe directory, outside the
+## declared source tree, so editing it alone may not invalidate a cached
+## build.
 ##
 ## Upstream (https://github.com/huertatipografica/Caladea, mirrored as
 ## googlefonts/caladea) publishes no release archives and no tags. Its

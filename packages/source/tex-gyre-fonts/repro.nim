@@ -19,6 +19,10 @@
 ## publishes at https://www.gust.org.pl/fonts/licenses/GUST-FONT-LICENSE.txt
 ## (SHA-256 5eb61bb8...e4433, also matching Arch's recorded digest).
 ##
+## The build reads `GUST-FONT-LICENSE.txt` from the recipe directory, outside
+## the declared source tree, so editing it alone may not invalidate a cached
+## build.
+##
 ## Prior art: nixpkgs `pkgs/by-name/gy/gyre-fonts` installs the 2.501 zip's
 ## `*.otf` under `share/fonts/opentype`; its newer `tex-gyre.<family>` set
 ## fetches 2.609 per family. Neither has options. Spack has no package.

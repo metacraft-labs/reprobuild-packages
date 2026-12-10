@@ -4,6 +4,13 @@
 ## keeps its line and page breaks when Carlito stands in for it (LibreOffice
 ## documents from Windows, for example). The fontconfig snippet beside this
 ## recipe makes the substitution: `fc-match Calibri` answers Carlito.
+## Stock fontconfig 2.18.3 already maps Calibri to Carlito in its own
+## `30-metric-aliases.conf`; the snippet keeps the substitution with an
+## older fontconfig and with a configuration that leaves that file out.
+##
+## The build reads `30-calibri.conf` from the recipe directory, outside the
+## declared source tree, so editing it alone may not invalidate a cached
+## build.
 ##
 ## Upstream (https://github.com/googlefonts/carlito) publishes no release
 ## archives and no tags. Its repository carried the built TTFs until late

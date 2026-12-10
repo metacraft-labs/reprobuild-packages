@@ -11,16 +11,23 @@
 ##
 ## Upstream (https://github.com/SorkinType/Gelasio) publishes no release
 ## archives and no tags; its built TTFs (font version 1.008, January 2024)
-## live in the repository as individual files, which this recipe's single
-## pinned fetch cannot take as one archive. The only versioned archive of the
-## built fonts is TeX Live's `gelasio` container: the eight OTFs of the CTAN
-## package (2024-04-23), font version 1.007. The fetch pins it from the frozen
+## live in the repository as individual files. GitHub's archive of a commit
+## would hold them in one tarball (nixpkgs builds 1.008 that way, and the
+## `dejavu-fonts` recipe pins such an archive), but GitHub archive downloads
+## were refused (HTTP 403) in the sandbox where this recipe was written, so
+## no digest could be taken from those bytes. The recipe instead pins TeX
+## Live's `gelasio` container: the eight OTFs of the CTAN package
+## (2024-04-23), font version 1.007. The fetch pins it from the frozen
 ## TeX Live 2025 repository (`tlnet-final`), which no longer changes. Its
 ## SHA-256 was computed from the bytes downloaded when this recipe was
 ## written, whose SHA-512 matches the `containerchecksum` that TeX Live
 ## publishes for it in that repository's `texlive.tlpdb`. TeX Live keeps the
 ## license in a separate documentation container; `OFL.txt` beside this
 ## recipe is that container's `doc/fonts/gelasio/OFL.txt`.
+##
+## The build reads `30-georgia.conf` and `OFL.txt` from the recipe directory,
+## outside the declared source tree, so editing either alone may not
+## invalidate a cached build.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/ge/gelasio` takes a commit of the upstream
 ## repository and copies the eight static `fonts/ttf/*.ttf` to

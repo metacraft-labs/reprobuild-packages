@@ -18,6 +18,13 @@
 ## license in a separate documentation container; `OFL.txt` beside this
 ## recipe is that container's `doc/fonts/ebgaramond/OFL.txt`.
 ##
+## Pardo's repository has since moved on: commit 6d9aff5 (2026-02-21, in
+## master at 106a4a6) rebuilt `fonts/otf` as font version 1.002. No archive
+## or tag names that build, so the recipe keeps the 1.001 pin.
+##
+## The build reads `OFL.txt` from the recipe directory, outside the declared
+## source tree, so editing it alone may not invalidate a cached build.
+##
 ## Prior art: nixpkgs `pkgs/by-name/eb/eb-garamond` builds Duffner's 0.016
 ## tag from its FontForge sources (python3 with fontforge, ttfautohint) and
 ## installs OTF and TTF; it has no options, and that release has no bold
