@@ -58,6 +58,13 @@
 ## version with the default features, sets `NUMBAT_SYSTEM_MODULE_PATH` and
 ## installs the modules, a desktop entry and icons from the git tree.
 ## Spack has no package for numbat.
+##
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` with the engine of reprobuild 053c9e1, cargo and
+## rustc 1.97 and gcc 15.2 installs `numbat` in 395 s; `numbat --version`
+## answers 1.24.0 and `numbat -e '3 ft -> m'` prints `0.9144 m`. Time-zone
+## conversions read the system's zoneinfo (jiff bundles no database on
+## Linux), which the recipe does not declare.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -41,6 +41,13 @@
 ##
 ## `gcc` is the C driver rustc links the executable through; no crate in the
 ## compiled set builds C.
+##
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` with the engine of reprobuild 053c9e1, cargo and
+## rustc 1.97 and gcc 15.2 installs `fend` in 216 s; `fend --version` answers
+## 1.5.9, `fend '3 ft to m'` prints `0.9144 m`, and `1 USD to EUR` fails
+## with fend's "internet access has been disabled in this build" error. The
+## closure declares at most `rust-version` 1.88.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

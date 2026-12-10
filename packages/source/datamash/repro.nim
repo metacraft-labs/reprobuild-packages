@@ -36,7 +36,11 @@
 ## The build installs two commands, `datamash` and `decorate` (sorting
 ## helper for keys like IP addresses and roman numerals).
 ##
-## Not built: the recipe's contracts are checked by the test beside it.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` with the engine of reprobuild 053c9e1 and gcc
+## 15.2 installs `datamash`, `decorate`, their man pages and
+## `share/bash-completion/completions/datamash`; `datamash --version`
+## answers 1.9, and `datamash mean 2` over a four-row column prints 3.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

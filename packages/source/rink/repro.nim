@@ -62,6 +62,15 @@
 ## `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>`. The build is
 ## `--locked --offline`. `curl-sys`, `libz-sys` and `openssl-sys` compile C
 ## through the `cc` crate, and rustc links through the same `gcc`.
+##
+## Not built: in the cloud sandbox (2026-12-10) `repro build
+## --tool-provisioning=path` could not build the sibling `openssl` recipe
+## this build links against. Path mode has no realization for its library
+## dependency `zlib`, and the `zlib` recipe, like `openssl`'s, declares
+## `zig >=0.13 <0.14` for its cross targets, which path mode takes from
+## PATH, where no zig 0.13 was available. The crate digest, the vendored
+## closure and the contract test are checked; no binary of this recipe has
+## been run.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
