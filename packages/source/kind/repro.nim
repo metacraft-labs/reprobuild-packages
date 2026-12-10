@@ -2,7 +2,7 @@
 ##
 ## Status: built in the cloud sandbox (V2), 2026-12-10,
 ## `--tool-provisioning=path` with Go from the catalog's release archive
-## (1.23.4); `kind version` reported v0.33.0. The source digest is published
+## (1.26.10); `kind version` reported v0.33.0. The source digest is published
 ## by packagers and was matched here (see "The source digest" below);
 ## upstream publishes no checksum for its tag archives.
 ##
@@ -10,7 +10,11 @@
 ##
 ## kind 0.33.0, upstream's tag archive (commit `KindCommit`), the same
 ## release `packages/interfaces/kind` fetches as a binary. `go.mod` declares
-## `go 1.17`; the main package is at the module root.
+## `go 1.17`, a language floor only: upstream builds the release with Go
+## 1.26 (its `.go-version`, which its Makefile sets as `GOTOOLCHAIN`), so
+## `nativeBuildDeps` asks for Go 1.26 rather than the oldest Go that
+## compiles it, whose `net/http` and `crypto/tls` are out of support. The
+## main package is at the module root.
 ##
 ## ## How the version is stamped
 ##
@@ -78,9 +82,9 @@ package kindSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    # `go.mod` says `go 1.17`, a language floor; the catalog's current Go
-    # builds it, as for every other Go package here.
-    "go >=1.23"
+    # `go.mod` says `go 1.17`, a language floor; upstream builds 0.33.0
+    # with Go 1.26 (`.go-version`), and so does this recipe.
+    "go >=1.26"
 
   config:
     discard
