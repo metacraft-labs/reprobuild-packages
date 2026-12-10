@@ -4,7 +4,7 @@
 ## custom-build library to land in the from-source corpus. boost's
 ## coverage angles vs the prior from-source recipes:
 ##
-##   * FIRST recipe in the corpus to ship FIVE library artifacts under
+##   * FIRST recipe in the corpus to ship SIX library artifacts under
 ##     the ``from-source-custom`` convention with a shared install-tree
 ##     anchored on the FIRST library (``libBoostSystem``).
 ##   * THIRD multi-shell ``from-source-custom`` consumer (after ninja +
@@ -19,7 +19,7 @@
 ##     algorithm + kind discriminant + extractStrip.
 ##   * MULTI library artifact registration (M3) — libBoostSystem +
 ##     libBoostFilesystem + libBoostThread + libBoostDateTime +
-##     libBoostProgramOptions all tagged ``dakLibrary``.
+##     libBoostProgramOptions + libBoostRegex all tagged ``dakLibrary``.
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 ##   * ``shell()`` action registry round-trip (M9.N Batch C.1) — three
@@ -31,7 +31,7 @@ import std/[unittest]
 import repro_project_dsl
 
 # Side-effect import: triggers the package macro which registers
-# fetch spec + five library artifacts + three shell actions under
+# fetch spec + six library artifacts + three shell actions under
 # ``boostSource`` at module init time.
 import ./repro
 
@@ -67,19 +67,20 @@ suite "boostSource — from-source recipe smoke test":
     check spec.kind == dfkTarball
     check spec.extractStrip == 1
 
-  test "artifacts register five libraries":
+  test "artifacts register six libraries":
     # M3 artifact registry: libBoostSystem + libBoostFilesystem +
-    # libBoostThread + libBoostDateTime + libBoostProgramOptions all
-    # tagged ``dakLibrary``. The shared install-tree on the anchor
-    # artifact's build body fans out across all five via the
-    # convention's stage-copy step.
+    # libBoostThread + libBoostDateTime + libBoostProgramOptions +
+    # libBoostRegex all tagged ``dakLibrary``. The shared install-tree
+    # on the anchor artifact's build body fans out across all six via
+    # the convention's stage-copy step.
     let arts = registeredArtifacts("boostSource")
-    check arts.len == 5
+    check arts.len == 6
     var seenSystem = false
     var seenFilesystem = false
     var seenThread = false
     var seenDateTime = false
     var seenProgramOptions = false
+    var seenRegex = false
     for art in arts:
       check art.packageName == "boostSource"
       check art.kind == dakLibrary
@@ -89,12 +90,14 @@ suite "boostSource — from-source recipe smoke test":
       of "libBoostThread": seenThread = true
       of "libBoostDateTime": seenDateTime = true
       of "libBoostProgramOptions": seenProgramOptions = true
+      of "libBoostRegex": seenRegex = true
       else: discard
     check seenSystem
     check seenFilesystem
     check seenThread
     check seenDateTime
     check seenProgramOptions
+    check seenRegex
 
   test "versions block records the upstream tag + URL + repository":
     # M2 versions registry: the upstream archives.boost.io release tag
@@ -119,7 +122,7 @@ suite "boostSource — from-source recipe smoke test":
       check r.packageName == "boostSource"
       check r.artifactName == "libBoostSystem"
     check rows[0].command ==
-      "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options"
+      "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,regex"
     check rows[1].command ==
       "./b2 install --prefix=$out link=shared threading=multi"
     check rows[2].command ==

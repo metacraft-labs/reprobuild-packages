@@ -19,6 +19,9 @@
 ##   * ``Boost.ProgramOptions`` — CLI-flag parser consumed by ``boost::asio``
 ##                                 helpers in upstream demos and a small
 ##                                 number of KDE Frameworks 6 internal tools.
+##   * ``Boost.Regex``       — regular expressions; GNU Source-highlight
+##                              compiles its language definitions to them and
+##                              links ``libboost_regex``.
 ##
 ## ## Why boost matters for the v1 desktop story
 ##
@@ -86,10 +89,11 @@
 ## ## Configurables
 ##
 ## v1 ships NO configurables. The library filter is hardcoded to
-## ``system,filesystem,thread,date_time,program_options`` — the exact set
-## plasma-activities + the wider Plasma 6 surface consume. A future
-## downstream variant can widen the filter to ``all`` for a fuller Boost
-## install (at the cost of build time + disk usage).
+## ``system,filesystem,thread,date_time,program_options,regex`` — the set
+## plasma-activities + the wider Plasma 6 surface consume, plus the Regex
+## library source-highlight links. A future downstream variant can widen the
+## filter to ``all`` for a fuller Boost install (at the cost of build time +
+## disk usage).
 
 import repro_project_dsl
 # DSL-port M9.R.2c — pulls ``Library`` / ``Executable`` into scope for
@@ -179,7 +183,7 @@ package boostSource:
       # Bootstrap step — generates ``./b2`` and ``./project-config.jam``
       # honouring the per-library filter. ``--prefix=$out`` routes the
       # install body under the per-package output dir.
-      shell "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options"
+      shell "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,regex"
       # Build + install pass — drives ``b2`` against the generated
       # ``project-config.jam``. ``link=shared`` emits .so files only
       # (we don't ship the static variant in v1 — would double the
@@ -219,6 +223,12 @@ package boostSource:
     ## ``boost::asio`` helpers + a small number of KDE Frameworks 6
     ## internal tools. No per-artifact build body: shared install-tree
     ## with libBoostSystem.
+    discard
+
+  library libBoostRegex:
+    ## ``libboost_regex.so`` — regular expressions, linked by GNU
+    ## Source-highlight (``source-highlight``). No per-artifact build
+    ## body: shared install-tree with libBoostSystem.
     discard
 
   runtimeDeps:
