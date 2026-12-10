@@ -12,7 +12,13 @@
 ## points to (`4c09c26d`). Its SHA-256 was computed here over that archive,
 ## made from a clone of upstream, and the engine's git fetch reproduces it.
 ## The extracted tree has the Nix NAR hash Nixpkgs pins for the same tag
-## (`sha256-GbQ1x973M9sP9360gEzCypU7JlxwH/Uo/tUUQRlNfC8=`). Not built.
+## (`sha256-GbQ1x973M9sP9360gEzCypU7JlxwH/Uo/tUUQRlNfC8=`).
+##
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, then `tremc --version` and `tremc --help`. A path-mode
+## build of a shell recipe downloads `gitUrl` with curl instead of cloning
+## it, so the archive above was placed in the recipe's `.repro/fetch/`
+## first, as the git fetch writes it; the build's SHA-256 check passed.
 ##
 ## ## The install
 ##

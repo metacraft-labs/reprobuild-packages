@@ -13,7 +13,11 @@
 ## SHA-256 below was computed over the archive downloaded on 2026-12-10.
 ## Its `todo.sh` is the `v2.15.0` tag's with the version stamped in, as
 ## upstream's `make build` writes it, and its `todo.cfg` and
-## `todo_completion` are the tag's files unchanged. Not built.
+## `todo_completion` are the tag's files unchanged.
+##
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, then `todo.sh add` and `todo.sh list` in a scratch
+## directory with the installed sample configuration.
 ##
 ## ## The install
 ##

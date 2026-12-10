@@ -17,7 +17,13 @@
 ## `ddgr-2.2.tar.gz`, whose SHA-256 PyPI publishes
 ## (`f58a5eea5e0916a2594eab7d5a8f97c21cbfcb9347dccb60570ccb9cb2c7cbb8`).
 ## The tag rather than that sdist is fetched because only the tag carries
-## the man page and the shell completions. Not built.
+## the man page and the shell completions.
+##
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, then `ddgr --help` and `ddgr --version`. A path-mode
+## build of a shell recipe downloads `gitUrl` with curl instead of cloning
+## it, so the archive above was placed in the recipe's `.repro/fetch/`
+## first, as the git fetch writes it; the build's SHA-256 check passed.
 ##
 ## ## The install
 ##

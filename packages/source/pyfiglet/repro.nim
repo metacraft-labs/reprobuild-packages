@@ -9,7 +9,12 @@
 ##
 ## 1.0.4 (2025-08-15), the latest release. The fetch is the PyPI sdist; its
 ## SHA-256 is the digest PyPI publishes for the file, and the bytes
-## downloaded on 2026-12-10 match it. Not built.
+## downloaded on 2026-12-10 match it.
+##
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64, with `python-setuptools` and `python-packaging` from
+## their source recipes (`--tool-provisioning-for <name>=from-source`),
+## then `pyfiglet hi`.
 ##
 ## ## The build
 ##
