@@ -52,7 +52,13 @@
 ##
 ## ## Verification
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` of this directory
+## with the host's tools (`--tool-provisioning=path`) and the catalog's go.dev
+## Go 1.26.10 archive (`--tool-provisioning-for go=tarball`). The executable is
+## static, built with `CGO_ENABLED=0` and `-trimpath`. `golangci-lint --version`
+## printed `golangci-lint has version 2.16.0 built with go1.26.10 from 4142a21e
+## on 2026-12-09T12:05:04Z`, and `golangci-lint run ./...` on a one-file sample
+## module reported no issues.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

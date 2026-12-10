@@ -45,7 +45,12 @@
 ##
 ## ## Verification
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build` of this directory
+## with the host's tools (`--tool-provisioning=path`) and the catalog's go.dev
+## Go 1.26.10 archive (`--tool-provisioning-for go=tarball`). The executable is
+## static, built with `CGO_ENABLED=0` and `-trimpath`; `staticcheck -version`
+## printed `staticcheck 2026.2.2 (0.8.2)`, and `staticcheck ./...` on a one-file
+## sample module exited 0.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
