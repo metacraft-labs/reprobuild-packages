@@ -61,7 +61,7 @@ suite "hwinfoSource source recipe":
     check registeredBuildDeps("hwinfoSource") == @["libx86emu", "util-linux"]
     check registeredRuntimeDeps("hwinfoSource") == @HwinfoBuildDeps
 
-  test "supplies VERSION, removes git2log and runs flex for lex":
+  test "supplies VERSION, removes git2log, runs flex and builds serially":
     resetBuildActionRegistry()
     buildHwinfoSourcePackage()
     let script = sourcePrepScript()
@@ -70,6 +70,7 @@ suite "hwinfoSource source recipe":
       check (patch & "; ") in script
     check "printf '%s\\n' 26.0 > ./src/VERSION; " in script
     check "\\tflex isdn_cdb.lex/' ./src/src/isdn/cdb/Makefile" in script
+    check "printf '\\n.NOTPARALLEL:\\n' >> ./src/Makefile.common; " in script
     # The patches run before the tree is copied to the build directory.
     check script.find("isdn_cdb") < script.find("cp -aL ")
 

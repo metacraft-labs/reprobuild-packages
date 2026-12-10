@@ -22,8 +22,12 @@
 ##   Makefile cannot compute the version, and `git2log` would read the git
 ##   repository that holds this recipe instead;
 ## * runs `flex` where the ISDN database Makefile calls `lex`;
-## * links libuuid and libx86emu, and runs make serially, because upstream's
-##   subdirectory rules race under `-j`;
+## * links libuuid and libx86emu;
+## * builds serially (Nixpkgs sets `enableParallelBuilding = false`),
+##   because upstream's subdirectory rules race under `-j`. Besides
+##   `makeJobs = 1`, the recipe marks `Makefile.common`, which every
+##   Makefile includes, `.NOTPARALLEL`: the build engine gives make its
+##   `-j` width on the command line, which overrides `MAKEFLAGS`;
 ## * passes `LIBDIR` and `CC`.
 ##
 ## Where it differs from Nixpkgs:
@@ -68,6 +72,10 @@ const
     "sed -i 's/^\\tlex isdn_cdb\\.lex$/\\tflex isdn_cdb.lex/' " &
       "./src/src/isdn/cdb/Makefile",
     "grep -q '^.flex isdn_cdb\\.lex$' ./src/src/isdn/cdb/Makefile",
+    # Every Makefile includes Makefile.common, so each make runs serially
+    # whatever `-j` it is given. Appended once.
+    "grep -qx '.NOTPARALLEL:' ./src/Makefile.common || " &
+      "printf '\\n.NOTPARALLEL:\\n' >> ./src/Makefile.common",
   ]
   HwinfoMakeVars* = [
     "LIBDIR=/usr/lib",
