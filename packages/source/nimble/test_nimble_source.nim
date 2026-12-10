@@ -35,8 +35,8 @@ suite "nimbleSource":
 
   test "declares the fork, git for the BearSSL patch and the fetch tools":
     let nativeDeps = registeredNativeBuildDeps("nimbleSource")
-    for tool in ["nim >=2.3", "gcc >=11", "git", "curl", "sha256sum", "tar",
-                 "gzip", "mv"]:
+    for tool in ["nim >=2.3", "gcc >=11", "sh", "git", "sed", "curl",
+                 "sha256sum", "tar", "gzip", "mv"]:
       check tool in nativeDeps
 
   test "the build program names the tag as the revision":
@@ -47,3 +47,10 @@ suite "nimbleSource":
                  "--out:/b/destdir/usr/bin/nimble", "src/nimble.nim"]:
       check ("'" & flag & "'") in script
     check "rm -rf '/b/tree/vendor/bearssl/bearssl/csources'" in script
+
+  test "the compiler import is rewritten to the pinned sources first":
+    let script = nimProgramBuildScript(NimbleProgram, "/b", "/s")
+    let rewrite = script.find("|from compiler/nimblecmd|")
+    check rewrite > 0
+    check rewrite < script.find("'nim' 'c'")
+    check "cp -a '/s/nimony' '/b/tree/deps/nim/dist/nimony';" in script

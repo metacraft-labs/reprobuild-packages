@@ -16,15 +16,23 @@
 ##   ``nim-fork`` recipe pins: nimble reads ``.nimble`` files with the
 ##   compiler's own parser, which upstream's ``nimble.nim.cfg`` finds at
 ##   ``$nim/compiler``, and the compiler it is built with installs no
-##   ``compiler/`` tree.
+##   ``compiler/`` tree; with the two ``dist/`` trees of the fork that
+##   compiler modules import by relative path, nimony and checksums, at the
+##   commits the ``nim-fork`` recipe pins.
 ##
 ## Upstream publishes no checksums. Each sha256 was computed locally over
 ## the archive bytes, which were reproduced from the pinned commit with
 ## ``git archive`` and ``gzip -cn``, GitHub's archive format, because
 ## GitHub's archive endpoint refused downloads from the sandbox this recipe
 ## was written in; the same method reproduced the published digests of four
-## other GitHub archives, two of them (stew, and the fork) pinned here too.
-## Not built yet.
+## other GitHub archives, three of them (stew, checksums and the fork)
+## pinned here too. Built in the cloud sandbox (V2): a path-mode build and a
+## smoke run.
+##
+## One patch, applied with ``sed`` before the compile: ``nimblepkg/tools``
+## imports ``"$nim" / compiler/nimblecmd``, the ``compiler/`` tree of
+## whatever installation runs; it becomes ``compiler/nimblecmd``, found in
+## the pinned fork sources on the search path.
 ##
 ## The compile reads upstream's ``src/nimble.nim.cfg`` (the vendored paths,
 ## the in-tree ``pubgrub``, ``-d:nimcore``, ``-d:zippyNoSimd``) and adds
@@ -101,9 +109,21 @@ const NimbleProgram* = NimProgram(
     vendored("nim-compiler", "metacraft-labs/nim", NimbleCompilerRevision,
       "def2d4854b79aa892a6b8c24afb5055d1926dbf3a582a5a9558a6e2997c7517f",
       "deps/nim", "deps/nim"),
+    vendored("nimony", "nim-lang/nimony",
+      "bbfb21529845567c55b67d176354daef0e7d6c29",
+      "300e6a5dc2c967016f0d6b8ea51e8010183226d4317f7e47b8b9f2eda08b5aba",
+      "deps/nim/dist/nimony", ""),
+    vendored("nim-checksums", "nim-lang/checksums",
+      "0b8e46379c5bc1bf73d8b3011908389c60fb9b98",
+      "d40e093bd5e3a10a2ea597f4a23f39cad4ce384f1098b8439b4fd4d5fce1e132",
+      "deps/nim/dist/checksums", ""),
   ],
   entries: @[NimEntryPoint(source: "src/nimble.nim", binary: "nimble")],
   flags: @["-d:git_revision_override=v" & NimbleVersion],
+  prepare: @[
+    "sed -i 's|from \"$nim\" / compiler/nimblecmd|from compiler/nimblecmd|' " &
+      "src/nimblepkg/tools.nim",
+  ],
   forkCompiler: true)
 
 package nimbleSource:
@@ -122,6 +142,8 @@ package nimbleSource:
     "sh"
     ## nim-bearssl applies its C-source patch with `git apply`.
     "git"
+    ## The import rewrite before the compile.
+    "sed"
     "cp"
     "mkdir"
     "rm"
@@ -141,7 +163,7 @@ package nimbleSource:
   build:
     setCurrentOwningPackageOverride("nimbleSource")
     try:
-      emitNimProgramBuild(NimbleProgram, ["git"])
+      emitNimProgramBuild(NimbleProgram, ["git", "sed"])
     finally:
       clearCurrentOwningPackageOverride()
 

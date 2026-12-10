@@ -12,14 +12,18 @@
 ## * the compiler sources of the catalog's Nim fork, the archive the
 ##   ``nim-fork`` recipe pins: Atlas parses ``.nimble`` files with the
 ##   compiler's own parser (``compiler/ast``, ``syntaxes``, ...), and the
-##   compiler it is built with installs no ``compiler/`` tree.
+##   compiler it is built with installs no ``compiler/`` tree; with the
+##   two ``dist/`` trees of the fork that compiler modules import by
+##   relative path, nimony and checksums, at the commits the ``nim-fork``
+##   recipe pins.
 ##
 ## Upstream publishes no checksums. Each sha256 was computed locally over
 ## the archive bytes, which were reproduced from the pinned commit with
 ## ``git archive`` and ``gzip -cn``, GitHub's archive format, because
 ## GitHub's archive endpoint refused downloads from the sandbox this recipe
 ## was written in; the same method reproduced the published digests of four
-## other GitHub archives, the fork's among them. Not built yet.
+## other GitHub archives, the fork's among them. Built in the cloud sandbox
+## (V2): a path-mode build and a smoke run.
 ##
 ## The compile repeats what upstream's root ``config.nims`` sets, because
 ## the catalog's configuration above the tree is skipped: ``-d:ssl``,
@@ -60,6 +64,14 @@ const
         "metacraft-labs/nim", NimAtlasCompilerRevision,
         "def2d4854b79aa892a6b8c24afb5055d1926dbf3a582a5a9558a6e2997c7517f"),
         dest: "deps/nim", searchPath: "deps/nim"),
+      NimSourceArchive(archive: githubCommitArchive("nimony", "nim-lang/nimony",
+        "bbfb21529845567c55b67d176354daef0e7d6c29",
+        "300e6a5dc2c967016f0d6b8ea51e8010183226d4317f7e47b8b9f2eda08b5aba"),
+        dest: "deps/nim/dist/nimony"),
+      NimSourceArchive(archive: githubCommitArchive("nim-checksums",
+        "nim-lang/checksums", "0b8e46379c5bc1bf73d8b3011908389c60fb9b98",
+        "d40e093bd5e3a10a2ea597f4a23f39cad4ce384f1098b8439b4fd4d5fce1e132"),
+        dest: "deps/nim/dist/checksums"),
     ],
     entries: @[
       NimEntryPoint(source: "src/atlas.nim", binary: "atlas"),

@@ -26,7 +26,9 @@
 ## ``git archive`` and ``gzip -cn``, GitHub's archive format, because
 ## GitHub's archive endpoint refused downloads from the sandbox this recipe
 ## was written in; the same method reproduced the published digests of four
-## other GitHub archives. Not built yet.
+## other GitHub archives. Built in the cloud sandbox (V2): a path-mode build
+## and a smoke run (``--version``, ``--check`` and Nixpkgs' check), with
+## Nim 2.2.12 compiling against these 2.2.10 sources.
 ##
 ## Two patches, both applied with ``sed`` before the compile:
 ##

@@ -30,17 +30,19 @@ suite "nimlangserverSource":
         check source.dest.split('/')[0 .. 1].join("/") in seen
       seen.add(source.dest)
 
-  test "declares the fork, the fetch tools and nim at run time":
+  test "declares Nim 2.2.12 or later 2.2, and the fetch tools":
     let nativeDeps = registeredNativeBuildDeps("nimlangserverSource")
-    for tool in ["nim >=2.3", "gcc >=11", "curl", "sha256sum", "tar", "gzip",
-                 "mv"]:
+    check "nim >=2.3" notin nativeDeps
+    for tool in ["nim >=2.2.12 <2.3", "gcc >=11", "sh", "curl", "sha256sum",
+                 "tar", "gzip", "mv"]:
       check tool in nativeDeps
 
   test "the build program compiles the entry point at the tree root":
     let script = nimProgramBuildScript(NimlangserverProgram, "/b", "/s")
     for flag in ["--path:/b/tree/deps/chronos",
                  "--path:/b/tree/deps/regex/src",
-                 "--typeHashPathMap:/b/tree/=/nimlangserver/",
                  "--out:/b/destdir/usr/bin/nimlangserver",
                  "nimlangserver.nim"]:
       check ("'" & flag & "'") in script
+    # A stock Nim knows no `--typeHashPathMap`.
+    check "--typeHashPathMap" notin script

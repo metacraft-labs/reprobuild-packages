@@ -11,7 +11,7 @@ import ./repro
 
 suite "nimAtlasSource":
   test "every archive is a GitHub commit archive with a 64-hex digest":
-    check NimAtlasProgram.archives.len == 3
+    check NimAtlasProgram.archives.len == 5
     for source in NimAtlasProgram.archives:
       check source.archive.sha256.len == 64
       check source.archive.stripComponents == 1
@@ -25,6 +25,10 @@ suite "nimAtlasSource":
       "https://github.com/metacraft-labs/nim/archive/" &
       NimAtlasCompilerRevision & ".tar.gz"
     check compiler.searchPath == "deps/nim"
+    # The compiler modules import these two by relative path.
+    check NimAtlasProgram.archives[3].dest == "deps/nim/dist/nimony"
+    check NimAtlasProgram.archives[4].dest == "deps/nim/dist/checksums"
+    check NimAtlasProgram.archives[3].searchPath == ""
 
   test "declares the fork, the fetch tools and OpenSSL at run time":
     let nativeDeps = registeredNativeBuildDeps("nimAtlasSource")

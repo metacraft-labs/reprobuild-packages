@@ -20,7 +20,14 @@
 ## pinned commit with ``git archive`` and ``gzip -cn``, GitHub's archive
 ## format, because GitHub's archive endpoint refused downloads from the
 ## sandbox this recipe was written in; the same method reproduced the
-## published digests of four other GitHub archives. Not built yet.
+## published digests of four other GitHub archives. Built in the cloud
+## sandbox (V2): a path-mode build and a smoke run (``--version`` and an LSP
+## ``initialize``), with Nim 2.2.12.
+##
+## It is compiled by Nim 2.2, at least the 2.2.12 its ``.nimble`` asks for
+## and its lock pins, not by the catalog's Nim fork: the fork's 2.3.1
+## compiler stops on ``ls.nim`` with an internal error ("yield in expr not
+## lowered").
 ##
 ## The compile reads upstream's ``nim.cfg``, ``config.nims`` and
 ## ``nimlangserver.nims`` beside the entry point (``--threads:on``, the
@@ -143,8 +150,7 @@ const NimlangserverProgram* = NimProgram(
       "deps/json_rpc", "deps/json_rpc"),
   ],
   entries: @[NimEntryPoint(source: "nimlangserver.nim",
-    binary: "nimlangserver")],
-  forkCompiler: true)
+    binary: "nimlangserver")])
 
 package nimlangserverSource:
   versions:
@@ -154,9 +160,10 @@ package nimlangserverSource:
       sourceRepository = "https://github.com/nim-lang/langserver"
 
   nativeBuildDeps:
-    ## The catalog's Nim fork compiles it; upstream asks for Nim 2.2.12 or
-    ## newer.
-    "nim >=2.3"
+    ## Nim 2.2, at least the 2.2.12 its `.nimble` asks for and its lock
+    ## pins; not the 2.3 fork, whose compiler stops on `ls.nim` with an
+    ## internal error ("yield in expr not lowered").
+    "nim >=2.2.12 <2.3"
     "gcc >=11"
     ## The fetch and compile edges are `sh -c` programs.
     "sh"
