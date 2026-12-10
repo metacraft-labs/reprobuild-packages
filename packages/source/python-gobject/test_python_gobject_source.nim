@@ -87,3 +87,17 @@ suite "pythonGobjectSource source recipe":
 
   test "carries the GLib typelibs into the runtime closure":
     check "glib2-introspection" in registeredRuntimeDeps("pythonGobjectSource")
+
+  test "byte-compiles at install time with hash-based, reproducible pyc files":
+    resetBuildActionRegistry()
+    buildPythonGobjectSourcePackage()
+    var mesonEdges = 0
+    for action in registeredBuildActions():
+      if action.call.packageName != "meson":
+        continue
+      inc mesonEdges
+      check ("SOURCE_DATE_EPOCH", "315532800") in action.env
+    check mesonEdges > 0
+    # Byte-compilation stays on: the store is read-only at run time.
+    for option in findMesonSetupAction().argByName("options").encodedValues():
+      check not option.startsWith("python.bytecompile")

@@ -12,6 +12,13 @@
 ## so neither cairo nor pycairo nor g-ir-scanner is needed. At run time
 ## `gi` loads typelibs: those of GLib, GObject and Gio come from
 ## glib2-introspection.
+##
+## `meson install` byte-compiles the installed Python sources, as Nixpkgs
+## and Spack leave it doing: a read-only store cannot get `.pyc` files
+## written at run time. `SOURCE_DATE_EPOCH` makes Python write hash-based
+## `.pyc` files instead of ones keyed by the source file's mtime, so the
+## bytecode is reproducible. The value is the one the engine's Python
+## convention and Nixpkgs use.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -28,6 +35,10 @@ const
     "python=python3",
     "pycairo=disabled",
     "tests=false",
+  ]
+  PygobjectBuildEnv* = [
+    ("PYTHONNOUSERSITE", "1"),
+    ("SOURCE_DATE_EPOCH", "315532800"),
   ]
   PygobjectNativeBuildDeps* = [
     "meson >=0.64",
@@ -96,7 +107,7 @@ package pythonGobjectSource:
         srcDir = "./src",
         configureOptions = @PygobjectConfigureOptions,
         wrapMode = "nofallback",
-        extraEnv = @[("PYTHONNOUSERSITE", "1")])
+        extraEnv = @PygobjectBuildEnv)
       discard pkg.files("pygobjectModules")
       pkg.installTreeMirror()
     finally:
