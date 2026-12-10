@@ -13,7 +13,11 @@
 ## checksum the crates.io index publishes for that crate, and it matches the
 ## bytes downloaded from static.crates.io (2026-12-10).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64 with cargo and rustc 1.97.0 (142 s), from the crate's
+## lockfile as published. Run on a generated tree, `dutree --bytes`
+## reported every directory's size exactly, each directory's own entry
+## included.
 ##
 ## ## The closure
 ##
@@ -31,8 +35,8 @@
 ## bump:
 ##
 ##     nim c --out:/tmp/cargo_vendor_manifest tools/cargo_vendor_manifest.nim
-##     { sed -n 1,2p Cargo.lock; printf 'version = 3\n\n'; sed -n '3,$p' Cargo.lock; } \
-##       > /tmp/Cargo.v3.lock
+##     { sed -n 1,2p Cargo.lock; printf 'version = 3\n\n'
+##       sed -n '3,$p' Cargo.lock; } > /tmp/Cargo.v3.lock
 ##     /tmp/cargo_vendor_manifest /tmp/Cargo.v3.lock \
 ##       packages/source/dutree/cargo-vendor.manifest
 ##

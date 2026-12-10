@@ -11,7 +11,10 @@
 ## that crate, and it matches the bytes downloaded from static.crates.io
 ## (2026-12-10).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64 with cargo and rustc 1.97.0 (227 s). Run on a generated
+## tree, `pdu --quantity=apparent-size --bytes-format=plain` reported every
+## directory's size exactly, each directory's own entry included.
 ##
 ## ## The closure
 ##

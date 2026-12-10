@@ -9,7 +9,11 @@
 ## that crate, and it matches the bytes downloaded from static.crates.io
 ## (2026-12-10).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64 with cargo and rustc 1.97.0 (151 s). Run on a generated
+## tree, `diskus --apparent-size` reported the files' total exactly and the
+## default mode reported the allocated size, each directory's own block
+## included. Output is plain bytes when stdout is not a terminal.
 ##
 ## ## The closure
 ##

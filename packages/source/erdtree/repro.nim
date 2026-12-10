@@ -9,7 +9,10 @@
 ## that crate, and it matches the bytes downloaded from static.crates.io
 ## (2026-12-10).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64 with cargo and rustc 1.97.0 (204 s). Run on a generated
+## tree, `erd --disk-usage logical` reported every file's and directory's
+## size exactly; in that mode a directory adds no bytes of its own.
 ##
 ## ## The closure
 ##

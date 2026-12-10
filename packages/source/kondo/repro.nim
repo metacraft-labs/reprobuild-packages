@@ -12,7 +12,11 @@
 ## crates.io index publishes for that crate, and it matches the bytes
 ## downloaded from static.crates.io (2026-12-10).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): a path-mode `repro build`
+## on Linux x86_64 with cargo and rustc 1.97.0 (159 s). Run on a generated
+## tree, `kondo --dry-run` listed a Cargo project's `target/` and an npm
+## project's `node_modules/` with their sizes, and `kondo --all` deleted
+## exactly those two directories. The command has no `--version` flag.
 ##
 ## ## The closure
 ##
