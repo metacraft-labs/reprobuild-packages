@@ -23,7 +23,7 @@
 ## Fedora additionally ships a snippet that prefers Caladea for every `serif`
 ## request; this recipe does not, so it leaves the default serif face alone.
 ##
-## Verification: built in the cloud sandbox (V2).
+## Verification: not built.
 
 import repro_project_dsl
 

@@ -27,7 +27,7 @@
 ## `share/fonts/truetype`; it has no options and no alias snippet. Spack,
 ## Debian and Fedora have no package.
 ##
-## Verification: built in the cloud sandbox (V2).
+## Verification: not built.
 
 import repro_project_dsl
 

@@ -21,7 +21,7 @@
 ## that prefers Carlito for every `sans-serif` request; this recipe does not,
 ## so installing it does not change the default sans-serif face.
 ##
-## Verification: built in the cloud sandbox (V2).
+## Verification: not built.
 
 import repro_project_dsl
 

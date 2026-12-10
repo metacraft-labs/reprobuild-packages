@@ -23,7 +23,7 @@
 ## `*.otf` under `share/fonts/opentype`; its newer `tex-gyre.<family>` set
 ## fetches 2.609 per family. Neither has options. Spack has no package.
 ##
-## Verification: built in the cloud sandbox (V2).
+## Verification: not built.
 
 import repro_project_dsl
 

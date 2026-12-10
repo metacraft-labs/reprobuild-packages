@@ -25,7 +25,7 @@
 ## way. Spack has no package. This recipe installs Pardo's fonts instead,
 ## which need no font compiler and cover every weight.
 ##
-## Verification: built in the cloud sandbox (V2).
+## Verification: not built.
 
 import repro_project_dsl
 

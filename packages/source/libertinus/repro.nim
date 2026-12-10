@@ -17,7 +17,7 @@
 ## it has no options. Arch splits OTF and TTF into two packages. Spack has no
 ## package. Like nixpkgs, this recipe installs both formats.
 ##
-## Verification: built in the cloud sandbox (V2).
+## Verification: not built.
 
 import repro_project_dsl
 
