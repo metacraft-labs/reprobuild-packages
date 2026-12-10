@@ -90,14 +90,15 @@
 ##                               qt6-base's QtXml fallback).
 ##   * ``--without-history``  — skip the readline-driven interactive
 ##                               XML shell.
-##   * ``--without-html``     — skip the HTML parser side of libxml2
-##                               (the v1 desktop story uses pure XML
-##                               only; the HTML parser pulls in
-##                               additional state-machine code that
-##                               increases binary size for unused
-##                               functionality).
 ##   * ``--without-debug``    — skip the debug-mode XML tree introspection
 ##                               helpers (saves binary size at runtime).
+##
+## The HTML parser (``HTMLparser.h``, ``htmlReadMemory`` and the rest) is
+## built, as upstream's configure does by default and as Nixpkgs and Spack
+## build it. Hurl (``packages/source/hurl``) evaluates XPath over HTML
+## responses through it: against a libxml2 configured ``--without-html``
+## its bindings lack those functions and it does not compile.
+##
 ## Downstream configuration knobs would live here when the per-distro
 ## variants need different strategies (e.g. a developer variant that
 ## flips ``--with-debug`` for the at-spi accessibility debug bundle).
@@ -111,7 +112,6 @@ proc libxml2ConfigureOptions*(): seq[string] =
     "--disable-static",
     "--without-python",
     "--without-history",
-    "--without-html",
     "--without-debug",
   ]
   when defined(windows):

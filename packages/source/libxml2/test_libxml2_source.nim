@@ -21,7 +21,7 @@
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
-import std/[unittest]
+import std/[strutils, unittest]
 
 import repro_project_dsl
 
@@ -40,7 +40,6 @@ const ExpectedConfigureFlags = @[
   "--disable-static",
   "--without-python",
   "--without-history",
-  "--without-html",
   "--without-debug",
 ]
 
@@ -74,6 +73,13 @@ suite "libxml2Source — from-source recipe smoke test":
     when defined(windows):
       expected.add("--host=x86_64-w64-mingw32")
     check libxml2ConfigureOptions() == expected
+
+  test "the HTML parser is built, which hurl's XPath over HTML calls":
+    # hurl calls ``htmlReadMemory``; with ``--without-html`` the header
+    # declares none of the HTML parser and hurl does not compile.
+    for option in libxml2ConfigureOptions():
+      check not option.startsWith("--without-html")
+      check not option.startsWith("--disable-html")
 
   test "Windows links the BCryptGenRandom system library":
     when defined(windows):
