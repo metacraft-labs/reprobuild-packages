@@ -37,7 +37,8 @@ suite "navi source recipe":
   test "the finder is not a dependency the build has to resolve":
     # fzf is run at run time only; the catalog's fzf has no Linux
     # realization, so declaring it would make navi unbuildable.
-    check "fzf" notin registeredRuntimeDeps("naviSource")
+    check not registeredRuntimeDeps("naviSource").anyIt(
+      it.startsWith("fzf"))
 
   test "the default build enables no feature":
     check readConfigurable[bool](NaviCommandExecutionKey)

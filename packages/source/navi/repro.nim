@@ -15,9 +15,10 @@
 ## `v2.24.0`.
 ##
 ## The crate ships a `rust-toolchain.toml` naming channel 1.81.0. Only a
-## rustup proxy reads it; the catalog's `rustc` and `cargo` are rust-lang's
-## release toolchain, not rustup, so the file is inert here. The closure's
-## highest `rust-version` is 1.81.
+## rustup proxy reads it: with the catalog's `rustc` and `cargo`, rust-lang's
+## release toolchain, the file is inert. Where the `cargo` on `PATH` is a
+## rustup proxy, it selects Rust 1.81.0 instead, downloading it if it is
+## not installed. The closure's highest `rust-version` is 1.81.
 ##
 ## ## The closure compiles no C
 ##
@@ -29,12 +30,13 @@
 ##
 ## navi runs `fzf` (its default finder) or `sk` (with `--finder skim`) as
 ## an external program; neither is compiled in. Nixpkgs wraps the
-## executable so `fzf` is on its `PATH` (`withFzf ? true`). This recipe
+## executable so `fzf` (`withFzf ? true`) and `wget` are on its `PATH`.
+## This recipe
 ## does not declare `fzf` in `runtimeDeps:`: the engine resolves a run-time
 ## dependency as a tool of the build, and the catalog's `fzf` interface has
 ## no realization for Linux yet, so declaring it would make navi
-## unbuildable wherever `fzf` is not already on `PATH`. A profile that
-## installs navi installs `fzf` beside it.
+## unbuildable wherever `fzf` is not already on `PATH`. `fzf` is a run-time
+## need that whatever installs navi must supply; no profile here does yet.
 ##
 ## ## Configuration
 ##
