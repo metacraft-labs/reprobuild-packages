@@ -32,8 +32,8 @@
 ## here, made with a key that is not in the GNU keyring, so it was not
 ## verified; Nixpkgs records the same digest.
 ##
-## Build verification: built in the cloud sandbox (V2) only if the commit
-## that adds this recipe says so; otherwise not built.
+## Build verification: not built (the contract tests check the recipe, not
+## a build).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

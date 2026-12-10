@@ -15,8 +15,8 @@
 ## 0.60.8.3 is the release that fixes the 2026 memory-safety CVEs in the
 ## affix and suggestion code.
 ##
-## Build verification: built in the cloud sandbox (V2) only if the commit
-## that adds this recipe says so; otherwise not built.
+## Build verification: not built (the contract tests check the recipe, not
+## a build).
 ##
 ## Prior art mirrored: Nixpkgs ``pkgs/development/libraries/aspell`` and
 ## Spack ``aspell/package.py``. Both build with perl (it generates

@@ -19,8 +19,8 @@
 ## Licence: GPL-2.0-or-later, LGPL-2.1-or-later or MPL-1.1 (tri-licence);
 ## the en_US patterns are under their own permissive notice.
 ##
-## Build verification: built in the cloud sandbox (V2) only if the commit
-## that adds this recipe says so; otherwise not built.
+## Build verification: not built (the contract tests check the recipe, not
+## a build).
 ##
 ## Prior art mirrored: Nixpkgs ``pkgs/by-name/hy/hyphen`` (no patches, no
 ## configure flags) and Spack ``hyphen/package.py`` (no variants). Nixpkgs

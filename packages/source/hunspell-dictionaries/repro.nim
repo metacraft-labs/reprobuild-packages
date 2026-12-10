@@ -35,8 +35,8 @@
 ## the tarball (``<url>.sha256``), which the bytes downloaded when this
 ## recipe was written (2026-12-10) matched.
 ##
-## Build verification: built in the cloud sandbox (V2) only if the commit
-## that adds this recipe says so; otherwise not built.
+## Build verification: not built (the contract tests check the recipe, not
+## a build).
 
 import std/[os, strutils]
 

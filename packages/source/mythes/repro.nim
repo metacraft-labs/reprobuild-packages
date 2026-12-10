@@ -24,8 +24,8 @@
 ## Licence: BSD-3-Clause (Kevin Hendricks); the bundled sample data is under
 ## the WordNet licence and is not installed.
 ##
-## Build verification: built in the cloud sandbox (V2) only if the commit
-## that adds this recipe says so; otherwise not built.
+## Build verification: not built (the contract tests check the recipe, not
+## a build).
 ##
 ## Prior art: Nixpkgs ``pkgs/by-name/my/mythes`` (1.2.4, no patches, no
 ## flags, no options). Spack has no mythes package.
