@@ -258,6 +258,7 @@ const sourceTestFiles* = [
   "packages/source/xwayland/test_xwayland_source.nim",
   "packages/source/xxhash/test_xxhash_source.nim",
   "packages/source/xz/test_xz_source.nim",
+  "packages/source/yamlfmt/test_yamlfmt_source.nim",
   "packages/source/zlib/test_zlib_source.nim",
   "packages/source/zstd/test_zstd_source.nim",
 ]
