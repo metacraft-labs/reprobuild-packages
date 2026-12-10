@@ -120,6 +120,7 @@ const sourceTestFiles* = [
   "packages/source/kxmlgui/test_kxmlgui_source.nim",
   "packages/source/ldd/test_ldd_source.nim",
   "packages/source/less/test_less_source.nim",
+  "packages/source/lhasa/test_lhasa_source.nim",
   "packages/source/libacl/test_libacl_source.nim",
   "packages/source/libattr/test_libattr_source.nim",
   "packages/source/libblake3/test_libblake3_source.nim",
