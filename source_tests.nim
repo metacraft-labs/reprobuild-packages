@@ -59,6 +59,7 @@ const sourceTestFiles* = [
   "packages/source/gtk4/test_gtk4_source.nim",
   "packages/source/gzip/test_gzip_source.nim",
   "packages/source/harfbuzz/test_harfbuzz_source.nim",
+  "packages/source/hey/test_hey_source.nim",
   "packages/source/iana-tzdata/test_iana_tzdata_source.nim",
   "packages/source/icu/test_icu_source.nim",
   "packages/source/iproute2/test_iproute2_source.nim",
