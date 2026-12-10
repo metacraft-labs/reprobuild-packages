@@ -121,7 +121,7 @@ suite "boostSource — from-source recipe smoke test":
     check rows[0].command ==
       "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,iostreams,regex,test"
     check rows[1].command ==
-      "./b2 install --prefix=$out link=shared threading=multi"
+      "./b2 install --prefix=$out link=shared threading=multi -sNO_ZLIB=1 -sNO_BZIP2=1 -sNO_LZMA=1 -sNO_ZSTD=1"
     check rows[2].command ==
       "mkdir -p $out/install/usr && cp -a $out/lib $out/include $out/install/usr/"
 

@@ -92,7 +92,9 @@
 ## ``find_package(Boost REQUIRED date_time filesystem iostreams regex
 ## unit_test_framework)`` asks for. No compression library is declared, so
 ## Boost.Iostreams' optional zlib/bzip2/xz/zstd filters, which ledger does
-## not use, are left to b2's auto-detection. The extra libraries land
+## not use, are switched off (``-sNO_ZLIB=1`` and its siblings) rather
+## than left to b2's auto-detection, which would link whatever the build
+## host happens to provide. The extra libraries land
 ## in the shared install tree; no artifact is declared for them. A future
 ## downstream variant can widen the filter to ``all`` for a fuller Boost
 ## install (at the cost of build time + disk usage).
@@ -194,7 +196,7 @@ package boostSource:
       # the cache-key would be coupled to the host's CPU count; M9.L's
       # convention layer can compute a host-job-count flag at action-
       # emission time and override.
-      shell "./b2 install --prefix=$out link=shared threading=multi"
+      shell "./b2 install --prefix=$out link=shared threading=multi -sNO_ZLIB=1 -sNO_BZIP2=1 -sNO_LZMA=1 -sNO_ZSTD=1"
       # Stage-copy step — Boost's b2 install lands under ``$out/lib`` +
       # ``$out/include``; the convention layer's stage-copy step probes
       # under ``$out/install/usr/lib/<member>.so`` per library artifact,
