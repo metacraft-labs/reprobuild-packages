@@ -52,7 +52,10 @@
 ##
 ## ## Build status
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go
+## 1.26.11. `tflint --version` printed `TFLint version 0.66.0` and
+## `+ ruleset.terraform (0.17.0-bundled)`, as upstream's release binary
+## does.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

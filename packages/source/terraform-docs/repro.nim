@@ -54,7 +54,10 @@
 ##
 ## ## Build status
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go
+## 1.26.11. `terraform-docs --version` printed
+## `terraform-docs version v0.24.0 9d44551 linux/amd64`, as upstream's
+## release binary does.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

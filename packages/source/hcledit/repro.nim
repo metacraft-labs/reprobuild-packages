@@ -40,7 +40,9 @@
 ##
 ## ## Build status
 ##
-## Not built.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go
+## 1.26.11. `hcledit version` printed `0.2.19`, as upstream's release binary
+## does (hcledit has no `--version` flag).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
