@@ -23,6 +23,12 @@
 ##   switch on the Windows Subsystem for Linux code paths.
 ## * `LIBS=-ltinfow`: the catalog's ncurses keeps terminfo in its own
 ##   library, as for nano.
+## * `ac_cv_func_malloc_0_nonnull=yes` answers configure's `AC_FUNC_MALLOC`
+##   probe. Its test program is linked with the readline and ncurses built
+##   for this package, which the loader cannot find while configure runs,
+##   so the probe fails and configure renames `malloc` to an `rpl_malloc`
+##   that hstr does not provide. `malloc(0)` returns a pointer on glibc and
+##   on macOS, so the answer is the one a working probe gives.
 ##
 ## Option `bashCompletion` mirrors upstream's `--with-bash-completion-dir`.
 ## On by default, as upstream's is: it installs the completion script as
@@ -53,6 +59,7 @@ func hstrConfigureOptions*(bashCompletion: bool): seq[string] =
     if bashCompletion: "--with-bash-completion-dir=" & HstrBashCompletionDir
     else: "--without-bash-completion-dir",
     "ac_cv_file__tmp_hstr_ms_wsl=no",
+    "ac_cv_func_malloc_0_nonnull=yes",
     "LIBS=-ltinfow",
   ]
 

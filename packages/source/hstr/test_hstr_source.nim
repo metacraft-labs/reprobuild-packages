@@ -65,6 +65,11 @@ suite "hstrSource from-source recipe":
     check "ac_cv_file__tmp_hstr_ms_wsl=no" in command
     check "LIBS=-ltinfow" in command
 
+  test "configure keeps the C library's malloc":
+    ## AC_FUNC_MALLOC's run test cannot load the readline and ncurses built
+    ## for hstr, and a failed probe links against a missing `rpl_malloc`.
+    check "ac_cv_func_malloc_0_nonnull=yes" in configureCommand()
+
   test "bash completion installs under the prefix by default":
     check hstrBashCompletionRequested()
     let command = configureCommand()
