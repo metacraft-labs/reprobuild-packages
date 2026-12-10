@@ -12,7 +12,11 @@
 ## Digest: computed with `sha256sum` over the asset downloaded from the URL
 ## below on 2026-12-10; upstream publishes no checksums for its releases. The
 ## unpacked archive has the NAR hash nixpkgs pins for the same asset
-## (`sha256-wbgCQQZuWU7A486z4cVS9mfWc+O5u+As23bVgUNevzw=`). Not built.
+## (`sha256-wbgCQQZuWU7A486z4cVS9mfWc+O5u+As23bVgUNevzw=`).
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## installed the 210 fonts, byte for byte the archive's, and `fc-cache` and
+## `fc-list` over the installed `share/fonts` found all five families.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/mo/monaspace/package.nix` (with its
 ## `fonts.toml`) fetches every asset of the release separately. Its default

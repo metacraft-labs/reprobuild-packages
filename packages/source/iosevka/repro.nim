@@ -18,7 +18,12 @@
 ##
 ## Digest: upstream's published checksums. The release's `SHA-256.txt` lists
 ## this digest for `PkgTTC-Iosevka-34.9.2.zip`, and `sha256sum` over the asset
-## downloaded from the URL below on 2026-12-10 gives the same. Not built.
+## downloaded from the URL below on 2026-12-10 gives the same.
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## installed the nine collections (512 MB), byte for byte the archive's, and
+## `fc-cache` and `fc-list` over the installed `share/fonts` found the three
+## families.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/io/iosevka-bin/package.nix` fetches the
 ## `PkgTTC-<variant>-<version>.zip` asset of the same release line (34.9.0

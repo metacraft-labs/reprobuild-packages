@@ -12,7 +12,11 @@
 ## Digest: computed with `sha256sum` over the file downloaded from the URL
 ## below on 2026-12-10; upstream publishes no checksums. The unpacked archive
 ## has the NAR hash nixpkgs pins for the same release
-## (`sha256-PnCCU7PO+XcxUk445sU5xVl8XqdSPJighjtDTqI6qiw=`). Not built.
+## (`sha256-PnCCU7PO+XcxUk445sU5xVl8XqdSPJighjtDTqI6qiw=`).
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## installed the 42 fonts and the licence, byte for byte the archive's, and
+## `fc-cache` and `fc-list` over the installed `share/fonts` found the family.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/vi/victor-mono/package.nix` installs the
 ## archive with its `installFonts` hook, TrueType under `share/fonts/truetype`

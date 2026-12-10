@@ -12,7 +12,12 @@
 ## Digest: computed with `sha256sum` over the asset downloaded from the URL
 ## below on 2026-12-10; upstream publishes no checksums for its releases. The
 ## unpacked archive has the NAR hash nixpkgs pins for the same release
-## (`sha256-bCQzGCvjSQ1TXFVC3w9VPXNtjM4h7lRvljVjX/w1TJ4=`). Not built.
+## (`sha256-bCQzGCvjSQ1TXFVC3w9VPXNtjM4h7lRvljVjX/w1TJ4=`).
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## installed the 144 static instances, byte for byte the archive's, and
+## `fc-cache` and `fc-list` over the installed `share/fonts` found all six
+## families. The `variableFont` build has not been run.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/ca/cascadia-code/package.nix` fetches the
 ## same asset. By default it installs the static OpenType instances under

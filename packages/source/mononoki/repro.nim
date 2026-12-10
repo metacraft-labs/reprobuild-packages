@@ -8,7 +8,11 @@
 ## Digest: computed with `sha256sum` over the asset downloaded from the URL
 ## below on 2026-12-10; upstream publishes no checksums for its releases. The
 ## unpacked archive has the NAR hash nixpkgs pins for the same release
-## (`sha256-HQM9rzIJXLOScPEXZu0MzRlblLfbVVNJ+YvpONxXuwQ=`). Not built.
+## (`sha256-HQM9rzIJXLOScPEXZu0MzRlblLfbVVNJ+YvpONxXuwQ=`).
+##
+## Built in the cloud sandbox (V2): a path-mode `repro build` of this recipe
+## installed the eight fonts, byte for byte the archive's, and `fc-cache` and
+## `fc-list` over the installed `share/fonts` found the family.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/mo/mononoki/package.nix` fetches the same
 ## asset and installs it with its `installFonts` hook, TrueType under
