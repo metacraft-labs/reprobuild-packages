@@ -233,6 +233,7 @@ const sourceTestFiles* = [
   "packages/source/sudo/test_sudo_source.nim",
   "packages/source/sway/test_sway_source.nim",
   "packages/source/syntax-highlighting/test_syntax_highlighting_source.nim",
+  "packages/source/sysklogd/test_sysklogd_source.nim",
   "packages/source/systemd/test_systemd_source.nim",
   "packages/source/taplo/test_taplo_source.nim",
   "packages/source/tar/test_tar_source.nim",
