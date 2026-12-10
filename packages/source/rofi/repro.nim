@@ -47,6 +47,7 @@ const
   RofiNativeBuildDeps* = [
     "meson >=0.59",
     "ninja >=1.10",
+    "python3",
     "gcc >=11",
     "pkg-config",
     "flex",
@@ -87,6 +88,10 @@ package rofiSource:
   nativeBuildDeps:
     "meson >=0.59"
     "ninja >=1.10"
+    ## Meson is a Python program; its tarball realization runs
+    ## `meson.py` through the `python3` on PATH, and setup fails with exit
+    ## 127 without one.
+    "python3"
     "gcc >=11"
     ## Every library below is found through pkg-config.
     "pkg-config"

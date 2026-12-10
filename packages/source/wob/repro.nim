@@ -45,6 +45,7 @@ const
   WobNativeBuildDeps* = [
     "meson >=0.60",
     "ninja >=1.10",
+    "python3",
     "gcc >=11",
     "pkg-config",
     "wayland-scanner",
@@ -84,6 +85,10 @@ package wobSource:
   nativeBuildDeps:
     "meson >=0.60"
     "ninja >=1.10"
+    ## Meson is a Python program; its tarball realization runs
+    ## `meson.py` through the `python3` on PATH, and setup fails with exit
+    ## 127 without one.
+    "python3"
     "gcc >=11"
     ## wayland-client, wayland-protocols, inih and libseccomp are found
     ## through pkg-config.

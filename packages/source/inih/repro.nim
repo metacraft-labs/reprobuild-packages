@@ -37,6 +37,7 @@ const
   InihNativeBuildDeps* = [
     "meson >=0.56",
     "ninja >=1.10",
+    "python3",
     "gcc >=11",
   ]
 
@@ -55,6 +56,10 @@ package inihSource:
   nativeBuildDeps:
     "meson >=0.56"
     "ninja >=1.10"
+    ## Meson is a Python program; its tarball realization runs
+    ## `meson.py` through the `python3` on PATH, and setup fails with exit
+    ## 127 without one.
+    "python3"
     ## C for `libinih`, C++ for the `INIReader` wrapper.
     "gcc >=11"
 
