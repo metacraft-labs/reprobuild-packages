@@ -12,7 +12,13 @@
 ## embeds the GUI. Its `go.mod` says `go 1.26.2`.
 ##
 ## Digest: upstream's own, from the release's `sha256sum.txt.asc`; the
-## tarball was downloaded on 2026-12-10 and matched it. Not built.
+## tarball was downloaded on 2026-12-10 and matched it. Built in the cloud
+## sandbox (V2) on 2026-12-10: `repro build packages/source/syncthing
+## --tool-provisioning=path --tool-provisioning-for=go=tarball` with
+## reprobuild 053c9e1a (0.2.38) and go.dev's Go 1.26.10 gave a static Linux
+## x86_64 binary that answers `syncthing --version` with `syncthing v2.2.0
+## "Hafnium Hornet" (go1.26.10 linux-amd64) reprobuild@reprobuild 2026-12-08
+## 09:51:34 UTC [modernc-sqlite, noupgrade]`.
 ##
 ## ## How the build follows upstream and nixpkgs
 ##

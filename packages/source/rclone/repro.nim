@@ -12,7 +12,11 @@
 ## through `go mod download` instead, as for every Go recipe here.
 ##
 ## Digest: upstream's own, from the release's `SHA256SUMS`; the tarball was
-## downloaded on 2026-12-10 and matched it. Not built.
+## downloaded on 2026-12-10 and matched it. Built in the cloud sandbox (V2)
+## on 2026-12-10: `repro build packages/source/rclone
+## --tool-provisioning=path --tool-provisioning-for=go=tarball` with
+## reprobuild 053c9e1a (0.2.38) and go.dev's Go 1.26.10 gave a static Linux
+## x86_64 binary that answers `rclone --version` with `rclone v1.76.1`.
 ##
 ## ## How the build follows upstream, nixpkgs and Spack
 ##

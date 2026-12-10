@@ -12,7 +12,11 @@
 ## Digest: upstream publishes SHA-512 digests only
 ## (`caddy_2.11.9_checksums.txt`). The tarball was downloaded on 2026-12-10,
 ## its SHA-512 matched that file, and the SHA-256 below was computed over
-## those same bytes. Not built.
+## those same bytes. Built in the cloud sandbox (V2) on 2026-12-10:
+## `repro build packages/source/caddy --tool-provisioning=path
+## --tool-provisioning-for=go=tarball` with reprobuild 053c9e1a (0.2.38) and
+## go.dev's Go 1.26.10 gave a static Linux x86_64 binary that answers
+## `caddy --version` with `v2.11.9`.
 ##
 ## ## How the build follows upstream and nixpkgs
 ##

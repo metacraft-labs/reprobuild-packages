@@ -11,7 +11,12 @@
 ## `go 1.26.10`.
 ##
 ## Digest: upstream's own, from the release's `SHA256SUMS`; the tarball was
-## downloaded on 2026-12-10 and matched it. Not built.
+## downloaded on 2026-12-10 and matched it. Built in the cloud sandbox (V2)
+## on 2026-12-10: `repro build packages/source/restic
+## --tool-provisioning=path --tool-provisioning-for=go=tarball` with
+## reprobuild 053c9e1a (0.2.38) and go.dev's Go 1.26.10 gave a static Linux
+## x86_64 binary that answers `restic version` (restic has no `--version`
+## flag) with `restic 0.20.0 compiled with go1.26.10 on linux/amd64`.
 ##
 ## ## How the build follows upstream, nixpkgs and Spack
 ##
