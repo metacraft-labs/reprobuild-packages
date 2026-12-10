@@ -23,6 +23,8 @@
 ## xcb-imdkit recipe yet. The `check` unit tests are disabled (the catalog
 ## has no `check`), and the man pages are the ones shipped in the tarball,
 ## so pandoc is not needed. flex and bison generate the theme parser.
+## nixpkgs also adds librsvg, which lets gdk-pixbuf load SVG icons; the
+## catalog has no librsvg recipe yet, so SVG icons do not load.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -58,8 +60,8 @@ const
     "pango",
     "gdk-pixbuf",
     "libxkbcommon >=0.4.1",
-    "wayland >=1.20",
-    "wayland-protocols >=1.17",
+    "wayland",
+    "wayland-protocols >=1.32",
   ]
   RofiRuntimeDeps* = [
     "glib2 >=2.72",
@@ -67,7 +69,7 @@ const
     "pango",
     "gdk-pixbuf",
     "libxkbcommon >=0.4.1",
-    "wayland >=1.20",
+    "wayland",
   ]
 
 package rofiSource:
@@ -106,8 +108,11 @@ package rofiSource:
     "gdk-pixbuf"
     "libxkbcommon >=0.4.1"
     ## wayland-client and wayland-cursor.
-    "wayland >=1.20"
-    "wayland-protocols >=1.17"
+    "wayland"
+    ## Upstream's meson.build asks for >= 1.17, but the Wayland backend
+    ## always compiles `staging/ext-foreign-toplevel-list`, which first
+    ## shipped in wayland-protocols 1.32.
+    "wayland-protocols >=1.32"
 
   config:
     discard
@@ -134,4 +139,4 @@ package rofiSource:
     "pango"
     "gdk-pixbuf"
     "libxkbcommon >=0.4.1"
-    "wayland >=1.20"
+    "wayland"

@@ -44,6 +44,8 @@ suite "wtypeSource source recipe":
     check registeredRuntimeDeps("wtypeSource") == @WtypeBuildDeps
     # The version string must not come from an enclosing git checkout.
     check "git" notin registeredAuthoredNativeBuildDeps("wtypeSource")
+    # Upstream states no version floor for either library.
+    check registeredBuildDeps("wtypeSource") == @["wayland", "libxkbcommon"]
 
   test "configures Meson without subproject fallbacks":
     resetBuildActionRegistry()

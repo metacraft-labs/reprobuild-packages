@@ -61,6 +61,9 @@ suite "bemenuSource source recipe":
     check registeredRuntimeDeps("bemenuSource") == @BemenuRuntimeDeps
     for dep in registeredBuildDeps("bemenuSource"):
       check not dep.startsWith("libx11")
+      # Upstream states no version floor for these.
+      check not dep.startsWith("wayland >=")
+      check not dep.startsWith("libxkbcommon >=")
 
   test "the renderer configurables are registered and default to on":
     check readConfigurable[bool](BemenuCursesConfigKey) == true

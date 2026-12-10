@@ -16,10 +16,11 @@
 ## Meson build, mirroring nixpkgs (pkgs/by-name/wt/wtype): meson, ninja,
 ## pkg-config and wayland-scanner natively, libxkbcommon and Wayland
 ## (`wayland-client`, `wayland-cursor`) as libraries; no options, no
-## patches. Upstream's `meson.build` still says version 0.4 and asks `git`
-## for a version string when `git` is on PATH; the recipe declares no
-## `git`, so the binary reports the project version. The man page is
-## shipped prebuilt.
+## patches. wtype has no `--version` option and never prints its version;
+## upstream's `meson.build` still says 0.4 and asks `git` for a `VERSION`
+## define when `git` is on PATH, so the recipe declares no `git` to keep the
+## build independent of an enclosing checkout. The man page is shipped
+## prebuilt.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -41,8 +42,8 @@ const
     "wayland-scanner",
   ]
   WtypeBuildDeps* = [
-    "wayland >=1.20",
-    "libxkbcommon >=1.0",
+    "wayland",
+    "libxkbcommon",
   ]
 
 package wtypeSource:
@@ -68,8 +69,8 @@ package wtypeSource:
     "wayland-scanner"
 
   buildDeps:
-    "wayland >=1.20"
-    "libxkbcommon >=1.0"
+    "wayland"
+    "libxkbcommon"
 
   config:
     discard
@@ -87,5 +88,5 @@ package wtypeSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    "wayland >=1.20"
-    "libxkbcommon >=1.0"
+    "wayland"
+    "libxkbcommon"

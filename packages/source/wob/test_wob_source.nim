@@ -51,7 +51,7 @@ suite "wobSource source recipe":
       @WobNativeBuildDeps
     check registeredBuildDeps("wobSource") == @WobBuildDeps
     check registeredRuntimeDeps("wobSource") ==
-      @["wayland >=1.20", "inih", "libseccomp"]
+      @["wayland", "inih", "libseccomp"]
 
   test "the seccomp configurable is registered and defaults to on":
     check readConfigurable[bool](WobSeccompConfigKey) == true
@@ -74,12 +74,16 @@ suite "wobSource source recipe":
     setConfigurable[bool](WobSeccompConfigKey, false)
     try:
       check not wobSeccompRequested()
-      # The build block passes `wobConfigureOptions(wobSeccompRequested())`;
-      # a second build registration in one process would collide on its
-      # implicit targets, so the rendering is checked directly.
-      let options = wobConfigureOptions(wobSeccompRequested())
+      # Rebuild with the option off. The meson constructor registers
+      # implicit targets, so their registry is reset with the actions.
+      resetBuildActionRegistry()
+      resetTargetExportRegistry()
+      buildWobSourcePackage()
+      let options = mesonSetupOptions()
       check "seccomp=disabled" in options
       check "seccomp=enabled" notin options
+      for option in wobConfigureOptions(withSeccomp = false):
+        check option in options
     finally:
       resetConfigurable(WobSeccompConfigKey)
     check wobSeccompRequested()

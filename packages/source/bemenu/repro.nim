@@ -19,10 +19,14 @@
 ## `wayland` configurables, both on; the X11 renderer is not offered because
 ## it needs libXinerama, which the catalog does not have yet. The selected
 ## renderers are passed as make's `renderers` list, so `all` builds the
-## clients and exactly those plugins and `install` copies only them.
+## clients and exactly those plugins; `install` still runs all three
+## renderer install targets, whose `-cp` ignores the plugins not built.
 ## `GIT_SHA1=nogit` keeps the plugin ABI string from reading an enclosing git
 ## checkout, the case upstream supports for builds from the tarball. The man
 ## page needs scdoc, which the catalog does not have; upstream skips it then.
+## `libdir=/lib` restates upstream's default. The library looks for its
+## renderers in `/usr/lib/bemenu`, the directory compiled in from `PREFIX`;
+## from any other location, point `BEMENU_RENDERERS` at the plugins.
 
 import std/strutils
 
@@ -53,16 +57,16 @@ const
     "ncurses >=6.0",
     "cairo",
     "pango",
-    "libxkbcommon >=1.0",
-    "wayland >=1.20",
+    "libxkbcommon",
+    "wayland",
     "wayland-protocols",
   ]
   BemenuRuntimeDeps* = [
     "ncurses >=6.0",
     "cairo",
     "pango",
-    "libxkbcommon >=1.0",
-    "wayland >=1.20",
+    "libxkbcommon",
+    "wayland",
   ]
 
 func bemenuRenderers*(withCurses: bool = true;
@@ -120,8 +124,8 @@ package bemenuSource:
     ## wayland-protocols, for the Wayland renderer.
     "cairo"
     "pango"
-    "libxkbcommon >=1.0"
-    "wayland >=1.20"
+    "libxkbcommon"
+    "wayland"
     "wayland-protocols"
 
   config:
@@ -151,5 +155,5 @@ package bemenuSource:
     "ncurses >=6.0"
     "cairo"
     "pango"
-    "libxkbcommon >=1.0"
-    "wayland >=1.20"
+    "libxkbcommon"
+    "wayland"
