@@ -82,6 +82,7 @@ const sourceTestFiles* = [
   "packages/source/kdeclarative/test_kdeclarative_source.nim",
   "packages/source/kdecoration/test_kdecoration_source.nim",
   "packages/source/kded/test_kded_source.nim",
+  "packages/source/kernel/test_kernel_config_android_container.nim",
   "packages/source/kernel/test_kernel_config_has_attestation_knobs.nim",
   "packages/source/kernel/test_kernel_source.nim",
   "packages/source/kglobalaccel/test_kglobalaccel_source.nim",

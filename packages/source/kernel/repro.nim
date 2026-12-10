@@ -146,7 +146,8 @@ import repro_dsl_stdlib/types/package_result
 # the ``scripts/config`` invocation the ``build:`` block runs between
 # ``defconfig`` and ``olddefconfig``, and the recipe's tests read the same
 # constants, so a symbol cannot be gated in one place and configured in
-# another. There is no second kernel recipe in this repository to drift
+# another. The Android container fragment further down is a fourth,
+# separate list that reaches the build only when its configurable is on. There is no second kernel recipe in this repository to drift
 # against: ``packages/source/kernel`` is the only one, and the Hyper-V
 # bootstrap kernel fragments that used to sit beside it live in the legacy
 # pre-extraction tree, which this repository supersedes.
@@ -350,10 +351,116 @@ const KernelConfigStrings*: seq[(string, string)] = @[
   ("MODULE_SIG_KEY", ""),
 ]
 
-func kernelConfigCommand*(configScript, configFile: string): string =
+# ---------------------------------------------------------------------------
+# Android container fragment — off by default
+# ---------------------------------------------------------------------------
+#
+# What a containerized Android runtime needs from the host kernel, kept as
+# a SEPARATE list so it can only reach the build through the
+# ``androidContainer`` configurable below, which defaults to off. With the
+# configurable off, ``kernelConfigCommand`` renders exactly what it
+# rendered before this list existed, so the default kernel is unchanged.
+#
+# Every symbol is requested ``=y``. The attested boot loads no module
+# (``lockdown=integrity`` with an empty signing keyring refuses every
+# one), so a feature that resolves to ``=m`` is a feature the container
+# does not have. ``olddefconfig`` rewrites a requested ``=y`` tristate to
+# ``=m`` when a dependency is modular, and drops a request whose
+# dependency is unmet, both without a word; the opt-in gate
+# ``test_kernel_config_android_container.nim`` resolves the real
+# configuration and fails on either.
+
+const KernelAndroidContainerEnabled*: seq[string] = @[
+  # Binder IPC, and binderfs so each container mounts its own binder
+  # devices instead of sharing the host's ``/dev/binder``.
+  "ANDROID_BINDER_IPC",
+  "ANDROID_BINDERFS",
+  # Pressure stall information: Android's low-memory killer reads
+  # ``/proc/pressure/memory``.
+  "PSI",
+  # DMA-BUF heaps (``/dev/dma_heap/system``), which the graphics
+  # allocator uses for buffers, and explicit fences (sync_file).
+  "DMABUF_HEAPS",
+  "DMABUF_HEAPS_SYSTEM",
+  "SYNC_FILE",
+  # Input forwarded from the host as a virtual HID device.
+  "UHID",
+  # Emulated shared storage (``/sdcard``) is a FUSE filesystem.
+  "FUSE_FS",
+  # VPN apps (TUN), and the container's network: a host bridge with a
+  # veth pair into the container.
+  "TUN",
+  "BRIDGE",
+  "VETH",
+  # The container's outbound traffic is NATed on the host with
+  # iptables: MASQUERADE in the ``nat`` table, and CHECKSUM in the
+  # ``mangle`` table so DHCP replies over the veth carry a filled-in
+  # checksum.
+  #
+  # ``NETFILTER_ADVANCED`` is an ENABLER: the CHECKSUM target depends on
+  # it, and it is off in x86_64 defconfig, so without it
+  # ``NETFILTER_XT_TARGET_CHECKSUM`` is dropped from the resolved config.
+  # ``NF_CONNTRACK``, ``NF_NAT``, ``IP_NF_IPTABLES`` and ``IP_NF_MANGLE``
+  # are ``y`` in defconfig today; they are named so a future defconfig
+  # that makes one modular cannot demote the targets above them.
+  # ``IP_NF_TARGET_MASQUERADE`` is ``m`` in defconfig, which is exactly
+  # the demotion this list exists to override.
+  "NETFILTER_ADVANCED",
+  "NF_CONNTRACK",
+  "NF_NAT",
+  "IP_NF_IPTABLES",
+  "IP_NF_NAT",
+  "IP_NF_TARGET_MASQUERADE",
+  "NETFILTER_XT_TARGET_MASQUERADE",
+  "IP_NF_MANGLE",
+  "NETFILTER_XT_TARGET_CHECKSUM",
+]
+
+const KernelAndroidContainerSymbols*: seq[string] = @[
+  # The symbols that must be ``y`` in the RESOLVED configuration when the
+  # fragment is on: every requested symbol, plus what Kconfig ``select``s
+  # for them. The selected ones are never requested, so a check that
+  # finds them read a resolved config, not the requested one.
+  "ANDROID_BINDER_IPC",
+  "ANDROID_BINDERFS",
+  "PSI",
+  "DMA_SHARED_BUFFER",
+  "DMABUF_HEAPS",
+  "DMABUF_HEAPS_SYSTEM",
+  "SYNC_FILE",
+  "UHID",
+  "FUSE_FS",
+  "TUN",
+  "BRIDGE",
+  "STP",
+  "LLC",
+  "VETH",
+  "NETFILTER_ADVANCED",
+  "NF_CONNTRACK",
+  "NF_NAT",
+  "NF_NAT_MASQUERADE",
+  "IP_NF_IPTABLES",
+  "IP_NF_NAT",
+  "NETFILTER_XT_NAT",
+  "IP_NF_TARGET_MASQUERADE",
+  "NETFILTER_XT_TARGET_MASQUERADE",
+  "IP_NF_MANGLE",
+  "NETFILTER_XT_TARGET_CHECKSUM",
+]
+
+const KernelAndroidContainerConfigKey* = "package.kernelSource.androidContainer"
+  ## The key of the ``androidContainer`` configurable the ``config:`` block
+  ## below declares.
+
+func kernelConfigCommand*(configScript, configFile: string;
+                          androidContainer = false): string =
   ## Render the ``scripts/config`` invocation that turns a fresh
   ## ``defconfig`` into the ReproOS kernel configuration. Rendered rather
   ## than written out so the build and the tests cannot disagree.
+  ##
+  ## With ``androidContainer`` the Android container fragment is appended
+  ## AFTER everything else, so the default rendering is a prefix of the
+  ## Android one and is byte-for-byte what it was without the fragment.
   var parts = @[configScript, "--file", configFile]
   for symbol in KernelConfigDisabled:
     parts.add("--disable")
@@ -367,7 +474,18 @@ func kernelConfigCommand*(configScript, configFile: string): string =
     # Single-quoted for the shell the build runs this line in; the values
     # declared above contain no single quote.
     parts.add("'" & value & "'")
+  if androidContainer:
+    for symbol in KernelAndroidContainerEnabled:
+      parts.add("--enable")
+      parts.add(symbol)
   parts.join(" ")
+
+proc androidContainerRequested*(): bool =
+  ## Whether this build asks for the Android container fragment: the
+  ## ``androidContainer`` configurable, ``false`` unless overridden. Read
+  ## through the key-only reader, so a misspelt key fails instead of
+  ## quietly answering with a default.
+  readConfigurable[bool](KernelAndroidContainerConfigKey)
 
 # ---------------------------------------------------------------------------
 # Package declaration
@@ -473,7 +591,11 @@ package kernelSource:
 
   config:
     ## No prefix lifted from `makeFlags:`; flags inlined in the `build:` block.
-    discard
+    ##
+    ## Adds the Android container fragment (``KernelAndroidContainerEnabled``)
+    ## to the kernel configuration. Off by default: the default kernel is
+    ## built exactly as without the fragment.
+    androidContainer: bool = false
   executable bzImage:
     ## ``arch/x86/boot/bzImage`` — the bootable kernel image; the
     ## activation layer's bootloader-menu generator (NDEM1) points
@@ -531,7 +653,8 @@ package kernelSource:
         ## helper for a version. Return a stable zero without launching pahole.
         "printf '#!/bin/sh\\necho 0\\n' > ./src/scripts/pahole-version.sh",
         "make -C ./src ARCH=x86_64 defconfig",
-        kernelConfigCommand("./src/scripts/config", "./src/.config"),
+        kernelConfigCommand("./src/scripts/config", "./src/.config",
+                            androidContainerRequested()),
         "make -C ./src ARCH=x86_64 olddefconfig",
         "printf '\\n.PHONY: repro_install\\nrepro_install:\\n\t$(MAKE) ARCH=x86_64 INSTALL_MOD_PATH=$(DESTDIR) DEPMOD=true modules_install\\n\tmkdir -p $(DESTDIR)/usr/lib/reproos-kernel\\n\tcp arch/x86/boot/bzImage $(DESTDIR)/usr/lib/reproos-kernel/vmlinuz\\n\tcp System.map $(DESTDIR)/usr/lib/reproos-kernel/System.map\\n\tcp .config $(DESTDIR)/usr/lib/reproos-kernel/config\\n\t$(MAKE) -s ARCH=x86_64 kernelrelease > $(DESTDIR)/usr/lib/reproos-kernel/kernel.release\\n' >> ./src/Makefile",
       ]

@@ -2,7 +2,7 @@
 ## Covers native build tools, the pinned upstream fetch, artifact kinds,
 ## and version metadata without compiling or booting the kernel.
 
-import std/[sequtils, unittest]
+import std/[sequtils, strutils, unittest]
 
 import repro_project_dsl
 
@@ -109,3 +109,125 @@ suite "kernelSource — from-source recipe smoke test":
       "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.142.tar.xz"
     check vs[0].sourceRepository ==
       "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git"
+
+# The ``scripts/config`` argument vector the build rendered before the
+# Android container fragment existed, rebuilt here from the recipe's own
+# lists. The default rendering must equal it byte for byte.
+proc renderWithoutFragment(configScript, configFile: string): string =
+  var parts = @[configScript, "--file", configFile]
+  for symbol in KernelConfigDisabled:
+    parts.add("--disable")
+    parts.add(symbol)
+  for symbol in KernelConfigEnabled:
+    parts.add("--enable")
+    parts.add(symbol)
+  for (symbol, value) in KernelConfigStrings:
+    parts.add("--set-str")
+    parts.add(symbol)
+    parts.add("'" & value & "'")
+  parts.join(" ")
+
+proc patchCommands(): seq[string] =
+  ## Every shell command line the registered build actions carry.
+  for action in registeredBuildActions():
+    for arg in action.call.arguments:
+      if arg.encodedValue.len > 0:
+        for value in arg.encodedValue.split('\x1f'):
+          result.add(value)
+
+suite "kernelSource — Android container fragment, off by default":
+
+  const script = "./src/scripts/config"
+  const file = "./src/.config"
+
+  test "the configurable is registered and defaults to off":
+    check KernelAndroidContainerConfigKey in registeredConfigKeys()
+    check readConfigurable[bool](KernelAndroidContainerConfigKey) == false
+    check not androidContainerRequested()
+
+  test "the default rendering is byte-identical to the one without the fragment":
+    let before = renderWithoutFragment(script, file)
+    check kernelConfigCommand(script, file) == before
+    check kernelConfigCommand(script, file, androidContainer = false) == before
+
+  test "the default rendering names no symbol the fragment adds":
+    let rendered = kernelConfigCommand(script, file)
+    for symbol in KernelAndroidContainerEnabled:
+      if symbol in KernelConfigEnabled:
+        continue
+      check not (rendered.contains(" " & symbol & " ") or
+                 rendered.endsWith(" " & symbol))
+
+  test "the Android rendering appends the fragment after the default one":
+    let default = kernelConfigCommand(script, file)
+    let android = kernelConfigCommand(script, file, androidContainer = true)
+    check android.startsWith(default & " ")
+    var tail: seq[string]
+    for symbol in KernelAndroidContainerEnabled:
+      tail.add("--enable")
+      tail.add(symbol)
+    check android == default & " " & tail.join(" ")
+
+  test "the fragment asks for every symbol =y and nothing else":
+    # ``scripts/config --enable`` writes ``=y``. A ``--module`` or
+    # ``--disable`` in the fragment would ask for a module the attested
+    # boot cannot load, or remove something the default kernel has.
+    let default = kernelConfigCommand(script, file)
+    let android = kernelConfigCommand(script, file, androidContainer = true)
+    let added = android[default.len .. ^1]
+    check not added.contains("--module")
+    check not added.contains("--disable")
+    check not added.contains("--set-")
+    check added.count("--enable ") == KernelAndroidContainerEnabled.len
+
+  test "the fragment does not contradict the default lists":
+    for symbol in KernelAndroidContainerEnabled:
+      check symbol notin KernelConfigDisabled
+      for (name, _) in KernelConfigStrings:
+        check symbol != name
+
+  test "the fragment lists are well formed":
+    for list in [KernelAndroidContainerEnabled, KernelAndroidContainerSymbols]:
+      check list.deduplicate().len == list.len
+      for symbol in list:
+        check symbol.len > 0
+        check not symbol.startsWith("CONFIG_")
+        for c in symbol:
+          check c in {'A' .. 'Z', '0' .. '9', '_'}
+    # Every requested symbol is checked in the resolved configuration.
+    for symbol in KernelAndroidContainerEnabled:
+      check symbol in KernelAndroidContainerSymbols
+
+  test "the fragment covers what an Android container needs":
+    # Spelled out here rather than read from the recipe, so that removing
+    # a symbol from the recipe cannot quietly remove it from this check.
+    for symbol in ["ANDROID_BINDER_IPC", "ANDROID_BINDERFS", "PSI",
+                   "DMABUF_HEAPS", "DMABUF_HEAPS_SYSTEM", "SYNC_FILE",
+                   "UHID", "FUSE_FS", "TUN", "BRIDGE", "VETH",
+                   "IP_NF_NAT", "NETFILTER_XT_TARGET_MASQUERADE",
+                   "IP_NF_MANGLE", "NETFILTER_XT_TARGET_CHECKSUM"]:
+      check symbol in KernelAndroidContainerEnabled
+
+  test "the registered build renders the default configuration":
+    # The build block reads the configurable at registration time; with
+    # the default it must carry the default rendering and none of the
+    # fragment.
+    let expected = kernelConfigCommand(script, file)
+    let android = kernelConfigCommand(script, file, androidContainer = true)
+    let commands = patchCommands()
+    var found = false
+    for command in commands:
+      if command.contains(expected):
+        found = true
+      check not command.contains(android)
+    check found
+
+  test "overriding the configurable turns the fragment on":
+    setConfigurable[bool](KernelAndroidContainerConfigKey, true)
+    try:
+      check androidContainerRequested()
+      check kernelConfigCommand(script, file, androidContainerRequested()) ==
+        kernelConfigCommand(script, file, androidContainer = true)
+    finally:
+      resetConfigurable(KernelAndroidContainerConfigKey)
+    check not androidContainerRequested()
