@@ -27,7 +27,9 @@
 ## output names the source it came from. Spack has no package for it. Nixpkgs
 ## disables the tests because they resolve real names; this recipe runs none.
 ##
-## Status: not built (no build from this recipe has run yet).
+## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
+## path-mode `repro build` of this recipe. `q --version` printed
+## version 0.19.12 with its commit and date.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

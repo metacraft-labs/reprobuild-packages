@@ -32,7 +32,9 @@
 ## completions are not installed here: producing them means running the
 ## build's output inside the build. Spack has no package for it.
 ##
-## Status: not built (no build from this recipe has run yet).
+## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
+## path-mode `repro build` of this recipe. `dnscontrol version`
+## printed `4.46.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

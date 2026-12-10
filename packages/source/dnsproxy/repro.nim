@@ -31,7 +31,9 @@
 ## and this recipe follows upstream: the release, its commit and the commit
 ## time. Spack has no package for it.
 ##
-## Status: not built (no build from this recipe has run yet).
+## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
+## path-mode `repro build` of this recipe. `dnsproxy --version`
+## printed `dnsproxy version v0.86.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

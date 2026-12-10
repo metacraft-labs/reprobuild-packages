@@ -31,7 +31,9 @@
 ## to name the target, and an unstamped build prints `undefined` there.
 ## Spack has no package for it.
 ##
-## Status: not built (no build from this recipe has run yet).
+## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
+## path-mode `repro build` of this recipe. `blocky version` printed
+## `Version: v0.36.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

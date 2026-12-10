@@ -36,11 +36,11 @@
 ##   in `/var/lib/nsd`, the pid file in `/run/nsd`. Naming the pid file also
 ##   removes configure's probe of the build host's `/var/run`.
 ##
-## `make install` also creates the runtime directories and installs
-## `nsd.conf.sample` under the staging root's `etc/`, `run/`, `tmp/` and
-## `var/`; only `usr/` is mirrored into the output, so none of it ships.
-## Nixpkgs edits the sample's install line out instead, because it installs
-## without a staging root.
+## `make install` also creates the runtime directories under the staging
+## root's `run/`, `tmp/` and `var/`, which the install mirror does not
+## carry, and installs `etc/nsd/nsd.conf.sample`, which it does; no
+## `nsd.conf` is installed. Nixpkgs edits the sample's install line out
+## instead, because it installs without a staging root.
 ##
 ## ## Options mirrored from Nixpkgs
 ##
@@ -58,7 +58,10 @@
 ## The configure command line is compiled into `nsd -v`, so it includes the
 ## OpenSSL prefix the build used.
 ##
-## Status: not built (no build from this recipe has run yet).
+## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
+## path-mode `repro build` of this recipe. `nsd -v` reported 4.15.4
+## with the internal event loop, and `tests/serve_fixture_zone.py` served
+## its zone to the q-dns recipe's `q` over UDP and TCP.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
