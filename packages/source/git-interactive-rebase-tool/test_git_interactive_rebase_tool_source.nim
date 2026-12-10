@@ -30,6 +30,14 @@ suite "git-interactive-rebase-tool source recipe":
     # Upstream's release tags carry no `v`.
     check versions[0].sourceRevision == GitInteractiveRebaseToolVersion
 
+  test "realizes the version the release-executable arm fetches":
+    # Two realizations of one package: the interface's Linux executable and
+    # this build must not drift apart.
+    let iface = readFile(currentSourcePath.parentDir.parentDir.parentDir /
+      "interfaces" / "git-interactive-rebase-tool" / "repro.nim")
+    check ("GitInteractiveRebaseToolVersion = \"" &
+      GitInteractiveRebaseToolVersion & "\"") in iface
+
   test "publishes the interactive-rebase-tool command":
     let artifacts = registeredArtifacts(Pkg)
     check artifacts.len == 1

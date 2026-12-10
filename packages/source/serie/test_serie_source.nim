@@ -25,6 +25,13 @@ suite "serie source recipe":
     check versions[0].version == SerieVersion
     check versions[0].sourceRevision == "v" & SerieVersion
 
+  test "realizes the version the release-archive arm fetches":
+    # Two realizations of one package: the interface's Linux archive and
+    # this build must not drift apart.
+    let iface = readFile(currentSourcePath.parentDir.parentDir.parentDir /
+      "interfaces" / "serie" / "repro.nim")
+    check ("SerieVersion = \"" & SerieVersion & "\"") in iface
+
   test "publishes the serie command":
     let artifacts = registeredArtifacts("serieSource")
     check artifacts.len == 1
