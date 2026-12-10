@@ -7,20 +7,24 @@
 ## License: BSD-3-Clause; the bundled word lists keep the notices shipped
 ## beside them in the sdist.
 ##
-## The project is pure Python with no runtime dependencies. Upstream builds
-## it with setuptools from `pyproject.toml`, so the recipe runs setuptools'
-## `build` step on a scratch copy of the source with the catalog's
-## setuptools and packaging module roots on PYTHONPATH (setuptools reads the
-## SPDX `license` field through packaging). That copies the `xkcdpass`
-## package and its 18 word lists into the module root. The `xkcdpass`
-## command is a small sh launcher, the equivalent of the console script a
-## wheel install writes: it puts the module root on PYTHONPATH and calls
+## The project is pure Python with no runtime dependencies. Like the
+## catalog's other pure-Python recipes, this one copies the package tree
+## into the module root: the `xkcdpass` package with its 18 word lists in
+## `xkcdpass/static`, which is exactly what upstream's setuptools
+## configuration installs (`packages.find` plus `include-package-data` with
+## `include xkcdpass/static/*` in MANIFEST.in). Running setuptools itself is
+## not an option with the catalog's inputs: the `python-setuptools` module
+## root carries no distribution metadata, so setuptools cannot find its own
+## commands and setup keywords, falls back to distutils' `build_py`, and
+## leaves the word lists out. The `xkcdpass` command is a small sh
+## launcher, the equivalent of the console script a wheel install writes:
+## it puts the module root on PYTHONPATH and calls
 ## `xkcdpass.xkcd_password:main`. Upstream's man page is installed too, and
 ## the build ends by generating one passphrase through the launcher to show
 ## that the package and its default word list load.
 ##
-## Nixpkgs builds `python3Packages.xkcdpass` the same way (pyproject build
-## with setuptools, man page installed) and has no build options. It also
+## Nixpkgs builds `python3Packages.xkcdpass` as a pyproject build with
+## setuptools, installs the man page, and has no build options. It also
 ## byte-compiles the modules and copies the README; this recipe ships
 ## neither, like the catalog's other pure-Python module recipes. Spack has
 ## no xkcdpass package.
@@ -43,13 +47,10 @@ const
   XkcdpassSourceRepository* = "https://github.com/redacted/XKCD-password-generator"
   XkcdpassModuleRoot* = "share/python-modules"
   XkcdpassNativeBuildDeps* = [
-    "python3 >=3.9",
-    "python-setuptools",
-    "python-packaging",
+    "python3 >=3.6",
     "sh",
     "mkdir",
     "cp",
-    "rm",
     "chmod",
   ]
   XkcdpassRuntimeDeps* = [
@@ -69,17 +70,11 @@ package xkcdpassSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    ## Runs setuptools; setuptools 80 needs Python 3.9 or newer.
-    "python3 >=3.9"
-    ## The build backend upstream's `pyproject.toml` names, and the library
-    ## it validates the SPDX license expression with. Both are pure Python
-    ## module roots put on PYTHONPATH for the one build step.
-    "python-setuptools"
-    "python-packaging"
+    ## Runs the installed launcher once as the build's last step.
+    "python3 >=3.6"
     "sh"
     "mkdir"
     "cp"
-    "rm"
     "chmod"
 
   buildDeps:
@@ -87,18 +82,11 @@ package xkcdpassSource:
 
   executable xkcdpass:
     build:
-      shell "rm -rf $out/.xkcdpass-build && mkdir -p $out/.xkcdpass-build/src " &
-        "$out/bin $out/share/man/man1 $out/" & XkcdpassModuleRoot
-      shell "cp -a $extracted/. $out/.xkcdpass-build/src/"
-      shell "cd $out/.xkcdpass-build/src && " &
-        "PYTHONPATH=\"$(python-setuptools):$(python-packaging)\" " &
-        "PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 " &
-        "python3 -c 'from setuptools import setup; setup()' build " &
-        "--build-lib $out/" & XkcdpassModuleRoot
-      shell "rm -rf $out/.xkcdpass-build"
+      shell "mkdir -p $out/bin $out/share/man/man1 $out/" & XkcdpassModuleRoot
+      shell "cp -a $extracted/xkcdpass $out/" & XkcdpassModuleRoot & "/"
       shell "test -f $out/" & XkcdpassModuleRoot & "/xkcdpass/xkcd_password.py && " &
         "test -f $out/" & XkcdpassModuleRoot & "/xkcdpass/static/eff-long || " &
-        "{ echo 'xkcdpass or its default word list was not built' >&2; exit 1; }"
+        "{ echo 'xkcdpass or its default word list was not installed' >&2; exit 1; }"
       shell "cp $extracted/xkcdpass.1 $out/share/man/man1/xkcdpass.1"
       shell "printf '#!/bin/sh\\nprefix=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)\\n" &
         "PYTHONPATH=\"$prefix/" & XkcdpassModuleRoot & "${PYTHONPATH:+:$PYTHONPATH}\" " &

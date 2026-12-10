@@ -40,19 +40,18 @@ suite "dicewareSource source recipe":
     # Upstream 1.0.1 imports nothing outside the standard library.
     check registeredRuntimeDeps("dicewareSource").allIt(
       not it.startsWith("python-"))
+    check registeredAuthoredNativeBuildDeps("dicewareSource").allIt(
+      not it.startsWith("gcc") and not it.startsWith("python-"))
 
-  test "builds with the catalog's setuptools and packaging on a copy":
+  test "installs the package tree the way the catalog's Python recipes do":
     let commands = buildCommands()
-    let build = commands.filterIt("setup()' build" in it)
-    check build.len == 1
-    check "$(python-setuptools)" in build[0]
-    check "$(python-packaging)" in build[0]
-    check "PYTHONDONTWRITEBYTECODE=1" in build[0]
-    check "--build-lib $out/" & DicewareModuleRoot in build[0]
-    check build[0].startsWith("cd $out/.diceware-build/src && ")
-    check commands.anyIt("cp -a $extracted/. $out/.diceware-build/src/" == it)
-    check commands.allIt("cd $extracted" notin it)
-    check commands.anyIt("rm -rf $out/.diceware-build" == it)
+    check commands.anyIt(
+      "cp -a $extracted/diceware $out/" & DicewareModuleRoot & "/" == it)
+    # The catalog's setuptools root has no distribution metadata, so a
+    # setuptools build would fall back to distutils and drop the word lists.
+    check commands.allIt("setup()" notin it and "setup.py" notin it)
+    check commands.allIt("$(python-setuptools)" notin it)
+    check commands.anyIt("diceware/wordlists/wordlist_en_eff.txt" in it and "test -f" in it)
 
   test "publishes the diceware command, its word lists and its man page":
     let commands = buildCommands()

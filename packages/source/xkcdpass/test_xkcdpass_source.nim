@@ -37,23 +37,19 @@ suite "xkcdpassSource source recipe":
       @XkcdpassNativeBuildDeps
     check registeredBuildDeps("xkcdpassSource").len == 0
     check registeredRuntimeDeps("xkcdpassSource") == @XkcdpassRuntimeDeps
-    # Pure Python: no compiler and no library.
+    # Pure Python: no compiler, no library, no build backend.
     check registeredAuthoredNativeBuildDeps("xkcdpassSource").allIt(
-      not it.startsWith("gcc") and not it.startsWith("pkg-config"))
+      not it.startsWith("gcc") and not it.startsWith("python-"))
 
-  test "builds with the catalog's setuptools and packaging on a copy":
+  test "installs the package tree the way the catalog's Python recipes do":
     let commands = buildCommands()
-    let build = commands.filterIt("setup()' build" in it)
-    check build.len == 1
-    check "$(python-setuptools)" in build[0]
-    check "$(python-packaging)" in build[0]
-    check "PYTHONDONTWRITEBYTECODE=1" in build[0]
-    check "--build-lib $out/" & XkcdpassModuleRoot in build[0]
-    check build[0].startsWith("cd $out/.xkcdpass-build/src && ")
-    # setuptools writes egg-info and build/ beside the sources.
-    check commands.anyIt("cp -a $extracted/. $out/.xkcdpass-build/src/" == it)
-    check commands.allIt("cd $extracted" notin it)
-    check commands.anyIt("rm -rf $out/.xkcdpass-build" == it)
+    check commands.anyIt(
+      "cp -a $extracted/xkcdpass $out/" & XkcdpassModuleRoot & "/" == it)
+    # The catalog's setuptools root has no distribution metadata, so a
+    # setuptools build would fall back to distutils and drop the word lists.
+    check commands.allIt("setup()" notin it and "setup.py" notin it)
+    check commands.allIt("$(python-setuptools)" notin it)
+    check commands.anyIt("xkcdpass/static/eff-long" in it and "test -f" in it)
 
   test "publishes the xkcdpass command, its word lists and its man page":
     let commands = buildCommands()

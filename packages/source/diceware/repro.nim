@@ -8,18 +8,22 @@
 ## License: GPL-3.0-or-later.
 ##
 ## The project is pure Python and needs only the standard library at run
-## time. Upstream builds it with setuptools from `pyproject.toml`, so the
-## recipe runs setuptools' `build` step on a scratch copy of the source with
-## the catalog's setuptools and packaging module roots on PYTHONPATH. That
-## copies the `diceware` and `diceware.wordlists` packages, the 11 bundled
-## word lists included, into the module root. The `diceware` command is a
-## small sh launcher, the equivalent of the console script a wheel install
-## writes: it puts the module root on PYTHONPATH and calls `diceware:main`.
-## Upstream's man page is installed too, and the build ends by checking that
-## the launcher reports version 1.0.1.
+## time. Like the catalog's other pure-Python recipes, this one copies the
+## package tree into the module root: the `diceware` package with its 11
+## word lists in `diceware/wordlists`, which is exactly what upstream's
+## setuptools configuration installs (packages `diceware` and
+## `diceware.wordlists`, package data `*.txt` and `*.asc`). Running
+## setuptools itself is not an option with the catalog's inputs: the
+## `python-setuptools` module root carries no distribution metadata, so
+## setuptools cannot find its own commands and setup keywords, falls back
+## to distutils' `build_py`, and leaves the word lists out. The `diceware`
+## command is a small sh launcher, the equivalent of the console script a
+## wheel install writes: it puts the module root on PYTHONPATH and calls
+## `diceware:main`. Upstream's man page is installed too, and the build
+## ends by checking that the launcher reports version 1.0.1.
 ##
-## Nixpkgs builds `python3Packages.diceware` with setuptools as well and has
-## no build options. It applies part of upstream commit 77d9860, which sets
+## Nixpkgs builds `python3Packages.diceware` with setuptools and has no
+## build options. It applies part of upstream commit 77d9860, which sets
 ## the program name for Python 3.14's argparse; the catalog's Python is
 ## 3.13, where the default name is already right, so the recipe does not
 ## carry it. Nixpkgs also lists setuptools as a run-time dependency, which
@@ -44,13 +48,10 @@ const
   DicewareSourceRepository* = "https://github.com/ulif/diceware"
   DicewareModuleRoot* = "share/python-modules"
   DicewareNativeBuildDeps* = [
-    "python3 >=3.9",
-    "python-setuptools",
-    "python-packaging",
+    "python3",
     "sh",
     "mkdir",
     "cp",
-    "rm",
     "chmod",
   ]
   DicewareRuntimeDeps* = [
@@ -70,17 +71,11 @@ package dicewareSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    ## Runs setuptools; setuptools 80 needs Python 3.9 or newer.
-    "python3 >=3.9"
-    ## The build backend upstream's `pyproject.toml` names, and the library
-    ## setuptools reads versions and metadata with. Both are pure Python
-    ## module roots put on PYTHONPATH for the one build step.
-    "python-setuptools"
-    "python-packaging"
+    ## Runs the installed launcher once as the build's last step.
+    "python3"
     "sh"
     "mkdir"
     "cp"
-    "rm"
     "chmod"
 
   buildDeps:
@@ -88,18 +83,11 @@ package dicewareSource:
 
   executable diceware:
     build:
-      shell "rm -rf $out/.diceware-build && mkdir -p $out/.diceware-build/src " &
-        "$out/bin $out/share/man/man1 $out/" & DicewareModuleRoot
-      shell "cp -a $extracted/. $out/.diceware-build/src/"
-      shell "cd $out/.diceware-build/src && " &
-        "PYTHONPATH=\"$(python-setuptools):$(python-packaging)\" " &
-        "PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 " &
-        "python3 -c 'from setuptools import setup; setup()' build " &
-        "--build-lib $out/" & DicewareModuleRoot
-      shell "rm -rf $out/.diceware-build"
+      shell "mkdir -p $out/bin $out/share/man/man1 $out/" & DicewareModuleRoot
+      shell "cp -a $extracted/diceware $out/" & DicewareModuleRoot & "/"
       shell "test -f $out/" & DicewareModuleRoot & "/diceware/__init__.py && " &
         "test -f $out/" & DicewareModuleRoot & "/diceware/wordlists/wordlist_en_eff.txt || " &
-        "{ echo 'diceware or its default word list was not built' >&2; exit 1; }"
+        "{ echo 'diceware or its default word list was not installed' >&2; exit 1; }"
       shell "cp $extracted/diceware.1 $out/share/man/man1/diceware.1"
       shell "printf '#!/bin/sh\\nprefix=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)\\n" &
         "PYTHONPATH=\"$prefix/" & DicewareModuleRoot & "${PYTHONPATH:+:$PYTHONPATH}\" " &
