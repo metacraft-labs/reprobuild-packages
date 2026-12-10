@@ -12,7 +12,7 @@
 ## `git-2.56.1.tar.xz`, and the downloaded bytes hash to it. nixpkgs pins
 ## the same digest for the same file.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## What the version pins
 ##
