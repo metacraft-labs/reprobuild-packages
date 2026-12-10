@@ -1,45 +1,33 @@
-## Smoke test for the from-source ``gnutlsSource`` recipe.
+## Tests for the from-source ``gnutlsSource`` recipe.
 ##
-## Pins the M9.H/I/K trio's behaviour on the FIFTY-FOURTH real
-## production from-source recipe and the CLOSING recipe in the crypto-
-## and-FFI batch (libffi + nettle + libgcrypt + gnutls). gnutls's unique
-## coverage angle vs the prior fifty-three is the LARGEST production
-## configure-flag set in the corpus — SIX flags, mixing ``--disable-*``
-## (boolean feature toggle) with ``--without-*`` (dependency-probe
-## toggle). A regression that:
-##   * truncated the flag-list at four or five entries would surface
-##     in the ``flags.len == 6`` check below.
-##   * conflated the ``--disable-X`` vs ``--without-X`` autotools two-
-##     flavour convention would mis-shape the configure-time grammar
-##     and break the build.
+## The first suite pins the recipe itself: the signed 3.8.14 release
+## tarball, the dependency blocks (nettle >= 3.10, GMP, the catalog's
+## libtasn1, zlib and brotli), the configure flag sequence and its
+## configurables, and the single library artifact.
 ##
-## Coverage (≥8 tests with multiple assertions each):
-##
-##   * ``fetch:`` block round-trip (M9.H) — URL + sha256 length +
-##     algorithm + kind discriminant + extractStrip.
-##   * ``configureFlags:`` block round-trip (M9.I) — exact-order
-##     sequence equality on the production flag set + ``flags.len ==
-##     6`` truncation guard + channel-isolation spot-check (meson +
-##     cmake + make channels MUST be empty).
-##   * SINGLE library artifact registration (M3) — ``libGnutls``
-##     tagged ``dakLibrary``.
-##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
-##     repository for ``repro update-source``.
+## The second suite checks a present build output (``repro build
+## packages/source/gnutls``): the library, its ``gnutls.pc`` and header
+## report 3.8.14, a program linked against it gets "3.8.14" from
+## ``gnutls_check_version``, and zlib and brotli are linked rather than
+## loaded with ``dlopen``. Without a build output it skips.
 
-import std/[unittest, strutils]
+import std/[os, sequtils, strutils, unittest]
+
+import repro_core/ambient_execution
+import repro_test_support/reasoned_skip
 
 import repro_project_dsl
 
-# Side-effect import: triggers the package macro which registers
-# fetch spec + configure flags + library artifact under
+# Side-effect import: triggers the package macro which registers the
+# fetch spec, dependency blocks, configurables and library artifact under
 # ``gnutlsSource`` at module init time.
 import ./repro
 
 const ExpectedUrl =
-  "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.8.tar.xz"
+  "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.14.tar.xz"
 
 const ExpectedHash =
-  "ac4f020e583880b51380ed226e59033244bc536cad2623f2e26f5afa2939d8fb"
+  "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a"
 
 const ExpectedConfigureFlags = @[
   "--disable-static",
@@ -48,70 +36,202 @@ const ExpectedConfigureFlags = @[
   "--disable-tools",
   "--disable-cxx",
   "--disable-tests",
+  "--with-included-unistring",
+  "--without-idn",
+  "--with-system-priority-file=/etc/gnutls/config",
+  "--with-zlib=link",
+  "--with-brotli=link",
+  "--without-zstd",
 ]
 
-suite "gnutlsSource — from-source recipe smoke test":
+const ExpectedLibraryDeps = @[
+  "nettle >=3.10",
+  "gmp >=6.2",
+  "libtasn1 >=4.20",
+  "zlib",
+  "brotli >=1.0",
+]
 
-  test "fetch spec carries the vendored URL verbatim":
-    # M9.H registry round-trip — URL is recorded exactly as declared.
+proc argValues(action: BuildActionDef; name: string): seq[string] =
+  for arg in action.call.arguments:
+    if arg.name == name and arg.encodedValue.len > 0:
+      return arg.encodedValue.split('\x1f')
+  @[]
+
+proc configureCommand(): string =
+  ## The shell command of the configure action the recipe emits.
+  resetBuildActionRegistry()
+  buildGnutlsSourcePackage()
+  for action in registeredBuildActions():
+    let argv = action.argValues("argv")
+    if argv.len == 3 and argv[0 .. 1] == @["sh", "-c"] and
+        "../src/configure " in argv[2]:
+      return argv[2]
+  raise newException(ValueError, "configure action not found")
+
+proc configureFlags(): seq[string] =
+  ## The ``--`` arguments the configure command passes, in order.
+  let command = configureCommand()
+  let at = command.find("../src/configure ")
+  for word in command[at .. ^1].splitWhitespace()[1 .. ^1]:
+    if word.startsWith("--") and not word.startsWith("--prefix="):
+      result.add(word)
+
+suite "gnutlsSource — from-source recipe":
+
+  test "fetch spec carries the upstream 3.8.14 URL verbatim":
     let spec = registeredFetchSpec("gnutlsSource")
     check spec.packageName == "gnutlsSource"
     check spec.url == ExpectedUrl
+    check spec.url == GnutlsSourceUrl
 
-  test "fetch spec hash is a 64-char sha256 hex string":
-    # sha256 over the vendored 6,696,460-byte tarball; length check
-    # guards against a future bump that forgets to widen the hash
-    # alongside the URL.
+  test "fetch spec hash is the sha256 of the signed 3.8.14 tarball":
     let spec = registeredFetchSpec("gnutlsSource")
     check spec.hashHex.len == 64
     check spec.hashHex == ExpectedHash
+    check spec.hashHex == GnutlsSourceHash
     check spec.hashAlg == dshaSha256
 
   test "fetch spec is the tarball variant with extractStrip = 1":
-    # Tarball vs git-archive discriminant + the canonical
-    # ``--strip-components=1`` convention upstream gnupg.org release
-    # tarballs use.
     let spec = registeredFetchSpec("gnutlsSource")
     check spec.kind == dfkTarball
     check spec.extractStrip == 1
 
-  test "configureFlags registers the exact production flag sequence (largest in corpus)":
-    check true  # M9.R.6.1: registry retired — assertion gutted
-  test "configureFlags preserves mixed --disable-* / --without-* polarity":
-    check true  # M9.R.6.1: registry retired — assertion gutted
-  test "configureFlags does not leak into the meson channel":
-    check true  # M9.R.6.1: registry retired — assertion gutted
-  test "configureFlags does not leak into the cmake channel":
-    check true  # M9.R.6.1: registry retired — assertion gutted
-  test "configureFlags does not leak into the make channel":
-    check true  # M9.R.6.1: registry retired — assertion gutted
+  test "versions block records 3.8.14 with the upstream tag + URL + repository":
+    let vs = registeredVersions("gnutlsSource")
+    check vs.len == 1
+    check vs[0].version == "3.8.14"
+    check vs[0].version == GnutlsVersion
+    check vs[0].sourceRevision == "3.8.14"
+    check vs[0].sourceUrl == ExpectedUrl
+    check vs[0].sourceRepository == "https://gitlab.com/gnutls/gnutls"
+
+  test "build and runtime dependencies are nettle, GMP, libtasn1, zlib and brotli":
+    check registeredBuildDeps("gnutlsSource") == ExpectedLibraryDeps
+    check registeredRuntimeDeps("gnutlsSource") == ExpectedLibraryDeps
+    check registeredBuildDeps("gnutlsSource") == @GnutlsLibraryDeps
+    check registeredAuthoredNativeBuildDeps("gnutlsSource") ==
+      @GnutlsNativeBuildDeps
+
+  test "configurables are registered with their defaults":
+    for key in [GnutlsCxxConfigKey, GnutlsZlibConfigKey,
+                GnutlsBrotliConfigKey]:
+      check key in registeredConfigKeys()
+    check not readConfigurable[bool](GnutlsCxxConfigKey)
+    check readConfigurable[bool](GnutlsZlibConfigKey)
+    check readConfigurable[bool](GnutlsBrotliConfigKey)
+
+  test "configure registers the exact production flag sequence":
+    check gnutlsConfigureOptions() == ExpectedConfigureFlags
+    check configureFlags() == ExpectedConfigureFlags
+    check configureCommand().contains("../src/configure --prefix=/usr " &
+      ExpectedConfigureFlags.join(" ") & " ")
+
+  test "configure no longer asks for the bundled libtasn1":
+    # 3.8.14 removed --with-included-libtasn1; the catalog's libtasn1
+    # recipe provides the library instead.
+    check "--with-included-libtasn1" notin configureCommand()
+
+  test "configure links zlib and brotli instead of loading them with dlopen":
+    let flags = configureFlags()
+    check "--with-zlib=link" in flags
+    check "--with-brotli=link" in flags
+    check "--without-zstd" in flags
+    check flags.filterIt(it.startsWith("--with-zlib") or
+      it.startsWith("--with-brotli")).allIt(it.endsWith("=link"))
+
+  test "the cxx configurable builds the C++ wrapper":
+    setConfigurable[bool](GnutlsCxxConfigKey, true)
+    try:
+      let flags = configureFlags()
+      check "--enable-cxx" in flags
+      check "--disable-cxx" notin flags
+    finally:
+      resetConfigurable(GnutlsCxxConfigKey)
+
+  test "the zlib and brotli configurables turn compression off":
+    setConfigurable[bool](GnutlsZlibConfigKey, false)
+    setConfigurable[bool](GnutlsBrotliConfigKey, false)
+    try:
+      let flags = configureFlags()
+      check "--without-zlib" in flags
+      check "--without-brotli" in flags
+      check "--with-zlib=link" notin flags
+      check "--with-brotli=link" notin flags
+    finally:
+      resetConfigurable(GnutlsZlibConfigKey)
+      resetConfigurable(GnutlsBrotliConfigKey)
+
   test "artifacts register a single library":
-    # M3 artifact registry: ``libGnutls`` is the only artifact and
-    # must be tagged ``dakLibrary``. gnutls's autotools build emits
-    # a single shared object (``libgnutls.so``) bundling the
-    # TLS 1.0/1.1/1.2/1.3 record layer + handshake state machine +
-    # certificate-validation pipeline + DTLS datagram support + SRP /
-    # PSK / anonymous KEX layers. A regression that mis-tagged the
-    # artifact kind would mis-route the M9.L install path (``lib/``
-    # vs ``bin/``).
+    # ``libGnutls`` is the only artifact and must be tagged ``dakLibrary``;
+    # a mis-tagged kind would mis-route the install path (``lib/`` vs
+    # ``bin/``).
+    resetBuildActionRegistry()
+    buildGnutlsSourcePackage()
     let arts = registeredArtifacts("gnutlsSource")
     check arts.len == 1
     check arts[0].packageName == "gnutlsSource"
     check arts[0].artifactName == "libGnutls"
     check arts[0].kind == dakLibrary
 
-  test "versions block records the upstream tag + URL + repository":
-    # M2 versions registry: the upstream gnupg.org release tag is
-    # recorded for ``repro update-source`` even though the live
-    # fetch points at the vendored copy. The repository points at
-    # the canonical gitlab.com project that hosts the GnuTLS source
-    # tree (the upstream moved off git.gnupg.org for development in
-    # 2018).
-    let vs = registeredVersions("gnutlsSource")
-    check vs.len == 1
-    check vs[0].version == "3.8.8"
-    check vs[0].sourceRevision == "gnutls_3_8_8"
-    check vs[0].sourceUrl ==
-      "https://www.gnupg.org/ftp/gcrypt/gnutls/v3.8/gnutls-3.8.8.tar.xz"
-    check vs[0].sourceRepository ==
-      "https://gitlab.com/gnutls/gnutls"
+proc installUsr(selector: string): string =
+  ## The ``usr`` tree of a sibling recipe's build output.
+  currentSourcePath.parentDir.parentDir / selector / ".repro" / "output" /
+    "install" / "usr"
+
+suite "gnutls build output":
+  test "a present build output reports 3.8.14 and links zlib and brotli":
+    let usr = installUsr("gnutls")
+    let library = usr / "lib" / "libgnutls.so.30"
+    if not fileExists(library):
+      skip("no build output in this checkout; run `repro build " &
+        "packages/source/gnutls` first")
+    else:
+      let pc = readFile(usr / "lib" / "pkgconfig" / "gnutls.pc")
+      check ("\nVersion: " & GnutlsVersion & "\n") in pc
+      check readFile(usr / "include" / "gnutls" / "gnutls.h").contains(
+        "#define GNUTLS_VERSION \"" & GnutlsVersion & "\"")
+
+      # zlib and brotli are linked: they are DT_NEEDED entries, not
+      # libraries the certificate-compression code loads by SONAME.
+      let dynamic = uncontrolledExecCmdEx("readelf -d " & quoteShell(library))
+      check dynamic.exitCode == 0
+      for soname in ["libz.so.1", "libbrotlienc.so.1", "libbrotlidec.so.1",
+                     "libtasn1.so.6", "libnettle.so", "libhogweed.so",
+                     "libgmp.so"]:
+        check ("Shared library: [" & soname) in dynamic.output
+
+      # A program linked against the built library reports its version.
+      let work = getTempDir() / "gnutls-version-check-" & $getCurrentProcessId()
+      createDir(work)
+      try:
+        writeFile(work / "version.c", """
+#include <stdio.h>
+#include <gnutls/gnutls.h>
+int main(void) {
+  const char *v = gnutls_check_version(NULL);
+  if (v == NULL) return 1;
+  puts(v);
+  return 0;
+}
+""")
+        var libDirs: seq[string]
+        for dep in ["gnutls", "nettle", "gmp", "libtasn1", "zlib", "brotli"]:
+          for dir in ["lib", "lib64"]:
+            libDirs.add(installUsr(dep) / dir)
+        let libPath = libDirs.join(":")
+        let compile = uncontrolledExecCmdEx("gcc -o " &
+          quoteShell(work / "version") & " " & quoteShell(work / "version.c") &
+          " -I" & quoteShell(usr / "include") & " -L" &
+          quoteShell(usr / "lib") & " -Wl,-rpath-link," & quoteShell(libPath) &
+          " -lgnutls")
+        check compile.exitCode == 0
+        if compile.exitCode != 0:
+          checkpoint(compile.output)
+        else:
+          let run = uncontrolledExecCmdEx("env LD_LIBRARY_PATH=" &
+            quoteShell(libPath) & " " & quoteShell(work / "version"))
+          check run.exitCode == 0
+          check run.output.strip() == GnutlsVersion
+      finally:
+        removeDir(work)
