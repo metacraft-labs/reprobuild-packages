@@ -198,6 +198,7 @@ const sourceTestFiles* = [
   "packages/source/polkit/test_polkit_source.nim",
   "packages/source/popt/test_popt_source.nim",
   "packages/source/prek/test_prek_source.nim",
+  "packages/source/privoxy/test_privoxy_source.nim",
   "packages/source/procps/test_procps_source.nim",
   "packages/source/proxychains-ng/test_proxychains_ng_source.nim",
   "packages/source/prysm/test_prysm_source.nim",
