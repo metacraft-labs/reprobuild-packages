@@ -51,6 +51,19 @@ suite "libunistringSource source recipe":
       LibunistringConfigureOptions.join(" ") &
       " && : > .repro-configure.stamp")
 
+  test "lets make rewrite libunistring.sym in the source tree":
+    ## lib/Makefile regenerates $(srcdir)/libunistring.sym from headers the
+    ## build directory generates, so even an out-of-tree make writes there.
+    resetBuildActionRegistry()
+    resetTargetExportRegistry()
+    buildLibunistringSourcePackage()
+    var makeActions = 0
+    for action in registeredBuildActions():
+      if action.call.packageName == "make":
+        inc makeActions
+        check action.readOnlyRoots.len == 0
+    check makeActions == 2
+
   test "publishes the shared library":
     let artifacts = registeredArtifacts("libunistringSource")
     check artifacts.len == 1

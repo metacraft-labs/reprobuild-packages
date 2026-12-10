@@ -17,6 +17,13 @@
 ## Spack `libunistring`. Neither passes a feature switch on Linux, where glibc
 ## supplies iconv; nixpkgs' `--with-libiconv-prefix` matters only off Linux.
 ## Like nixpkgs, this builds the shared library only.
+##
+## nixpkgs and Spack build in the source tree. This recipe builds out of
+## tree, where `lib/Makefile` still rewrites `lib/libunistring.sym` in the
+## source directory: the file depends on headers generated in the build
+## directory, which are always newer. The rewritten file is identical, but
+## the write lands in the source tree, so the build allows source writes,
+## as alsa-lib's does.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -73,8 +80,11 @@ package libunistringSource:
   build:
     setCurrentOwningPackageOverride("libunistringSource")
     try:
+      # make rewrites lib/libunistring.sym under the source directory even
+      # in this out-of-tree build (see the header).
       let pkg = autotools_package(srcDir = "./src",
-        configureOptions = @LibunistringConfigureOptions)
+        configureOptions = @LibunistringConfigureOptions,
+        allowSourceWrites = true)
       discard pkg.library("libunistring")
     finally:
       clearCurrentOwningPackageOverride()
