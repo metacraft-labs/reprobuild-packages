@@ -20,9 +20,13 @@
 ## tests, which need gtest and the separate testdata repository. The
 ## command-line tools (cjxl, djxl, jxlinfo), Nixpkgs' gdk-pixbuf loader
 ## (`enablePlugins`), the benchmark, viewers, JNI, man pages and docs are
-## off: this recipe provides the libraries. `shared` mirrors Nixpkgs'
-## static switch (`JPEGXL_STATIC`). `JPEGXL_VERSION` is passed because a
-## tarball has no git metadata to read it from.
+## off: this recipe provides the libraries. `sharedLibs` sets only
+## `BUILD_SHARED_LIBS`. It does not set `JPEGXL_STATIC`: that switch builds
+## fully static binaries (`-static`, and `.a`-only library lookups for
+## brotli, highway and lcms2), which cannot configure against the catalog's
+## shared dependencies; Nixpkgs ties it to a fully static host platform.
+## `JPEGXL_VERSION` is passed because a tarball has no git metadata to read
+## it from.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -77,7 +81,6 @@ proc libjxlCacheVars*(shared: bool): seq[string] =
   ## The CMake cache entries for the given recipe options.
   result = @LibjxlFixedCacheVars
   result.add("BUILD_SHARED_LIBS=" & (if shared: "ON" else: "OFF"))
-  result.add("JPEGXL_STATIC=" & (if shared: "OFF" else: "ON"))
 
 package libjxlSource:
   versions:
@@ -96,7 +99,10 @@ package libjxlSource:
     "ninja >=1.10"
     ## C++17; C and C++ must come from the same compiler family.
     "gcc >=11"
-    ## brotli, highway and lcms2 are found through pkg-config.
+    ## brotli and highway are found through pkg-config. lcms2 is not: the
+    ## bundled `FindLCMS2.cmake` asks pkg-config for `libLCMS2`, which no
+    ## lcms2 install provides (it ships `lcms2.pc`), so it falls back to
+    ## `find_path`/`find_library` on the prefix path.
     "pkg-config"
 
   buildDeps:
@@ -108,7 +114,8 @@ package libjxlSource:
     "lcms2 >=2.12"
 
   config:
-    ## Build shared libraries; off builds static ones (`JPEGXL_STATIC`).
+    ## Build shared libraries; off builds static ones (`BUILD_SHARED_LIBS`
+    ## only, not upstream's fully static `JPEGXL_STATIC`).
     sharedLibs: bool = true
 
   library libjxl:
