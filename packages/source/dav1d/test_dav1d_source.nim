@@ -58,6 +58,9 @@ suite "dav1dSource source recipe":
   test "declares meson, ninja and nasm for the x86 assembly":
     check registeredAuthoredNativeBuildDeps("dav1dSource") ==
       @Dav1dNativeBuildDeps
+    # Declared whatever `enableAsm` says: dependency blocks do not read
+    # options.
+    check "nasm >=2.14" in registeredAuthoredNativeBuildDeps("dav1dSource")
     check registeredBuildDeps("dav1dSource").len == 0
     check registeredRuntimeDeps("dav1dSource").len == 0
 
