@@ -24,6 +24,7 @@ const sourceTestFiles* = [
   "packages/source/cpio/test_cpio_source.nim",
   "packages/source/create-dmg/test_create_dmg_source.nim",
   "packages/source/cryptsetup/test_cryptsetup_source.nim",
+  "packages/source/cups/test_cups_source.nim",
   "packages/source/curl/test_curl_source.nim",
   "packages/source/dbus-broker/test_dbus_broker_source.nim",
   "packages/source/dbus/test_dbus_source.nim",
