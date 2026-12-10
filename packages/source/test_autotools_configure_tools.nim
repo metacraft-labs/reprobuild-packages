@@ -70,6 +70,7 @@ import ./icu/repro
 import ./libunistring/repro
 import ./lnav/repro
 import ./ugrep/repro
+import ./ccze/repro
 import ./the_silver_searcher/repro
 
 when defined(reproProviderMode):
@@ -202,6 +203,8 @@ checkRecipe("libunistring", "libunistringSource",
   buildLibunistringSourcePackage())
 checkRecipe("lnav", "lnavSource", buildLnavSourcePackage())
 checkRecipe("ugrep", "ugrepSource", buildUgrepSourcePackage(),
+  ["awk", "cmp", "diff"], ["src"])
+checkRecipe("ccze", "cczeSource", buildCczeSourcePackage(),
   ["awk", "cmp", "diff"], ["src"])
 checkRecipe("the_silver_searcher", "theSilverSearcherSource",
   buildTheSilverSearcherSourcePackage())
