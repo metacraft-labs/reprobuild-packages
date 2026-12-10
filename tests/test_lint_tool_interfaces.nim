@@ -1,6 +1,7 @@
 ## The lint and formatting tools' interfaces (RunQuota's, reprobuild's
-## `actionlint`, and Agent Harbor's `oq`): every hand-written identity in
-## a release-archive slice has to agree with the others.
+## `actionlint`, Agent Harbor's `oq`, and the formatters and linters the
+## catalog adds for everyday use): every hand-written identity in a
+## release-archive slice has to agree with the others.
 ##
 ## A slice spells its version, platform and digest several times over -- in
 ## the URL, the `packageId`, the `cpu`/`os` pair and the `lockIdentity` -- and
@@ -27,6 +28,11 @@ import ../packages/interfaces/actionlint/repro as actionlintInterface
 import ../packages/interfaces/lychee/repro as lycheeInterface
 import "../packages/interfaces/markdownlint-cli2/repro" as markdownlintCli2Interface
 import ../packages/interfaces/oq/repro as oqInterface
+import ../packages/interfaces/dprint/repro as dprintInterface
+import ../packages/interfaces/yamlfmt/repro as yamlfmtInterface
+import "../packages/interfaces/editorconfig-checker/repro" as editorconfigCheckerInterface
+import ../packages/interfaces/checkmake/repro as checkmakeInterface
+import ../packages/interfaces/biome/repro as biomeInterface
 
 const Interfaces = [
   ("shellcheck", "0.11.0", "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/"),
@@ -37,6 +43,14 @@ const Interfaces = [
   ("actionlint", "1.7.9", "https://github.com/rhysd/actionlint/releases/download/v1.7.9/"),
   ("lychee", "0.23.0", "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.23.0/"),
   ("oq", "0.1.0", "https://github.com/agent-harbor/oq/releases/download/v0.1.0/"),
+  ("dprint", "0.66.3", "https://github.com/dprint/dprint/releases/download/0.66.3/"),
+  ("yamlfmt", "0.21.0", "https://github.com/google/yamlfmt/releases/download/v0.21.0/"),
+  ("editorconfig-checker", "4.0.2",
+   "https://github.com/editorconfig-checker/editorconfig-checker/releases/download/v4.0.2/"),
+  ("checkmake", "0.3.2", "https://github.com/checkmake/checkmake/releases/download/v0.3.2/"),
+  # The tag is `@biomejs/biome@2.6.10`, percent-encoded in the URL.
+  ("biome", "2.6.10",
+   "https://github.com/biomejs/biome/releases/download/%40biomejs%2Fbiome%402.6.10/"),
 ]
 
 ## Interfaces with no Nix realization. nixpkgs's `oq` attribute is a
