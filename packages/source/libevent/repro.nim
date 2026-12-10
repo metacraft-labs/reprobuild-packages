@@ -15,7 +15,7 @@
 ## `libevent` package pins for 2.1.13 and with the one nixpkgs pins (as an
 ## SRI hash) for the same tarball.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Prior art, and where this differs
 ##
