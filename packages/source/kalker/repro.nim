@@ -33,10 +33,13 @@
 ## library's version. `CPATH` and `LIBRARY_PATH` point the compiler at the
 ## sibling recipes' install trees, and `LD_LIBRARY_PATH` lets the probes
 ## load the libraries they link. The executable records no path of the
-## build tree: it names `libgmp.so.10`, `libmpfr.so.6` and `libmpc.so.3`,
-## which the installed system resolves from `/usr/lib`, where the sibling
-## recipes install them. Hence `gmp`, `mpfr` and `mpc` are both build and
-## runtime dependencies.
+## build tree. rustc links with `--as-needed`, and kalker calls into MPFR
+## only, so the executable names `libmpfr.so.6`, which loads
+## `libgmp.so.10` in turn; the installed system resolves both from
+## `/usr/lib`, where the sibling recipes install them. `libmpc.so.3` is
+## linked by the build script's probe and dropped from the executable.
+## Hence `gmp`, `mpfr` and `mpc` are build dependencies, and `gmp` and
+## `mpfr` alone runtime dependencies.
 ##
 ## ## The dependency closure
 ##
@@ -49,6 +52,15 @@
 ## version for WebAssembly output; `git` is not a declared tool, so the
 ## stamp is absent in a hermetic build and the native executable does not
 ## use it either way.
+##
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## --tool-provisioning=path` with the engine of reprobuild 053c9e1, cargo and
+## rustc 1.97 and gcc 15.2 installs `kalker` in 76 s, with `gmp`, `mpfr` and
+## `mpc` realized by their from-source arms through
+## `REPRO_TOOL_PROVISIONING_OVERRIDES` (path mode has no realization for a
+## library). With the three install trees on `LD_LIBRARY_PATH`, `kalker
+## --help` names version 2.2.3, `kalker '2+3'` prints `= 5`, and `ldd`
+## resolves `libmpfr.so.6` and `libgmp.so.10` from the sibling trees.
 
 import std/strutils
 
@@ -122,6 +134,7 @@ package kalkerSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
+    # The executable names libmpfr.so.6, which loads libgmp.so.10; MPC is
+    # linked only by the build script's probe.
     "gmp"
     "mpfr"
-    "mpc"

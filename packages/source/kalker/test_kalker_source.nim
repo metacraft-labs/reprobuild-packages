@@ -48,11 +48,13 @@ suite "kalker source recipe":
       "b61611a29ed9fe8f1889439d531d39bbb10d96b82756c89e77d4808fd541cd91"
     check spec.extractStrip == 1
 
-  test "builds and runs against the catalog's GMP, MPFR and MPC":
+  test "builds against the catalog's GMP, MPFR and MPC and runs on GMP and MPFR":
     check registeredAuthoredNativeBuildDeps("kalkerSource") ==
       @["cargo >=1.92", "rustc >=1.92", "gcc >=11"]
     check registeredBuildDeps("kalkerSource") == @["gmp", "mpfr", "mpc"]
-    check registeredRuntimeDeps("kalkerSource") == @["gmp", "mpfr", "mpc"]
+    # The executable names libmpfr.so.6 (which loads libgmp.so.10); the
+    # linker drops libmpc.so.3, which only the build script's probe uses.
+    check registeredRuntimeDeps("kalkerSource") == @["gmp", "mpfr"]
     check @KalkerLibraryRecipes == @["gmp", "mpfr", "mpc"]
 
   test "turns on use-system-libs for both the compile and the install":
