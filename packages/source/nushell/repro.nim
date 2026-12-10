@@ -53,7 +53,11 @@
 ## The crate asks for Rust 1.97.1 (`rust-version`, and its
 ## `rust-toolchain.toml`).
 ##
-## Not built; checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build packages/source/nushell
+## --tool-provisioning=path` on Linux x86_64 with Rust 1.99.1 and GCC 15.2,
+## in 15 minutes on 4 vCPU. `nu --version` reports 0.117.0, `version`
+## lists exactly the default features, and the binary links only libc,
+## libm and libgcc_s.
 
 import std/strutils
 
