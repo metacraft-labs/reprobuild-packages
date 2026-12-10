@@ -148,10 +148,11 @@ def main() -> int:
             home = work / "home"
             home.mkdir()
             env = dict(os.environ, HOME=str(home))
-            for transport in ("udp", "tcp"):
-                text = run([args.q, f"@{transport}://127.0.0.1:{args.port}",
+            # q names plain DNS over UDP `plain`; it has no `udp` scheme.
+            for transport, scheme in (("UDP", "plain"), ("TCP", "tcp")):
+                text = run([args.q, f"@{scheme}://127.0.0.1:{args.port}",
                             "www." + ZONE, "A", "--short", "--timeout=3s"],
-                           work / f"q-{transport}.log", env=env)
+                           work / f"q-{scheme}.log", env=env)
                 if text.split() != [ANSWER]:
                     raise SystemExit(f"q over {transport} did not return {ANSWER}")
         finally:
