@@ -12,7 +12,8 @@
 ## over bytes downloaded for this recipe; that download's signature verifies
 ## under the maintainer's key in the GNU keyring (`gnu-keyring.gpg`).
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): `repro build
+## --tool-provisioning=path`, then a smoke run of the installed commands.
 ##
 ## ## Build shape
 ##
@@ -47,10 +48,13 @@ const
     "bash >=5.2",
     "perl >=5.32",
     "bzip2",
+    "awk",
+    "sed",
+    "grep",
+    "diff",
   ]
   ParallelRuntimeDeps* = [
     "perl >=5.32",
-    "procps",
   ]
 
 package parallelSource:
@@ -73,6 +77,12 @@ package parallelSource:
     "perl >=5.32"
     ## The release tarball is bzip2-compressed.
     "bzip2"
+    ## The configure script and config.status run these, and path-mode
+    ## edges see only declared tools.
+    "awk"
+    "sed"
+    "grep"
+    "diff"
 
   config:
     discard
@@ -100,8 +110,10 @@ package parallelSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    ## Every command is Perl. `parallel` reads the process table with `ps`
-    ## (procps) for `--memfree`, `--load` and job termination, which is why
-    ## Nixpkgs puts procps on its wrapper's PATH.
+    ## Every command is Perl. `parallel` also runs `ps` for `--load`,
+    ## `--memfree` and killing jobs, which is why Nixpkgs puts procps on its
+    ## wrapper's PATH. procps is not declared here: no catalog identity names
+    ## the `ps` command a runtime dependency resolves to (a `procps`
+    ## dependency fails to resolve under `--tool-provisioning=path`), so `ps`
+    ## comes from the system, as it does on every distribution.
     "perl >=5.32"
-    "procps"

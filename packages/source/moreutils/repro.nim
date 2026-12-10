@@ -13,7 +13,8 @@
 ## signed `0.70` tag. Its SHA-256 is the one Debian publishes for it in the
 ## signed `moreutils_0.70-1.dsc`; bytes downloaded for this recipe match it.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): `repro build
+## --tool-provisioning=path`, then a smoke run of the installed commands.
 ##
 ## ## What is left out, and why
 ##

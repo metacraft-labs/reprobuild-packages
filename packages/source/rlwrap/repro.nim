@@ -10,7 +10,8 @@
 ## publishes no checksum for it, so the SHA-256 below was computed over
 ## bytes downloaded for this recipe.
 ##
-## Build status: not built.
+## Build status: not built. Its readline and ncurses dependencies did not build
+## in the cloud sandbox, so no V2 build of this recipe was reached.
 ##
 ## ## Build shape
 ##
@@ -48,6 +49,10 @@ const
   RlwrapNativeBuildDeps* = [
     "make",
     "gcc >=11",
+    "awk",
+    "sed",
+    "grep",
+    "diff",
   ]
   RlwrapBuildDeps* = [
     "readline >=4.2",
@@ -69,6 +74,12 @@ package rlwrapSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
+    ## The configure script and config.status run these, and path-mode
+    ## edges see only declared tools.
+    "awk"
+    "sed"
+    "grep"
+    "diff"
 
   buildDeps:
     "readline >=4.2"

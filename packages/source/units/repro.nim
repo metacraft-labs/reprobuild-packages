@@ -12,7 +12,8 @@
 ## for the same tarball, and that download's signature verifies under the
 ## maintainer's key in the GNU keyring (`gnu-keyring.gpg`).
 ##
-## Build status: not built.
+## Build status: not built. Its readline and ncurses dependencies did not build
+## in the cloud sandbox, so no V2 build of this recipe was reached.
 ##
 ## ## Build shape
 ##
@@ -56,6 +57,10 @@ const
   UnitsNativeBuildDeps* = [
     "make",
     "gcc >=11",
+    "awk",
+    "sed",
+    "grep",
+    "diff",
   ]
   UnitsBuildDeps* = [
     "readline >=6.0",
@@ -77,6 +82,12 @@ package unitsSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
+    ## The configure script and config.status run these, and path-mode
+    ## edges see only declared tools.
+    "awk"
+    "sed"
+    "grep"
+    "diff"
 
   buildDeps:
     "readline >=6.0"

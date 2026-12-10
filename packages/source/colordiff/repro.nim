@@ -12,7 +12,8 @@
 ## computed over bytes downloaded for this recipe; that download's signature
 ## verifies under the maintainer's key.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2): `repro build
+## --tool-provisioning=path`, then a smoke run of the installed commands.
 ##
 ## ## Build shape
 ##
