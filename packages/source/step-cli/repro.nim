@@ -39,9 +39,12 @@
 ## By the `go.sum` inside the source archive, verified by `go mod
 ## download`; see `go_package`'s docstring and `packages/source/shfmt`.
 ##
-## Verification: not built. The digest was checked against upstream's
-## checksum file and the recipe's contracts by its test; no `repro build`
-## of it has run yet.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, on Linux
+## x86_64 with Go 1.26.10 from the catalog's go.dev archive. The result is
+## a static executable; `step version` reports
+## `Smallstep CLI/0.31.0 (linux/amd64)` and `Release Date:
+## 2026-09-25T19:43:47Z`, and it generated an Ed25519 key pair and a
+## self-signed certificate.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

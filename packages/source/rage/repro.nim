@@ -38,9 +38,11 @@
 ## generated with `nim r tools/cargo_vendor_manifest.nim <Cargo.lock>`.
 ## The build is `--locked --offline`.
 ##
-## Verification: not built. The digest was checked against the crates.io
-## index and the recipe's contracts by its test; no `repro build` of it has
-## run yet.
+## Verification: built in the cloud sandbox (V2), 2026-12-10, on Linux
+## x86_64 with the host's Rust toolchain (`--tool-provisioning=path`), all
+## 294 crates vendored and compiled offline. `rage --version` reports
+## `rage 0.13.0`, and a file encrypted to a fresh `rage-keygen` recipient
+## decrypted back to the same bytes.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
