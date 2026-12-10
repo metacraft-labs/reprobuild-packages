@@ -148,6 +148,7 @@ const sourceTestFiles* = [
   "packages/source/libtiff/test_libtiff_source.nim",
   "packages/source/libtirpc/test_libtirpc_source.nim",
   "packages/source/libtool/test_libtool_source.nim",
+  "packages/source/libunistring/test_libunistring_source.nim",
   "packages/source/libvorbis/test_libvorbis_source.nim",
   "packages/source/libx11/test_libx11_source.nim",
   "packages/source/libxau/test_libxau_source.nim",

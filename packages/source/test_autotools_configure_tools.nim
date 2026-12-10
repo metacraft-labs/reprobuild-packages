@@ -67,6 +67,7 @@ import ./procps/repro
 import ./audit/repro
 import ./freetype/repro
 import ./icu/repro
+import ./libunistring/repro
 
 when defined(reproProviderMode):
   import std/[os, sets]
@@ -194,3 +195,5 @@ checkRecipe("procps", "procpsSource", buildProcpsSourcePackage(),
 checkRecipe("audit", "auditSource", buildAuditSourcePackage())
 checkRecipe("freetype", "freetypeSource", buildFreetypeSourcePackage())
 checkRecipe("icu", "icuSource", buildIcuSourcePackage(), ["awk", "diff"])
+checkRecipe("libunistring", "libunistringSource",
+  buildLibunistringSourcePackage())
