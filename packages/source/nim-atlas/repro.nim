@@ -1,0 +1,111 @@
+## ``nim-atlas`` -- Atlas, the Nim workspace and package cloner
+## (nim-lang/atlas), built from upstream's 0.17.2 tag, its latest release.
+## It installs ``atlas`` and ``atlas-run``, the two programs of upstream's
+## nimble ``bin``.
+##
+## Sources, each the GitHub archive of one commit:
+##
+## * atlas at the commit tag ``0.17.2`` names;
+## * nim-lang/sat, its only dependency (unversioned ``requires "sat"``), at
+##   ``SatStableCommit`` of Nim's ``koch.nim``, the commit Nixpkgs also
+##   places at ``deps/sat``;
+## * the compiler sources of the catalog's Nim fork, the archive the
+##   ``nim-fork`` recipe pins: Atlas parses ``.nimble`` files with the
+##   compiler's own parser (``compiler/ast``, ``syntaxes``, ...), and the
+##   compiler it is built with installs no ``compiler/`` tree.
+##
+## Upstream publishes no checksums. Each sha256 was computed locally over
+## the archive bytes, which were reproduced from the pinned commit with
+## ``git archive`` and ``gzip -cn``, GitHub's archive format, because
+## GitHub's archive endpoint refused downloads from the sandbox this recipe
+## was written in; the same method reproduced the published digests of four
+## other GitHub archives, the fork's among them. Not built yet.
+##
+## The compile repeats what upstream's root ``config.nims`` sets, because
+## the catalog's configuration above the tree is skipped: ``-d:ssl``,
+## ``-d:useMalloc``, ``--mm:atomicArc`` and ``--threads:on``. ``-d:ssl``
+## loads OpenSSL when the program starts a TLS connection, hence the
+## runtime dependency; Nixpkgs passes ``openssl`` as a build input for the
+## same reason. Upstream's flake also passes ``--opt:speed -d:lto``; this
+## recipe keeps Nim's release defaults, as Nixpkgs does. ``atlas --version``
+## prints ``version: 0.17.2 (sha: unknown)`` outside a git checkout. Spack
+## has no package for it (its ``atlas`` is the ATLAS linear-algebra
+## library, which is also why this identity is ``nim-atlas``, the Nixpkgs
+## attribute).
+
+import repro_project_dsl
+import repro_dsl_stdlib/operations/pinned_fetch
+
+import ../nim_program_source
+
+const
+  NimAtlasVersion* = "0.17.2"
+  NimAtlasRevision* = "de6445af666267c4b11fd64d62cd4da889763610"
+    ## The commit tag ``0.17.2`` names.
+  NimAtlasSatRevision* = "9d52513b3c68bfb929dbd687d4fb2836cfee6936"
+  NimAtlasCompilerRevision* = "10fef47b85dc02d4b09b5ae023a0f6dd84b5b93a"
+    ## The Nim fork's revision, the one the ``nim-fork`` recipe builds.
+  NimAtlasProgram* = NimProgram(
+    package: "nimAtlasSource",
+    sourcesId: "nim-atlas",
+    archives: @[
+      NimSourceArchive(archive: githubCommitArchive("atlas", "nim-lang/atlas",
+        NimAtlasRevision,
+        "bb45504cd917328d2c1829a1257240b659924ceb4d3fade08dcd5fc56f84e350")),
+      NimSourceArchive(archive: githubCommitArchive("sat", "nim-lang/sat",
+        NimAtlasSatRevision,
+        "7fe4873cbf33997193b0b738c2c7b9f6cfd2a5f26ab24a58c5a41e9a4cef4970"),
+        dest: "deps/sat", searchPath: "deps/sat/src"),
+      NimSourceArchive(archive: githubCommitArchive("nim-compiler",
+        "metacraft-labs/nim", NimAtlasCompilerRevision,
+        "def2d4854b79aa892a6b8c24afb5055d1926dbf3a582a5a9558a6e2997c7517f"),
+        dest: "deps/nim", searchPath: "deps/nim"),
+    ],
+    entries: @[
+      NimEntryPoint(source: "src/atlas.nim", binary: "atlas"),
+      NimEntryPoint(source: "src/atlasrun.nim", binary: "atlas-run"),
+    ],
+    flags: @["-d:ssl", "-d:useMalloc", "--mm:atomicArc", "--threads:on"],
+    forkCompiler: true)
+
+package nimAtlasSource:
+  versions:
+    "0.17.2":
+      sourceRevision = NimAtlasRevision
+      sourceUrl = NimAtlasProgram.archives[0].archive.url
+      sourceRepository = "https://github.com/nim-lang/atlas"
+
+  nativeBuildDeps:
+    ## The catalog's Nim fork compiles it, against the fork's own compiler
+    ## sources; upstream asks for Nim 2.0 or newer.
+    "nim >=2.3"
+    "gcc >=11"
+    "cp"
+    "mkdir"
+    "rm"
+    ## What the pinned fetches run (`operations/pinned_fetch`).
+    "curl"
+    "sha256sum"
+    "tar"
+    "gzip"
+    "mv"
+
+  config:
+    discard
+
+  executable atlas:
+    discard
+
+  executable `atlas-run`:
+    discard
+
+  build:
+    setCurrentOwningPackageOverride("nimAtlasSource")
+    try:
+      emitNimProgramBuild(NimAtlasProgram, [])
+    finally:
+      clearCurrentOwningPackageOverride()
+
+  runtimeDeps:
+    ## `-d:ssl`: libssl and libcrypto are loaded when a TLS connection opens.
+    "openssl"
