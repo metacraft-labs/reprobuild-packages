@@ -32,7 +32,11 @@
 ## By the `go.sum` inside the tarball, verified by `go mod download`; see
 ## `go_package`'s docstring and `packages/source/shfmt`.
 ##
-## Status: not built.
+## Status: not built through `repro` (no V2 run yet). Outside the build
+## graph, a plain `go build` of this source with this recipe's flags, cgo off
+## and go.dev's Go 1.26.10 built it (2026-12-10): `fx --version` reported
+## `40.0.2` and `fx <file> .a` printed the selected value; Go 1.25.4 refuses
+## the module, as `go.mod` requires.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

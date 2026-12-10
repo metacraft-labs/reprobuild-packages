@@ -32,7 +32,10 @@
 ## By the `go.sum` inside the tarball, verified by `go mod download`; see
 ## `go_package`'s docstring and `packages/source/shfmt`.
 ##
-## Status: not built.
+## Status: not built through `repro` (no V2 run yet). Outside the build
+## graph, a plain `go build` of this source with this recipe's flags, cgo off
+## and go.dev's Go 1.25.4 built it (2026-12-10): `duf --version` reported
+## `duf 0.9.1` and `duf --json /` listed the mounts.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
