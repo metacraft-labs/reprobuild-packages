@@ -49,10 +49,21 @@
 ##
 ## `pkgs/by-name/oh/oha/package.nix` builds the same release with default
 ## features and lists `openssl`, `aws-lc`, `sqlite`, `zstd` and
-## `rust-jemalloc-sys` as build inputs. With the default features none of
-## them is linked from the system: `aws-lc-sys`, `libsqlite3-sys` (bundled)
-## and `tikv-jemalloc-sys` compile their own C, which is what this recipe
-## lets them do.
+## `rust-jemalloc-sys` as build inputs. Nixpkgs' cargo setup hook
+## (`cargoUseSystemLibs`) exports `AWS_LC_SYS_USE_SYSTEM=1`,
+## `LIBSQLITE3_SYS_USE_PKG_CONFIG=1`, `ZSTD_SYS_USE_PKG_CONFIG=1` and a
+## `JEMALLOC_OVERRIDE`, and the crate versions in oha's lockfile honour them,
+## so nixpkgs links the system AWS-LC, SQLite and jemalloc; only `ring`
+## compiles its own C there.
+##
+## This recipe deliberately does the opposite and lets `aws-lc-sys`,
+## `libsqlite3-sys` (bundled) and `tikv-jemalloc-sys` compile the C sources
+## their crates carry. That keeps oha's closure to the one pinned
+## `cargo-vendor.manifest`, with no AWS-LC, SQLite or jemalloc package
+## needed in the catalog, and every C source digest pinned by the lockfile.
+## `aws-lc-sys` 0.47 looks for a system AWS-LC on its own, so the build sets
+## `AWS_LC_SYS_USE_SYSTEM=0`: otherwise a path-mode build could pick up
+## whatever AWS-LC the host has.
 ##
 ## Not built: checked by its contract test only (V1).
 
@@ -79,7 +90,9 @@ func ohaCargoFeatures*(http3 = false; vsock = false): seq[string] =
     result.add("vsock")
 
 func ohaCargoEnv*(lto = false): seq[(string, string)] =
-  ## The release-profile overrides nixpkgs uses, when `lto` is on.
+  ## The build environment: always the bundled AWS-LC (see the header),
+  ## then the release-profile overrides nixpkgs uses, when `lto` is on.
+  result.add(("AWS_LC_SYS_USE_SYSTEM", "0"))
   if lto:
     result.add(("CARGO_PROFILE_RELEASE_LTO", "fat"))
     result.add(("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1"))
@@ -114,8 +127,14 @@ package ohaSource:
     # `tikv-jemalloc-sys`, and the driver rustc links the executable
     # through.
     "gcc >=11"
-    # `tikv-jemalloc-sys` runs jemalloc's `configure` and then `make`.
+    # `tikv-jemalloc-sys` runs jemalloc's autoconf `configure` and then
+    # `make`. Like the catalog's autotools recipes, the configure script
+    # needs awk, cmp and diff, and an action's PATH holds only what is
+    # declared.
     "make"
+    "awk"
+    "cmp"
+    "diff"
     # The vendor step unpacks each `.crate` (gzip tarballs; tar execs gzip).
     "tar"
     "gzip"

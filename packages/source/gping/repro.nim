@@ -25,14 +25,17 @@
 ## gping does not open raw sockets itself: its `pinger` crate spawns the
 ## host's `ping` and parses its output, so the `ping` from iputils has to be
 ## on `PATH` when it runs. That is a run-time requirement of the command,
-## declared in `runtimeDeps:` against the catalog's `iputils` identity, not
-## something the build needs.
+## not something the build needs. It is not declared in `runtimeDeps:` yet:
+## the catalog's `iputils` is a source recipe with no interface, and a
+## `runtimeDeps:` entry naming it fails tool resolution in a path-mode build
+## (`--tool-provisioning=path` finds no `iputils` executable on `PATH`).
+## Declare it once `iputils` has an interface.
 ##
 ## ## Nixpkgs prior art
 ##
 ## `pkgs/by-name/gp/gping/package.nix` builds the same release with
 ## `rustPlatform.buildRustPackage` and no feature flags, puts `iputils` in
-## its check inputs, and installs `gping.1` from the GitHub tree. The crate
+## its `nativeCheckInputs` on Linux only (for its tests), and installs `gping.1` from the GitHub tree. The crate
 ## does not ship `gping.1`, so this recipe publishes only the command.
 ## Nixpkgs exposes no override options for it and Spack has no package, so
 ## there is no option to mirror.
@@ -87,5 +90,6 @@ package gpingSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    # The `ping` gping runs and graphs.
-    "iputils"
+    # gping runs the host's `ping` (iputils); see the header for why it is
+    # not declared here yet.
+    discard

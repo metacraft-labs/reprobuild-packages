@@ -2,7 +2,7 @@
 ##
 ## The recipe and `packages/interfaces/oha` are two realizations of one
 ## package, so they must publish the same command at the same version. The
-## closure cases pin the vendored crates to the count that was built.
+## closure cases pin the vendored crates to the count in the lockfile.
 
 import std/[os, sequtils, strutils, unittest]
 
@@ -36,9 +36,10 @@ suite "oha source recipe":
       check deps.anyIt(it.startsWith(tool))
     check registeredBuildDeps("ohaSource").len == 0
 
-  test "declares make for jemalloc and links no system TLS library":
+  test "declares make and configure's tools for jemalloc, and no system TLS":
     let deps = registeredNativeBuildDeps("ohaSource")
-    check deps.anyIt(it == "make")
+    for tool in ["make", "awk", "cmp", "diff"]:
+      check tool in deps
     for absent in ["cmake", "perl", "nasm", "openssl", "pkg-config"]:
       check not deps.anyIt(it.startsWith(absent))
 
@@ -47,15 +48,25 @@ suite "oha source recipe":
       check key in registeredConfigKeys()
       check readConfigurable[bool](key) == false
     check ohaRequestedFeatures().len == 0
-    check ohaRequestedEnv().len == 0
+    check ohaRequestedEnv() == @[("AWS_LC_SYS_USE_SYSTEM", "0")]
 
   test "each option maps to the upstream feature or the nixpkgs profile":
     check ohaCargoFeatures(http3 = true) == @["http3"]
     check ohaCargoFeatures(vsock = true) == @["vsock"]
     check ohaCargoFeatures(http3 = true, vsock = true) == @["http3", "vsock"]
     check ohaCargoEnv(lto = true) == @[
+      ("AWS_LC_SYS_USE_SYSTEM", "0"),
       ("CARGO_PROFILE_RELEASE_LTO", "fat"),
       ("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "1")]
+
+  test "the cargo build and install actions bundle AWS-LC":
+    # aws-lc-sys looks for a system AWS-LC by itself; both cargo edges must
+    # carry the opt-out, or a path-mode build could link the host's.
+    var carrying = 0
+    for action in registeredBuildActions():
+      if ("AWS_LC_SYS_USE_SYSTEM", "0") in action.env:
+        inc carrying
+    check carrying >= 2
 
   test "overriding an option reaches the build":
     setConfigurable[bool](OhaHttp3ConfigKey, true)
@@ -85,7 +96,7 @@ suite "oha interface":
 suite "oha vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"
 
-  test "every line parses and the count is the built one":
+  test "every line parses and the count is the lockfile's count":
     let plan = parseVendorManifest(readFile(manifestPath))
     check plan.len == 467
 

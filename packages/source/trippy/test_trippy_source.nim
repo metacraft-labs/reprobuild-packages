@@ -2,7 +2,7 @@
 ##
 ## The recipe and `packages/interfaces/trippy` are two realizations of one
 ## package, so they must publish the same command at the same version. The
-## closure cases pin the vendored crates to the count that was built.
+## closure cases pin the vendored crates to the count in the lockfile.
 
 import std/[os, sequtils, strutils, unittest]
 
@@ -62,7 +62,7 @@ suite "trippy interface":
 suite "trippy vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"
 
-  test "every line parses and the count is the built one":
+  test "every line parses and the count is the lockfile's count":
     let plan = parseVendorManifest(readFile(manifestPath))
     check plan.len == 269
 

@@ -2,7 +2,7 @@
 ##
 ## The recipe and `packages/interfaces/gping` are two realizations of one
 ## package, so they must publish the same command at the same version. The
-## closure cases pin the vendored crates to the count that was built.
+## closure cases pin the vendored crates to the count in the lockfile.
 
 import std/[os, sequtils, strutils, unittest]
 
@@ -36,8 +36,10 @@ suite "gping source recipe":
       check deps.anyIt(it.startsWith(tool))
     check registeredBuildDeps("gpingSource").len == 0
 
-  test "needs ping from iputils when it runs":
-    check registeredRuntimeDeps("gpingSource") == @["iputils"]
+  test "declares no runtime dependency a path-mode build cannot resolve":
+    # `iputils` has no interface yet, so naming it here fails tool
+    # resolution under `--tool-provisioning=path`.
+    check registeredRuntimeDeps("gpingSource").len == 0
 
   test "compiles no C, so declares no make, cmake or perl":
     let deps = registeredNativeBuildDeps("gpingSource")
@@ -64,7 +66,7 @@ suite "gping interface":
 suite "gping vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"
 
-  test "every line parses and the count is the built one":
+  test "every line parses and the count is the lockfile's count":
     let plan = parseVendorManifest(readFile(manifestPath))
     check plan.len == 168
 
