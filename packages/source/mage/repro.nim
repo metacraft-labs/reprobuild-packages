@@ -1,7 +1,9 @@
 ## `mage` from source: Mage, a make-like build tool whose targets are Go
 ## functions.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
+## `repro build` with Go 1.23.4 from go.dev's release archive, then
+## `mage -version` (`Mage Build Tool (devel)`, as described below).
 ##
 ## ## What the version pins
 ##

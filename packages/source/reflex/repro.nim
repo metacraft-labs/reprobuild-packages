@@ -1,7 +1,9 @@
 ## `reflex` from source: reflex, which runs a command when files that match
 ## a pattern change.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
+## `repro build` with Go 1.26.10 from go.dev's release archive, then
+## `reflex` without arguments, which exits 1 with its usage error.
 ##
 ## ## What the version pins
 ##

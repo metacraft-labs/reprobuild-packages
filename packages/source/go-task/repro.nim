@@ -1,6 +1,8 @@
 ## `go-task` from source: Task, the task runner that reads a `Taskfile.yml`.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
+## `repro build` with Go 1.26.10 from go.dev's release archive, then
+## `task --version` (`3.55.0`) and a sample Taskfile.
 ##
 ## ## What the version pins
 ##

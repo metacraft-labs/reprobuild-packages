@@ -1,7 +1,9 @@
 ## `goreman` from source: goreman, a Go clone of foreman that starts the
 ## processes a `Procfile` lists.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
+## `repro build` with Go 1.26.10 from go.dev's release archive, then
+## `goreman version` (`0.3.19`) and a sample Procfile.
 ##
 ## ## What the version pins
 ##

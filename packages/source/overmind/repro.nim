@@ -1,7 +1,10 @@
 ## `overmind` from source: Overmind, a Procfile process manager that runs
 ## each process in a tmux window.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2) on 2026-12-10: a path-mode
+## `repro build` with Go 1.23.4 from go.dev's release archive, then
+## `overmind --version` (`Overmind version 2.5.1`) and a sample
+## Procfile run under tmux.
 ##
 ## ## What the version pins
 ##
