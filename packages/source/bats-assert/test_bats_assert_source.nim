@@ -32,8 +32,11 @@ suite "bats-assert source recipe":
     check registeredAuthoredNativeBuildDeps("batsAssertSource") ==
       @BatsAssertNativeBuildDeps
 
-  test "depends at run time on bats and bats-support, as upstream declares":
-    check registeredRuntimeDeps("batsAssertSource") == @BatsAssertRuntimeDeps
+  test "leaves its peer packages to the consumer, as Nixpkgs does":
+    check registeredRuntimeDeps("batsAssertSource").len == 0
+    check BatsAssertPeerPackages.len == 2
+    check BatsAssertPeerPackages[0].startsWith("bats-core ")
+    check BatsAssertPeerPackages[1].startsWith("bats-support ")
 
   test "installs load.bash and src beside bats-support":
     check BatsAssertInstallDir == "usr/lib/bats/bats-assert"
