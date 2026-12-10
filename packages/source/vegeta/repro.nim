@@ -1,0 +1,114 @@
+## `vegeta` from source: the constant-rate HTTP load-testing tool.
+##
+## Vegeta drives an HTTP service at a fixed request rate (`vegeta attack`)
+## and turns the results into latency reports, histograms and plots
+## (`vegeta report`, `vegeta plot`). It is one Go module whose main package
+## is the repository root, so this is the plain `from-source-go` shape: one
+## command, no cgo.
+##
+## ## What the version pins
+##
+## 12.13.0, upstream's latest release, the same version the
+## `packages/interfaces/vegeta` release-archive arm fetches. `go.mod`
+## declares `go 1.22` and no `toolchain`.
+##
+## Upstream moved the `v12.13.0` tag by one commit after the Go module proxy
+## had cached it: proxy.golang.org serves the parent commit (4b240c3089fa)
+## as v12.13.0, while the tag, its GitHub archive and upstream's release
+## binaries are commit 507c4f028fba, which adds a stable sort to the plot
+## command. This recipe builds the tag archive, so it builds the released
+## tree; `go install …@v12.13.0` would not.
+##
+## ## Provenance
+##
+## * Source digest: the SHA-256 of GitHub's tag archive, computed over a
+##   byte-identical reproduction of it (`git archive` of tag `v12.13.0`,
+##   commit 507c4f028fba, through `gzip -n`). It equals the digest Homebrew,
+##   Void Linux and MacPorts record for the same archive; the copies on
+##   Void's and MacPorts' distfile mirrors are byte-identical to the
+##   reproduction, and the unpacked tree equals the source hash Nixpkgs pins.
+## * Build: not built.
+##
+## ## Prior art
+##
+## Upstream's release build (`make vegeta`) is `CGO_ENABLED=0 go build -a
+## -tags=netgo` with `-s -w -extldflags "-static"` and three stamps:
+## `main.Version` from `git describe` (`v12.13.0`), `main.Commit` (the full
+## commit) and `main.Date` (the build time, as `date +'%FT%TZ%z'`). The
+## recipe keeps the tag, the strip flags and the stamps, but stamps the
+## commit's own time in upstream's format, so the same tree always yields
+## the same binary. It drops `-a` (a clean build already rebuilds
+## everything) and `-extldflags "-static"` (with cgo off, Go's internal
+## linker already produces a static binary and never runs an external one).
+##
+## Nixpkgs (`pkgs/by-name/ve/vegeta/package.nix`) builds `subPackages
+## = [ "." ]` with `-s -w` and the same three stamps, but stamps `Version`
+## without the `v`, a fixed epoch date, and a `Commit` left at 12.12.0's
+## (03ca49e9b419); it has no options. Spack has no vegeta package.
+
+import repro_project_dsl
+import repro_dsl_stdlib/constructors
+import repro_dsl_stdlib/types/package_result
+
+const
+  VegetaVersion* = "12.13.0"
+  VegetaCommit* = "507c4f028fbad80168f3b734dab9530d3aabfefa"
+    ## The commit tag `v12.13.0` points at. A tag archive carries no `.git`,
+    ## so the build cannot read it; upstream's Makefile stamps the full
+    ## `git rev-parse HEAD`.
+  VegetaCommitDate* = "2025-10-31T11:29:56Z+0000"
+    ## The commit's committer time in UTC, in the `%FT%TZ%z` format
+    ## upstream's Makefile stamps the build time with.
+  VegetaSourceUrl* =
+    "https://github.com/tsenart/vegeta/archive/refs/tags/v" &
+      VegetaVersion & ".tar.gz"
+  VegetaSourceSha256* =
+    "4a360c815f5a8bdcae6db184860788696bb1c63d6999cc676e47690fc8b659e5"
+  VegetaLdflags* =
+    "-s -w -X main.Version=v" & VegetaVersion &
+      " -X main.Commit=" & VegetaCommit &
+      " -X main.Date=" & VegetaCommitDate
+
+package vegetaSource:
+  versions:
+    "12.13.0":
+      sourceRevision = "v" & VegetaVersion
+      sourceUrl = VegetaSourceUrl
+      sourceRepository = "https://github.com/tsenart/vegeta.git"
+
+  fetch:
+    url: VegetaSourceUrl
+    sha256: VegetaSourceSha256
+    # The tag archive wraps its tree in `vegeta-<version>/`; one component
+    # of strip lands `go.mod` at `src/`.
+    extractStrip: 1
+
+  nativeBuildDeps:
+    # `go.mod` declares `go 1.22`, a minimum toolchain since Go 1.21. cgo is
+    # off, so the Go toolchain is the whole build.
+    "go >=1.22"
+
+  config:
+    discard
+
+  executable vegeta:
+    discard
+
+  build:
+    setCurrentOwningPackageOverride("vegetaSource")
+    try:
+      let pkg = go_package(
+        binaryName = "vegeta",
+        # The command's main package is the module root.
+        mainPackage = ".",
+        # Upstream's release tag: with cgo off it only records itself in
+        # the build information, as it does in upstream's binary.
+        tags = @["netgo"],
+        ldflags = VegetaLdflags,
+      )
+      discard pkg.executable("vegeta")
+    finally:
+      clearCurrentOwningPackageOverride()
+
+  runtimeDeps:
+    discard
