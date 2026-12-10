@@ -17,7 +17,7 @@
 ## digest below is the one listed for `ncdu-1.22.tar.gz`, and the downloaded
 ## bytes hash to it. Spack's builtin `ncdu` package pins the same digest.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 ##
 ## ## Prior art, and where this differs
 ##
