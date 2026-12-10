@@ -15,6 +15,7 @@ const sourceTestFiles* = [
   "packages/source/bzip2/test_bzip2_source.nim",
   "packages/source/ca-certificates/test_ca_certificates_source.nim",
   "packages/source/cairo/test_cairo_source.nim",
+  "packages/source/cargo-audit/test_cargo_audit_source.nim",
   "packages/source/cargo-deny/test_cargo_deny_source.nim",
   "packages/source/cargo-edit/test_cargo_edit_source.nim",
   "packages/source/cargo-machete/test_cargo_machete_source.nim",
