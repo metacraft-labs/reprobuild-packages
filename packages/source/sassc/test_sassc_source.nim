@@ -1,6 +1,6 @@
 ## Interface and graph-shape tests for the sassc source recipe.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
@@ -67,6 +67,13 @@ suite "sasscSource source recipe":
     # has to be in the environment of the action that runs autoreconf.
     check action.envValue("SASSC_VERSION") == SasscVersion
     check script.find("autoreconf -fi") < script.find("/configure")
+    # automake writes GNUmakefile here; it is the declared configure output.
+    check "GNUmakefile" in action.outputs.mapIt(it.extractFilename)
+    check "Makefile" notin action.outputs.mapIt(it.extractFilename)
+    # In-tree: configure must replace the shipped "[NA]" version header,
+    # which is the one upstream compiles against.
+    check "rm -rf -- build" notin script
+    check "mkdir -p src && cd src && " in script
     for action in registeredBuildActions():
       check action.call.packageName notin ["meson", "cmake"]
 

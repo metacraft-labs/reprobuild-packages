@@ -29,6 +29,13 @@
 ## use pkg-config. The plain `Makefile` upstream also ships builds a private
 ## copy of LibSass from a source checkout and is not used.
 ##
+## `configure` writes `GNUmakefile` (automake's output name in this
+## project), not `Makefile`; GNU make reads it first. The build runs in the
+## source tree, as nixpkgs and Fedora build it: upstream compiles against
+## the source tree's headers only, so in a separate build directory the
+## version header the tag ships (`sassc_version.h`, "[NA]") would be
+## compiled in instead of the one `configure` generates.
+##
 ## Prior art: nixpkgs `pkgs/by-name/sa/sassc/package.nix` (autoreconfHook,
 ## libsass, `SASSC_VERSION` exported in `postPatch`, before autoreconf; no
 ## flags). Spack has no sassc. Neither exposes options.
@@ -96,8 +103,10 @@ package sasscSource:
     try:
       let pkg = autotools_package(
         srcDir = "./src",
+        buildDir = "src",
         patchHardcodedFile = true,
-        extraEnv = @SasscEnv)
+        extraEnv = @SasscEnv,
+        configureOutputFiles = @["GNUmakefile"])
       discard pkg.executable("sassc")
     finally:
       clearCurrentOwningPackageOverride()

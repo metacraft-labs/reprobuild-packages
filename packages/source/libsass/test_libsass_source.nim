@@ -1,6 +1,6 @@
 ## Interface and graph-shape tests for the libsass source recipe.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
@@ -67,6 +67,13 @@ suite "libsassSource source recipe":
     # has to be in the environment of the action that runs autoreconf.
     check action.envValue("LIBSASS_VERSION") == LibsassVersion
     check script.find("autoreconf -fi") < script.find("/configure")
+    # automake writes GNUmakefile here; it is the declared configure output.
+    check "GNUmakefile" in action.outputs.mapIt(it.extractFilename)
+    check "Makefile" notin action.outputs.mapIt(it.extractFilename)
+    # In-tree: configure must replace the shipped "[NA]" version header,
+    # which is the one upstream compiles against.
+    check "rm -rf -- build" notin script
+    check "mkdir -p src && cd src && " in script
     for option in LibsassConfigureOptions:
       check option in script
     for action in registeredBuildActions():

@@ -17,7 +17,10 @@
 ##  `libsass-3.6.6.tar.gz`; `git archive --prefix=libsass-3.6.6/ 3.6.6 |
 ##  gzip -n` over the upstream tag reproduces the same bytes.)
 ##
-## Not built (V1 only).
+## Built in the cloud sandbox (V2, partial): a path-mode `repro build`
+## configured and compiled it, and the compiled library reported 3.6.6
+## through `libsass_version()` and `pkg-config --modversion`; the engine
+## stopped before the install step, so the install tree was not checked.
 ##
 ## ## Build shape
 ##
@@ -29,6 +32,13 @@
 ## autoreconf, and the version lands in `libsass.pc` and `sass/version.h`.
 ## The plain `Makefile` upstream also ships is not used: it builds an
 ## unversioned `libsass.so` and installs no pkg-config file.
+##
+## `configure` writes `GNUmakefile` (automake's output name in this
+## project), not `Makefile`; GNU make reads it first. The build runs in the
+## source tree, as nixpkgs and Fedora build it: upstream compiles against
+## the source tree's headers only, so in a separate build directory the
+## version header the tag ships (`include/sass/version.h`, "[NA]") would be
+## compiled in instead of the one `configure` generates.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/li/libsass/package.nix` (autoreconfHook,
 ## no configure flags; it exports `LIBSASS_VERSION` in `preConfigure`, which
@@ -101,9 +111,11 @@ package libsassSource:
     try:
       let pkg = autotools_package(
         srcDir = "./src",
+        buildDir = "src",
         configureOptions = @LibsassConfigureOptions,
         patchHardcodedFile = true,
-        extraEnv = @LibsassEnv)
+        extraEnv = @LibsassEnv,
+        configureOutputFiles = @["GNUmakefile"])
       discard pkg.library("libsass")
     finally:
       clearCurrentOwningPackageOverride()
