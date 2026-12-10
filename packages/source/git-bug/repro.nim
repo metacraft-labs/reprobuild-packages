@@ -67,9 +67,13 @@
 ## ones that need the network); this recipe, like the catalog's other Go
 ## recipes, does not.
 ##
-## Not built: the source digest and the archive's contents were checked
-## (V0) and the contract test beside the recipe passes (V1); no `repro`
-## build of it has run yet.
+## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
+## packages/source/git-bug`, with an engine built from the reprobuild revision
+## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive)
+## on `PATH`. The archive host refused the sandbox, so the fetch read the
+## archive described above from its scratch directory, and the recipe's
+## sha256 check passed on it. The result is one static executable;
+## `git-bug version` printed `git-bug v0.12.0 go1.26.10 linux amd64`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
