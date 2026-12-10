@@ -12,7 +12,8 @@
 ## `.crate`, and each checksum there is the one the lock records from the
 ## registry.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2): `repro build --tool-provisioning=path`
+## with rustc 1.97.0, then `mcfly --version` answered `mcfly 0.9.4`.
 ##
 ## ## Features, and the prior art they mirror
 ##
