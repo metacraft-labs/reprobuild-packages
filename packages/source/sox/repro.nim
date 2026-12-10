@@ -124,8 +124,8 @@ const
     "zlib >=1.2",
   ]
 
-func soxConfigureOptions*(alsa = true; oggVorbis = true;
-                          png = true): seq[string] =
+func soxConfigureOptions*(alsa: bool = true; oggVorbis: bool = true;
+                          png: bool = true): seq[string] =
   ## The configure options for the given option values. Each optional
   ## format is asked for with `--with-<format>`, which makes a missing
   ## library a configure error instead of a quietly smaller build.
