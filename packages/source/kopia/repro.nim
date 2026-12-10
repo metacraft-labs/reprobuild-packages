@@ -6,7 +6,12 @@
 ## command only. KopiaUI, upstream's Electron desktop application under
 ## `app/`, is a separate program and is not built.
 ##
-## Status: not built. Only the recipe's contract test has run.
+## Status: built in the cloud sandbox (V2). `repro build
+## --tool-provisioning=path`, with Go 1.26.11, built it in 3 minutes
+## (2026-12-10), a static executable; `kopia --version` printed
+## `0.23.1 build: 72ec08fd8edb86c67ed27099bf1b955e1f308ffa from:`, and a
+## directory saved with `repository create` and `snapshot create` came
+## back identical from `restore`.
 ##
 ## ## What the version pins
 ##

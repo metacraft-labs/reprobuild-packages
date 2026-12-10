@@ -5,7 +5,11 @@
 ## restic-format repository and restores them. crates.io publishes it as
 ## `rustic-rs`; the executable, and the package this realizes, is `rustic`.
 ##
-## Status: not built. Only the recipe's contract test has run.
+## Status: built in the cloud sandbox (V2). `repro build
+## --tool-provisioning=path`, with cargo and rustc 1.97.0 and gcc 15.2.0,
+## built it in 22 minutes (2026-12-10); `rustic --version` printed
+## `rustic 0.12.0`, and a directory saved with `init` and `backup` came
+## back identical from `restore latest`.
 ##
 ## ## What the version pins
 ##
