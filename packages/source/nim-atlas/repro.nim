@@ -7,8 +7,10 @@
 ##
 ## * atlas at the commit tag ``0.17.2`` names;
 ## * nim-lang/sat, its only dependency (unversioned ``requires "sat"``), at
-##   ``SatStableCommit`` of Nim's ``koch.nim``, the commit Nixpkgs also
-##   places at ``deps/sat``;
+##   ``9d52513``, sat's newest commit, ``SatStableCommit`` in the devel
+##   branch's ``koch.nim`` and the commit Nixpkgs places at ``deps/sat``.
+##   Nim v2.2.10 and the fork pin ``e63eaea``; the two differ only in sat's
+##   CI workflow, not in its Nim sources;
 ## * the compiler sources of the catalog's Nim fork, the archive the
 ##   ``nim-fork`` recipe pins: Atlas parses ``.nimble`` files with the
 ##   compiler's own parser (``compiler/ast``, ``syntaxes``, ...), and the
@@ -28,8 +30,13 @@
 ## The compile repeats what upstream's root ``config.nims`` sets, because
 ## the catalog's configuration above the tree is skipped: ``-d:ssl``,
 ## ``-d:useMalloc``, ``--mm:atomicArc`` and ``--threads:on``. ``-d:ssl``
-## loads OpenSSL when the program starts a TLS connection, hence the
-## runtime dependency; Nixpkgs passes ``openssl`` as a build input for the
+## (package search and ``nimenv`` fetch over HTTPS) makes the program load
+## libssl and libcrypto with ``dlopen`` when it STARTS, before it parses its
+## arguments: without them even ``atlas --version`` aborts with ``could not
+## load: libcrypto.so``. Hence the runtime dependency on ``openssl``, and a
+## RUNPATH of ``$ORIGIN/../lib``, so the libraries the runtime dependency
+## installs into the prefix's ``lib/``, beside ``bin/``, are found without
+## ``LD_LIBRARY_PATH``. Nixpkgs passes ``openssl`` as a build input for the
 ## same reason. Upstream's flake also passes ``--opt:speed -d:lto``; this
 ## recipe keeps Nim's release defaults, as Nixpkgs does. ``atlas --version``
 ## prints ``version: 0.17.2 (sha: unknown)`` outside a git checkout. Spack
@@ -49,6 +56,10 @@ const
   NimAtlasSatRevision* = "9d52513b3c68bfb929dbd687d4fb2836cfee6936"
   NimAtlasCompilerRevision* = "10fef47b85dc02d4b09b5ae023a0f6dd84b5b93a"
     ## The Nim fork's revision, the one the ``nim-fork`` recipe builds.
+  NimAtlasRunpath* = "--passL:-Wl,-rpath,'$ORIGIN/../lib'"
+    ## The prefix's `lib/`, where the `openssl` runtime dependency puts the
+    ## libraries `-d:ssl` loads at start-up. Nim runs the linker through a
+    ## shell, so `$ORIGIN` is quoted for it.
   NimAtlasProgram* = NimProgram(
     package: "nimAtlasSource",
     sourcesId: "nim-atlas",
@@ -77,7 +88,8 @@ const
       NimEntryPoint(source: "src/atlas.nim", binary: "atlas"),
       NimEntryPoint(source: "src/atlasrun.nim", binary: "atlas-run"),
     ],
-    flags: @["-d:ssl", "-d:useMalloc", "--mm:atomicArc", "--threads:on"],
+    flags: @["-d:ssl", "-d:useMalloc", "--mm:atomicArc", "--threads:on",
+      NimAtlasRunpath],
     forkCompiler: true)
 
 package nimAtlasSource:
@@ -121,5 +133,5 @@ package nimAtlasSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    ## `-d:ssl`: libssl and libcrypto are loaded when a TLS connection opens.
+    ## `-d:ssl`: libssl and libcrypto are loaded when the program starts.
     "openssl"

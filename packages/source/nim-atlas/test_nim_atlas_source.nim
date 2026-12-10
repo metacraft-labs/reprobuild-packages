@@ -41,7 +41,8 @@ suite "nimAtlasSource":
     check "cp -a '/s/sat' '/b/tree/deps/sat';" in script
     for flag in ["-d:ssl", "-d:useMalloc", "--mm:atomicArc", "--threads:on",
                  "--path:/b/tree/deps/sat/src", "--path:/b/tree/deps/nim",
+                 NimAtlasRunpath,
                  "--typeHashPathMap:/b/tree/=/nim-atlas/",
                  "--out:/b/destdir/usr/bin/atlas", "src/atlas.nim",
                  "--out:/b/destdir/usr/bin/atlas-run", "src/atlasrun.nim"]:
-      check ("'" & flag & "'") in script
+      check ("'" & flag.replace("'", "'\\''") & "'") in script
