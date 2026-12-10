@@ -262,6 +262,23 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
+    ## The prompt tools' release-archive slices, held to the same identity
+    ## shape, one slice per platform upstream publishes.
+    let promptInterfacesTest = buildNimUnittest.build(
+      source = "tests/test_prompt_tool_interfaces.nim",
+      binary = "build" / "test-bin" /
+        ("build-test-prompt-tool-interfaces" & ExeExt),
+      actionId = "packages.build.prompt-tool-interfaces",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(promptInterfacesTest.action.id,
+      ["gcc"])
+    let promptInterfacesTestRun = promptInterfacesTest.testBinary.run(
+      actionId = "packages.test-prompt-tool-interfaces",
+      after = @[promptInterfacesTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
     ## The catalog entries of `repro` and `ct` place their completion files
     ## where `repro home apply` finds them. Downloading the host's release
     ## archive is opt-in (`REPRO_PACKAGES_VERIFY_DOWNLOADS=1`).
@@ -402,6 +419,7 @@ package reprobuildPackages:
     discard target("test-platform-coverage", coverageTestRun)
     discard target("test-everyday-coverage", everydayCoverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
+    discard target("test-prompt-tool-interfaces", promptInterfacesTestRun)
     discard target("test-macos-app-contributions", macosAppsTestRun)
     discard target("test-catalog-entries-place-completion",
       completionEntriesTestRun)
@@ -410,7 +428,8 @@ package reprobuildPackages:
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
+        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
+        promptInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)
