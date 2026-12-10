@@ -63,8 +63,8 @@ suite "angbandSource from-source recipe":
     # The build directory is the source tree: configure runs from `src` as
     # `../src/configure`, which autoconf treats as an in-place build.
     check "mkdir -p src && cd src && " in command
-    check "../src/configure --prefix=/usr --bindir=/usr/bin --disable-x11" in
-      command
+    check "../src/configure --prefix=/usr --bindir=/usr/bin --disable-x11 " &
+      "ac_cv_path_NCURSES_CONFIG=no" in command
     for flag in ["--enable-sdl", "--enable-sdl2", "--enable-x11"]:
       check (flag & " ") notin (command & " ")
 

@@ -21,14 +21,17 @@
 ##
 ## ## How it is built
 ##
-## `./configure --prefix=/usr --bindir=/usr/bin --disable-x11`, then `make`
-## and `make install` into the staging root:
+## `./configure --prefix=/usr --bindir=/usr/bin --disable-x11
+## ac_cv_path_NCURSES_CONFIG=no`, then `make` and `make install` into the
+## staging root:
 ##
-## * curses is upstream's default front end. Configure finds ncurses through
-##   `ncursesw6-config`, or failing that by linking `ncursesw` and searching
-##   `tinfow` for `keypad`; the catalog's ncurses works either way. Configure
-##   only warns when it cannot use curses, so the recipe checks that the
-##   generated `src/autoconf.h` defines `USE_GCU` before it builds.
+## * curses is upstream's default front end. Configure would take its curses
+##   flags from the first `ncursesw6-config` on `PATH`, which can be the build
+##   host's (one asks for `-ltinfo`, which the catalog does not install);
+##   `ac_cv_path_NCURSES_CONFIG=no` skips that search, so configure links
+##   `ncursesw` and finds `keypad` in `tinfow`, the catalog's libraries.
+##   Configure only warns when it cannot use curses, so the recipe checks
+##   that the generated `src/autoconf.h` defines `USE_GCU` before it builds.
 ## * `--disable-x11` turns off the X11 front end, which upstream enables
 ##   when it finds the X libraries. SDL and SDL2 are off by default. The
 ##   command-line spoiler front end (`-mspoil`), on by default, is kept.
@@ -76,6 +79,9 @@ const
   AngbandConfigureOptions* = [
     "--bindir=/usr/bin",
     "--disable-x11",
+    # Link the catalog's ncursesw and tinfow, never the curses flags of a
+    # build host's `ncursesw6-config`.
+    "ac_cv_path_NCURSES_CONFIG=no",
   ]
   AngbandCursesCheck* =
     "grep -q '^#define USE_GCU 1' src/autoconf.h"
