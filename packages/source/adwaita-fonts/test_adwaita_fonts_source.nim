@@ -43,7 +43,7 @@ suite "Adwaita fonts source recipe":
 
   test "installs through upstream's meson project, no compiler":
     let deps = registeredAuthoredNativeBuildDeps("adwaitaFontsSource")
-    check deps == @["meson >=0.55", "ninja >=1.10"]
+    check deps == @["meson >=0.55", "ninja >=1.10", "python3 >=3.10"]
     for dep in deps:
       check not dep.startsWith("gcc")
       check not dep.startsWith("clang")

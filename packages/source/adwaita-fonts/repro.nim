@@ -57,6 +57,10 @@ package adwaitaFontsSource:
     ## meson.build declares no language and only calls `install_data`.
     "meson >=0.55"
     "ninja >=1.10"
+    ## meson is a Python program: its tarball realization runs `meson.py`
+    ## through `/usr/bin/env python3`, so the interpreter must be on the
+    ## build's PATH (as cairo and fribidi declare it).
+    "python3 >=3.10"
 
   buildDeps:
     discard
