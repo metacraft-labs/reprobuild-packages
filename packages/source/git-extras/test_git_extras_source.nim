@@ -39,7 +39,10 @@ suite "gitExtrasSource source recipe":
     # `sh` selects the custom-shell convention; `column` (util-linux) is
     # what upstream's dependency check refuses to install without.
     check "sh" in GitExtrasNativeBuildDeps
-    check "util-linux" in GitExtrasNativeBuildDeps
+    check "column" in GitExtrasNativeBuildDeps
+    # The tool, not the catalog's util-linux identity, which is its
+    # libraries and has no realization as a tool.
+    check "util-linux" notin GitExtrasNativeBuildDeps
     check registeredRuntimeDeps("gitExtrasSource") == @GitExtrasRuntimeDeps
     # Nothing is compiled.
     for dep in GitExtrasNativeBuildDeps:

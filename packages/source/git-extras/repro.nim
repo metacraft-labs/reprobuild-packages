@@ -77,7 +77,7 @@ const
     "sh",
     "make",
     "bash",
-    "util-linux",
+    "column",
     "grep",
     "mkdir",
     "cp",
@@ -117,8 +117,10 @@ package gitExtrasSource:
     ## The Makefile sets `SHELL := bash`, and `check_dependencies.sh` and
     ## every installed script are bash scripts.
     "bash"
-    ## `check_dependencies.sh` refuses to install without `column`.
-    "util-linux"
+    ## `check_dependencies.sh` refuses to install without `column`. It is
+    ## named as the tool, like `grep` below: the catalog's `util-linux`
+    ## identity is that package's libraries, not its commands.
+    "column"
     ## The install greps upstream's lists of the commands that work outside
     ## a repository or need a commit. (It also lists the user's git aliases
     ## with `git` and `awk`, but `SKIP_CONFLICT_CHECK=yes` discards them.)
