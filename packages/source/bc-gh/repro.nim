@@ -35,6 +35,10 @@
 ##
 ## Nixpkgs exposes no option for this bc, so the recipe declares none.
 ##
+## The build runs in the source tree: `configure.sh` supports a separate
+## build directory, but `make` still writes its generated sources and the
+## `strgen` helper into the source tree's `gen/` directory.
+##
 ## `dc-gh` is a link to `bc-gh`; the binary acts as dc when its name starts
 ## with `d`.
 
@@ -102,6 +106,7 @@ package bcGhSource:
     try:
       let pkg = autotools_package(
         srcDir = "./src",
+        buildDir = "src",
         configureScriptName = "configure.sh",
         configureOptions = @BcGhConfigureOptions,
         extraEnv = @BcGhEnv)

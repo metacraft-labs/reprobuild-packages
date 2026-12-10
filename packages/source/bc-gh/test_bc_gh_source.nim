@@ -57,19 +57,21 @@ suite "bcGhSource source recipe":
     for tool in ["readline", "editline", "pandoc", "gencat", "bc"]:
       check not nativeDeps.anyIt(it == tool or it.startsWith(tool & " "))
 
-  test "configures out of tree, optimized, without message catalogs":
+  test "configures in the source tree, optimized, without message catalogs":
     resetBuildActionRegistry()
     buildBcGhSourcePackage()
     let script = configureAction().argValues("argv")[2]
+    check "cd src && " in script
     check script.endsWith("../src/configure.sh --prefix=/usr --opt=3 " &
-      "--disable-nls && : > .repro-configure.stamp")
+      "--disable-nls")
+    check not script.contains("rm -rf")
 
   test "every action builds the -gh names with gcc":
     resetBuildActionRegistry()
     buildBcGhSourcePackage()
     for action in [configureAction(),
-                   actionById("autotools-make-build-bcGhSource-build"),
-                   actionById("autotools-make-install-bcGhSource-build")]:
+                   actionById("autotools-make-build-bcGhSource-src"),
+                   actionById("autotools-make-install-bcGhSource-src")]:
       check ("EXECSUFFIX", "-gh") in action.env
       check ("CC", "gcc") in action.env
 
