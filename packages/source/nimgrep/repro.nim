@@ -1,0 +1,92 @@
+## ``nimgrep`` -- Nim's grep and search-and-replace tool (PEG and Perl
+## regular expressions, Nim-style identifier matching), built from
+## upstream's Nim 2.4.2 source release.
+##
+## nimgrep is one module of the Nim tree, ``tools/nimgrep.nim``, and uses
+## the standard library only. ``../nim_tool_sources.nim`` names the release
+## and how every Nim tool here is compiled.
+##
+## Build: ``nim c -d:release tools/nimgrep.nim``, the command ``koch tools``
+## runs, against the release's standard library.
+##
+## Run time: nimgrep's Perl-style patterns come from ``std/re``, which loads
+## PCRE1 (``libpcre.so.3``, ``.so.1`` or ``.so``) when the program starts.
+## The catalog's ``pcre`` recipe (8.45, the last PCRE1 release) provides it,
+## so it is the one runtime dependency; Spack's ``nim`` package depends on
+## the same library for the same reason. Upstream's own Linux binaries link
+## PCRE statically instead (``-d:usePcreHeader``); this recipe keeps the
+## standard library's default, the shared library. The install tree is the
+## one binary, ``usr/bin/nimgrep``. It reports its own version (``2.0.0``),
+## not Nim's.
+##
+## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
+## Not built.
+
+import std/os
+
+import repro_project_dsl
+
+import ../nim_tool_sources
+
+const
+  NimgrepVersion* = NimToolsNimVersion
+  NimgrepNativeBuildDeps* = NimToolNativeBuildDeps
+  NimgrepRuntimeDeps* = ["pcre"]
+
+proc nimgrepBuildScript*(buildDir, sourcesDir: string): string =
+  ## The build edge's program: copy the Nim release, compile nimgrep and
+  ## stage it as `<buildDir>/destdir/usr/bin/nimgrep`. Exposed for the
+  ## tests.
+  let srcRoot = buildDir / "src"
+  let tree = srcRoot / "nim"
+  let dest = buildDir / "destdir" / "usr" / "bin"
+  result = "set -e; rm -rf " & shellQuote(buildDir) & "; "
+  result.add(nimTreeSetup(sourcesDir, tree))
+  result.add(nimToolCompile(tree, srcRoot, tree, buildDir / "nimcache",
+    "bin/nimgrep", "tools/nimgrep.nim", ["-d:release"]))
+  result.add("mkdir -p " & shellQuote(dest) & "; ")
+  result.add("cp " & shellQuote(tree / "bin" / "nimgrep") & " " &
+    shellQuote(dest / "nimgrep"))
+
+package nimgrepSource:
+  versions:
+    "2.4.2":
+      sourceRevision = NimToolsNimTag
+      sourceUrl = NimToolsNimSource.url
+      sourceRepository = NimToolsNimRepository
+
+  nativeBuildDeps:
+    ## The build host's Nim compiles nimgrep (``../nim_tool_sources``).
+    "nim >=2.3"
+    "gcc >=11"
+    "sh"
+    "cp"
+    "find"
+    "mkdir"
+    "rm"
+    "ln"
+    ## What the pinned fetch of the Nim release runs.
+    "curl"
+    "sha256sum"
+    "tar"
+    "xz"
+    "mv"
+
+  config:
+    discard
+
+  executable nimgrep:
+    discard
+
+  build:
+    setCurrentOwningPackageOverride("nimgrepSource")
+    try:
+      emitNimToolBuild("nimgrepSource", "nimgrep", [NimToolsNimSource],
+        nimgrepBuildScript, "bin/nimgrep", ["sh", "nim", "gcc", "cp",
+          "mkdir", "rm"])
+    finally:
+      clearCurrentOwningPackageOverride()
+
+  runtimeDeps:
+    ## ``std/re`` loads PCRE1 when nimgrep starts.
+    "pcre"
