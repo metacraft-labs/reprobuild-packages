@@ -187,6 +187,7 @@ const sourceTestFiles* = [
   "packages/source/pcre/test_pcre_source.nim",
   "packages/source/pcre2/test_pcre2_source.nim",
   "packages/source/perl/test_perl_source.nim",
+  "packages/source/pikchr/test_pikchr_source.nim",
   "packages/source/pipewire/test_pipewire_source.nim",
   "packages/source/pixman/test_pixman_source.nim",
   "packages/source/pkgconf/test_pkgconf_source.nim",
