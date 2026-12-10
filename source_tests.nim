@@ -239,6 +239,7 @@ const sourceTestFiles* = [
   "packages/source/shfmt/test_shfmt_source.nim",
   "packages/source/sonnet/test_sonnet_source.nim",
   "packages/source/sord/test_sord_source.nim",
+  "packages/source/sox/test_sox_source.nim",
   "packages/source/sqlite/test_sqlite_source.nim",
   "packages/source/squashfs-tools/test_squashfs_tools_source.nim",
   "packages/source/sratom/test_sratom_source.nim",
