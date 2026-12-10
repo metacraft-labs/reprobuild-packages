@@ -16,7 +16,8 @@
 ## `checksums.txt`. The archive downloaded from the release matches it
 ## (2026-12-10).
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go 1.26.10
+## made a static executable whose `crane version` reports `0.22.1`.
 ##
 ## ## How it is built
 ##

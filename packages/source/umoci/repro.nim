@@ -14,7 +14,9 @@
 ## key in the repository's `umoci.keyring` (the signature verified). The
 ## tarball downloaded from the release matches it (2026-12-10).
 ##
-## Not built: checked by its contract test only.
+## Built in the cloud sandbox (V2): a path-mode `repro build` with Go 1.26.10
+## made a static executable whose `umoci --version` reports `umoci version
+## 0.6.0`.
 ##
 ## ## How it is built
 ##
