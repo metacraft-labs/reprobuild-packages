@@ -145,7 +145,9 @@ package mblazeSource:
         srcDir = "./src",
         configureOptions = @MblazeMakeVars,
         skipConfigure = true,
-        extraEnv = @MblazeBuildEnv)
+        extraEnv = @MblazeBuildEnv,
+        # Upstream's build file is `GNUmakefile`; there is no `Makefile`.
+        configureOutputFiles = @["GNUmakefile"])
       for name in MblazeExecutables:
         discard pkg.executable(name)
     finally:
