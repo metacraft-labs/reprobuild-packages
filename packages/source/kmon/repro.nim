@@ -45,7 +45,11 @@
 ##
 ## ## Verification
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/kmon --tool-provisioning=path` (repro 0.2.38) with rustc
+## and cargo 1.97.0 and gcc 15.2.0 on PATH vendored the 125 crates from the
+## manifest, compiled them offline and staged `kmon`, whose `--version`
+## prints `kmon 1.7.1`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

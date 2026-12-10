@@ -52,7 +52,14 @@
 ##
 ## ## Verification
 ##
-## Not built.
+## Built in the cloud sandbox (V2), 2026-12-10: `repro build
+## packages/source/macchina --tool-provisioning=path` (repro 0.2.38) with
+## rustc and cargo 1.97.0 and gcc 15.2.0 on PATH vendored the 236 crates
+## from the manifest, compiled them and the bundled SQLite offline, and
+## staged `macchina`. It links no SQLite library (its only `NEEDED` entries
+## are libgcc_s, libm and libc), `macchina --version` prints `macchina
+## 6.4.0` and `libmacchina 8.0.0`, and a plain `macchina` without a terminal
+## prints its readouts and exits 0.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
