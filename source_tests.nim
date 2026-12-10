@@ -55,6 +55,7 @@ const sourceTestFiles* = [
   "packages/source/gobject-introspection/test_gobject_introspection_source.nim",
   "packages/source/graphene/test_graphene_source.nim",
   "packages/source/grep/test_grep_source.nim",
+  "packages/source/grpcurl/test_grpcurl_source.nim",
   "packages/source/grub/test_grub_source.nim",
   "packages/source/gsettings-desktop-schemas/test_gsettings_desktop_schemas_source.nim",
   "packages/source/gtk4/test_gtk4_source.nim",
