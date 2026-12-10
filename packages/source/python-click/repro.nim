@@ -12,7 +12,7 @@
 ## wheel install shows it: `click.__version__` reads the version from there.
 ##
 ## The SHA-256 is the digest PyPI publishes for the sdist; it matches the
-## bytes downloaded on 2026-12-10. Not built.
+## bytes downloaded on 2026-12-10. Built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
