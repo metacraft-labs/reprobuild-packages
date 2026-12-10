@@ -60,5 +60,8 @@ suite "carapace source recipe":
       "/p/cache", "/p/wrap", "/p/out/usr/bin/carapace")
     check "-trimpath" in script
     check "-tags \"release\"" in script
+    # The scratch copy has no .git: without this Go stamps the vcs.*
+    # settings of the checkout that encloses the build directory.
+    check "go build -trimpath -buildvcs=false " in script
     check "-ldflags \"-s -w -X main.version=1.8.6\"" in script
     check script.endsWith("-o \"/p/out/usr/bin/carapace\" \"./cmd/carapace\"")

@@ -54,9 +54,16 @@
 ## ## Build flags
 ##
 ## Upstream's release and Nixpkgs both build `./cmd/carapace` with
-## `-tags release` (the release completer table), `CGO_ENABLED=0`, and
-## `-ldflags "-s -w -X main.version=<version>"`; this recipe does the same,
-## with `-trimpath` as every Go recipe here. Spack has no carapace package.
+## `-tags release` (the release completer table) and
+## `-ldflags "-s -w -X main.version=<version>"`; upstream's release
+## configuration also sets `CGO_ENABLED=0`, which Nixpkgs leaves unset.
+## This recipe does all three, with `-trimpath` as every Go recipe here.
+## Spack has no carapace package.
+##
+## The build also passes `-buildvcs=false`. The scratch copy has no `.git`,
+## so Go would otherwise stamp the `vcs.*` settings of whatever checkout
+## encloses the build directory whenever `git` is on the step's `PATH`,
+## and the executable would change with every commit of this catalog.
 ## Nixpkgs exposes no override arguments, so this recipe exposes no
 ## configurables.
 ##
@@ -126,7 +133,8 @@ proc carapaceBuildScript*(srcAbs, workAbs, modCache, goCache, asmWrapper,
   # Nixpkgs' `GOOS= GOARCH= go generate`.
   result.add(env & "GOOS= GOARCH= go generate \"" & CarapaceMainPackage &
     "\"; ")
-  result.add(env & "go build -trimpath -toolexec \"" & q(asmWrapper) &
+  result.add(env & "go build -trimpath -buildvcs=false -toolexec \"" &
+    q(asmWrapper) &
     "\" -tags \"" & CarapaceTags.join(",") & "\" -ldflags \"" &
     CarapaceLdflags & "\" -o \"" & q(output) & "\" \"" &
     CarapaceMainPackage & "\"")
