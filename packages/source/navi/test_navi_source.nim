@@ -39,9 +39,11 @@ suite "navi source recipe":
     for absent in ["go", "cmake", "meson", "protobuf", "protoc", "nasm"]:
       check not deps.anyIt(it == absent or it.startsWith(absent & " "))
 
-  test "puts the interactive finder on the runtime closure":
-    check NaviWithFzf
-    check "fzf" in registeredRuntimeDeps("naviSource")
+  test "leaves the finder to the profile until fzf has a realization":
+    # A declared dependency is resolved when the recipe is built, and the
+    # catalog's `fzf` identity has no realization yet.
+    check not NaviWithFzf
+    check "fzf" notin registeredRuntimeDeps("naviSource")
 
 suite "navi vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"

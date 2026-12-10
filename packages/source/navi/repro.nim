@@ -10,7 +10,8 @@
 ## `Cargo.lock` inside that `.crate`; its checksums are the registry's, as
 ## the lock records them.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2): `repro build --tool-provisioning=path`
+## with rustc 1.97.0, then `navi --version` answered `navi 2.24.0`.
 ##
 ## ## Features, and the prior art they mirror
 ##
@@ -25,12 +26,16 @@
 ##
 ## ## At run time
 ##
-## navi's interactive finder is `fzf` (nixpkgs wraps the executable with
-## `fzf` on `PATH`, its `withFzf ? true` option). This recipe names `fzf`
-## as a runtime dependency instead of wrapping; `-d:naviWithFzf=false`
-## drops it, for a profile that supplies `skim` or uses only
-## `navi --print`. `navi repo` also runs `git`, and the cheat.sh and tldr
-## sources run `wget`/`curl`; those stay optional, as in nixpkgs.
+## navi's interactive finder is `fzf`; nixpkgs wraps the executable with
+## `fzf` on `PATH` (its `withFzf ? true` option). Here `-d:naviWithFzf=true`
+## names `fzf` as a runtime dependency instead of a wrapper. It is off by
+## default, unlike nixpkgs: the catalog's `fzf` identity has no realization
+## yet, and a declared dependency is resolved when the recipe is built, so
+## naming it would make navi unbuildable on a host without `fzf` on `PATH`.
+## A profile installs `fzf` (or `skim`) beside navi; `navi --print` and the
+## shell widgets' print mode need neither. `navi repo` also runs `git`, and
+## the cheat.sh and tldr sources run `wget`/`curl`; those stay optional, as
+## in nixpkgs.
 
 import std/strutils
 
@@ -48,7 +53,7 @@ const
   NaviFeatures* =
     if NaviFeatureList.len == 0: newSeq[string]()
     else: NaviFeatureList.split(',')
-  NaviWithFzf* {.booldefine: "naviWithFzf".} = true
+  NaviWithFzf* {.booldefine: "naviWithFzf".} = false
 
 package naviSource:
   versions:
@@ -86,3 +91,5 @@ package naviSource:
   runtimeDeps:
     when NaviWithFzf:
       "fzf"
+    else:
+      discard
