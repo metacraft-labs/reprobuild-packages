@@ -8,11 +8,14 @@
 ##
 ## 0.21.0, the latest release (the Go module proxy's `@latest` for
 ## `src.elv.sh` names it, with commit `b22e1b92`). Upstream publishes no
-## source tarball of its own, only GitHub's tag archive, so the recipe
-## fetches the tagged commit with git and archives it (`gitUrl:` +
-## `gitRevision:`, `extractStrip: 0`). The SHA-256 is over that
-## `git archive --format=tar` output, computed on 2026-12-10 by running the
-## same clone-and-archive steps as the fetch action.
+## source tarball of its own, only GitHub's tag archive, and `go_package`
+## fetches a tarball over HTTP (it has no git-archive fetch). The recipe
+## therefore takes Debian's copy of the release, `elvish_0.21.0.orig.tar.gz`:
+## its SHA-256 is the one Debian publishes in `elvish_0.21.0-2.dsc`
+## (`Checksums-Sha256`), it matches the file downloaded on 2026-12-10, and
+## its extracted tree is identical, file for file, to `git archive` of the
+## tagged commit. Should the file leave Debian's pool, snapshot.debian.org
+## keeps it under the same name and digest.
 ##
 ## ## Prior art
 ##
@@ -36,7 +39,9 @@
 ## The Go closure is pinned by the `go.sum` inside the source and verified
 ## by `go mod download` (see `go_package`).
 ##
-## Not built; checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build packages/source/elvish
+## --tool-provisioning=path` on Linux x86_64 with Go 1.27.4, giving a
+## static executable whose `elvish -version` reports 0.21.0.
 
 import std/strutils
 
@@ -48,9 +53,12 @@ const
   ElvishVersion* = "0.21.0"
   ElvishGitUrl* = "https://github.com/elves/elvish.git"
   ElvishCommit* = "b22e1b921ec1edcd94035b980cec0db482451138"
-    ## The commit tag `v0.21.0` names.
-  ElvishArchiveSha256* =
-    "8d131b17181b810d52b37038664146f774160c3a298762d5ea054529a03aa5b6"
+    ## The commit tag `v0.21.0` names; the tarball's tree is this commit's.
+  ElvishSourceUrl* =
+    "https://deb.debian.org/debian/pool/main/e/elvish/elvish_" &
+    ElvishVersion & ".orig.tar.gz"
+  ElvishSourceSha256* =
+    "d5c4ab93d1b26929a3fdaf0688efab4b30f33e33a8c467f48cd3af7588b9626a"
   ElvishBuildVariantConfigKey* = "package.elvishSource.buildVariant"
     ## The key of the `buildVariant` configurable the `config:` block
     ## declares.
@@ -80,15 +88,14 @@ package elvishSource:
   versions:
     "0.21.0":
       sourceRevision = "v" & ElvishVersion
-      sourceUrl = ElvishGitUrl
+      sourceUrl = ElvishSourceUrl
       sourceRepository = ElvishGitUrl
 
   fetch:
-    gitUrl: ElvishGitUrl
-    gitRevision: ElvishCommit
-    sha256: ElvishArchiveSha256
-    # `git archive` has no top-level directory: `go.mod` lands at `src/`.
-    extractStrip: 0
+    url: ElvishSourceUrl
+    sha256: ElvishSourceSha256
+    # The tarball wraps its tree in one `elvish-0.21.0/` directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     # `go.mod` says `go 1.21`. cgo is off, so no C compiler is involved.

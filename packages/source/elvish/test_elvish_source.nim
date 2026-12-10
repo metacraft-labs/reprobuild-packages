@@ -9,18 +9,20 @@ import ./repro
 import ../../interfaces/elvish/repro as elvishInterface
 
 suite "elvish source recipe":
-  test "archives the commit tag v0.21.0 names":
+  test "pins Debian's copy of the release by Debian's published digest":
     let spec = registeredFetchSpec("elvishSource")
-    check spec.kind == dfkGitArchive
-    check spec.url == "https://github.com/elves/elvish.git"
-    check spec.gitRevision == "b22e1b921ec1edcd94035b980cec0db482451138"
-    # A full commit id: the fetch then asks for exactly that object, so a
-    # moved tag cannot change what is archived.
-    check spec.gitRevision.len == 40
-    check spec.hashHex == ElvishArchiveSha256
+    check spec.kind == dfkTarball
+    check spec.url == "https://deb.debian.org/debian/pool/main/e/elvish/" &
+      "elvish_0.21.0.orig.tar.gz"
+    check spec.hashHex ==
+      "d5c4ab93d1b26929a3fdaf0688efab4b30f33e33a8c467f48cd3af7588b9626a"
     check spec.hashAlg == dshaSha256
-    # `git archive` output has no top-level directory to strip.
-    check spec.extractStrip == 0
+    # `go_package` downloads with curl and untars; a git source would never
+    # be fetched.
+    check spec.gitRevision.len == 0
+    check spec.extractStrip == 1
+    # The tag's commit stays recorded as what the tarball's tree is.
+    check ElvishCommit.len == 40
 
   test "records the release tag":
     let vs = registeredVersions("elvishSource")
@@ -38,8 +40,6 @@ suite "elvish source recipe":
   test "declares go, and no C compiler or other build driver":
     let deps = registeredNativeBuildDeps("elvishSource")
     check "go >=1.21" in deps
-    # The git-archive fetch adds the tools it runs itself.
-    check "git" in deps
     for dep in deps:
       # cgo is off: a C compiler here would be an undeclared dependency.
       check not dep.startsWith("gcc")

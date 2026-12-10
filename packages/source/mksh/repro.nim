@@ -24,7 +24,9 @@
 ## The constructor drives `make`, so the recipe writes a two-target
 ## Makefile into the source tree that runs exactly those steps.
 ##
-## Not built; checked by its contract test only.
+## Built in the cloud sandbox (V2): `repro build packages/source/mksh
+## --tool-provisioning=path` on Linux x86_64 with GCC 15.2, and the result
+## ran `echo $KSH_VERSION` (`@(#)MIRBSD KSH R59 2020/10/31`).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
