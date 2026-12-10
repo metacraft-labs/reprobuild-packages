@@ -100,10 +100,15 @@ suite "fetchmail build output":
           quoteShell(home) & " FETCHMAILHOME=" & quoteShell(home) & " " &
           quoteShell(usr / "bin" / "fetchmail") & " --version")
         check run.exitCode == 0
-        check run.output.startsWith("This is fetchmail release " &
-          FetchmailVersion & "+")
-        # configure leaves TLS out when it cannot find OpenSSL.
-        check run.output.splitLines()[0].contains("+TLS")
+        # As root, a warning line on stderr comes before the banner.
+        let banner = run.output.splitLines().filterIt(
+          it.startsWith("This is fetchmail release "))
+        check banner.len == 1
+        if banner.len == 1:
+          check banner[0].startsWith("This is fetchmail release " &
+            FetchmailVersion & "+")
+          # configure leaves TLS out when it cannot find OpenSSL.
+          check "+TLS" in banner[0]
         check "Compiled with SSL library" in run.output
       finally:
         removeDir(home)
