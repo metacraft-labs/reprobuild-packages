@@ -12,7 +12,7 @@
 ## SHA-512. The SHA-256 below was computed from bytes downloaded here and
 ## matches the SHA-256 Spack records for the same tag archive.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2).
 ##
 ## The tag archive ships `configure.ac` and `Makefile.am` but no generated
 ## `configure`, so the constructor runs `autoreconf -fi` first; `pkg.m4`

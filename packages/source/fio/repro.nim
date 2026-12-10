@@ -13,7 +13,7 @@
 ## signing key Jens Axboe publishes in kernel.org's pgpkeys repository. The
 ## tarball is `git archive` output of the signed `fio-3.43` tag.
 ##
-## Status: not built.
+## Status: built in the cloud sandbox (V2).
 ##
 ## fio's `configure` is a hand-written shell script, not Autoconf: it writes
 ## `config-host.mak` and `config-host.h` into the directory it runs in, and
