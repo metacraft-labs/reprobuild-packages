@@ -46,7 +46,7 @@
 ## Prior art: Nixpkgs `pkgs/by-name/ti/tinyproxy/package.nix` (1.11.3).
 ## Spack has no tinyproxy package.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 
 import std/strutils
 

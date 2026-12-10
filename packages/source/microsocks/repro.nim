@@ -23,7 +23,7 @@
 ## `microsocks/package.py` (1.0.2, `make install prefix=...`). Neither
 ## exposes an option, so this recipe declares none.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

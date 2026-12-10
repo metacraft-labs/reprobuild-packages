@@ -38,7 +38,7 @@
 ## its one option, `darwinHookMethod`, applies to macOS only). Spack has no
 ## proxychains-ng package.
 ##
-## Build status: not built.
+## Build status: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
