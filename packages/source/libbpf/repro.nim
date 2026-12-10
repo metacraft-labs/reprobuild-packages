@@ -14,13 +14,19 @@
 ## produces its archives; the GitHub archive itself could not be downloaded
 ## from the sandbox.
 ##
-## Verification: not built; digest and archive contents checked, recipe
-## contract tests pass.
+## Verification: built in the cloud sandbox (V2): a path-mode `repro build`
+## against the catalog's elfutils, zlib and linux-headers built from source.
+## The GitHub archive is unreachable from the sandbox, so that build fetched
+## the byte-identical Debian orig tarball (same SHA-256) through a local
+## `file://` URL; the pinned URL is unchanged. `pkg-config --modversion
+## libbpf` reports 1.8.0 and a program calling `libbpf_version_string`
+## links and runs. Digest and archive contents checked, recipe contract
+## tests pass.
 ##
 ## Build: upstream's Makefile lives in `src/` and reads headers from
-## `../include`, so a two-target `GNUmakefile` at the archive root forwards
-## the build and install to it; the make command-line assignments reach the
-## sub-make through MAKEFLAGS. `LIBDIR` is set explicitly (the Makefile
+## `../include`, so a two-target `Makefile` written at the archive root
+## (which has none) forwards the build and install to it; the make
+## command-line assignments reach the sub-make through MAKEFLAGS. `LIBDIR` is set explicitly (the Makefile
 ## otherwise picks `lib64` on 64-bit hosts) and is written into
 ## `libbpf.pc`. libelf and zlib are found through pkg-config.
 ##
@@ -66,13 +72,13 @@ const
   ]
 
 proc libbpfForwardingMakefile*(uapiHeaders: bool = false): string =
-  ## The shell command that writes the root `GNUmakefile` forwarding
+  ## The shell command that writes the root `Makefile` forwarding
   ## `all` and `install` to upstream's `src/Makefile`.
   let installTargets =
     if uapiHeaders: "install install_uapi_headers" else: "install"
   "printf '.PHONY: all install\\nall:\\n\\t$(MAKE) -C src\\n" &
     "install:\\n\\t$(MAKE) -C src " & installTargets & "\\n' > " &
-    "./src/GNUmakefile"
+    "./src/Makefile"
 
 proc libbpfUapiHeadersRequested*(): bool =
   readConfigurable[bool](LibbpfUapiHeadersConfigKey)

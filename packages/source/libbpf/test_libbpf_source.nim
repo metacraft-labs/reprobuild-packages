@@ -66,6 +66,8 @@ suite "libbpfSource source recipe":
     resetBuildActionRegistry()
     buildLibbpfSourcePackage()
     check argvValues().anyIt(it.contains(libbpfForwardingMakefile()))
+    # The configure step declares the build tree's root `Makefile`.
+    check libbpfForwardingMakefile().endsWith("> ./src/Makefile")
     var builds, installs = 0
     for action in makeActions():
       let vars = action.argByName("vars").encodedValues()
