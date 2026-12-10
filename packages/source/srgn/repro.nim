@@ -1,6 +1,6 @@
 ## srgn — from-source realization of the `srgn` package.
 ##
-## Source: the 0.14.4 crate from crates.io, which carries the release's
+## Source: the 0.14.2 crate from crates.io, which carries the release's
 ## `Cargo.lock`. The SHA-256 below is the checksum crates.io publishes for
 ## the crate in its registry index; the crate downloaded from
 ## static.crates.io hashes to the same value. `cargo-vendor.manifest` pins
@@ -9,32 +9,43 @@
 ##
 ## Status: not built.
 ##
-## srgn 0.14.4 declares `rust-version = "1.99.0"`, so the toolchain floor
-## below is 1.99. Its tree-sitter grammars are C sources compiled through
-## the `cc` crate, which is why a C compiler is declared beside the Rust
-## toolchain.
+## Version: 0.14.2 is the newest srgn release the catalog's Rust toolchain
+## builds. srgn 0.14.3 and 0.14.4 raise `rust-version` to 1.99.0, and the
+## catalog's newest rustc is 1.97.1. Those two releases add a formatting
+## fix, the normalization of leading-zero capture references and the Rust
+## test/non-test scopes; neither carries a security fix. Move to the newest
+## release once the catalog has rustc 1.99. The build was checked outside
+## the engine: `cargo build --locked --release` of this crate with the
+## catalog's Rust 1.97.1 release archive and GCC as the C compiler finishes,
+## and the binary reports `srgn 0.14.2`.
+##
+## srgn 0.14.2 declares `rust-version = "1.85.0"` (edition 2024), so the
+## toolchain floor below is 1.85. Its tree-sitter grammars are C sources
+## compiled through the `cc` crate, which is why a C compiler is declared
+## beside the Rust toolchain.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sr/srgn/package.nix` builds the crate
 ## with its default features (`all`: the German-umlaut and symbol actions)
-## and no build flags; so does this recipe. Its post-install shell
-## completions are not generated here. Spack has no srgn package.
+## and no build flags; so does this recipe. Nixpkgs packages 0.14.4, which
+## its newer Rust builds. Its post-install shell completions are not
+## generated here. Spack has no srgn package.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 const
-  SrgnVersion* = "0.14.4"
+  SrgnVersion* = "0.14.2"
   SrgnCrateUrl* =
     "https://static.crates.io/crates/srgn/srgn-" & SrgnVersion & ".crate"
   SrgnCrateSha256* =
-    "08b1f9835ffa7a124609b52d8377e122d05bd4c1247e09f4623b573fdc359eb6"
+    "4a743c4fa59f2ea92cf78714ba44310f981c442f7ed54ee0c1b22392028ddb48"
 
 package srgnSource:
 
   versions:
-    "0.14.4":
-      sourceRevision = "srgn-v0.14.4"
+    "0.14.2":
+      sourceRevision = "srgn-v0.14.2"
       sourceUrl = SrgnCrateUrl
       sourceRepository = "https://github.com/alexpovel/srgn.git"
 
@@ -44,9 +55,9 @@ package srgnSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    # `rust-version = "1.99.0"` in the crate's Cargo.toml.
-    "cargo >=1.99"
-    "rustc >=1.99"
+    # `rust-version = "1.85.0"` in the crate's Cargo.toml.
+    "cargo >=1.85"
+    "rustc >=1.85"
     when not defined(windows):
       # The tree-sitter grammars are C, compiled through the `cc` crate.
       "gcc >=11"
