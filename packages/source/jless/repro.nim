@@ -29,8 +29,10 @@
 ## Linux, no feature flags). Spack has no `jless` package. The crate
 ## declares no Cargo features, so there is no option to mirror.
 ##
-## Not built here; the per-package contract test checks the recipe's
-## declarations and closure.
+## Not built: a `repro build` needs libxcb realized as a library, and the
+## catalog's libxcb recipe in turn needs `libxslt` and `libpthread-stubs`,
+## for which there is no source recipe yet. The per-package contract test
+## checks the recipe's declarations and closure.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
