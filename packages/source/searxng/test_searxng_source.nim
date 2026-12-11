@@ -34,3 +34,12 @@ suite "searxng source recipe":
     check artifacts.len == 1
     check artifacts[0].artifactName == "searxng"
     check artifacts[0].kind == dakExecutable
+
+  test "the launcher keeps the working directory off sys.path":
+    # -P on the command line: the host's interpreter cannot be held to
+    # 3.11, and an older one refuses the flag but ignores PYTHONSAFEPATH.
+    var launcher = ""
+    for row in registeredShellActions("searxngSource"):
+      if row.command.endsWith("> $out/bin/searxng"):
+        launcher = row.command
+    check "exec /usr/bin/python3 -P -m searx.webapp \"$@\"" in launcher

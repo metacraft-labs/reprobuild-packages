@@ -3,7 +3,32 @@ import std/[strutils, unittest]
 import repro_project_dsl
 import ./repro
 
+when defined(posix):
+  import ../python_launcher_checks
+
 const
+  ## Enough of Meson's source tree for its install actions: ``meson.py``
+  ## puts its own directory first on sys.path, as upstream's does, and the
+  ## main module imports two standard-library modules a launcher's working
+  ## directory could shadow, then prints the ``sys.argv[0]`` Meson records
+  ## as the command its re-runs start.
+  MesonStub = {
+    "meson.py": "import sys\n" &
+      "from pathlib import Path\n" &
+      "meson_exe = Path(sys.argv[0]).resolve()\n" &
+      "if (meson_exe.parent / 'mesonbuild').is_dir():\n" &
+      "    sys.path.insert(0, str(meson_exe.parent))\n" &
+      "from mesonbuild import mesonmain\n" &
+      "if __name__ == '__main__':\n" &
+      "    sys.exit(mesonmain.main())\n",
+    "mesonbuild/__init__.py": "",
+    "mesonbuild/mesonmain.py": "import random, sys, tempfile\n" &
+      "def main():\n" &
+      "    print('stub meson', sys.argv[0], *sys.argv[1:])\n" &
+      "    return 0\n" &
+      "if __name__ == '__main__':\n" &
+      "    sys.exit(main())\n",
+  }
   ExpectedUrl =
     "https://github.com/mesonbuild/meson/releases/download/1.6.1/meson-1.6.1.tar.gz"
   ExpectedHash =
@@ -30,11 +55,12 @@ suite "mesonSource recipe":
   test "Python and shell helpers are available while building Meson":
     let nativeDeps = registeredNativeBuildDeps("mesonSource")
     for tool in [
-      "python3 >=3.8", "sh", "rm", "mkdir", "curl", "mv", "sha256sum",
+      "python3 >=3.11", "sh", "rm", "mkdir", "curl", "mv", "sha256sum",
       "tar", "gzip", "cp", "chmod", "patchelf",
     ]:
       check tool in nativeDeps
-    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.8"]
+    # The launcher's -P needs Python 3.11.
+    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.11"]
 
   test "the package exports one Meson executable":
     let artifacts = registeredArtifacts("mesonSource")
@@ -53,12 +79,59 @@ suite "mesonSource recipe":
 
     check rows[0].command == "mkdir -p $out/share/meson $out/bin"
     check rows[1].command ==
-      "cp -r $extracted/mesonbuild $out/share/meson/"
+      "cp -r $extracted/mesonbuild $extracted/meson.py $out/share/meson/"
     # The shell action passes the launcher body as printf's format string.
     # Double the percent there so the installed script receives `${0%/*}`.
     check rows[2].command.contains("MESON_BIN_DIR=${0%%/*}")
     check not rows[2].command.contains("dirname")
     check rows[2].command.contains("PYTHONPATH=")
-    check rows[2].command.contains("python3 -m mesonbuild.mesonmain")
+    # meson.py by path, not `-m`: neither the launcher nor the re-runs Meson
+    # records puts the working directory on sys.path.
+    check rows[2].command.contains(
+      "exec python3 -P \"$MESON_ROOT/meson.py\" \"$@\"")
+    check not rows[2].command.contains("-m mesonbuild")
     check rows[2].command.endsWith("> $out/bin/meson")
     check rows[3].command == "chmod +x $out/bin/meson"
+
+  when defined(posix):
+    test "the launcher imports nothing planted where it is started":
+      check pythonHasSafePath()
+      let run = runPlanted("mesonSource", "meson", MesonStub,
+        ["random.py", "tempfile.py", "mesonbuild/__init__.py",
+         "mesonbuild/mesonmain.py"], ["--version"])
+      check run.built
+      check run.code == 0
+      # Meson records this path, the script's, for its re-runs.
+      check "/share/meson/meson.py --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "the re-runs Meson records import nothing planted either":
+      # `python3 <prefix>/share/meson/meson.py`, as build.ninja and sudo
+      # start it: without -P and without the launcher's PYTHONPATH.
+      let run = runPlanted("mesonSource", "meson", MesonStub,
+        ["random.py", "tempfile.py", "mesonbuild/__init__.py",
+         "mesonbuild/mesonmain.py"], ["--internal", "regenerate"],
+        rewrite = proc (launcher: string): string =
+          let head = launcher.find("PYTHONPATH=")
+          doAssert head > 0
+          launcher[0 ..< head] & "exec python3 \"$MESON_ROOT/meson.py\" \"$@\"\n")
+      check run.built
+      check run.code == 0
+      check "/share/meson/meson.py --internal regenerate" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started with -m instead, the same launcher imports the planted modules":
+      # The control, the launcher as it was: proves the plants are found
+      # once the working directory is on sys.path, so the tests above can
+      # fail.
+      let run = runPlanted("mesonSource", "meson", MesonStub,
+        ["random.py", "tempfile.py"], ["--version"],
+        rewrite = proc (launcher: string): string =
+          launcher.replace("-P \"$MESON_ROOT/meson.py\"",
+            "-m mesonbuild.mesonmain"))
+      check run.built
+      check run.imported == @["random.py", "tempfile.py"]

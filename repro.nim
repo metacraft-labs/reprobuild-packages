@@ -170,6 +170,12 @@ package reprobuildPackages:
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
+      elif name in ["test-meson-source", "test-gyp-source"]:
+        # Each runs its recipe's install actions over a stub source tree,
+        # then the Python launcher they write, from a directory of planted
+        # modules (packages/source/python_launcher_checks.nim).
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "python3", "mkdir", "cp", "chmod", "dirname"])
       elif integration:
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "make", "gcc", "binutils", "flex", "bison", "m4", "bc", "curl", "sha256sum",
