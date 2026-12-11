@@ -13,6 +13,8 @@ It passes only if:
 * every library the program loads, including the SDL3 that sdl2-compat opens
   at run time, comes from a catalog install, never from the host's /usr or
   /lib (`ldd` and the program's own /proc/self/maps report);
+* no family build's CMake cache records a header or library under the
+  host's /usr or /lib;
 * with sdl2-compat's `SDL.h` held back, the same compile fails instead of
   finding another SDL2 (no ambient fallback);
 * with the catalog's SDL3 directory left off the loader path, the program
@@ -52,6 +54,34 @@ def digest(path):
     return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
 
 
+# A configure probe that settled on the host: a header or library path under
+# /usr or /lib, as a value, a list element or an -I/-L flag.
+HOST_PATH = re.compile(r"(?:^|[=;\s]|-[IL])(/usr(?:/local)?/(?:include|lib)\S*|/lib\S*)")
+
+
+def cmake_cache(recipe):
+    """The CMake cache of a recipe's build. `cmake_package` configures in
+    `build/` beside the recipe (a target-keyed subdirectory when cross
+    building)."""
+    found = sorted(recipe.glob("build/**/CMakeCache.txt"),
+                   key=lambda path: (len(path.parts), str(path)))
+    assert found, f"{recipe.name}'s build recorded no CMakeCache.txt"
+    return found[0]
+
+
+def host_paths(cache):
+    """Cache entries whose value names a host header or library. GNUInstallDirs'
+    CMAKE_INSTALL_* entries are install destinations, not probe results
+    (CMAKE_INSTALL_OLDINCLUDEDIR defaults to /usr/include)."""
+    hits = []
+    for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith(("//", "#", "CMAKE_INSTALL_")) or "=" not in line:
+            continue
+        if HOST_PATH.search(line.split("=", 1)[1]):
+            hits.append(line)
+    return hits
+
+
 def pinned_version(recipe_dir, constant):
     text = (recipe_dir / "repro.nim").read_text(encoding="utf-8")
     match = re.search(constant + r'\*\s*=\s*"([^"]+)"', text)
@@ -72,11 +102,7 @@ def main():
     catalog_libdirs = sorted(
         str(path) for path in source_root.glob("*/.repro/output/install/usr/lib")
         if path.is_dir())
-    cache = source_root / "sdl2-compat/.repro/build/sdl2-compat/CMakeCache.txt"
-    if not cache.is_file():
-        found = sorted(source_root.glob("sdl2-compat/.repro/build/*/CMakeCache.txt"))
-        assert found, "sdl2-compat's build recorded no CMakeCache.txt"
-        cache = found[0]
+    cache = cmake_cache(source_root / "sdl2-compat")
     compiler = None
     for line in cache.read_text(encoding="utf-8").splitlines():
         if line.startswith(("CMAKE_C_COMPILER:FILEPATH=", "CMAKE_C_COMPILER:STRING=")):
@@ -142,17 +168,10 @@ def main():
             f"{match.group(1)} resolves to {match.group(2)}, outside the catalog")
 
     # No configure probe of the family settled on a host header or library.
-    host_path = re.compile(r"(?:^|[=;\s])(/usr(?:/local)?/(?:include|lib)\S*|/lib\S*)")
-    caches = 0
     for name in prefixes:
-        for cache in sorted(source_root.glob(f"{name}/.repro/build/*/CMakeCache.txt")):
-            caches += 1
-            for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
-                if line.startswith(("//", "#")) or "=" not in line:
-                    continue
-                found = host_path.search(line.split("=", 1)[1])
-                assert not found, f"{cache}: host path in {line!r}"
-    assert caches >= len(prefixes), "a family build recorded no CMakeCache.txt"
+        cache = cmake_cache(source_root / name)
+        hits = host_paths(cache)
+        assert not hits, f"{cache}: host paths {hits}"
 
     # Negative controls: hold back a produced input; the same steps must fail.
     held = sdl_header.with_name(sdl_header.name + ".control-held")

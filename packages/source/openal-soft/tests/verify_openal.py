@@ -11,6 +11,8 @@ It passes only if:
 * the program links and runs, and every check in it passes;
 * `libopenal.so.1` and the libraries it pulls in resolve to catalog installs,
   never to the host's /usr or /lib;
+* openal-soft's CMake cache records no header or library under the host's
+  /usr or /lib (its ALSA probe settled on the catalog's alsa-lib);
 * with the recipe's `AL/al.h` held back, the same compile fails instead of
   finding another OpenAL (no ambient fallback);
 * with the recipe's `libopenal.so` held back, the same link fails.
@@ -33,6 +35,34 @@ def digest(path):
     return hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
 
 
+# A configure probe that settled on the host: a header or library path under
+# /usr or /lib, as a value, a list element or an -I/-L flag.
+HOST_PATH = re.compile(r"(?:^|[=;\s]|-[IL])(/usr(?:/local)?/(?:include|lib)\S*|/lib\S*)")
+
+
+def cmake_cache(recipe):
+    """The CMake cache of a recipe's build. `cmake_package` configures in
+    `build/` beside the recipe (a target-keyed subdirectory when cross
+    building)."""
+    found = sorted(recipe.glob("build/**/CMakeCache.txt"),
+                   key=lambda path: (len(path.parts), str(path)))
+    assert found, f"{recipe.name}'s build recorded no CMakeCache.txt"
+    return found[0]
+
+
+def host_paths(cache):
+    """Cache entries whose value names a host header or library. GNUInstallDirs'
+    CMAKE_INSTALL_* entries are install destinations, not probe results
+    (CMAKE_INSTALL_OLDINCLUDEDIR defaults to /usr/include)."""
+    hits = []
+    for line in cache.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith(("//", "#", "CMAKE_INSTALL_")) or "=" not in line:
+            continue
+        if HOST_PATH.search(line.split("=", 1)[1]):
+            hits.append(line)
+    return hits
+
+
 def main():
     here = pathlib.Path(__file__).resolve().parent
     recipe = here.parent
@@ -45,10 +75,11 @@ def main():
     catalog_libdirs = sorted(
         str(path) for path in source_root.glob("*/.repro/output/install/usr/lib")
         if path.is_dir())
-    caches = sorted(recipe.glob(".repro/build/*/CMakeCache.txt"))
-    assert caches, "openal-soft's build recorded no CMakeCache.txt"
+    cache = cmake_cache(recipe)
+    hits = host_paths(cache)
+    assert not hits, f"{cache}: configure found host paths {hits}"
     compiler = None
-    for line in caches[0].read_text(encoding="utf-8").splitlines():
+    for line in cache.read_text(encoding="utf-8").splitlines():
         if line.startswith(("CMAKE_C_COMPILER:FILEPATH=", "CMAKE_C_COMPILER:STRING=")):
             compiler = pathlib.Path(line.split("=", 1)[1])
     assert compiler and compiler.is_absolute() and compiler.is_file(), (
