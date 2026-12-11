@@ -222,7 +222,8 @@ So every launcher keeps the working directory off `sys.path`:
   `-P`, which an older interpreter refuses, rather than the variable.
 - A launcher that runs a script file
   (`exec python3 "$prefix/share/foo/foo.py" "$@"`) is not affected: Python
-  puts the script's own directory first, and that is inside the package.
+  puts the script's own directory first, and that is inside the package, so
+  it needs neither `-P` nor Python 3.11. `meson`'s launcher is one.
 - Neither `-P` nor the variable filters `PYTHONPATH`: an empty entry in the
   caller's `PYTHONPATH` (a trailing `:`) still stands for the current
   directory.

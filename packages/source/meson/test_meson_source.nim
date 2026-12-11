@@ -55,12 +55,12 @@ suite "mesonSource recipe":
   test "Python and shell helpers are available while building Meson":
     let nativeDeps = registeredNativeBuildDeps("mesonSource")
     for tool in [
-      "python3 >=3.11", "sh", "rm", "mkdir", "curl", "mv", "sha256sum",
+      "python3 >=3.8", "sh", "rm", "mkdir", "curl", "mv", "sha256sum",
       "tar", "gzip", "cp", "chmod", "patchelf",
     ]:
       check tool in nativeDeps
-    # The launcher's -P needs Python 3.11.
-    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.11"]
+    # Run by path, the launcher needs no -P, so no Python 3.11 either.
+    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.8"]
 
   test "the package exports one Meson executable":
     let artifacts = registeredArtifacts("mesonSource")
@@ -86,16 +86,16 @@ suite "mesonSource recipe":
     check not rows[2].command.contains("dirname")
     check rows[2].command.contains("PYTHONPATH=")
     # meson.py by path, not `-m`: neither the launcher nor the re-runs Meson
-    # records puts the working directory on sys.path.
+    # records puts the working directory on sys.path, so -P adds nothing.
     check rows[2].command.contains(
-      "exec python3 -P \"$MESON_ROOT/meson.py\" \"$@\"")
+      "exec python3 \"$MESON_ROOT/meson.py\" \"$@\"")
     check not rows[2].command.contains("-m mesonbuild")
+    check not rows[2].command.contains(" -P ")
     check rows[2].command.endsWith("> $out/bin/meson")
     check rows[3].command == "chmod +x $out/bin/meson"
 
   when defined(posix):
     test "the launcher imports nothing planted where it is started":
-      check pythonHasSafePath()
       let run = runPlanted("mesonSource", "meson", MesonStub,
         ["random.py", "tempfile.py", "mesonbuild/__init__.py",
          "mesonbuild/mesonmain.py"], ["--version"])
@@ -131,7 +131,7 @@ suite "mesonSource recipe":
       let run = runPlanted("mesonSource", "meson", MesonStub,
         ["random.py", "tempfile.py"], ["--version"],
         rewrite = proc (launcher: string): string =
-          launcher.replace("-P \"$MESON_ROOT/meson.py\"",
+          launcher.replace("\"$MESON_ROOT/meson.py\"",
             "-m mesonbuild.mesonmain"))
       check run.built
       check run.imported == @["random.py", "tempfile.py"]
