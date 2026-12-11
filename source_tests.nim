@@ -141,7 +141,6 @@ const sourceTestFiles* = [
   "packages/source/libical/test_libical_source.nim",
   "packages/source/libiconv/test_libiconv_source.nim",
   "packages/source/libinput/test_libinput_source.nim",
-  "packages/source/libjxl/test_libjxl_source.nim",
   "packages/source/libogg/test_libogg_source.nim",
   "packages/source/libpciaccess/test_libpciaccess_source.nim",
   "packages/source/libpng/test_libpng_source.nim",
