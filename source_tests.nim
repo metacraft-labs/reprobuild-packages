@@ -66,6 +66,7 @@ const sourceTestFiles* = [
   "packages/source/highway/test_highway_source.nim",
   "packages/source/iana-tzdata/test_iana_tzdata_source.nim",
   "packages/source/icu/test_icu_source.nim",
+  "packages/source/inih/test_inih_source.nim",
   "packages/source/inter-font/test_inter_font_source.nim",
   "packages/source/iproute2/test_iproute2_source.nim",
   "packages/source/iputils/test_iputils_source.nim",
