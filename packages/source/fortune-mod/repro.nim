@@ -44,12 +44,17 @@
 ##   provides that toolchain instead, because it builds 3.26.0, which does
 ##   not ship the generated pages.
 ##
-## The quotation directory is compiled into `fortune` from the CMake install
-## prefix (`<prefix>/share/games/fortunes`), so `fortune` without arguments
-## reads the databases from wherever this build installed them. Give it a
-## path to read another file or directory. Unlike Nixpkgs, which sets
-## `LOCALDIR=$out/share/fortunes`, this recipe keeps upstream's local
-## directory.
+## The quotation directories are compiled into `fortune`. Upstream derives
+## them from the CMake install prefix, which here is the build's staging
+## tree, so the recipe sets them to where they are installed:
+## `COOKIEDIR=/usr/share/games/fortunes` (with `off/` inside it) for the
+## databases this package ships, and upstream's
+## `LOCALDIR=/usr/local/share/games/fortunes` (with its `off/`) for a site's
+## own. The two rules that install the databases use those variables as
+## their destination, so they are patched to the same paths relative to the
+## prefix, which `cmake --install --prefix` places in the staging tree.
+## Nixpkgs instead keeps the prefix-derived directories (its prefix is the
+## final store path) and sets `LOCALDIR=$out/share/fortunes`.
 ##
 ## The test suite needs valgrind and several CPAN modules and is not part of
 ## the default build; it is not run, as in Nixpkgs.
@@ -83,6 +88,7 @@ const
     "gcc >=11",
     "perl",
     "sed",
+    "grep",
   ]
   FortuneModBuildDeps* = ["recode", "rinutils"]
   FortuneModRuntimeDeps* = ["recode"]
@@ -102,6 +108,32 @@ const
     "sed -i '/^ADD_CUSTOM_COMMAND($/,/^)$/d' src/datfiles/CMakeLists.txt"
   ## Drop the `men-women` database when the offensive set is off.
   FortuneModMenWomenPatch* = "sed -i '/^    men-women$/d' src/CMakeLists.txt"
+  ## Where the installed `fortune` reads quotations: the databases this
+  ## package installs, and a site's own under `/usr/local`.
+  FortuneModCookieDir* = "/usr/share/games/fortunes"
+  FortuneModLocalDir* = "/usr/local/share/games/fortunes"
+  FortuneModDirectoryCacheVars* = [
+    "COOKIEDIR=" & FortuneModCookieDir,
+    "OCOOKIEDIR=" & FortuneModCookieDir & "/off",
+    "LOCALDIR=" & FortuneModLocalDir,
+    "LOCALODIR=" & FortuneModLocalDir & "/off",
+  ]
+  ## Install the databases under the install prefix, not at the absolute
+  ## directories compiled into `fortune`. The `grep` fails the build if the
+  ## rule stops matching, rather than letting it install outside the
+  ## staging tree.
+  FortuneModCookieInstallPatch* =
+    "sed -i 's|^    DESTINATION \"${COOKIEDIR}\"$|" &
+      "    DESTINATION \"share/games/fortunes\"|' " &
+      "src/datfiles/CMakeLists.txt; " &
+      "grep -q '^    DESTINATION \"share/games/fortunes\"$' " &
+      "src/datfiles/CMakeLists.txt"
+  FortuneModOffensiveInstallPatch* =
+    "sed -i 's|^    DESTINATION \"${OCOOKIEDIR}\"$|" &
+      "    DESTINATION \"share/games/fortunes/off\"|' " &
+      "src/datfiles/off/CMakeLists.txt; " &
+      "grep -q '^    DESTINATION \"share/games/fortunes/off\"$' " &
+      "src/datfiles/off/CMakeLists.txt"
 
 proc offensiveRequested*(): bool =
   ## Whether this build includes the offensive databases: the `offensive`
@@ -113,11 +145,14 @@ proc fortuneModSourcePatches*(offensive: bool): seq[string] =
     FortuneModBinDirPatch,
     FortuneModManPagePatch,
     FortuneModRulesOfAcquisitionPatch,
+    FortuneModCookieInstallPatch,
+    FortuneModOffensiveInstallPatch,
   ]
   if not offensive:
     result.add(FortuneModMenWomenPatch)
 
 proc fortuneModCmakeOptions*(offensive: bool): seq[string] =
+  result = @FortuneModDirectoryCacheVars
   if not offensive:
     result.add("NO_OFFENSIVE=ON")
 
@@ -141,6 +176,8 @@ package fortuneModSource:
     "perl"
     ## Applies the source adjustments listed above.
     "sed"
+    ## Checks that each adjustment still matches upstream's sources.
+    "grep"
 
   buildDeps:
     ## `librecode`, linked into `fortune` when `recode.h` is found.
