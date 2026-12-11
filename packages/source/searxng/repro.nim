@@ -86,8 +86,12 @@ package searxngSource:
       # library. Nothing here can hold the host's interpreter to 3.11, the
       # first with `-P`, so the flag is on the command line, which an older
       # interpreter refuses, rather than PYTHONSAFEPATH, which it ignores.
+      # The caller's PYTHONPATH follows this tree without its empty entries
+      # (a leading, trailing or doubled `:`), each of which would put the
+      # working directory back on `sys.path`, which `-P` does not filter.
       shell "printf '#!/bin/sh\\nPREFIX=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)\\n" &
-        "PYTHONPATH=\"$PREFIX/" & SitePackages & "${PYTHONPATH:+:$PYTHONPATH}\" " &
+        "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; do [ -z \"$e\" ] || printf \":%%s\" \"$e\"; done)\\n" &
+        "PYTHONPATH=\"$PREFIX/" & SitePackages & "$CALLER_PYTHONPATH\" " &
         "exec /usr/bin/python3 -P -m searx.webapp \"$@\"\\n' > $out/bin/searxng"
       shell "chmod +x $out/bin/searxng"
 

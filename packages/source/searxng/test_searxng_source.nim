@@ -43,3 +43,16 @@ suite "searxng source recipe":
       if row.command.endsWith("> $out/bin/searxng"):
         launcher = row.command
     check "exec /usr/bin/python3 -P -m searx.webapp \"$@\"" in launcher
+
+  test "the launcher drops empty entries from the caller's PYTHONPATH":
+    # Each stands for the working directory, ahead of the standard library;
+    # the meson recipe's tests run the same line.
+    var launcher = ""
+    for row in registeredShellActions("searxngSource"):
+      if row.command.endsWith("> $out/bin/searxng"):
+        launcher = row.command
+    check ("CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%%s\" \"$e\"; done)") in launcher
+    check ("PYTHONPATH=\"$PREFIX/lib/python3.13/site-packages" &
+      "$CALLER_PYTHONPATH\" exec /usr/bin/python3 -P -m searx.webapp") in launcher
+    check "${PYTHONPATH:+" notin launcher

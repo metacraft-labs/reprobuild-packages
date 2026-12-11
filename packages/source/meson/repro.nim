@@ -57,8 +57,13 @@ package mesonSource:
       shell "cp -r $extracted/mesonbuild $extracted/meson.py $out/share/meson/"
       ## `meson.py` by path and without `-P`: `sys.path[0]` is then the
       ## script's directory, not the working directory, so the flag would
-      ## add nothing (see the header).
-      shell "printf '#!/bin/sh\\nMESON_BIN_DIR=${0%%/*}\\n[ \"$MESON_BIN_DIR\" = \"$0\" ] && MESON_BIN_DIR=.\\nMESON_ROOT=$(CDPATH= cd -- \"$MESON_BIN_DIR/../share/meson\" && pwd)\\nPYTHONPATH=\"$MESON_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 \"$MESON_ROOT/meson.py\" \"$@\"\\n' > $out/bin/meson"
+      ## add nothing (see the header). The caller's PYTHONPATH follows
+      ## Meson's root without its empty entries (a leading, trailing or
+      ## doubled `:`), each of which would put the working directory on
+      ## `sys.path` ahead of the standard library.
+      shell "printf '#!/bin/sh\\nMESON_BIN_DIR=${0%%/*}\\n[ \"$MESON_BIN_DIR\" = \"$0\" ] && MESON_BIN_DIR=.\\nMESON_ROOT=$(CDPATH= cd -- \"$MESON_BIN_DIR/../share/meson\" && pwd)\\n" &
+        "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; do [ -z \"$e\" ] || printf \":%%s\" \"$e\"; done)\\n" &
+        "PYTHONPATH=\"$MESON_ROOT$CALLER_PYTHONPATH\" exec python3 \"$MESON_ROOT/meson.py\" \"$@\"\\n' > $out/bin/meson"
       shell "chmod +x $out/bin/meson"
 
   runtimeDeps:

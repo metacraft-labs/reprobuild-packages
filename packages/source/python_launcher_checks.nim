@@ -8,11 +8,11 @@
 ## actions write the launcher: each shell action runs under `sh -ec` in a
 ## stub source tree the test supplies, with `$extracted` and `$out`
 ## substituted as the from-source providers substitute them. The launcher
-## then runs with the `python3` on PATH and without PYTHONPATH or
-## PYTHONSAFEPATH in its environment, so only the launcher decides what is
-## on `sys.path`.
+## then runs with the `python3` on PATH and without PYTHONSAFEPATH in its
+## environment, and without PYTHONPATH unless the test passes the one a
+## caller might have, so only the launcher decides what is on `sys.path`.
 
-import std/[os, strtabs, strutils]
+import std/[options, os, strtabs, strutils]
 
 import repro_core/ambient_execution
 import repro_project_dsl
@@ -34,12 +34,14 @@ proc runPlanted*(packageName, command: string;
                  sourceTree: openArray[(string, string)];
                  planted: openArray[string];
                  args: openArray[string] = [];
-                 rewrite: proc (launcher: string): string = nil): PlantedRun =
+                 rewrite: proc (launcher: string): string = nil;
+                 pythonPath = none(string)): PlantedRun =
   ## Builds `packageName`'s launcher `command` over `sourceTree` (relative
   ## path, content), plants each module of `planted` (a path relative to the
   ## working directory, such as `random.py` or `pkg/__init__.py`) and runs
   ## the launcher with `args`. `rewrite`, when given, edits the installed
-  ## launcher first.
+  ## launcher first. `pythonPath`, when given, is the caller's PYTHONPATH,
+  ## with `{work}` standing for the working directory's absolute path.
   inc plantedRuns
   # No spaces: build actions substitute `$extracted` and `$out` unquoted,
   # as the providers' own paths never need quoting.
@@ -84,6 +86,8 @@ proc runPlanted*(packageName, command: string;
     if key notin ["PYTHONPATH", "PYTHONSAFEPATH", "PYTHONSTARTUP",
                   "PYTHONHOME", "PYTHONUSERBASE"]:
       env[key] = value
+  if pythonPath.isSome:
+    env["PYTHONPATH"] = pythonPath.get.replace("{work}", work)
   let execution = uncontrolledExecArgvEx(@[launcher] & @args, env = env,
     workingDir = work)
   result.code = execution.exitCode

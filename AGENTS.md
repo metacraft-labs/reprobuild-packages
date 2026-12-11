@@ -13,7 +13,9 @@ A recipe that installs a Python command writes a launcher that runs the
 program's script by path, or runs `python3 -P` (or sets `PYTHONSAFEPATH=1`)
 and requires `python3 >=3.11`, so the directory the command is started from
 never comes first on `sys.path`. `repro lint` rejects a `-c`, `-m` or stdin
-launcher without either; README.md, "Python launchers", has the rule.
+launcher without either; README.md, "Python launchers", has the rule. A
+launcher that passes the caller's `PYTHONPATH` on drops its empty entries,
+which stand for that directory too.
 
 Changes land on `dev`. Keep the public commit history user-facing and avoid
 workspace-specific implementation details.

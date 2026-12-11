@@ -224,9 +224,14 @@ So every launcher keeps the working directory off `sys.path`:
   (`exec python3 "$prefix/share/foo/foo.py" "$@"`) is not affected: Python
   puts the script's own directory first, and that is inside the package, so
   it needs neither `-P` nor Python 3.11. `meson`'s launcher is one.
-- Neither `-P` nor the variable filters `PYTHONPATH`: an empty entry in the
-  caller's `PYTHONPATH` (a trailing `:`) still stands for the current
-  directory.
+- Neither `-P` nor the variable filters `PYTHONPATH`, where an empty entry
+  (a leading, trailing or doubled `:`) stands for the current directory,
+  ahead of the standard library. A launcher that passes the caller's
+  `PYTHONPATH` on after its own entries drops the empty ones, as `meson`'s
+  and `searxng`'s do:
+  `CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; do [ -z "$e" ] || printf ":%s" "$e"; done)`,
+  then `PYTHONPATH="$prefix/share/foo$CALLER_PYTHONPATH"`. In a recipe's
+  `printf` format, the `%` is doubled.
 
 `scripts/check_catalog.py`, part of `repro lint`, rejects a launcher that
 breaks these rules; `tests/fixtures/python-launchers` holds the shapes it
@@ -237,7 +242,8 @@ as root through `sudo`, which drops `PYTHONSAFEPATH`. Such a recipe either
 runs the program's own script by path, as `meson` runs `meson.py`, so the
 re-run starts by path as well, or patches `-P` into the program's command
 line; either way its tests run the re-run too. The `meson` and `gyp` tests
-run their recipe's launcher from a directory of planted modules
+run their recipe's launcher from a directory of planted modules, `meson`'s
+also with empty entries in the caller's `PYTHONPATH`
 (`packages/source/python_launcher_checks.nim`).
 
 ## Contributor Checks
