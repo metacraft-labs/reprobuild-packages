@@ -1,43 +1,34 @@
-## rinutils built from the upstream 0.10.3 release.
+## rinutils -- Shlomi Fish's header-only C11 utility library, built from its
+## 0.10.3 release tarball.
 ##
-## rinutils is Shlomi Fish's header-only C library of small helpers (bit
-## readers and writers, string, allocation and time wrappers). fortune-mod
-## compiles against its headers; nothing links a rinutils library, because
-## there is none.
+## Both solvers that KPatience builds in, `freecell-solver` and
+## `black-hole-solver`, include it. Their release tarballs do not bundle it:
+## without an installed rinutils their CMake step falls back to a
+## `git clone` at configure time, which a hermetic build cannot do.
 ##
-## ## Source and digest
+## Digest: GitHub publishes no checksum for the release asset, so the SHA-256
+## was computed over the bytes downloaded from the release page. It matches
+## the hash Nixpkgs pins, and the file's SHA-512 matches the one in Fedora's
+## package sources.
+## Built in the cloud sandbox (V2): `repro build` in path mode, after which
+## `pkg-config --modversion librinutils` answers `0.10.3`.
 ##
-## The tarball is the release asset upstream uploads to GitHub. Upstream
-## publishes no checksum or signature for it, so the SHA-256 below is of
-## bytes downloaded from that URL for this recipe. Nixpkgs pins the same
-## digest for the same URL.
+## Source tree. Upstream's CMakeLists configures the RPM spec file
+## `rinutils.spec` beside the sources, but a build here must leave the
+## fetched sources untouched, so `RinutilsSrcPatches` writes it to the
+## build tree instead. Nothing installs it.
 ##
-## Built in the cloud sandbox (V2).
+## Upstream's generated `RinutilsConfigVersion.cmake` reports version 1.2.3
+## instead of 0.10.3 (seen in this recipe's build output), so a consumer
+## that asks CMake for a minimum version (`find_package(Rinutils 0.10)`)
+## gets the wrong answer. freecell-solver, black-hole-solver and fortune-mod
+## ask for none, and `librinutils.pc` reports 0.10.3.
 ##
-## ## Build
-##
-## A CMake project that only installs: the headers under
-## `include/rinutils`, `librinutils.pc` and the `Rinutils` CMake package
-## configuration. The release bundles `cmake/Shlomif_Common.cmake`, so the
-## bootstrap's fallback download of that module never runs.
-## `CMAKE_INSTALL_LIBDIR=lib` keeps GNUInstallDirs from choosing a
-## multiarch directory on a Debian-like build host, so where the `.pc` and
-## CMake files land does not depend on the host. The test suite needs
-## cmocka and Perl and is off by default upstream; it stays off, as in
-## Nixpkgs.
-##
-## The bundled `Shlomif_Common.cmake` runs Perl while configuring, so Perl
-## is a native build dependency, as in Nixpkgs (`[ cmake perl ]`). Configure
-## also writes `rinutils.spec` (an RPM spec) next to `CMakeLists.txt`, so
-## this recipe allows writes to the extracted source tree.
-##
-## Upstream's generated `RinutilsConfigVersion.cmake` reports version
-## 1.2.3 instead of 0.10.3. A consumer that asks for a minimum version
-## (`find_package(Rinutils 0.10)`) gets the wrong answer; fortune-mod asks
-## for none.
-##
-## Prior art: Nixpkgs `pkgs/by-name/ri/rinutils/package.nix`. Spack does
-## not package rinutils. Neither exposes a build option.
+## Prior art: Nixpkgs (`pkgs/by-name/ri/rinutils`) builds it with CMake and
+## Perl, which `cmake/Shlomif_Common.cmake` requires at configure time. Its
+## `postPatch` works around a `librinutils.pc.in` bug that 0.10.3 fixes
+## upstream, so it is not repeated here. Spack has no rinutils package. The
+## test suite (`WITH_TEST_SUITE`) stays at upstream's and Nixpkgs' OFF.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -45,22 +36,32 @@ import repro_dsl_stdlib/types/package_result
 
 const
   RinutilsVersion* = "0.10.3"
-  RinutilsRepository* = "https://github.com/shlomif/rinutils"
   RinutilsSourceUrl* =
-    RinutilsRepository & "/releases/download/" & RinutilsVersion &
-      "/rinutils-" & RinutilsVersion & ".tar.xz"
-  RinutilsSourceSha256* =
+    "https://github.com/shlomif/rinutils/releases/download/0.10.3/" &
+    "rinutils-0.10.3.tar.xz"
+  RinutilsSourceHash* =
     "f9e527d37a6cc8c7b8870ada63caa24f32ab0d29fd1116df3ebb686583030955"
-  RinutilsBuildDir* = ".repro/build/rinutils"
-  RinutilsCmakeOptions* = [
-    "CMAKE_INSTALL_LIBDIR=lib",
-    "WITH_TEST_SUITE=OFF",
-  ]
+  RinutilsSourceRepository* = "https://github.com/shlomif/rinutils"
   RinutilsNativeBuildDeps* = [
     "cmake >=3.5",
-    "ninja",
+    "ninja >=1.10",
     "gcc >=11",
-    "perl",
+    "perl >=5.14",
+  ]
+  RinutilsCmakeOptions* = [
+    "WITH_TEST_SUITE=OFF",
+    "CMAKE_BUILD_TYPE=Release",
+    # `librinutils.pc` and the `Rinutils` CMake package go under
+    # `<prefix>/lib`, where the consumers' search paths look.
+    "CMAKE_INSTALL_LIBDIR=lib",
+  ]
+  RinutilsSrcPatches* = [
+    # Configure the RPM spec file into the build tree, not beside the
+    # sources (see the header). The pattern matches one line of the 0.10.3
+    # CMakeLists.txt.
+    r"sed -i 's|^\( *\)\${CMAKE_CURRENT_SOURCE_DIR}/" &
+      r"\${CPACK_PACKAGE_NAME}\.spec$|\1${CMAKE_CURRENT_BINARY_DIR}/" &
+      r"${CPACK_PACKAGE_NAME}.spec|' src/CMakeLists.txt",
   ]
 
 package rinutilsSource:
@@ -68,39 +69,39 @@ package rinutilsSource:
     "0.10.3":
       sourceRevision = RinutilsVersion
       sourceUrl = RinutilsSourceUrl
-      sourceRepository = RinutilsRepository
+      sourceRepository = RinutilsSourceRepository
 
   fetch:
     url: RinutilsSourceUrl
-    sha256: RinutilsSourceSha256
+    sha256: RinutilsSourceHash
     extractStrip: 1
 
   nativeBuildDeps:
     "cmake >=3.5"
-    "ninja"
-    ## `project(rinutils)` enables C and C++, so configure probes both
-    ## compilers even though nothing is compiled.
+    "ninja >=1.10"
     "gcc >=11"
-    ## `cmake/Shlomif_Common.cmake` runs Perl at configure time.
-    "perl"
+    ## `cmake/Shlomif_Common.cmake` stops if it finds no Perl.
+    "perl >=5.14"
+
+  buildDeps:
+    discard
 
   config:
     discard
 
-  # Header-only: no `library` or `executable` artifact. The install-tree
-  # mirror publishes `include/`, `lib/pkgconfig/` and `lib/cmake/` for the
-  # packages that build against it.
+  # Header-only: it installs `include/rinutils/*.h`, `librinutils.pc` and
+  # the `Rinutils` CMake package, and no compiled artifact, so it registers
+  # no library() or executable(). The install mirror publishes the tree to
+  # consumers, as for `extra-cmake-modules`.
 
   build:
     setCurrentOwningPackageOverride("rinutilsSource")
     try:
       let pkg = cmake_package(
         srcDir = "./src",
-        buildDir = RinutilsBuildDir,
         generator = "Ninja",
         cacheVars = @RinutilsCmakeOptions,
-        # Configure writes `rinutils.spec` into the source tree.
-        allowSourceWrites = true)
+        srcPatches = @RinutilsSrcPatches)
       pkg.installTreeMirror()
     finally:
       clearCurrentOwningPackageOverride()

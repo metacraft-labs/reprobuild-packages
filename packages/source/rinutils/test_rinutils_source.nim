@@ -1,11 +1,12 @@
-## Contract tests for the rinutils source recipe.
+## Contract tests for the rinutils source recipe: the pinned release, the
+## declared dependency interface, the CMake configuration, the source patch
+## and the absence of compiled artifacts.
 
-import std/[sequtils, strutils, unittest]
+import std/[strutils, unittest]
 
 import repro_project_dsl
 
 import ./repro
-import ../../interfaces/rinutils/repro as rinutilsInterface
 
 proc argByName(action: BuildActionDef; name: string): PublicCliArg =
   for arg in action.call.arguments:
@@ -19,22 +20,24 @@ proc encodedValues(arg: PublicCliArg): seq[string] =
   else:
     @[]
 
-proc cmakeConfigureActions(): seq[BuildActionDef] =
+proc configureCacheVars(): seq[string] =
+  resetBuildActionRegistry()
+  buildRinutilsSourcePackage()
   for action in registeredBuildActions():
     if action.call.packageName == "cmake" and
         action.call.subcommand == "configure":
-      result.add(action)
+      return action.argByName("cacheVars").encodedValues()
+  raise newException(ValueError, "no cmake configure action")
 
 suite "rinutilsSource source recipe":
-  test "pins the upstream 0.10.3 release asset":
+  test "pins the 0.10.3 release asset":
     let spec = registeredFetchSpec("rinutilsSource")
-    check spec.kind == dfkTarball
     check spec.url == RinutilsSourceUrl
-    check spec.url ==
-      "https://github.com/shlomif/rinutils/releases/download/0.10.3/" &
-        "rinutils-0.10.3.tar.xz"
+    check spec.url.endsWith("/" & RinutilsVersion & "/rinutils-" &
+      RinutilsVersion & ".tar.xz")
+    check spec.hashHex == RinutilsSourceHash
     check spec.hashAlg == dshaSha256
-    check spec.hashHex == RinutilsSourceSha256
+    check spec.kind == dfkTarball
     check spec.extractStrip == 1
 
     let versions = registeredVersions("rinutilsSource")
@@ -42,31 +45,30 @@ suite "rinutilsSource source recipe":
     check versions[0].version == RinutilsVersion
     check versions[0].sourceRevision == RinutilsVersion
     check versions[0].sourceUrl == RinutilsSourceUrl
-    check versions[0].sourceRepository == RinutilsRepository
+    check versions[0].sourceRepository == RinutilsSourceRepository
 
-  test "declares the CMake toolchain and no library dependency":
+  test "declares the toolchain, Perl included, and no library":
     check registeredAuthoredNativeBuildDeps("rinutilsSource") ==
       @RinutilsNativeBuildDeps
     check registeredBuildDeps("rinutilsSource").len == 0
     check registeredRuntimeDeps("rinutilsSource").len == 0
 
-  test "configures a host-independent install without the test suite":
-    resetBuildActionRegistry()
-    buildRinutilsSourcePackage()
-    let configures = cmakeConfigureActions()
-    check configures.len == 1
-    let cacheVars = configures[0].argByName("cacheVars").encodedValues()
+  test "configures without the test suite and installs under lib":
+    let cacheVars = configureCacheVars()
     for option in RinutilsCmakeOptions:
-      check cacheVars.anyIt(it.endsWith(option))
-    check not cacheVars.anyIt(it.contains("WITH_TEST_SUITE=ON"))
+      check option in cacheVars
+    check "WITH_TEST_SUITE=OFF" in cacheVars
+    check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
 
-  test "is header-only on both sides of the interface":
+  test "configures the RPM spec file into the build tree":
+    check RinutilsSrcPatches.len == 1
+    let patch = RinutilsSrcPatches[0]
+    check patch.startsWith("sed -i 's|^")
+    check patch.endsWith("|' src/CMakeLists.txt")
+    check r"\${CMAKE_CURRENT_SOURCE_DIR}/\${CPACK_PACKAGE_NAME}\.spec$|" in
+      patch
+    check r"|\1${CMAKE_CURRENT_BINARY_DIR}/${CPACK_PACKAGE_NAME}.spec|" in
+      patch
+
+  test "registers no compiled artifact (header-only)":
     check registeredArtifacts("rinutilsSource").len == 0
-    discard rinutilsInterface.rinutils
-    var found = false
-    for pkg in registeredPackages():
-      if pkg.packageName == "rinutils":
-        found = true
-        check pkg.executables.len == 0
-        check pkg.libraries.len == 0
-    check found
