@@ -10,9 +10,8 @@
 ##
 ## `packages/source/gh-dash` builds 4.25.2 from upstream's tag archive with
 ## the catalog's Go. Upstream also publishes a Linux x86_64 release binary
-## (`gh-dash_v4.25.2_linux-amd64`, with `checksums.txt`). None is pinned
-## here: the release host refused the session that added this identity, so
-## neither the checksums nor the binary could be read and checked.
+## (`gh-dash_v4.25.2_linux-amd64`, with `checksums.txt`). None is pinned here
+## yet: a release arm needs a SHA-256 checked against the downloaded bytes.
 
 import repro_project_dsl
 

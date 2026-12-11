@@ -36,12 +36,11 @@
 ##
 ## The fetch pins the GitHub tag archive, as every Go recipe here does.
 ## Upstream publishes `checksums.txt` for its release binaries, not for this
-## archive, and the archive host refused the session that wrote this recipe,
-## so `GhDashSourceSha256` was computed over bytes made from the tag's git
-## objects, fetched with `git`, by the command GitHub's archives are made
-## with: `git archive --format=tar --prefix=gh-dash-4.25.2/ v4.25.2 | gzip
-## -cn` (git 2.43.0, gzip 1.12). That command gives back, byte for byte, the
-## digests this catalog took from real downloads for `shfmt` 3.12.0 and
+## archive, so `GhDashSourceSha256` was computed over bytes made from the
+## tag's git objects, fetched with `git`, by the command GitHub's archives are
+## made with: `git archive --format=tar --prefix=gh-dash-4.25.2/ v4.25.2 |
+## gzip -cn` (git 2.43.0, gzip 1.12). That command gives back, byte for byte,
+## the digests this catalog took from real downloads for `shfmt` 3.12.0 and
 ## `addlicense` 1.2.0, and its result here equals the SHA-256 that the AUR
 ## (`gh-dash` 4.25.2) and the Termux User Repository (`tur/gh-dash`) record
 ## for this URL. The fetch checks the digest, so a different archive is
@@ -66,13 +65,12 @@
 ##
 ## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
 ## packages/source/gh-dash`, with an engine built from the reprobuild revision
-## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive)
-## on `PATH`. The archive host refused the sandbox, so the fetch read the
-## archive described above from its scratch directory, and the recipe's
-## sha256 check passed on it. The result is one static executable;
-## `gh-dash --version`, run with an empty environment, a fresh `HOME`, no
-## network and no terminal, printed `gh-dash version 4.25.2` after the
-## logo and wrote nothing.
+## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive) on
+## `PATH`. The archive described above was placed in the fetch's download
+## slot, and the recipe's sha256 check passed on it. The result is one static
+## executable; `gh-dash --version`, run with an empty environment, a fresh
+## `HOME`, no network and no terminal, printed `gh-dash version 4.25.2` after
+## the logo and wrote nothing.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

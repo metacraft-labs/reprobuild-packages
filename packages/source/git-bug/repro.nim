@@ -38,16 +38,15 @@
 ##
 ## The fetch pins the GitHub tag archive, as every Go recipe here does.
 ## Upstream publishes checksums for its release binaries, not for this
-## archive, and the archive host refused the session that wrote this
-## recipe. `GitBugSourceSha256` was computed over the same archive
-## downloaded from two mirrors that carry it unmodified, Gentoo's distfiles
-## (`distfiles.gentoo.org/distfiles/8a/git-bug-0.12.0.tar.gz`) and
-## openSUSE's build service (`openSUSE:Factory/git-bug`). Both copies are
-## byte-identical to `git archive --format=tar --prefix=git-bug-0.12.0/
-## v0.12.0 | gzip -cn` of the tag's git objects (git 2.43.0, gzip 1.12),
-## and the digest equals the SHA-256 Homebrew (`formula/git-bug`) and
-## MacPorts (`devel/git-bug`) record for this URL. The fetch checks the
-## digest, so a different archive is refused, never built.
+## archive. `GitBugSourceSha256` was computed over the same archive downloaded
+## from two mirrors that carry it unmodified, Gentoo's distfiles
+## (`distfiles.gentoo.org/distfiles/8a/git-bug-0.12.0.tar.gz`) and openSUSE's
+## build service (`openSUSE:Factory/git-bug`). Both copies are byte-identical
+## to `git archive --format=tar --prefix=git-bug-0.12.0/ v0.12.0 | gzip -cn`
+## of the tag's git objects (git 2.43.0, gzip 1.12), and the digest equals the
+## SHA-256 Homebrew (`formula/git-bug`) and MacPorts (`devel/git-bug`) record
+## for this URL. The fetch checks the digest, so a different archive is
+## refused, never built.
 ##
 ## ## How the dependency closure is pinned
 ##
@@ -69,11 +68,11 @@
 ##
 ## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
 ## packages/source/git-bug`, with an engine built from the reprobuild revision
-## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive)
-## on `PATH`. The archive host refused the sandbox, so the fetch read the
-## archive described above from its scratch directory, and the recipe's
-## sha256 check passed on it. The result is one static executable;
-## `git-bug version` printed `git-bug v0.12.0 go1.26.10 linux amd64`.
+## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive) on
+## `PATH`. The archive described above was placed in the fetch's download
+## slot, and the recipe's sha256 check passed on it. The result is one static
+## executable; `git-bug version` printed `git-bug v0.12.0 go1.26.10 linux
+## amd64`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

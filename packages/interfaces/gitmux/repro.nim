@@ -7,12 +7,11 @@
 ##
 ## ## Realizations
 ##
-## `packages/source/gitmux` builds 0.11.5 from upstream's tag archive with
-## the catalog's Go. Upstream also publishes Linux x86_64 release archives
-## (`gitmux_v0.11.5_linux_amd64.tar.gz`, with `checksums.txt`). None is
-## pinned here: the release host refused the session that added this
-## identity, so neither the checksums nor the archive could be read and
-## checked.
+## `packages/source/gitmux` builds 0.11.5 from upstream's tag archive with the
+## catalog's Go. Upstream also publishes Linux x86_64 release archives
+## (`gitmux_v0.11.5_linux_amd64.tar.gz`, with `checksums.txt`). None is pinned
+## here yet: a release arm needs a SHA-256 checked against the downloaded
+## bytes.
 
 import repro_project_dsl
 

@@ -46,6 +46,10 @@ suite "gitmux source recipe":
         check not dep.startsWith(other)
     check sawGo
 
+  test "declares git for run time":
+    # gitmux reads the repository's status through `git`.
+    check registeredRuntimeDeps("gitmuxSource") == @["git"]
+
   test "the version is stamped":
     # Unstamped, `gitmux -V` prints `<<development version>>`.
     check GitmuxLdflags == "-s -w -X main.version=" & GitmuxVersion

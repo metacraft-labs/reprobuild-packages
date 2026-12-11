@@ -10,9 +10,8 @@
 ## `packages/source/git-bug` builds 0.12.0 from upstream's tag archive with
 ## the catalog's Go, without the web UI (see that recipe). Upstream also
 ## publishes Linux x86_64 release archives and binaries
-## (`git-bug_linux_amd64.tar.gz`, with `checksums.txt`). None is pinned
-## here: the release host refused the session that added this identity, so
-## neither the checksums nor the archives could be read and checked.
+## (`git-bug_linux_amd64.tar.gz`, with `checksums.txt`). None is pinned here
+## yet: a release arm needs a SHA-256 checked against the downloaded bytes.
 
 import repro_project_dsl
 

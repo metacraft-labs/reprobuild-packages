@@ -25,16 +25,14 @@
 ##
 ## The fetch pins the GitHub tag archive, as every Go recipe here does.
 ## Upstream publishes checksums for its release binaries, not for this
-## archive, and the archive host refused the session that wrote this recipe,
-## so `GitmuxSourceSha256` was computed over bytes made from the tag's git
-## objects, fetched with `git`, by the command GitHub's archives are made
-## with: `git archive --format=tar --prefix=gitmux-0.11.5/ v0.11.5 | gzip
+## archive, so `GitmuxSourceSha256` was computed over bytes made from the
+## tag's git objects, fetched with `git`, by the command GitHub's archives are
+## made with: `git archive --format=tar --prefix=gitmux-0.11.5/ v0.11.5 | gzip
 ## -cn` (git 2.43.0, gzip 1.12). That command gives back, byte for byte, the
 ## digests this catalog took from real downloads for `shfmt` 3.12.0 and
 ## `addlicense` 1.2.0, and its result here equals the SHA-256 that Homebrew
-## (`formula/gitmux`) and the AUR (`gitmux` 0.11.5-1) record for this URL.
-## The fetch checks the digest, so a different archive is refused, never
-## built.
+## (`formula/gitmux`) and the AUR (`gitmux` 0.11.5-1) record for this URL. The
+## fetch checks the digest, so a different archive is refused, never built.
 ##
 ## ## How the dependency closure is pinned
 ##
@@ -44,20 +42,19 @@
 ## ## Prior art, and what this recipe does differently
 ##
 ## Nixpkgs (`pkgs/by-name/gi/gitmux/package.nix`, 0.11.5 at the catalog's
-## pinned revision and on master) builds the module root with
-## `-X main.version=${version}`, without `-s -w`, skips upstream's tests
-## (their testscript harness does not run on current Go) and checks
-## `gitmux -V`. Spack has no gitmux package. Neither exposes a build option,
-## so the recipe has none. gitmux runs `git` from `PATH`, as it does under
-## Nixpkgs, so `git` is not a runtime dependency here either.
+## pinned revision and on master) builds the module root with `-X
+## main.version=${version}`, without `-s -w`, skips upstream's tests (their
+## testscript harness does not run on current Go) and checks `gitmux -V`.
+## Spack has no gitmux package. Neither exposes a build option, so the recipe
+## has none. gitmux cannot work without `git`, so the recipe declares it as a
+## runtime dependency, where Nixpkgs leaves it to `PATH`.
 ##
 ## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
 ## packages/source/gitmux`, with an engine built from the reprobuild revision
-## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive)
-## on `PATH`. The archive host refused the sandbox, so the fetch read the
-## archive described above from its scratch directory, and the recipe's
-## sha256 check passed on it. The result is one static executable;
-## `gitmux -V` printed `0.11.5`.
+## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive) on
+## `PATH`. The archive described above was placed in the fetch's download
+## slot, and the recipe's sha256 check passed on it. The result is one static
+## executable; `gitmux -V` printed `0.11.5`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -112,4 +109,5 @@ package gitmuxSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    discard
+    # gitmux reads the repository's status through `git`.
+    "git"

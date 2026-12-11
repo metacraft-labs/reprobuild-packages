@@ -9,10 +9,8 @@
 ##
 ## `packages/source/ghq` builds 1.11.2 from upstream's tag archive with the
 ## catalog's Go. Upstream also publishes Linux x86_64 release archives
-## (`ghq_linux_amd64.zip`), with SHA-1 sums only. None is pinned here: the
-## release host refused the session that added this identity, so no archive
-## could be downloaded and checked, and a `tarball` arm needs a SHA-256 of
-## bytes someone has verified.
+## (`ghq_linux_amd64.zip`), with SHA-1 sums only. None is pinned here yet: a
+## `tarball` arm needs a SHA-256 of bytes someone has verified.
 
 import repro_project_dsl
 

@@ -17,24 +17,24 @@
 ## the tag's `v`), with goreleaser's `-s -w`, so `git-chglog --version`
 ## prints `git-chglog version 0.15.4`, as the release binary does.
 ##
-## `go.mod` says `go 1.19`. The recipe asks for the same Go floor as the
-## catalog's other Go tools (`go >=1.23`), which keeps one Go toolchain
-## across them.
+## `go.mod` says `go 1.19`, a language floor only. The recipe asks for Go 1.26
+## (`go >=1.26`), so the build gets the catalog's supported Go rather than the
+## oldest Go that compiles it, whose `net/http` and `crypto/tls` are out of
+## support.
 ##
 ## ## The source digest
 ##
 ## The fetch pins the GitHub tag archive, as every Go recipe here does.
 ## Upstream publishes `checksums.txt` for its release binaries, not for this
-## archive, and the archive host refused the session that wrote this recipe,
-## so `GitChglogSourceSha256` was computed over bytes made from the tag's
-## git objects, fetched with `git`, by the command GitHub's archives are made
-## with: `git archive --format=tar --prefix=git-chglog-0.15.4/ v0.15.4 |
-## gzip -cn` (git 2.43.0, gzip 1.12). That command gives back, byte for
-## byte, the digests this catalog took from real downloads for `shfmt`
-## 3.12.0 and `addlicense` 1.2.0. No packager records a SHA-256 of this
-## archive; the AUR (`git-chglog` 0.15.4-1) records its SHA-512, and the
-## same bytes give that SHA-512. The fetch checks the digest, so a different
-## archive is refused, never built.
+## archive, so `GitChglogSourceSha256` was computed over bytes made from the
+## tag's git objects, fetched with `git`, by the command GitHub's archives are
+## made with: `git archive --format=tar --prefix=git-chglog-0.15.4/ v0.15.4 |
+## gzip -cn` (git 2.43.0, gzip 1.12). That command gives back, byte for byte,
+## the digests this catalog took from real downloads for `shfmt` 3.12.0 and
+## `addlicense` 1.2.0. No packager records a SHA-256 of this archive; the AUR
+## (`git-chglog` 0.15.4-1) records its SHA-512, and the same bytes give that
+## SHA-512. The fetch checks the digest, so a different archive is refused,
+## never built.
 ##
 ## ## How the dependency closure is pinned
 ##
@@ -43,24 +43,24 @@
 ##
 ## ## Prior art, and what this recipe does differently
 ##
-## Nixpkgs (`pkgs/by-name/gi/git-chglog/package.nix`, 0.15.4 at the
-## catalog's pinned revision and on master) builds `cmd/git-chglog` with
-## `-s -w -X=main.Version=v${version}`. The variable is `main.version`, so
-## that flag changes nothing and Nixpkgs' `git-chglog --version` runs the
-## changelog action instead of printing a version; this recipe stamps the
-## real variable. Spack has no git-chglog package. Neither exposes a build
-## option, so the recipe has none. Nixpkgs runs the command package's tests;
-## this recipe, like the catalog's other Go recipes, does not. The program
-## runs `git` from `PATH`, as it does under Nixpkgs, so `git` is not a
-## runtime dependency here either.
+## Nixpkgs (`pkgs/by-name/gi/git-chglog/package.nix`, 0.15.4 at the catalog's
+## pinned revision and on master) builds `cmd/git-chglog` with `-s -w
+## -X=main.Version=v${version}`. The variable is `main.version`, so that flag
+## changes nothing and Nixpkgs' `git-chglog --version` runs the changelog
+## action instead of printing a version; this recipe stamps the real variable.
+## Spack has no git-chglog package. Neither exposes a build option, so the
+## recipe has none. Nixpkgs runs the command package's tests; this recipe,
+## like the catalog's other Go recipes, does not. The program cannot work
+## without `git`, so the recipe declares it as a runtime dependency, where
+## Nixpkgs leaves it to `PATH`.
 ##
 ## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
 ## packages/source/git-chglog`, with an engine built from the reprobuild
 ## revision `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned
-## archive) on `PATH`. The archive host refused the sandbox, so the fetch
-## read the archive described above from its scratch directory, and the
-## recipe's sha256 check passed on it. The result is one static executable;
-## `git-chglog --version` printed `git-chglog version 0.15.4`.
+## archive) on `PATH`. The archive described above was placed in the fetch's
+## download slot, and the recipe's sha256 check passed on it. The result is
+## one static executable; `git-chglog --version` printed `git-chglog version
+## 0.15.4`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -92,9 +92,9 @@ package gitChglogSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    # `go.mod` says `go 1.19`; the floor is the catalog's, shared with its
-    # other Go tools.
-    "go >=1.23"
+    # `go.mod` says `go 1.19`, a language floor; the recipe asks for the
+    # catalog's supported Go 1.26.
+    "go >=1.26"
 
   config:
     discard
@@ -116,4 +116,5 @@ package gitChglogSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    discard
+    # git-chglog reads the repository's tags and commits through `git`.
+    "git"

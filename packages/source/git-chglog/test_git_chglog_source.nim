@@ -38,11 +38,16 @@ suite "git-chglog source recipe":
     for dep in registeredNativeBuildDeps("gitChglogSource"):
       if dep.startsWith("go"):
         sawGo = true
-        # go.mod asks only for `go 1.19`; every catalog Go satisfies it.
-        check dep.contains(">=1.23")
+        # go.mod asks only for `go 1.19`, a language floor; the recipe asks
+        # for 1.26 so tarball mode never picks an out-of-support Go.
+        check dep == "go >=1.26"
       for other in ["cargo", "cmake", "meson", "make", "autoconf"]:
         check not dep.startsWith(other)
     check sawGo
+
+  test "declares git for run time":
+    # git-chglog reads tags and commits through `git`; nothing else at run time.
+    check registeredRuntimeDeps("gitChglogSource") == @["git"]
 
   test "the command is under cmd/ and its version is stamped":
     # The module root is the library; `go build .` there makes no binary.

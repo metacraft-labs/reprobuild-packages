@@ -48,6 +48,10 @@ suite "ghq source recipe":
         check not dep.startsWith(other)
     check sawGo
 
+  test "declares git for run time":
+    # `ghq get` clones through `git`; other VCSs are left to `PATH`.
+    check registeredRuntimeDeps("ghqSource") == @["git"]
+
   test "the revision stamp is the tag's short commit":
     # The version is a constant in main.go; `make build` stamps only
     # `main.revision`, and `ghq --version` prints both.

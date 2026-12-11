@@ -2,8 +2,9 @@
 ##
 ## ghq clones a repository to `<root>/<host>/<owner>/<repo>` (`ghq get`),
 ## lists what is under the root (`ghq list`), and creates, removes and
-## migrates entries. It runs `git` (or the other VCS a repository uses) from
-## `PATH`. One command, the module root, and no cgo.
+## migrates entries. It runs `git` (or the other VCS a repository uses): `git`
+## is declared as a runtime dependency, and the other VCSs are left to `PATH`.
+## One command, the module root, and no cgo.
 ##
 ## ## What the version pins, and why not the newest release
 ##
@@ -24,19 +25,17 @@
 ## ## The source digest
 ##
 ## The fetch pins the GitHub tag archive, as every Go recipe here does.
-## Upstream publishes no checksum for this archive (its release workflow
-## lists SHA-1 sums of its binary zips only), and the archive host refused
-## the session that wrote this recipe, so `GhqSourceSha256` was computed
-## over bytes made from the tag's git objects, fetched with `git`, by the
-## command GitHub's archives are made with:
-## `git archive --format=tar --prefix=ghq-1.11.2/ v1.11.2 | gzip -cn`
-## (git 2.43.0, gzip 1.12). That command gives back, byte for byte, the
-## digests this catalog took from real downloads for `shfmt` 3.12.0 and
-## `addlicense` 1.2.0. For this archive it gives the SHA-256 that Termux
-## (`packages/ghq/build.sh`) and MacPorts (`sysutils/ghq`) record for the
-## same URL, and the SHA-512 and size (68255 bytes) that Gentoo's GURU
-## overlay records (`app-misc/ghq`). The fetch checks the digest, so a
-## different archive is refused, never built.
+## Upstream publishes no checksum for this archive (its release workflow lists
+## SHA-1 sums of its binary zips only), so `GhqSourceSha256` was computed over
+## bytes made from the tag's git objects, fetched with `git`, by the command
+## GitHub's archives are made with: `git archive --format=tar
+## --prefix=ghq-1.11.2/ v1.11.2 | gzip -cn` (git 2.43.0, gzip 1.12). That
+## command gives back, byte for byte, the digests this catalog took from real
+## downloads for `shfmt` 3.12.0 and `addlicense` 1.2.0. For this archive it
+## gives the SHA-256 that Termux (`packages/ghq/build.sh`) and MacPorts
+## (`sysutils/ghq`) record for the same URL, and the SHA-512 and size (68255
+## bytes) that Gentoo's GURU overlay records (`app-misc/ghq`). The fetch
+## checks the digest, so a different archive is refused, never built.
 ##
 ## ## How the dependency closure is pinned
 ##
@@ -57,13 +56,12 @@
 ##
 ## Built in the cloud sandbox (V2): `repro build --tool-provisioning=path
 ## packages/source/ghq`, with an engine built from the reprobuild revision
-## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive)
-## on `PATH`. The archive host refused the sandbox, so the fetch read the
-## archive described above from its scratch directory, and the recipe's
-## sha256 check passed on it. The result is one static executable;
-## `ghq --version` printed `ghq version 1.11.2 (rev:b9273dd)`, and
-## `ghq list` with `GHQ_ROOT` set to an empty directory exited 0 and
-## printed nothing.
+## `repro.lock` pins and go.dev's Go 1.26.10 (the catalog's pinned archive) on
+## `PATH`. The archive described above was placed in the fetch's download
+## slot, and the recipe's sha256 check passed on it. The result is one static
+## executable; `ghq --version` printed `ghq version 1.11.2 (rev:b9273dd)`, and
+## `ghq list` with `GHQ_ROOT` set to an empty directory exited 0 and printed
+## nothing.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -118,4 +116,5 @@ package ghqSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    discard
+    # `ghq get` clones through `git`.
+    "git"
