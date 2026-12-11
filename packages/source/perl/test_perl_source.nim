@@ -16,3 +16,14 @@ suite "perlSource from-source recipe smoke test":
     check actions.len >= 1
     check actions[^1].command.contains("-Mstrict")
     check actions[^1].command.contains("source-perl-ok")
+
+  test "Configure searches only the build compiler's library directories":
+    let actions = registeredShellActions("perlSource")
+    check actions.len >= 1
+    let configure = actions[0].command
+    check configure.contains("./Configure")
+    check configure.contains("gcc -print-search-dirs")
+    check configure.contains("-Dplibpth=\"$libdirs\"")
+    check configure.contains("-Dlibpth=\"$libdirs\"")
+    check configure.contains("-Dloclibpth= ")
+    check configure.endsWith("-Dlocincpth=")
