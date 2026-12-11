@@ -170,6 +170,9 @@ package reprobuildPackages:
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
+      elif name == "test-lxc-source":
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "sed", "grep", "find", "chmod"])
       elif integration:
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "make", "gcc", "binutils", "flex", "bison", "m4", "bc", "curl", "sha256sum",
