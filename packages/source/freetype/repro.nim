@@ -23,28 +23,40 @@
 ## are the other immediate downstream consumers landing in the same
 ## batch.
 ##
-## ## sha256 strategy
+## ## Source and sha256
 ##
-## We vendor the upstream 2.13.3 .tar.xz at
-## ``recipes/packages/source/freetype/vendor/freetype-2.13.3.tar.xz``
-## and reference it via a ``file://`` URL. The download.savannah.gnu.org
-## release URL is recorded as ``sourceUrl`` in the ``versions:`` block
-## for documentation and future-bump purposes, but the live ``fetch:``
-## block points at the vendored copy so the convention layer's emitted
-## fetch action is offline-reproducible.
+## The ``fetch:`` block names the upstream release tarball on
+## download.savannah.gnu.org, as the libacl and libattr recipes do, and
+## pins its sha256. The same URL is recorded as ``sourceUrl`` in the
+## ``versions:`` block. The tarball's detached ``.sig`` verifies against
+## the FreeType release key of Werner Lemberg
+## (``E306 7470 7856 409F F194  8010 BE6C 3AAC 63AD 8E3F``).
 ##
-## ## Version choice — 2.13.3 (current upstream stable)
+## ## Version choice — 2.15.0
 ##
 ## savannah.gnu.org publishes freetype releases at
-## ``https://download.savannah.gnu.org/releases/freetype/`` and 2.13.3
-## is the current stable in the 2.13.x line as of mid-2026. The
-## freetype ABI has been stable for many years — anything ``>=2.10``
-## covers pango/harfbuzz/fontconfig consumption.
+## ``https://download.savannah.gnu.org/releases/freetype/``. 2.15.0
+## (2026-10-12) is the newest release and the first that carries both
+## of these upstream fixes, so no older release may be pinned here:
 ##
-## sha256 = 0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289
-##  (computed locally over the vendored ``freetype-2.13.3.tar.xz``,
-##  2,617,564 bytes; downloaded once from the upstream URL recorded in
-##  ``versions:`` above).
+##   * 2.14.2: ``tt_var_load_item_variation_store`` checks its array
+##     size computation for overflow (upstream commit fc85a255, which
+##     31db10d9 folded into ``FT_QALLOC_MULT``; issue #1382,
+##     CVE-2026-23865). Malformed HVAR / VVAR / MVAR tables in a
+##     variable font no longer lead to out-of-bounds reads.
+##   * 2.15.0: ``cid_read_subrs`` caps the subroutine data it reads
+##     across all of a CID-keyed font's dictionaries at four times the
+##     font file's size (upstream commit f3ca71c9, issue #1457,
+##     CVE-2026-95512), so dictionaries that overlap can no longer make
+##     the loader allocate and decrypt the same data without bound.
+##
+## The 2.15.0 ``docs/CHANGES`` names CVE-2026-95512; the CVE-2026-23865
+## record names fc85a255 and 2.14.2. libfreetype is libtool interface
+## 26 with age 20 (``libfreetype.so.6``), and anything ``>=2.10`` covers
+## pango/harfbuzz/fontconfig consumption.
+##
+## sha256 = 93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5
+##  (``freetype-2.15.0.tar.xz``, 2,716,928 bytes).
 ##
 ## ## Build shape
 ##
@@ -133,30 +145,24 @@ package freetypeSource:
 
   versions:
     ## Pinned upstream tag. ``sourceUrl`` records the canonical
-    ## download.savannah.gnu.org release tarball URL so a future
-    ## maintainer running ``repro update-source`` can re-fetch from
-    ## upstream; the live ``fetch:`` block below points at the vendored
-    ## copy for deterministic offline test reproduction.
+    ## download.savannah.gnu.org release tarball URL, the one the
+    ## ``fetch:`` block below fetches, so a future maintainer running
+    ## ``repro update-source`` can re-fetch from upstream.
     ##
-    ## ``sourceRepository`` points at the upstream savannah.nongnu.org
-    ## git mirror — freetype's canonical home.
-    "2.13.3":
-      sourceRevision = "VER-2-13-3"
-      sourceUrl = "https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.xz"
+    ## ``sourceRepository`` points at the upstream
+    ## gitlab.freedesktop.org repository — freetype's canonical home.
+    "2.15.0":
+      sourceRevision = "VER-2-15-0"
+      sourceUrl = "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz"
       sourceRepository = "https://gitlab.freedesktop.org/freetype/freetype"
 
   fetch:
-    ## Vendored tarball (option 1 per the M9.K acceptance plan).
-    ## ``file://`` URL keeps the build deterministic when the network is
-    ## unavailable; the convention layer's argv carries this URL
-    ## verbatim so the engine's content-addressed cache fingerprint
-    ## stays stable across rebuilds.
-    ##
-    ## sha256 was computed over the vendored 2,617,564-byte tarball
-    ## downloaded once from the upstream URL recorded in ``versions:``
-    ## above.
-    url: "file:./vendor/freetype-2.13.3.tar.xz"
-    sha256: "0550350666d427c74daeb85d5ac7bb353acba5f76956395995311a9c6f063289"
+    ## The upstream release tarball, pinned by sha256 (see "Source and
+    ## sha256" above). The convention layer's argv carries this URL and
+    ## hash verbatim, so the engine's content-addressed cache
+    ## fingerprint stays stable across rebuilds.
+    url: "https://download.savannah.gnu.org/releases/freetype/freetype-2.15.0.tar.xz"
+    sha256: "93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5"
     extractStrip: 1
 
   nativeBuildDeps:
