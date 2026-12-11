@@ -56,16 +56,33 @@
 ## from its inputs (openssl and pcre2). The build therefore does not change
 ## with what else is installed.
 ##
+## `tests/run_upstream_tests.py` runs upstream's own suite (`tests/run.py`
+## in the release, 30 cases) against the staged daemon, as Nixpkgs' check
+## phase does. Run it after `repro build`:
+##
+##   python3 packages/source/3proxy/tests/run_upstream_tests.py
+##
+## The suite runs unprivileged, as in Nixpkgs' build sandbox; started as
+## root, the script runs it as uid 65534. The one privileged part, the
+## `transparent` case's NAT redirect rule, then skips and leaves the host's
+## packet filter alone. Run as root, that part also fails one check in
+## 1.0.5: the decoy server's rule `http data * *` serves no path, because
+## `*` does not match across `/`, so the request gets a 404 body instead
+## of the 13 bytes the check expects. The defect is in upstream's test, not
+## in the build.
+##
 ## Prior art: Nixpkgs `pkgs/by-name/_3/_3proxy/package.nix` (1.0.5: cmake,
 ## pkg-config, openssl, pcre2; its postPatch makes the absolute install
-## destinations relative; its check phase runs upstream's `tests/run.py`,
-## which this recipe does not) and Spack `_3proxy` (0.8.13, `make -f
-## Makefile.Linux`). Neither has options, so none are mirrored.
+## destinations relative; its check phase runs upstream's `tests/run.py`)
+## and Spack `_3proxy` (0.8.13, `make -f Makefile.Linux`). Neither has
+## options, so none are mirrored.
 ##
 ## Build status: built in the cloud sandbox (V2). CMake found the
 ## catalog's openssl and pcre2: the daemon links `libssl.so.3`,
 ## `libcrypto.so.3` and `libpcre2-8.so.0`, `3proxy_crypt` the first two,
-## and the standalone services only libc.
+## and the standalone services only libc. Upstream's suite passed against
+## that build: 498 checks, 4 skipped (the ftppr and smtpp modules are not
+## built, the sandbox has no IPv6 loopback, and the redirect needs root).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
