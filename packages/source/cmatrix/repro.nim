@@ -14,7 +14,9 @@
 ## checksum; the SHA-256 below is of bytes downloaded from Debian for this
 ## recipe, and equals the value Debian's `cmatrix_2.0-6.dsc` records.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): `repro build` in path mode against the
+## catalog's `ncurses` built from source. The binary links `libncursesw`
+## and `libtinfow` and draws the rain in a terminal.
 ##
 ## ## Build
 ##

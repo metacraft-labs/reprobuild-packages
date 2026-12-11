@@ -16,7 +16,10 @@
 ## that ships its generated man pages, which is why this recipe needs no
 ## DocBook toolchain.
 ##
-## Built in the cloud sandbox (V2).
+## Built in the cloud sandbox (V2): `repro build` in path mode against the
+## catalog's `recode` and `rinutils` built from source. Run without
+## arguments, the installed `fortune` reads the databases from
+## `/usr/share/games/fortunes`.
 ##
 ## Upstream defect in 3.26.1, patched here: `unstr` reads a table's header
 ## without converting it from network byte order, so on a little-endian

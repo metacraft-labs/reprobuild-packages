@@ -17,7 +17,9 @@
 ## Nixpkgs packages the eyJhb fork instead (5.05, which adds `-e`, `-d`,
 ## `-w`, `-N`, `-G` and `-v`); that fork is not the upstream release line.
 ##
-## Not built.
+## Built in the cloud sandbox (V2): `repro build` in path mode against the
+## catalog's `ncurses` built from source. The binary links `libncursesw`
+## and `libtinfow` and runs its train across a terminal.
 ##
 ## ## Build
 ##
