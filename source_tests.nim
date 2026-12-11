@@ -53,6 +53,7 @@ const sourceTestFiles* = [
   "packages/source/glib2-introspection/test_glib2_introspection_source.nim",
   "packages/source/glib2/test_glib2_source.nim",
   "packages/source/glibc/test_glibc_source.nim",
+  "packages/source/gmp/test_gmp_source.nim",
   "packages/source/gnome-shell/test_gnome_shell_source.nim",
   "packages/source/gnutls/test_gnutls_source.nim",
   "packages/source/gobject-introspection/test_gobject_introspection_source.nim",

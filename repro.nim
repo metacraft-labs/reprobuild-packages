@@ -168,6 +168,10 @@ package reprobuildPackages:
       elif name == "test-python3-with-modules-source":
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
+      elif name == "test-gmp-source":
+        # Runs the configure fix against fixture scripts.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "sed", "grep"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
       elif integration:
