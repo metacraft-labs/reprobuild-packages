@@ -13,7 +13,8 @@
 ## `LUA_VERSION = 5.4.8`, and its Lua sandbox refuses at startup any 5.4
 ## release other than 5.4.8 (and any 5.5 release other than 5.5.0). Lua
 ## 5.4.9 and 5.5.1 are newer; this recipe exists for NetHack, so it stays on
-## the release NetHack accepts.
+## the release NetHack accepts. NetHack is not in the catalog yet, and `lua`
+## has no other consumer.
 ##
 ## ## Where the digest comes from
 ##
@@ -95,9 +96,10 @@ package luaSource:
     # The `LUA_ROOT` edit before the build.
     "sed"
     "grep"
-    # What upstream's `install` target runs.
+    # What upstream's `install` target runs; coreutils' `install` is the
+    # `install-file` identity.
     "mkdir"
-    "install"
+    "install-file"
 
   config:
     discard

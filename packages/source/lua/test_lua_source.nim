@@ -54,7 +54,8 @@ suite "luaSource from-source recipe":
     check LuaVersion == "5.4.8"
 
   test "needs only the C toolchain and upstream's install tools":
-    for tool in ["make", "gcc >=11", "sed", "grep", "mkdir", "install"]:
+    for tool in ["make", "gcc >=11", "sed", "grep", "mkdir",
+                 "install-file"]:
       check tool in registeredAuthoredNativeBuildDeps("luaSource")
     check registeredBuildDeps("luaSource").len == 0
     check registeredRuntimeDeps("luaSource").len == 0
