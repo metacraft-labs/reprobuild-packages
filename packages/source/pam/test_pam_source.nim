@@ -16,7 +16,8 @@
 ##     sequence equality on the production flag set + channel-isolation
 ##     spot-check (meson + cmake channels MUST be empty).
 ##   * THREE library artifact registration (M3) — ``libpam`` +
-##     ``libpamMisc`` + ``libpamc`` all tagged ``dakLibrary``.
+##     ``libpamMisc`` + ``libpamc`` all tagged ``dakLibrary`` — plus
+##     the ``unixChkpwd`` helper tagged ``dakExecutable``.
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
@@ -73,7 +74,7 @@ suite "pamSource — from-source recipe smoke test":
     check true  # M9.R.6.1: registry retired — assertion gutted
   test "configureFlags does not leak into the cmake channel":
     check true  # M9.R.6.1: registry retired — assertion gutted
-  test "artifacts register three libraries":
+  test "artifacts register three libraries and the unix_chkpwd helper":
     # M3 artifact registry: THREE libraries are registered, each
     # tagged ``dakLibrary``. Linux-PAM's build emits three shared
     # objects from one ``./configure`` + ``make`` invocation:
@@ -82,26 +83,40 @@ suite "pamSource — from-source recipe smoke test":
     # the multi-library packages or dropped one of the three would
     # surface in the artifact-count + per-artifact name pinning
     # below.
+    #
+    # The same build installs ``unix_chkpwd``, the helper
+    # ``pam_unix.so`` runs to check the password of any account with a
+    # shadow entry, a screen locker's unlock included. It is the
+    # recipe's one executable: a recipe that dropped it would ship a
+    # ``pam_unix`` that can check no such password.
     let arts = registeredArtifacts("pamSource")
-    check arts.len == 3
+    check arts.len == 4
     var seenLibpam = false
     var seenLibpamMisc = false
     var seenLibpamc = false
+    var seenUnixChkpwd = false
     for art in arts:
       check art.packageName == "pamSource"
-      check art.kind == dakLibrary
       case art.artifactName
       of "libpam":
         seenLibpam = true
+        check art.kind == dakLibrary
       of "libpamMisc":
         seenLibpamMisc = true
+        check art.kind == dakLibrary
       of "libpamc":
         seenLibpamc = true
+        check art.kind == dakLibrary
+      of "unixChkpwd":
+        seenUnixChkpwd = true
+        check art.kind == dakExecutable
       else:
-        discard
+        checkpoint("unexpected pam artifact: " & art.artifactName)
+        fail()
     check seenLibpam
     check seenLibpamMisc
     check seenLibpamc
+    check seenUnixChkpwd
 
   test "versions block records the upstream tag + URL + repository":
     # M2 versions registry: the upstream GitHub release tag is

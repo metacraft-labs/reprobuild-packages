@@ -77,6 +77,31 @@
 ## SONAME casing where natural, camelCasing the ``_misc`` suffix to
 ## ``Misc``).
 ##
+## ## The ``unix_chkpwd`` helper
+##
+## The same build installs ``unix_chkpwd``, and the recipe ships it as
+## the ``unixChkpwd`` executable. Since Linux-PAM 1.6.0,
+## ``pam_unix.so`` checks the password of every account that has a
+## shadow entry by running this helper, whoever its caller is. The path
+## is compiled into ``pam_unix.so`` as ``$(sbindir)/unix_chkpwd``.
+## Because ``--prefix=/usr``, Linux-PAM's ``configure`` sets
+## ``sbindir=/sbin``, so the module runs ``/sbin/unix_chkpwd`` and
+## ``make install`` writes the helper to ``<DESTDIR>/sbin/``. Without
+## the helper, no such password check succeeds, not even root's.
+##
+## When the caller is not root, as with a screen locker such as
+## swaylock, the helper can check the password only if it has the
+## privilege to read ``/etc/shadow``: setuid root, or setgid ``shadow``
+## where that group can read the shadow file. Without the privilege,
+## locking a session works and unlocking it fails. This recipe sets
+## neither bit. Upstream's install does not set one, and the store
+## never holds a setuid file. The system that installs the helper
+## grants the privilege, to the file at the compiled-in path, and no
+## directory on that path may be writable by anyone but root. NixOS
+## does this with a ``security.wrappers`` entry, and Nixpkgs rewrites
+## the compiled-in path to ``/run/wrappers/bin/unix_chkpwd``, where
+## those wrappers live. This recipe keeps upstream's path.
+##
 ## ## Configurables
 ##
 ## v1 ships NO configurables — the configure flags are hardcoded to
@@ -220,6 +245,16 @@ package pamSource:
     ## only.
     discard
 
+  executable unixChkpwd:
+    ## ``/sbin/unix_chkpwd`` — the password-check helper ``pam_unix.so``
+    ## runs for accounts with a shadow entry (see "The ``unix_chkpwd``
+    ## helper" above). Nothing calls it by name from a profile, so it
+    ## has no command-line surface. The build's stage copy finds the
+    ## upstream ``unix_chkpwd`` file name from this identifier, so a
+    ## build that stops installing the helper fails instead of shipping
+    ## a ``pam_unix.so`` that can check no password.
+    discard
+
   build:
     ## M9.R.5b — explicit `build:` block constructed from the lifted `config:` values + the inlined verbatim flags. Calls the M9.R.2b high-level `autotools_package(...)` constructor.
     setCurrentOwningPackageOverride("pamSource")
@@ -234,6 +269,7 @@ package pamSource:
       discard pkg.library("libpam")
       discard pkg.library("libpamMisc")
       discard pkg.library("libpamc")
+      discard pkg.executable("unixChkpwd")
     finally:
       clearCurrentOwningPackageOverride()
 
