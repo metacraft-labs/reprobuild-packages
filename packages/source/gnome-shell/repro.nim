@@ -3,30 +3,12 @@
 ## THIRD (closing) recipe in the GNOME stack batch (mutter / gdm /
 ## gnome-shell).
 ##
-## ## M9.R.32.2 STATUS: artifact NOT produced (gjs/mozjs dep missing)
+## ## From-Source GNOME 47 Desktop Stack
 ##
-## The recipe registers fetch + meson options + library + executable
-## artifacts so the DSL surface is exercised, BUT the actual build
-## has never completed because gjs (the GNOME JavaScript engine,
-## upstream-required at meson configure time via ``js_min_version``
-## and the ``gjs-1.0`` pkg-config check) is only a Nix-channel stub
-## (``libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/gjs.nim``)
-## — not a from-source recipe.
-##
-## gjs itself requires SpiderMonkey (``mozjs-128`` or newer) as its
-## C++ engine; building SpiderMonkey from source is a multi-day
-## effort (Rust toolchain + clang ≥15 + Python 3.10 + cbindgen + a
-## 1.5 GiB mozilla-central source tree).  Authoring both gjs +
-## mozjs from-source is out of M9.R.32 scope; see honest gap list
-## in ``run-evidence/m9r32_complete.txt``.
-##
-## v1 ships GNOME via mutter (the Wayland compositor, which DOES
-## build from-source per ``recipes/packages/source/mutter/``) +
-## an empty gnome-shell slot; the live ISO falls through to a
-## tty/sway session when the GNOME .desktop entry is selected.
-## A future fullbuild milestone (M9.R.34?) authoring mozjs + gjs
-## unblocks the gnome-shell + gnome-extensions-app + gnome-control-
-## center triplet.
+## Wired against the from-source ``gjs`` (1.82.3) + ``mozjs128`` (128.5.0)
+## SpiderMonkey closure and builds with ``systemd=true`` so GNOME Shell
+## installs ``org.gnome.Shell.target`` and ``org.gnome.Shell@wayland.service``
+## for ``gnome-session`` and GDM Wayland session startup.
 ##
 ## Prior seventeen from-source recipes — fourteen meson (dbus-broker,
 ## libdrm, wayland, wlroots, sway, libxkbcommon, pixman, libinput,
@@ -275,6 +257,7 @@ package gnomeShellSource:
     "evolution-data-server >=3.54"
     "gcr >=4.3"
     "gobject-introspection >=1.80"
+    "systemd"
 
   config:
     ## No prefix lifted from `mesonOptions:`; flags inlined in the `build:` block.
@@ -303,13 +286,14 @@ package gnomeShellSource:
     setCurrentOwningPackageOverride("gnomeShellSource")
     try:
       let opts = @[
+        "libdir=lib",
         "gtk_doc=false",
         "tests=false",
         "man=false",
         "camera_monitor=false",
         "networkmanager=false",
         "portal_helper=false",
-        "systemd=false",
+        "systemd=true",
         "extensions_app=false",
         "extensions_tool=false",
       ]
@@ -318,6 +302,7 @@ package gnomeShellSource:
         sourcePackageInstallPath("gcr", "usr", "lib"),
         sourcePackageInstallPath("gnome-desktop", "usr", "lib"),
         sourcePackageInstallPath("pango", "usr", "lib"),
+        sourcePackageInstallPath("systemd", "usr", "lib"),
       ]
       var linkFlags = ""
       for dir in rpathLinkDirs:
