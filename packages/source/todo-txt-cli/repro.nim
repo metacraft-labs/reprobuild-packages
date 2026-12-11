@@ -29,10 +29,14 @@
 ## * `share/bash-completion/completions/todo.sh`, the Bash completion,
 ##   under the command's name as upstream installs it (Nixpkgs names it
 ##   `todo`), which is where bash-completion and `repro home apply` look.
-## * `etc/todo/config`, the default configuration. `todo.sh` reads
-##   `~/.todo/config` and the other per-user locations first, then the
-##   global file `$TODOTXT_GLOBAL_CFG_FILE` (default `/etc/todo/config`),
-##   so a system profile links this file there or a user copies it.
+## * `share/todo-txt-cli/todo.cfg`, the default configuration, under the
+##   name the release archive gives it. `todo.sh` reads `~/.todo/config`
+##   and the other per-user locations first, then the global file
+##   `$TODOTXT_GLOBAL_CFG_FILE` (default `/etc/todo/config`), so a user
+##   copies this file to `~/.todo/config` or a system profile points
+##   `TODOTXT_GLOBAL_CFG_FILE` at it. Upstream's `make install` and Nixpkgs
+##   put it at `etc/todo/config`, but a package published from this recipe
+##   carries only its `bin` and `share` trees, so it would be lost there.
 ##
 ## Upstream's `make install` also probes whether the BUILD machine's `sed`
 ## edits in place and, if so, uncomments `TODOTXT_SED_COMMAND=sed` in the
@@ -46,7 +50,8 @@
 ## ## Prior art
 ##
 ## Nixpkgs `pkgs/by-name/to/todo-txt-cli` (2.13.0 at the time) fetches the
-## same release archive and installs the same three files. Spack has no
+## same release archive and installs the same three files, the
+## configuration under `share` for the reason above. Spack has no
 ## todo.txt package. Neither applies a patch or exposes a configuration
 ## option, so this recipe has none.
 
@@ -89,13 +94,14 @@ package todoTxtCliSource:
 
   executable `todo.sh`:
     build:
-      shell "mkdir -p $out/bin $out/etc/todo $out/share/bash-completion/completions"
+      shell "mkdir -p $out/bin $out/share/todo-txt-cli " &
+        "$out/share/bash-completion/completions"
       shell "cp $extracted/todo.sh $out/bin/todo.sh && chmod 755 $out/bin/todo.sh"
       shell "cp $extracted/todo_completion " &
         "$out/share/bash-completion/completions/todo.sh"
-      shell "cp $extracted/todo.cfg $out/etc/todo/config"
+      shell "cp $extracted/todo.cfg $out/share/todo-txt-cli/todo.cfg"
       shell "chmod 644 $out/share/bash-completion/completions/todo.sh " &
-        "$out/etc/todo/config"
+        "$out/share/todo-txt-cli/todo.cfg"
 
   runtimeDeps:
     "bash"

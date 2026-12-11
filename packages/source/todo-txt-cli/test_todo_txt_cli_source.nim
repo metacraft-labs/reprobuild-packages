@@ -48,9 +48,13 @@ suite "todoTxtCliSource source recipe":
       commands
     check "cp $extracted/todo_completion " &
       "$out/share/bash-completion/completions/todo.sh" in commands
-    check "cp $extracted/todo.cfg $out/etc/todo/config" in commands
+    check "cp $extracted/todo.cfg $out/share/todo-txt-cli/todo.cfg" in commands
     check commands[^1] == "chmod 644 " &
-      "$out/share/bash-completion/completions/todo.sh $out/etc/todo/config"
+      "$out/share/bash-completion/completions/todo.sh " &
+      "$out/share/todo-txt-cli/todo.cfg"
+    # A published package carries the bin and share trees only, so the
+    # configuration must not be installed under etc, where it would be lost.
+    check commands.allIt("$out/etc" notin it)
     # The configuration is installed as upstream ships it: no probe of the
     # build machine's sed rewrites it.
     check commands.allIt("sed" notin it)
