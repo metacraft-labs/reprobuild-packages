@@ -25,10 +25,12 @@
 ##
 ## ## Build options
 ##
-## As Nixpkgs (`pkgs/by-name/tt/ttop/package.nix`) builds it: `-d:release`
-## and `-d:NimblePkgVersion=1.6.2`, the version `ttop --version` prints
-## (without the define the binary prints "Unknown"). Neither Nixpkgs nor
-## Spack (which has no ttop) exposes a build option to mirror. Not taken:
+## The prior art is Nixpkgs' `pkgs/by-name/tt/ttop/package.nix` and
+## `lock.json` at `ccbbe7c0` (master on 2026-12-10). Spack has no ttop
+## (`repos/spack_repo/builtin/packages` of spack-packages at `6421b5b7`).
+## As Nixpkgs builds it: `-d:release` and `-d:NimblePkgVersion=1.6.2`, the
+## version `ttop --version` prints (without the define the binary prints
+## "Unknown"). Nixpkgs exposes no build option to mirror. Not taken:
 ## upstream's own `static` task (musl-gcc, `-flto`, `-static`), a choice of
 ## its release binaries, and the Nixpkgs-wide zippy override that compiles
 ## the whole program for SSE4.1/PCLMUL -- zippy selects its SIMD paths by

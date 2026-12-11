@@ -6,8 +6,8 @@
 ## declares no prebuilt realization: `packages/source/min` builds it from
 ## source with the catalog's Nim fork, and a profile naming it is otherwise
 ## realized from the host (PATH) or reported missing. Nixpkgs removed its
-## `min` package in October 2026, as it depends on PCRE1, so there is no Nix
-## arm.
+## `min` package on 2026-10-19, as it depends on PCRE1, though the nixpkgs
+## revision the catalog pins (`addf7cf5`, from 2025-12-08) still has 0.45.0.
 
 import repro_project_dsl
 

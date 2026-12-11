@@ -24,7 +24,10 @@
 ## ## Build options
 ##
 ## Neither Nixpkgs nor Spack packages this editor, so there are no options
-## to mirror. The build is what upstream's `nimble build -d:release` runs:
+## to mirror: Nixpkgs' `pkgs/by-name/mo/moe/package.nix` at `ccbbe7c0`
+## (master on 2026-12-10) builds GNU moe 1.16, and spack-packages at
+## `6421b5b7` has no moe in `repos/spack_repo/builtin/packages`. The build
+## is what upstream's `nimble build -d:release` runs:
 ## `-d:release` plus `src/moe.nim.cfg` (`-d:strip -d:lto --mm:orc
 ## --threads:off`), which the compiler reads beside the main module.
 ## `moe --version` prints the version it reads from `moe.nimble` at compile

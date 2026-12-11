@@ -8,8 +8,9 @@
 ## and where the nimble package index points; the GitHub repository stops
 ## at 0.48.0. 0.48.1 re-releases 0.48.0 under upstream's new version
 ## scheme: the same commit is also tagged `5600`, and `min.yml` says
-## `version: 5600`, which is what `min -v` prints. Nothing under `minpkg/`
-## differs from 0.48.0.
+## `version: 5600`, which is what `min -v` prints instead of `0.48.1`: an
+## upstream quirk, not the build's. Nothing under `minpkg/` differs from
+## 0.48.0.
 ##
 ## Upstream publishes no checksum for a source archive, so the source is a
 ## `git archive --format=tar` of that commit, fetched with git
@@ -32,10 +33,12 @@
 ##
 ## ## How it is built, and the prior art
 ##
-## Nixpkgs removed `min` on 2026-10-19, because it depends on PCRE1; its
+## Nixpkgs removed `min` on 2026-10-19 because it depends on PCRE1
+## (`pkgs/top-level/aliases.nix` at `ccbbe7c0`, master on 2026-12-10); its
 ## last recipe is `pkgs/by-name/mi/min/package.nix` at nixos-26.05
-## (`1a679097`), for 0.45.0. Spack has no min. This recipe follows that
-## Nixpkgs recipe:
+## (`1a679097`), for 0.45.0. Spack has no min
+## (`repos/spack_repo/builtin/packages` of spack-packages at `6421b5b7`).
+## This recipe follows that Nixpkgs recipe:
 ##
 ## * min's sources link vendored prebuilt archives (`minpkg/vendor`:
 ##   PCRE 8.44, OpenSSL 4.0.0, built against musl) through `{.passL.}`
@@ -59,6 +62,10 @@
 ##   `--opt:size --mm:orc --threadAnalysis:off`. `min.nims` switches the C
 ##   compiler to `musl-gcc` whenever one is on the PATH; the build names
 ##   `gcc` on the command line, which wins over the configuration.
+##
+## PCRE1 is end-of-life: 8.45 (2021) is its final release. min's regular
+## expressions still need it, so this recipe carries the risk that made
+## Nixpkgs drop min.
 ##
 ## Neither Nixpkgs nor Spack exposes a build option for min, so none is
 ## mirrored. min writes `~/.min_history`, `~/.min_symbols` and `~/.minrc`
