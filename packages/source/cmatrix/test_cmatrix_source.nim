@@ -7,6 +7,10 @@ import repro_project_dsl
 import ./repro
 import ../../interfaces/cmatrix/repro as cmatrixInterface
 
+when defined(reproProviderMode):
+  import std/os
+  import repro_core
+
 proc argByName(action: BuildActionDef; name: string): PublicCliArg =
   for arg in action.call.arguments:
     if arg.name == name:
@@ -86,3 +90,58 @@ suite "cmatrixSource source recipe":
         check pkg.executables.mapIt(it.exportName) == @["cmatrix"]
         check pkg.libraries.len == 0
     check found
+
+  when defined(reproProviderMode):
+    proc emittedActions(): seq[BuildActionDef] =
+      let projectRoot = currentSourcePath.parentDir
+      let request = ProviderGraphRequest(kind: prkGraphInvocation,
+        providerArtifactId: "test-provider",
+        entryPointId: "cmatrixSource.root",
+        entryPointBodyHash: "test-body", reason: girExplicitUserRequest,
+        arguments: projectRoot, namespace: "project")
+      let fragment = buildPackageFragment(PackageDef(
+        packageName: "cmatrixSource",
+        sourceFile: projectRoot / "repro.nim"), request,
+        proc() = buildCmatrixSourcePackage(), includeDefault = false)
+      for node in fragment.nodes:
+        if node.kind == gnkAction:
+          result.add(decodeBuildActionPayload(toBytes(node.payload)))
+
+    proc dependsOn(actions: seq[BuildActionDef];
+                   fromId, toId: string): bool =
+      var pending = @[fromId]
+      var seen: seq[string]
+      while pending.len > 0:
+        let id = pending.pop()
+        if id == toId:
+          return true
+        if id in seen:
+          continue
+        seen.add(id)
+        for action in actions:
+          if action.id == id:
+            pending.add(action.deps)
+
+    test "the registered patch step switches to wide ncurses before configure":
+      let actions = emittedActions()
+      let patches = actions.filterIt(it.id == "cmake-patch-cmatrixSource")
+      require patches.len == 1
+      let argv = patches[0].argByName("argv").encodedValues()
+      require argv.len == 3
+      check argv[0 .. 1] == @["sh", "-c"]
+      let script = argv[2]
+      check CmatrixCursesPatch in script
+      check "target_link_libraries(cmatrix ncursesw tinfow)" in script
+      for feature in ["HAVE_USE_DEFAULT_COLORS", "HAVE_RESIZETERM",
+                      "HAVE_WRESIZE"]:
+        check ("-D" & feature) in script
+      for tool in ["sh", "sed"]:
+        let index = patches[0].toolIdentityRefs.find(tool)
+        check index >= 0
+        if index >= 0:
+          check patches[0].toolIdentityRefKinds[index] == tirkNative
+
+      let configures = actions.filterIt(it.call.packageName == "cmake" and
+        it.call.subcommand == "configure")
+      require configures.len == 1
+      check actions.dependsOn(configures[0].id, "cmake-patch-cmatrixSource")
