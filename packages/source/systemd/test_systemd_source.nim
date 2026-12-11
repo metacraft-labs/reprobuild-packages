@@ -101,6 +101,10 @@ suite "systemdSource — from-source recipe smoke test":
     check "coreutils" in registeredNativeBuildDeps("systemdSource")
   test "production install uses the portable library directory":
     check "libdir=lib" in RecipeSource
+  test "ukify, a Python entry script, is not installed":
+    # It and kernel-install's 60-ukify.install, which runs it, are both
+    # installed only when the option allows ukify.
+    check "\"ukify=disabled\"," in RecipeSource
   test "artifacts register four executables + two libraries with correct kinds":
     # M3 artifact registry: ``systemdInit`` + ``systemctl`` +
     # ``journalctl`` + ``systemdLogind`` are tagged ``dakExecutable``

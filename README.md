@@ -293,7 +293,11 @@ that installs its scripts behind the launcher may keep the line for the
 copies its own build runs. `tests/fixtures/python-entry-scripts` holds the
 shapes it reads. `python3 scripts/check_catalog.py --installed <prefix>`
 reads a built prefix instead and lists every executable in its `bin/`,
-`sbin/` or `libexec/` that starts Python by its own `#!` line.
+`sbin/` or `libexec/` that starts Python by its own `#!` line: a script
+the upstream build system installs, which the recipe text does not show.
+A script that cannot sit behind the launcher, because something else runs
+it as Python source, is left out of the build instead, as `systemd`'s
+`ukify` is (`ukify=disabled`).
 `packages/source/test_python_entry_launcher.nim` runs the launcher from a
 directory of planted modules with relative `PYTHONPATH` entries.
 

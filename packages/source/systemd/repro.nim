@@ -313,6 +313,13 @@ package systemdSource:
         "importd=false",
         "portabled=false",
         "polkit=false",
+        # ukify is a Python entry script (`#!/usr/bin/env python3`) that
+        # kernel-install's 60-ukify.install runs as Python source, so it
+        # cannot sit behind the catalog's standard launcher, and it
+        # needs pefile, which the catalog does not package. v257 builds
+        # it whenever Python 3.9 is present; nixpkgs leaves it out by
+        # default (`withUkify ? false`) as well.
+        "ukify=disabled",
         "pam=true",
         # Avoid host multiarch defaults such as lib/x86_64-linux-gnu;
         # artifact staging and the ReproOS rootfs consume usr/lib.
