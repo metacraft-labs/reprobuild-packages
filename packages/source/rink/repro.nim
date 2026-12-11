@@ -48,6 +48,10 @@
 ## * zlib is the copy `libz-sys` bundles, compiled in (`LIBZ_SYS_STATIC=1`),
 ##   for the same reason and with the same result as in Nixpkgs.
 ##
+## Upstream's release executable, the `rink` interface's other realization,
+## instead expects the host to provide OpenSSL 3, zlib and glibc 2.39 or
+## newer; the interface lists those requirements.
+##
 ## Prior art: Nixpkgs (`pkgs/by-name/ri/rink/package.nix`) builds the same
 ## version from the git tag with OpenSSL and ncurses as inputs, and renders
 ## man pages with asciidoctor from the repository's `docs/`. ncurses is not
