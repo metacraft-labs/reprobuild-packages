@@ -10,8 +10,10 @@
 ## declares `void g(){}` and then calls `g` with six arguments. Under GCC 15
 ## that test fails for every candidate and configure stops with "could not
 ## find a working compiler". `GmpC23ConfigurePatch` gives the test program's
-## three functions full prototypes, which changes nothing for older
-## compilers. It edits `configure` rather than forcing an older language
+## three functions full prototypes with named parameters, the form upstream
+## GMP adopted after 6.3.0 (changesets 8e7bb4ae7a18 and d66d66d82dbb), which
+## every C standard accepts. It edits `configure` rather than forcing an
+## older language
 ## standard, because a user `CFLAGS` would replace the optimisation flags
 ## GMP chooses for itself.
 
@@ -24,11 +26,11 @@ import repro_dsl_stdlib/types/package_result
 # silently. GMP 6.3.0's configure contains the test twice.
 const GmpC23ConfigurePatch* =
   "sed -i" &
-  " -e 's/^void g(){}$/void g(int,t1 const*,t1,t1*,t1 const*,int){}/'" &
+  " -e 's/^void g(){}$/void g(int a,t1 const*b,t1 c,t2 d,t1 const*e,int f){}/'" &
   " -e 's/^void h(){}$/void h(void){}/'" &
   " -e 's/^void f(){static const struct/void f(void){static const struct/'" &
   " ./src/configure" &
-  " && test \"$(grep -c '^void g(int,t1 const\\*,t1,t1\\*,t1 const\\*,int){}$'" &
+  " && test \"$(grep -c '^void g(int a,t1 const\\*b,t1 c,t2 d,t1 const\\*e,int f){}$'" &
   " ./src/configure)\" = 2" &
   " && ! grep -q '^void [ghf](){' ./src/configure" &
   " || { echo 'gmp: the C23 configure fix no longer applies' >&2; exit 1; }"

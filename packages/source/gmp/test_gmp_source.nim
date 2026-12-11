@@ -2,6 +2,8 @@
 ## lets GMP 6.3.0 configure under GCC 15's default C23 mode.
 
 import std/[os, osproc, strutils, unittest]
+when defined(reproProviderMode):
+  import repro_core
 
 import repro_project_dsl
 import ./repro
@@ -50,7 +52,7 @@ suite "gmp source recipe":
     check res.exitCode == 0
     check "patched" in res.output
     check res.configure.count(
-      "void g(int,t1 const*,t1,t1*,t1 const*,int){}\n") == 2
+      "void g(int a,t1 const*b,t1 c,t2 d,t1 const*e,int f){}\n") == 2
     check res.configure.count("void h(void){}\n") == 2
     check res.configure.count("void f(void){static const struct") == 2
     check "(){" notin res.configure
@@ -73,3 +75,35 @@ suite "gmp source recipe":
     let res = applyPatch(ReliabilityTest)
     check res.exitCode != 0
     check "patched" notin res.output
+
+  test "fails when a declaration the fix does not rewrite is left":
+    # The final guard: any `void g(){`, `h(){` or `f(){` that survives the
+    # rewrite (here a third copy of `h` in another layout) stops the build.
+    let res = applyPatch(ReliabilityTest & ReliabilityTest & "void h(){ }\n")
+    check res.exitCode != 0
+    check "patched" notin res.output
+    check "no longer applies" in res.output
+
+  when defined(reproProviderMode):
+    test "the configure action applies the fix before configure runs":
+      let projectRoot = currentSourcePath.parentDir
+      let request = ProviderGraphRequest(kind: prkGraphInvocation,
+        providerArtifactId: "test-provider", entryPointId: "gmpSource.root",
+        entryPointBodyHash: "test-body", reason: girExplicitUserRequest,
+        arguments: projectRoot, namespace: "project")
+      let fragment = buildPackageFragment(PackageDef(packageName: "gmpSource",
+        sourceFile: projectRoot / "repro.nim"), request,
+        proc() = buildGmpSourcePackage(), includeDefault = false)
+      var found = 0
+      for node in fragment.nodes:
+        if node.kind != gnkAction: continue
+        let action = decodeBuildActionPayload(toBytes(node.payload))
+        if action.commandStatsId != "autotools_package.configure": continue
+        for arg in action.call.arguments:
+          if arg.name == "argv":
+            let script = arg.encodedValue
+            let at = script.find(GmpC23ConfigurePatch)
+            check at >= 0
+            check at < script.find("configure --")
+            inc found
+      check found == 1
