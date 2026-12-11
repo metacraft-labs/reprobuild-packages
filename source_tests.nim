@@ -189,6 +189,7 @@ const sourceTestFiles* = [
   "packages/source/noto-fonts-cjk-sans/test_noto_fonts_cjk_sans_source.nim",
   "packages/source/noto-fonts-cjk-serif/test_noto_fonts_cjk_serif_source.nim",
   "packages/source/nspr/test_nspr_source.nim",
+  "packages/source/openal-soft/test_openal_soft_source.nim",
   "packages/source/openssl/test_openssl_source.nim",
   "packages/source/openttd-opengfx/test_openttd_opengfx_source.nim",
   "packages/source/openttd-opensfx/test_openttd_opensfx_source.nim",
