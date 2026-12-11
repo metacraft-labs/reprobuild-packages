@@ -13,12 +13,15 @@
 ## `git archive --prefix=progress-0.17/ v0.17 | gzip -n` of the upstream tag.
 ##
 ## The project ships a plain Makefile and no configure step. On Linux it
-## reads the `ncursesw` link flags through pkg-config and refuses to build
-## when pkg-config is missing, which it checks with `which`; `install`
-## places `progress`, `progress.1` and the zsh completion `_progress`.
-## Nixpkgs (`pkgs/by-name/pr/progress`) builds it with only `PREFIX` set
-## and adds `which` for that check. The catalog has no `which`, so the
-## recipe has the check ask the shell (`command -v`) instead, the only
+## reads the `ncursesw` link flags through pkg-config, and refuses to build
+## when pkg-config is missing (it checks with `which`) or does not know
+## `ncursesw`; `install` places `progress`, `progress.1` and the zsh
+## completion `_progress`. Nixpkgs (`pkgs/by-name/pr/progress`) builds it
+## with `PREFIX` set, and with `pkg-config` and `which` for those checks.
+## The catalog's ncurses installs no pkg-config files, so this recipe drops
+## the two checks and has the Linux branch link with `NCURSES_LIBS`, set to
+## `-lncursesw -ltinfow`: that ncurses keeps terminfo in `libtinfow`, and
+## the procps and nano recipes link it the same way. That is the only
 ## change to upstream's tree. `uname` selects the Linux branch of the
 ## Makefile. Spack has no package for it.
 ##
@@ -40,15 +43,18 @@ const
     "ee9538fce98895dcf0d108087d3ee2e13f5c08ed94c983f0218a7a3d153b725d"
   ProgressMakeVars* = [
     "PREFIX=/usr",
+    "NCURSES_LIBS=-lncursesw -ltinfow",
   ]
   ProgressSourcePatches* = [
-    # The Makefile's pkg-config presence check, without `which`.
-    "sed -i 's/which $(PKG_CONFIG)/command -v $(PKG_CONFIG)/' ./src/Makefile",
+    # Drop the Makefile's two pkg-config checks, and have its Linux branch
+    # link with `NCURSES_LIBS` instead of `pkg-config ncursesw --libs`.
+    "sed -i -e '/^ *ifeq (, $(shell /,/^ *endif$/d' " &
+      "-e 's/$(shell $(PKG_CONFIG) ncursesw --libs)/$(NCURSES_LIBS)/' " &
+      "./src/Makefile",
   ]
   ProgressNativeBuildDeps* = [
     "make",
     "gcc >=11",
-    "pkg-config",
     "uname",
     "sed",
   ]
@@ -71,8 +77,6 @@ package progressSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
-    ## The Makefile reads `pkg-config ncursesw --libs`.
-    "pkg-config"
     ## `uname` selects the Makefile's Linux branch.
     "uname"
     ## Applies `ProgressSourcePatches`.

@@ -46,11 +46,16 @@ suite "progressSource source recipe":
     check registeredBuildDeps("progressSource") == @ProgressBuildDeps
     check registeredRuntimeDeps("progressSource") == @ProgressBuildDeps
 
-  test "the only source change replaces the Makefile's which":
+  test "the only source change links ncurses without pkg-config":
     check ProgressSourcePatches.len == 1
-    check ProgressSourcePatches[0].startsWith("sed -i ")
-    check ProgressSourcePatches[0].endsWith(" ./src/Makefile")
-    check "command -v $(PKG_CONFIG)" in ProgressSourcePatches[0]
+    let patch = ProgressSourcePatches[0]
+    check patch.startsWith("sed -i ")
+    check patch.endsWith(" ./src/Makefile")
+    check "-e '/^ *ifeq (, $(shell /,/^ *endif$/d'" in patch
+    check "-e 's/$(shell $(PKG_CONFIG) ncursesw --libs)/$(NCURSES_LIBS)/'" in
+      patch
+    check "NCURSES_LIBS=-lncursesw -ltinfow" in ProgressMakeVars
+    check "pkg-config" notin ProgressNativeBuildDeps
 
   test "applies that change before the build copies the tree":
     resetBuildActionRegistry()
