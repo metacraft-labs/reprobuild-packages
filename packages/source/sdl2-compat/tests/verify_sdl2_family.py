@@ -178,11 +178,16 @@ def main():
     assert not held.exists()
     sdl_header.rename(held)
     try:
-        code, text = run(command, "missing-sdl-header")
+        # A separate output, so the failed compile cannot delete the consumer
+        # that the next control runs.
+        control = [str(work / "missing-sdl-header") if arg == str(binary) else arg
+                   for arg in command]
+        code, text = run(control, "missing-sdl-header")
         assert code != 0 and "SDL.h" in text, (
             "with sdl2-compat's SDL.h held back the compile found another SDL2")
     finally:
         held.rename(sdl_header)
+    assert binary.is_file()
     no_sdl3 = dict(env)
     no_sdl3.pop("LD_LIBRARY_PATH")
     code, text = run([str(binary)], "missing-sdl3", no_sdl3)

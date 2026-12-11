@@ -130,11 +130,16 @@ def main():
         assert not held.exists()
         held_path.rename(held)
         try:
-            code, text = run(command, name)
+            # A separate output, so the failed link cannot delete the
+            # consumer built above.
+            control = [str(work / name) if arg == str(binary) else arg
+                       for arg in command]
+            code, text = run(control, name)
             assert code != 0 and needle in text, (
                 f"with {held_path.name} held back the build found another OpenAL")
         finally:
             held.rename(held_path)
+    assert binary.is_file()
 
     receipt = {
         "compiler": str(compiler), "compilerSha256": digest(compiler),
