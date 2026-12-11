@@ -54,8 +54,10 @@
 ## `httpsInspection` (`--with-openssl`), `compression`
 ## (`--enable-compression`) and `externalFilters`
 ## (`--enable-external-filters`). Nixpkgs also links brotli
-## (`--with-brotli`); the catalog has no brotli package, so this recipe
-## passes `--without-brotli` and offers no brotli option.
+## (`--with-brotli`). This recipe passes `--without-brotli` and offers no
+## brotli option. It was written and built before the catalog had a
+## brotli package, and linking the catalog's brotli 1.2.1 needs a rebuild
+## that has not been done.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/pr/privoxy/package.nix` (4.2.0). Spack
 ## has no privoxy package.
