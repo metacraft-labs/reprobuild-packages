@@ -6,8 +6,13 @@
 ## `checkmake` despite the versioned upstream file name.
 ##
 ## * Linux x86_64: `checkmake-v0.3.2.linux.amd64`. Unlike the other builds
-##   this one is built with cgo and links glibc dynamically: it needs the
-##   loader at `/lib64/ld-linux-x86-64.so.2` and glibc 2.34 or newer.
+##   this one is built with cgo and is dynamically linked. Its program
+##   interpreter is `/lib64/ld-linux-x86-64.so.2`; it needs `libc.so.6` and
+##   `libresolv.so.2`, both from glibc, and no other library; and its newest
+##   glibc symbol version is `GLIBC_2.34`, so it runs only where glibc 2.34
+##   or newer is installed at those paths (read with `readelf -d -l -V`,
+##   2026-12-11). A host without them can use the Nix realization or the
+##   source recipe instead.
 ## * Linux aarch64: `checkmake-v0.3.2.linux.arm64`, static.
 ##
 ## Only Linux arms are declared; upstream also publishes macOS and Windows
