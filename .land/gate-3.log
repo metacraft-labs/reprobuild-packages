@@ -1,0 +1,2009 @@
+GATE-INVALID: of the 15 gate steps, 10 ran in full and 5 only in part: G6, the full `repro test` collection (22 of about 288 tests ran), and G9 to G12, the closure builds of bluez, cups, upower and power-profiles-daemon (each package build ran and stopped at its first unbuilt or unresolvable dependency; their closures were not built). Not a pass. Tested tree 70a2337b25953adf6fd13b268b8ec177fb14fcfb, equal to the expected 70a2337b2595.
+
+# Gate log 3: integrator merge onto metacraft-labs/reprobuild-packages agents@b418f04d5ee0
+
+branch               claude/land-reprobuild-packages-3
+base                 agents@b418f04d5ee0ece044c53920705bc20ed45a75bf, exactly that commit (origin/agents is at
+                     9275b5789b01 by now)
+merged               cloud-land-5/rbcat-T12@c37ad0c4caee8519c699bb00f1318536c23f2a9f
+                       -> f239183b3ec411cea8355646556417298d4d2bcd
+HEAD at gate start   f239183b3ec411cea8355646556417298d4d2bcd (`git rev-parse HEAD` before the first step; every
+                     step record below repeats HEAD and tree, and every gate step ran on this HEAD and tree)
+tested tree          70a2337b25953adf6fd13b268b8ec177fb14fcfb (`git rev-parse HEAD^{tree}`, recorded before this log
+                     was added; G13); expected 70a2337b2595: MATCH
+gate user            every step ran as the unprivileged user `gate` (uid 30033), never as root:
+                     `runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; <command>'` (a login shell,
+                     then the explicit environment described below). The worktree is owned by `gate`. No test
+                     skipped for being root or not root.
+steps that ran       15 of 15 gate steps started; 10 ran in full, 5 in part (G6, G9, G10, G11, G12).
+                     CI legs (F1): 1 of 6 run, 1 in part, 4 not run.
+time                 engine bootstrap 18:58:20Z to 19:38:13Z; gate steps 19:38:24Z to 20:34:30Z (2026-12-11)
+
+## Verdict on the packages (V2 BUILDS)
+
+Each added package was built with `repro build packages/source/<selector> --tool-provisioning=path --daemon=off`,
+its library dependencies taken from their sibling recipes' from-source artefacts
+(`REPRO_TOOL_PROVISIONING_OVERRIDES=<dep>=from-source,...`), as in the gate-1 and gate-2 logs.
+
+  ell 0.83                    BUILT (0.83)  G7, 26 s: ell.pc `Version: 0.83` (V1). No library dependencies.
+  iwd 3.12                    FAILED        G8b, 22 s: `make[1]: *** [Makefile:4235: src/iwd.8] Error 1`
+                                            ("Generated manual page src/iwd.8 does not exist"). Its whole closure
+                                            had built from source first: ell 0.83 (G7), ncurses 6.5.20240427
+                                            (D1b), readline 8.2 (D2).
+  bluez 5.88                  FAILED        G9, 154 s: `repro build: error: tool-resolution failed:
+                                            --tool-provisioning=from-source requested for "glib2" but its sibling
+                                            recipe at .../packages/source/glib2 has not produced an artefact`
+                                            (closure not built, see below)
+  cups 2.4.21                 FAILED        G10, 133 s: the same, for "gnutls" (closure not built, see below)
+  upower 1.91.5               FAILED        G11, 141 s: `repro build: error: tool-resolution failed: the
+                                            realizations of meson for this host name different programs (meson,
+                                            meson.py): its nix realization (.../repro_dsl_stdlib/packages/
+                                            meson.nim:58, executablePath "bin/meson"); its tarball realization
+                                            (.../meson.nim:73, executablePath "meson.py"). Declare `executable
+                                            meson: name: "<binary>"` to say which one uses "meson >=0.60" means`
+  power-profiles-daemon 0.30  FAILED        G12, 151 s: the same meson error (`... uses "meson >=0.59" means`)
+
+Dependencies built from source for these closures: ncurses 6.5.20240427 (D1b, 127 s; `tic -V` in V1) and
+readline 8.2 (D2, 209 s; readline.pc and history.pc `Version: 8.2`).
+
+### Why iwd fails: a defect of the added recipe, not of ncurses and not of this environment
+
+iwd's man-page rule is `%.8: %.rst Makefile`. The recipe configures out of tree (`../src/configure` in `build/`,
+VPATH = ../src) and relies on the release tarball's prebuilt pages (iwd/repro.nim: "neither autoreconf nor rst2man
+is needed here"). But the Makefile that configure has just written is always newer than the shipped src/iwd.8
+(2026-03-13), so make remakes the page. With no rst2man (configure: `RST2MAN='no'`: the recipe declares no
+docutils, and the action PATH here has none; a host with rst2man in /usr/bin would hide the defect under path
+provisioning), the fallback rule only checks that src/iwd.8 exists in the build directory, and it does not. `make -n -d src/iwd.8` shows it (DIAGNOSTIC at the end of this log):
+"Prerequisite 'Makefile' is newer than target 'src/iwd.8'. Must remake target 'src/iwd.8'." iwd's configure has
+`--disable-manual-pages`, which the recipe does not pass; bluez's recipe passes `--disable-manpages` for the same
+reason. Nothing was fixed here: an integrator makes no changes.
+
+### Which packages fail only because of ncurses: none
+
+ncurses did not fail here. Its first build (D1) died before compiling anything, for an environment reason (the
+dev shell's LD_LIBRARY_PATH; see Environment), not for the known GCC >= 15 C++-binding defect. Rebuilt without
+that variable (D1b), ncurses 6.5.20240427 built with the dev shell's gcc 15.2.0, C++ binding included
+(libncurses++w.a is in its install mirror), and readline 8.2 built on it (D2). The defect the lander names (fix
+task 1-rbcat-ncurses-gcc15) did not reproduce with this gcc 15.2.0. So:
+- iwd: its closure (ell, ncurses, readline) built; it fails on its own man pages.
+- bluez, cups: they stop at the first dependency not built in this run (glib2, gnutls); see below.
+- upower, power-profiles-daemon: they stop at meson tool resolution under path provisioning; see below.
+
+### What stops bluez, cups, upower and power-profiles-daemon (none of it is ncurses)
+
+Their library closures (the build and runtime dependencies the sibling recipes declare, the package included) are
+large, and none was built in this run beyond ell, ncurses and readline:
+  cups                   19 recipes: gmp nettle gnutls expat libcap util-linux libattr libacl libcrypt kmod
+                         libseccomp libxcrypt pam systemd dbus eudev libusb zlib cups (none built here)
+  upower                 34 recipes, among them glib2 (whose declared closure, through gettext, holds gcc,
+                         binutils, gmp, mpfr and mpc), python3, python3-with-modules, gobject-introspection,
+                         polkit, linux-headers and glibc (ncurses and readline built here)
+  bluez                  36 recipes, among them glib2 (the same gcc closure), systemd, dbus and cups (ell,
+                         ncurses and readline built here)
+  power-profiles-daemon  36 recipes: upower's closure (upower included) plus python-gobject and
+                         power-profiles-daemon itself (ncurses and readline built here)
+Each recipe build costs 2 to 7 minutes here, and these closures include gcc itself. Two things block them in
+this container whatever the time:
+- meson under path provisioning: a meson recipe fails tool resolution because the engine stdlib's meson has a nix
+  realization (bin/meson) and a tarball realization (meson.py) that name different programs; 68 recipes name
+  meson, and only the catalog's meson recipe itself declares `executable meson`. That stops upower and
+  power-profiles-daemon directly (G11, G12), and the meson recipes in the other closures: glib2, systemd and dbus
+  for bluez; systemd and dbus for cups. BASE-glib2 shows the same error for glib2 on the base (`... uses "meson
+  >=0.79" means`), so it does not come from the merge. Nix provisioning, which CI uses, was not available here.
+- python modules: systemd (for cups and bluez) and gobject-introspection (for upower and power-profiles-daemon)
+  need python3-with-modules (jinja2; mako, markdown). The dev shell's python3 lacks them (P1: `No module named
+  'jinja2'`), so they would come from the catalog's python3-with-modules recipe, built on python3 from source.
+
+## The gate this repository defines, and what ran
+
+AGENTS.md names two gates: `repro lint` (the managed pre-commit hook) and `repro test` (the `test` collection in
+repro.nim). .pre-commit-config.yaml runs the repro-lint hook at the pre-commit and pre-push stages. The Justfile
+adds `check`, `coverage-check` (in its own words "the gate"), and the per-recipe `check-package` and
+`test-package`. .github/workflows/ci.yml runs lint and test (F1). The lander adds the V2 BUILDS and the tree check.
+
+  step defined by                    check                                                 ran      result
+  G1   AGENTS.md; pre-commit config  repro lint: managed hook, stage pre-commit, all files  full     PASS (0, 168 s)
+  G2   pre-commit config             repro lint: managed hook, stage pre-push, all files    full     PASS (0, 4 s)
+  G3   Justfile `check`              pwsh scripts/check-catalog.ps1                         full     PASS (0, 1 s)
+  G4   Justfile `coverage-check`     the platform coverage gate                             full     PASS (0, 19 s)
+  G5   lander; repro.nim `test`      repro test: the 6 package tests the merge adds          full     PASS 6/6 (0, 366 s)
+  G6   AGENTS.md; repro.nim; ci.yml  repro test: the whole `test` collection (~288 tests)    PART     G5 + G6a: 22 ran;
+                                                                                                     G6a 10 pass, 6 fail,
+                                                                                                     all 6 pre-existing
+  G7   lander (V2 BUILDS)            build ell + closure from source, version                full     BUILT 0.83
+  G8   lander (V2 BUILDS)            build iwd + closure from source, version                full     FAILED (G8b)
+  G9   lander (V2 BUILDS)            build bluez + closure from source, version              PART     FAILED, closure not built
+  G10  lander (V2 BUILDS)            build cups + closure from source, version               PART     FAILED, closure not built
+  G11  lander (V2 BUILDS)            build upower + closure from source, version             PART     FAILED (meson resolution)
+  G12  lander (V2 BUILDS)            build power-profiles-daemon + closure, version          PART     FAILED (meson resolution)
+  G13  lander                        tested tree equals the expected 70a2337b2595            full     MATCH (0)
+  G14  Justfile `check-package`      nim check, each of the 6 added recipes                  full     PASS 6/6 (0, 92 s)
+  G15  Justfile `test-package`       each added recipe's test_*.nim as a standalone binary   full     PASS 6/6, 41 checks (G15b)
+
+Steps that ran: 10 of 15 in full, 5 in part. Hence GATE-INVALID on the first line.
+
+Not run:
+- G6 beyond G5 and G6a: the collection's other source tests (about 266) were not run: 2.3 to 3.4 hours on this
+  machine, more than the whole budget. They test recipes this merge does not change: source_tests.nim gains only
+  the 6 entries G5 ran.
+- The closures of bluez, cups, upower and power-profiles-daemon (G9 to G12): see above.
+- `just coverage`: the report form of G4 (`coverage-check` runs it with `--check`).
+- `just everyday-coverage`: "A report, not a gate." (Justfile).
+- `just fingerprints`: prints the interface fingerprints of bash, busybox, cmake, llvm, patchelf and pwsh; the
+  merge touches none of them.
+- `just audit-consumers`: "Run after moving a package here from reprobuild's stdlib"; the merge moves none, and it
+  reads the other workspace repositories, which this container does not have.
+- `just verify-macos-apps`: macOS only (downloads about 4 GB of applications); no macOS host here.
+
+## BASE COMPARISON (convention b: a red check is pre-existing only if identical at base)
+
+Base: agents@b418f04d5ee0ece044c53920705bc20ed45a75bf, tree 7fea93b9690a03efb146111b0f63dba5569dd20d, in a separate
+worktree of the same repository (/home/user/rp-base), same engine, siblings and environment.
+
+- G6a, 6 of 16 catalog-wide tests red: test-source-graph, test-platform-coverage, test-macos-app-contributions,
+  test-tree-sitter-contribution, test-tree-sitter-generation-contribution, test-rustup-contribution.
+  BASE-G6a ran those 6 on the base: all 6 fail there too (TEST-COUNTS executed=6 passed=0 failed=6). Test by test,
+  the failure blocks are IDENTICAL (same sha256 after normalizing the worktree path; DIAGNOSTIC "BASE COMPARISON"
+  at the end of this log), apart from the engine's per-invocation notes "no certificate for '<test>'", one per
+  test named on the command line (16 on the merge run, 6 on the base). => all 6 PRE-EXISTING. The same 6 failed at
+  the bases of gate logs 1 and 2. Their failing checks:
+    test-source-graph                         test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+                                              (was 2)
+    test-platform-coverage                    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in
+                                              coverage.RealizedStates (was covUpstreamNone)
+    test-macos-app-contributions              test_macos_app_contributions.nim(161, 38): Check failed:
+                                              resolution.archiveRoute == arInstaller (was tarball)
+    test-tree-sitter-contribution             [FAILED] published records match the imported module
+    test-tree-sitter-generation-contribution  [FAILED] published records match the imported module
+    test-rustup-contribution                  test_rustup_contribution.nim(64, 61): Check failed:
+                                              readFile(root / "provisioning-contributions.json") == fresh
+- G8b (iwd), G9 (bluez), G10 (cups), G11 (upower), G12 (power-profiles-daemon) are red. These recipes do not exist
+  on the base, so nothing there can be identical: by convention (b) all five count as CAUSED BY THE MERGE. What
+  each comes from, as diagnosed above: iwd, its own recipe (man pages); bluez and cups, closures not built here;
+  upower and power-profiles-daemon, the path-mode meson resolution, which the base shows identically for its own
+  glib2 (BASE-glib2: exit 1, the same error).
+- Red runs that are not gate results, each superseded on the same HEAD and tree: G7-attempt1 (CA bundle
+  unreadable, rerun green as G7), D1-stopped and D1 (ncurses: stopped; then LD_LIBRARY_PATH, rerun green as D1b),
+  G8 (iwd's first attempt, before readline existed: `--tool-provisioning=from-source requested for "readline" but
+  its sibling recipe ... has not produced an artefact`; rerun as G8b once D2 built it), G15-attempt1 and
+  G6a-stopped (invalid: run without the dev shell's LD_LIBRARY_PATH; rerun as G15b and G6a).
+
+## CI matrix legs (F1): .github/workflows/ci.yml is the only workflow
+
+It runs on push and pull_request into dev and stable (and workflow_dispatch), never on agents, with the fleet
+engine and nix provisioning (tarball on Windows). Its legs:
+- lint (linux-x64), `repro lint --daemon=off`: RUN as G1 and G2 (the managed hook), with path provisioning, not nix.
+- test (linux-x64), `repro test --daemon=off`: RUN IN PART as G5 and G6a (22 of about 288 tests), path provisioning.
+- test (linux-arm64): NOT RUN: no linux-arm64 host in this container.
+- test (macos-arm64): NOT RUN: no macOS host in this container.
+- test (windows-x64): NOT RUN: no Windows host in this container.
+- test (windows-arm64): NOT RUN: no Windows host in this container.
+
+## Added files (F2)
+
+The merge result was staged first: G1 ran `git add -A` (it staged nothing: the merge commit already holds every
+file, and `git status --porcelain` was empty) and then the hooks with `--all-files`. The repro-lint hook takes no
+file names (`pass_filenames: false`, `always_run: true`): it checks the whole catalog, the 6 added recipes
+included. G14 and G15 ran directly on the added paths (packages/source/<selector>/repro.nim and test_*.nim), and
+G5 ran the 6 added tests. `git status --porcelain` was empty after every step.
+
+## Merges (onto agents@b418f04d5ee0ece044c53920705bc20ed45a75bf, exactly that commit; origin/agents had moved on to 9275b5789b01)
+
+$ git fetch origin agents cloud-land-5/rbcat-T12
+$ git checkout -B claude/land-reprobuild-packages-3 b418f04d5ee0      -> HEAD b418f04d5ee0ece044c53920705bc20ed45a75bf (checked)
+$ git merge-base --is-ancestor c37ad0c4caee8519c699bb00f1318536c23f2a9f origin/cloud-land-5/rbcat-T12   -> exit 0
+$ git merge --no-ff --no-edit c37ad0c4caee8519c699bb00f1318536c23f2a9f                                    -> exit 0, no conflict
+1. cloud-land-5/rbcat-T12@c37ad0c4caee8519c699bb00f1318536c23f2a9f -> f239183b3ec411cea8355646556417298d4d2bcd
+   merge tree 70a2337b25953adf6fd13b268b8ec177fb14fcfb (= the tree of c37ad0c4 itself, which is a merge of
+   8acdf246 into b418f04d)
+
+What the merge adds or changes (git diff --name-status b418f04d5ee0 f239183b3ec4):
+A	packages/source/bluez/repro.nim
+A	packages/source/bluez/test_bluez_source.nim
+A	packages/source/cups/repro.nim
+A	packages/source/cups/test_cups_source.nim
+A	packages/source/ell/repro.nim
+A	packages/source/ell/test_ell_source.nim
+A	packages/source/iwd/.gitattributes
+A	packages/source/iwd/patches/0001-rrm-fix-stack-buffer-overflow-in-rrm_report_beacon_r.patch
+A	packages/source/iwd/patches/0002-ie-fix-off-by-one-in-HE-Capabilities-Channel-Width-S.patch
+A	packages/source/iwd/patches/0003-ft-fix-mde_equal-self-comparison-and-type-mismatch.patch
+A	packages/source/iwd/patches/0004-ie-fix-uint8_t-underflow-in-FTE-sub-element-parser.patch
+A	packages/source/iwd/repro.nim
+A	packages/source/iwd/test_iwd_source.nim
+A	packages/source/power-profiles-daemon/repro.nim
+A	packages/source/power-profiles-daemon/test_power_profiles_daemon_source.nim
+A	packages/source/upower/repro.nim
+A	packages/source/upower/test_upower_source.nim
+M	source_tests.nim   (six inventory entries added, nothing else)
+repro.nim is not changed.
+
+## Review provenance (recorded, not checked by this gate)
+
+- Input (the lander's branch): cloud-land-5/rbcat-T12 @ c37ad0c4caee8519c699bb00f1318536c23f2a9f, the landing merge of
+  8acdf246a3934e061ba97e5ed5222b51c36ee49b into b418f04d.
+- Author head: 7a17da0de7b5ea65bb329974b08061f2b2fc53ec (origin/claude/hardware-services-packages-7yojun; 4 commits
+  bcf5792, d80d111, a20a6ec, 7a17da0). It is NOT an ancestor of c37ad0c4: the lander re-applied those 4 commits as
+  2a8a41a, d7be0ea, 30dff20, 20c417a. `git diff 7a17da0d 20c417a -- <the six recipe directories>` is empty, so the
+  re-applied commits carry the author's recipes byte for byte.
+- The lander's own fix commit: 8acdf246 "fix(catalog): declare CUPS for BlueZ's backend directory; name iwd's patched
+  CVEs" (bluez/repro.nim, bluez/test_bluez_source.nim, iwd/.gitattributes, iwd/repro.nim, upower/repro.nim:
+  `git diff --stat 7a17da0d c37ad0c4 -- <recipe dirs>` = 5 files, +44 -6).
+- Reviews named by the lander: review-rbcat-T12 and 1-review-rbcat-T12 are LAND-WITH-FIXES at the author head
+  7a17da0d, not at c37ad0c4; the lander's own fresh high-effort review of lander commit 8acdf246 is LAND; the
+  independent review 1-review-rbcat-T12-lander-fixes is queued. Landing needs that second review of the lander's
+  fix commits (7a17da0d..c37ad0c4, i.e. 8acdf246 and the landing merge).
+
+## Environment (container, dev shell, engine, siblings, tools: nothing here was copied into the branch)
+
+- Container: Ubuntu 24.04.5 LTS, system glibc 2.39, x86_64; no Nix daemon (Nix works for root only, and the gate
+  runs unprivileged), so every step used path provisioning (`--tool-provisioning=path`, REPRO_TOOL_PROVISIONING=path),
+  as the lander's note for path-mode builds expects.
+- Dev shell: devshell-bundles `reprobuild-slim:default`, closure a200957dcaae9451 (manifest latest@f0be8cd1),
+  restored with the bundle's own setup script, closure only: the private bundle sources were not granted, so the
+  script was pointed at an empty sources parent that already named the sources id (6089e094adf39b84), and it
+  skipped them. It exits 0 (68 s) and activates in every login shell. From it: Nim 2.3.1 (nim-fork), gcc 15.2.0
+  (gcc-wrapper), python3 3.13.18, just 1.50.0, git 2.53.0, pkg-config 0.29.2, coreutils 9.10, gnumake 4.4.1. From
+  the container's /usr/bin: autoconf 2.71, automake 1.16.5, perl 5.38.2, bison 3.8.2, m4 1.4.19, ninja 1.11.1.
+- Added from nixpkgs (nixos-unstable), fetched as root with `nix-shell -I nixpkgs=channel:nixos-unstable -p libtool
+  gperf flex rsync meson pre-commit powershell` (exit 0, 44 s) and APPENDED to PATH after the dev shell's entries:
+  libtool 2.6.2, gperf 3.3, flex 2.6.4, rsync 3.5.2, meson 1.12.1, pre-commit 4.7.0, powershell 7.7.0. No apt-get.
+- Engine: reprobuild 7925def1228c7e617739424128fcfb6afc125a5f, the fleet pin (metacraft-github-actions
+  dev@dd1cfa7f, pins/reprobuild.json), `repro 0.2.38`, built from source as `gate` with `just bootstrap`
+  (REPRO_BUILD_JOBS=4): exit 0, 2393 s (18:58:20Z to 19:38:13Z), all 21 entry points, the DSL runtime library and
+  the monitor shim. Its siblings at the engine's pins: io-mon b6b4b79f, nim-cli-spec 4b25b3fd, nim-confutils
+  7ac80e94, nim-entrypoints d7edafaa, nim-shm-gset d0bef921, nim-shm-lease 41089ceb, nim-shm-queue effc3075,
+  nim-stackable-hooks 88de09a6, reprobuild-ct-test-runner bb7a4b6e, reprobuild-test-adapters 623455de, runquota
+  29032bc8, test-certificates-tools a7266558. runquotad was built from runquota 29032bc8 (S1).
+- Catalog siblings, at the revisions repro.lock pins, named by the *_SRC variables (the dev shell's own *_SRC
+  values, which name store paths, are overridden): reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b,
+  nim-shm-gset aa97ef6bcbecfd5d43120d99debe5dd009b1bd87, nim-stackable-hooks 5f6e278841e4426ee6391ed09d178d3aaf5a9ec0,
+  reprobuild-test-adapters 104298306a9af57da48db0495f043d9a9d92c3d0, nim-cli-spec f84589d39e613ad168cd466cf2638ff01b9da733,
+  nim-confutils 7ac80e942f9d63fd58097c356ef5c64fa2987109.
+- Other variables (gate-env.sh, sourced by every step): REPRO_BOOTSTRAP_CC and REPRO_NIM_COMPILER name the dev
+  shell's gcc-wrapper 15.2.0 and nim-fork 2.3.1, REPRO_PORTABLE_CACHE=0, RUNQUOTAD_BIN names the S1 build, and
+  `set -o pipefail`.
+- Three environment defects met on the way, each fixed in the environment only (no repository file changed), each
+  failed or invalid run kept in the step log under its own id, and each superseded by a rerun:
+  1. G7-attempt1: every fetch failed (`curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt`):
+     the proxy's CA bundle lives under root's home (mode 700), which the unprivileged gate user cannot read. Fix:
+     a byte-identical copy at /home/user/gate-ca/ca-bundle.crt (mode 644), and every variable that named the
+     original now names the copy. The ncurses build that was starting then (D1-stopped) was stopped with it.
+  2. D1 (ncurses): `Your sort utility is broken.  Please install one that works.` The dev shell exports
+     LD_LIBRARY_PATH (nix clingo-5.8.0, zstd-1.5.7, openssl-3.6.1 and pcre-8.45 lib directories), every build
+     action inherits it, and the action PATH puts /usr/bin before the dev shell's coreutils; /usr/bin/sort needs
+     libcrypto.so.3, gets the nix one, and through its RUNPATH nix glibc 2.42's libdl and libpthread against the
+     system libc 2.39: `version GLIBC_ABI_DT_X86_64_PLT not found` (926 repeats). The engine's note blames its
+     preloaded monitor shim, but the shim has no RUNPATH (`readelf -d`: NEEDED libc.so.6 and
+     ld-linux-x86-64.so.2 only), so the note does not apply. Fix: builds run without LD_LIBRARY_PATH (D1b on).
+  3. G15-attempt1 and G6a-stopped: the first form of fix 2 removed LD_LIBRARY_PATH for every step, and the test
+     binaries dlopen libclingo.so from it (`could not load: libclingo.so`). Fix: from G15b on, only build-pkg.sh
+     (`repro build`) removes it; test steps keep the dev shell's value. G5 and G1 ran with it, as G6a and G15b do.
+- Every step ran on HEAD f239183b, tree 70a2337b, except the two BASE CONTROL steps, which ran in a separate
+  worktree of the base b418f04d (tree 7fea93b9690a03efb146111b0f63dba5569dd20d) with the same engine, siblings and
+  environment.
+- No package was installed outside the dev shell except the seven nixpkgs tools above. The gate user `gate` was
+  created for this run (useradd -m), and the worktree chowned to it.
+
+## Every step in the order it ran (steps.tsv: id, exit, duration, start, title). Gate and supporting steps ran on HEAD f239183b, tree 70a2337b; the BASE- steps on the base b418f04d, tree 7fea93b9
+
+S1             exit   0     63s  2026-12-11T19:38:24Z  setup: runquotad build (just build @29032bc8, the engine's runquota pin)
+G1             exit   0    168s  2026-12-11T19:39:32Z  repro lint: managed hook, stage pre-commit, all files, merge result staged
+G2             exit   0      4s  2026-12-11T19:42:23Z  repro lint: managed hook, stage pre-push, all files
+G3             exit   0      1s  2026-12-11T19:42:27Z  just check (Justfile: pwsh scripts/check-catalog.ps1)
+G4             exit   0     19s  2026-12-11T19:42:28Z  just coverage-check (Justfile: the platform coverage gate)
+G5             exit   0    366s  2026-12-11T19:42:47Z  repro test: the 6 package tests the merge adds
+G7-attempt1    exit   1    154s  2026-12-11T19:48:53Z  build ell 0.83, first attempt (every fetch failed: CA bundle unreadable for the gate user)
+D1-stopped     exit 143     30s  2026-12-11T19:51:27Z  dependency build: ncurses, first start (stopped by SIGTERM after 30 s, still loading the project interface, with the CA bundle defect of G7-attempt1; this row added by hand, the runner was stopped with it)
+G7             exit   0     26s  2026-12-11T19:52:18Z  build ell 0.83 (closure: none) + version
+D1             exit   1    259s  2026-12-11T19:52:44Z  dependency build: ncurses (for readline -> iwd, bluez; python3)
+G8             exit   1    127s  2026-12-11T19:57:03Z  build iwd 3.12 (closure: ell, readline, ncurses) + version
+P1             exit   0     43s  2026-12-11T19:59:10Z  probe: python3-with-modules and python3 under path provisioning (systemd and gobject-introspection need it)
+D1b            exit   0    127s  2026-12-11T20:01:18Z  dependency build: ncurses, rerun without the dev shell's LD_LIBRARY_PATH (for readline -> iwd, bluez; python3)
+D2             exit   0    209s  2026-12-11T20:03:25Z  dependency build: readline (ncurses from source; for iwd, bluez)
+G8b            exit   1     22s  2026-12-11T20:06:54Z  build iwd 3.12 (closure: ell, readline, ncurses from source) + version
+G14            exit   0     92s  2026-12-11T20:07:16Z  just check-package <selector> (Justfile: nim check) for the 6 added recipes
+G15-attempt1   exit   1    212s  2026-12-11T20:08:48Z  just test-package for the 6 added recipes, first attempt (invalid: run with the dev shell's LD_LIBRARY_PATH removed, so each test binary failed to load libclingo.so)
+G6a-stopped    exit 143     30s  2026-12-11T20:12:20Z  repro test, the 16 catalog-wide tests, first start (stopped after 30 s: same LD_LIBRARY_PATH defect as G15-attempt1)
+G15b           exit   0      4s  2026-12-11T20:13:26Z  just test-package <selector> (Justfile: the recipe's test_*.nim as standalone binaries) for the 6 added recipes
+G6a            exit   1    191s  2026-12-11T20:13:30Z  repro test, part of the full collection: the 16 catalog-wide tests
+G9             exit   1    154s  2026-12-11T20:16:41Z  build bluez 5.88 (direct library deps from source) + version
+G10            exit   1    133s  2026-12-11T20:19:15Z  build cups 2.4.21 (direct library deps from source) + version
+G11            exit   1    141s  2026-12-11T20:21:28Z  build upower 1.91.5 (direct library deps from source) + version
+G12            exit   1    151s  2026-12-11T20:23:49Z  build power-profiles-daemon 0.30 (direct library deps from source) + version
+V1             exit   0      0s  2026-12-11T20:26:20Z  versions the built packages report (ell, ncurses, readline)
+BASE-G6a       exit   1    343s  2026-12-11T20:26:25Z  BASE CONTROL (not a gate step): the 6 catalog-wide tests that failed in G6a, on the base agents@b418f04d5ee0 (worktree /home/user/rp-base), same engine, siblings and environment
+G13            exit   0      0s  2026-12-11T20:32:08Z  the tested tree equals the expected 70a2337b2595 (and no tracked file changed)
+BASE-glib2     exit   1    138s  2026-12-11T20:32:12Z  BASE CONTROL (not a gate step): build glib2 (unchanged by the merge; meson, like upower and power-profiles-daemon) on the base agents@b418f04d5ee0, same engine and environment
+
+## Step log (each step whole: command, user, HEAD and tree, output, exit, duration)
+
+Bodies longer than 120 lines keep their first 25 and last 70 lines and every line naming an error, a
+failure, a check, a version, a result or an exit status; each gap says how many lines it omits.
+Progress-bar redraws and repeated lines are collapsed and counted.
+
+==============================================================================
+STEP S1: setup: runquotad build (just build @29032bc8, the engine's runquota pin)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; . /home/user/gate-logs/engine-env.sh; unset REPROBUILD_SRC; cd /home/user/engine-ws/runquota && echo "runquota HEAD $(git rev-parse HEAD)" && echo "\$ timeout 900 just build" && timeout 900 just build 2>&1 | tail -15; rc=${PIPESTATUS[0]}; ls -la build/bin 2>&1; exit $rc'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:38:24Z
+------------------------------------------------------------------------------
+runquota HEAD 29032bc8210d4d137b90159414c77b9acb1aadb8
+$ timeout 900 just build
+CC: runquota_daemon/class_claims.nim
+CC: runquota_daemon/class_sockets.nim
+CC: runquota_daemon/prediction.nim
+CC: runquota_ipc/vsock.nim
+CC: runquota_daemon/host_link.nim
+CC: runquota_daemon/memory_caps.nim
+CC: runquota_daemon/learned_width.nim
+CC: runquota_daemon/memory_fit.nim
+CC: runquota_core/image_digest.nim
+CC: runquota_core/measurement.nim
+CC: runquota_daemon.nim
+CC: runquotad.nim
+Hint:  [Link]
+Hint: mm: orc; threads: on; opt: none (DEBUG BUILD, `-d:release` generates faster code)
+157564 lines; 37.777s; 409.445MiB peakmem; proj: /home/user/engine-ws/runquota/apps/runquotad/runquotad.nim; out: /home/user/engine-ws/runquota/build/bin/runquotad [SuccessX]
+total 8512
+drwxr-xr-x 2 gate gate    4096 Dec 11 19:39 .
+drwxr-xr-x 4 gate gate    4096 Dec 11 19:38 ..
+-rw-r--r-- 1 gate gate       6 Dec 11 19:39 .build-mode
+-rwxr-xr-x 1 gate gate 3885376 Dec 11 19:38 runquota
+-rwxr-xr-x 1 gate gate 4814328 Dec 11 19:39 runquotad
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:39:27Z  exit: 0  duration: 63s  step: S1 setup: runquotad build (just build @29032bc8, the engine's runquota pin)
+
+
+==============================================================================
+STEP G1: repro lint: managed hook, stage pre-commit, all files, merge result staged
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "engine: $(command -v repro) ($(repro --version 2>&1 | head -1)); runquotad $RUNQUOTAD_BIN; nim $(nim --version | head -1 | cut -d" " -f4); sibling reprobuild $(git -C ../reprobuild rev-parse HEAD)"; echo "\$ git add -A"; git add -A; echo "git status --porcelain: [$(git status --porcelain)]  (the merge result is the commit itself, so the index already equals HEAD)"; echo "\$ git diff --cached --name-status HEAD  (staged changes against HEAD)"; git diff --cached --name-status HEAD; echo "added/changed paths of the merge (git diff --name-status b418f04d5ee0 HEAD):"; git diff --name-status b418f04d5ee0 HEAD; echo "\$ timeout 1800 pre-commit run --all-files --hook-stage pre-commit --verbose"; timeout 1800 pre-commit run --all-files --hook-stage pre-commit --verbose'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:39:32Z
+------------------------------------------------------------------------------
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38); runquotad /home/user/engine-ws/runquota/build/bin/runquotad; nim 2.3.1; sibling reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b
+$ git add -A
+git status --porcelain: []  (the merge result is the commit itself, so the index already equals HEAD)
+$ git diff --cached --name-status HEAD  (staged changes against HEAD)
+added/changed paths of the merge (git diff --name-status b418f04d5ee0 HEAD):
+A	packages/source/bluez/repro.nim
+A	packages/source/bluez/test_bluez_source.nim
+A	packages/source/cups/repro.nim
+A	packages/source/cups/test_cups_source.nim
+A	packages/source/ell/repro.nim
+A	packages/source/ell/test_ell_source.nim
+A	packages/source/iwd/.gitattributes
+A	packages/source/iwd/patches/0001-rrm-fix-stack-buffer-overflow-in-rrm_report_beacon_r.patch
+A	packages/source/iwd/patches/0002-ie-fix-off-by-one-in-HE-Capabilities-Channel-Width-S.patch
+A	packages/source/iwd/patches/0003-ft-fix-mde_equal-self-comparison-and-type-mismatch.patch
+A	packages/source/iwd/patches/0004-ie-fix-uint8_t-underflow-in-FTE-sub-element-parser.patch
+A	packages/source/iwd/repro.nim
+A	packages/source/iwd/test_iwd_source.nim
+A	packages/source/power-profiles-daemon/repro.nim
+A	packages/source/power-profiles-daemon/test_power_profiles_daemon_source.nim
+A	packages/source/upower/repro.nim
+A	packages/source/upower/test_upower_source.nim
+M	source_tests.nim
+$ timeout 1800 pre-commit run --all-files --hook-stage pre-commit --verbose
+Package catalog graph....................................................Passed
+- hook id: repro-lint
+- duration: 165.64s
+
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=2
+
+[... 5 progress-bar redraws collapsed ...]
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:42:20Z  exit: 0  duration: 168s  step: G1 repro lint: managed hook, stage pre-commit, all files, merge result staged
+
+
+==============================================================================
+STEP G2: repro lint: managed hook, stage pre-push, all files
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "\$ timeout 1800 pre-commit run --all-files --hook-stage pre-push --verbose"; timeout 1800 pre-commit run --all-files --hook-stage pre-push --verbose'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:42:23Z
+------------------------------------------------------------------------------
+$ timeout 1800 pre-commit run --all-files --hook-stage pre-push --verbose
+Package catalog graph....................................................Passed
+- hook id: repro-lint
+- duration: 3.84s
+
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: checking graph actions=2
+
+[... 5 progress-bar redraws collapsed ...]
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:42:27Z  exit: 0  duration: 4s  step: G2 repro lint: managed hook, stage pre-push, all files
+
+
+==============================================================================
+STEP G3: just check (Justfile: pwsh scripts/check-catalog.ps1)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "\$ timeout 600 just check"; timeout 600 just check'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:42:27Z
+------------------------------------------------------------------------------
+$ timeout 600 just check
+pwsh -NoProfile -File scripts/check-catalog.ps1
+Validated 333 source recipes with private implementation identities.
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:42:28Z  exit: 0  duration: 1s  step: G3 just check (Justfile: pwsh scripts/check-catalog.ps1)
+
+
+==============================================================================
+STEP G4: just coverage-check (Justfile: the platform coverage gate)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "\$ timeout 1200 just coverage-check"; timeout 1200 just coverage-check'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:42:28Z
+------------------------------------------------------------------------------
+$ timeout 1200 just coverage-check
+just coverage --check
+nim c -r --hints:off --warnings:off --out:"$PWD/build/dev-env-platform-coverage" --nimcache:"$PWD/build/nimcache-platform-coverage" tools/dev_env_platform_coverage.nim --check
+platform coverage: every cell is either realized or declared
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:42:47Z  exit: 0  duration: 19s  step: G4 just coverage-check (Justfile: the platform coverage gate)
+
+
+==============================================================================
+STEP G5: repro test: the 6 package tests the merge adds
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "\$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-ell-source test-iwd-source test-bluez-source test-cups-source test-upower-source test-power-profiles-daemon-source"; timeout 3000 repro test --daemon=off --tool-provisioning=path test-ell-source test-iwd-source test-bluez-source test-cups-source test-upower-source test-power-profiles-daemon-source'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:42:47Z
+------------------------------------------------------------------------------
+$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-ell-source test-iwd-source test-bluez-source test-cups-source test-upower-source test-power-profiles-daemon-source
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/reprobuild-packages
+repro: still lowering project graph (1m00s in this step)
+
+[... 196 progress-bar redraws collapsed ...]
+[########################] checked=1/1 built=1/1 running=0 executed /home/use...
+repro dev-env: ready in 94.1s (provider compiled, environment re-derived)
+repro: checking graph actions=12
+
+[... 9327 progress-bar redraws collapsed ...]
+[########################] checked=12/12 built=12/12 running=0 executed /home...
+repro test: no certificate for 'test-ell-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-iwd-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-bluez-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-cups-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-upower-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-power-profiles-daemon-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: not certified by this run: test (declared by the project, not selected; 'repro certify' produces them)
+TEST-COUNTS: executed=6 passed=6 failed=0 skipped=0 cached=0 total=6 unit=test-commands
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:48:53Z  exit: 0  duration: 366s  step: G5 repro test: the 6 package tests the merge adds
+
+
+==============================================================================
+STEP G7: build ell 0.83 (closure: none) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh ell ""'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:48:53Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<empty>
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/ell --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=7
+
+[... 122 progress-bar redraws collapsed ...]
+[########################] checked=7/7 built=1/1 running=0 failed sh -c 'set ...
+repro build: action failed: autotools-fetch-ellSource (exit code 77)
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+[... 5 repeats of the line(s) above omitted ...]
+
+repro build packages/source/ell: exit 1
+outputs: packages/source/ell/.repro/output
+total 16
+drwxr-xr-x 4 gate gate 4096 Dec 11 19:51 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:51 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:51 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:51 libEll
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:51:27Z  exit: 1  duration: 154s  step: G7 build ell 0.83 (closure: none) + version
+
+
+==============================================================================
+STEP D1: dependency build: ncurses (for readline -> iwd, bluez; python3)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh ncurses ""'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:51:27Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<empty>
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/ncurses --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+Terminated
+------------------------------------------------------------------------------
+NOTE: stopped by the integrator (SIGTERM) at 2026-12-11T19:51:57Z, while still loading the project interface: G7 had shown that every fetch fails for the gate user (curl exit 77, CA bundle unreadable); this step was rerun after the fix as D1.
+
+==============================================================================
+STEP G7: build ell 0.83 (closure: none) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh ell ""'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:52:18Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<empty>
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/ell --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: checking graph actions=7
+
+[... 226 progress-bar redraws collapsed ...]
+[########################] checked=7/7 built=7/7 running=0 executed sh -c 'se...
+repro build packages/source/ell: exit 0
+outputs: packages/source/ell/.repro/output
+total 20
+drwxr-xr-x 4 gate gate 4096 Dec 11 19:52 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:51 ..
+-rw-r--r-- 1 gate gate   21 Dec 11 19:52 .realization-info
+drwxr-xr-x 3 gate gate 4096 Dec 11 19:52 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:52 libEll
+pkg-config versions in the install mirror:
+usr/lib/pkgconfig/ell.pc:Version: 0.83
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:52:44Z  exit: 0  duration: 26s  step: G7 build ell 0.83 (closure: none) + version
+
+
+==============================================================================
+STEP D1: dependency build: ncurses (for readline -> iwd, bluez; python3)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh ncurses ""'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:52:44Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<empty>
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/ncurses --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=10
+
+[... 788 progress-bar redraws collapsed ...]
+[########################] checked=10/10 built=3/3 running=0 failed /nix/stor...
+repro build: action failed: autotools-make-build-ncursesSource-build (exit code 2)
+sort: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_ABI_DT_X86_64_PLT' not found (required by /nix/store/fjkx1l5cnskzrqacf08z7i8z17256w0j-glibc-2.42-61/lib/libdl.so.2)
+sort: /lib/x86_64-linux-gnu/libc.so.6: version `GLIBC_ABI_DT_X86_64_PLT' not found (required by /nix/store/fjkx1l5cnskzrqacf08z7i8z17256w0j-glibc-2.42-61/lib/libpthread.so.0)
+[... 926 repeats of the line(s) above omitted ...]
+Your sort utility is broken.  Please install one that works.
+make[1]: *** [Makefile:121: curses.h] Error 1
+make[1]: *** Waiting for unfinished jobs....
+make: *** [Makefile:134: all] Error 2
+note: the failure above came from the dynamic loader, and this build is
+      injecting a library into every process it starts:
+        LD_PRELOAD=/home/user/engine-ws/reprobuild/build/lib/librepro_monitor_shim.so
+      An injected library is loaded into a process built by somebody
+      else, so it must take its C runtime from that process rather than
+      bring one. If it carries a runtime of its own (a DT_RUNPATH naming
+      a directory that holds libc and its satellites), the loader will
+      mix the two and the process dies before it starts — which is what
+      the lines above are, and why none of them mentions this library.
+      Confirm it: `patchelf --print-rpath <library>` must name no
+      directory holding libc.so.6 and its satellites. If it does, rebuild
+      the library so it imposes nothing — see
+      scripts/lib/preloaded_shim_loader.sh, which is the same check the
+      build's publish step and `just lint` already apply.
+
+( cd man && /nix/store/yvrwcs1a45rj8142n0l2w9q9s6akamjr-gnumake-4.4.1/bin/make DESTDIR="" RPATH_LIST="/usr/lib" all )
+make[1]: Entering directory '/home/user/reprobuild-packages/packages/source/ncurses/build/man'
+/nix/store/i27rhb3nr65rkrwz36bchkwmav6ggsmn-bash-5.3p9/bin/bash ../../src/man/MKterminfo.sh ../../src/man/terminfo.head ../../src/man/../include/Caps ../../src/man/../include/Caps-ncurses ../../src/man/terminfo.tail >terminfo.5
+make[1]: Leaving directory '/home/user/reprobuild-packages/packages/source/ncurses/build/man'
+( cd include && /nix/store/yvrwcs1a45rj8142n0l2w9q9s6akamjr-gnumake-4.4.1/bin/make DESTDIR="" RPATH_LIST="/usr/lib" all )
+make[1]: Entering directory '/home/user/reprobuild-packages/packages/source/ncurses/build/include'
+cat curses.head >curses.h
+/nix/store/i27rhb3nr65rkrwz36bchkwmav6ggsmn-bash-5.3p9/bin/bash ../../src/include/MKhashsize.sh ../../src/include/Caps ../../src/include/Caps-ncurses >hashsize.h
+AWK=mawk /nix/store/i27rhb3nr65rkrwz36bchkwmav6ggsmn-bash-5.3p9/bin/bash ../../src/include/MKncurses_def.sh ../../src/include/ncurses_defs >ncurses_def.h
+AWK=mawk /nix/store/i27rhb3nr65rkrwz36bchkwmav6ggsmn-bash-5.3p9/bin/bash ../../src/include/MKparametrized.sh ../../src/include/Caps ../../src/include/Caps-ncurses >parametrized.h
+AWK=mawk /nix/store/i27rhb3nr65rkrwz36bchkwmav6ggsmn-bash-5.3p9/bin/bash ../../src/include/MKkey_defs.sh ../../src/include/Caps ../../src/include/Caps-ncurses >>curses.h
+touch config.h
+mawk -f MKterm.h.awk ../../src/include/Caps ../../src/include/Caps-ncurses > term.h
+/nix/store/i27rhb3nr65rkrwz36bchkwmav6ggsmn-bash-5.3p9/bin/bash ../../src/include/edit_cfg.sh ../include/ncurses_cfg.h term.h
+** edit: HAVE_TCGETATTR 1
+** edit: HAVE_TERMIOS_H 1
+** edit: HAVE_TERMIO_H 1
+** edit: BROKEN_LINKER 0
+make[1]: Leaving directory '/home/user/reprobuild-packages/packages/source/ncurses/build/include'
+
+repro build packages/source/ncurses: exit 1
+outputs: packages/source/ncurses/.repro/output
+total 28
+drwxr-xr-x 7 gate gate 4096 Dec 11 19:55 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:55 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:55 infocmp
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:55 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:55 libNcursesw
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:55 libTinfow
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:55 tic
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:57:03Z  exit: 1  duration: 259s  step: D1 dependency build: ncurses (for readline -> iwd, bluez; python3)
+
+
+==============================================================================
+STEP G8: build iwd 3.12 (closure: ell, readline, ncurses) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh iwd "ell=from-source,readline=from-source,ncurses=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:57:03Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=ell=from-source,readline=from-source,ncurses=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/iwd --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: note: tool provisioning override REPRO_TOOL_PROVISIONING_OVERRIDES entry ncurses=from-source names a package no `uses:` entry of this invocation references; it has no effect here
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "ell" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry ell=from-source selected --tool-provisioning=from-source)
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "readline" but its sibling recipe at /home/user/reprobuild-packages/packages/source/readline has not produced an artefact at /home/user/reprobuild-packages/packages/source/readline/.repro/output/readline/readline (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/readline --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/iwd: exit 1
+outputs: packages/source/iwd/.repro/output
+total 20
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:59 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:59 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:59 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:59 iwctl
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:59 iwdDaemon
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:59:10Z  exit: 1  duration: 127s  step: G8 build iwd 3.12 (closure: ell, readline, ncurses) + version
+
+
+==============================================================================
+STEP P1: probe: python3-with-modules and python3 under path provisioning (systemd and gobject-introspection need it)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; for args in "--tool-provisioning=path" "--tool-provisioning=path --tool-provisioning-for=python3-with-modules=from-source" "--tool-provisioning=path --tool-provisioning-for=python3=from-source"; do echo "\$ timeout 900 repro tool realize python3-with-modules $args"; timeout 900 repro tool realize python3-with-modules $args; echo "exit $?"; done; echo "\$ timeout 900 repro tool realize python3 --tool-provisioning=path --tool-provisioning-for=python3=from-source"; timeout 900 repro tool realize python3 --tool-provisioning=path --tool-provisioning-for=python3=from-source; echo "exit $?"; echo "\$ python3 -c \"import jinja2, mako, markdown, setuptools, yaml\"  (the dev shell python3 on PATH)"; python3 -c "import jinja2, mako, markdown, setuptools, yaml"; echo "exit $?"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T19:59:10Z
+------------------------------------------------------------------------------
+$ timeout 900 repro tool realize python3-with-modules --tool-provisioning=path
+repro tool realize: error: the project at /home/user/reprobuild-packages has no `uses:` entry for package `python3-with-modules`
+exit 2
+$ timeout 900 repro tool realize python3-with-modules --tool-provisioning=path --tool-provisioning-for=python3-with-modules=from-source
+repro tool realize: error: the project at /home/user/reprobuild-packages has no `uses:` entry for package `python3-with-modules`
+exit 2
+$ timeout 900 repro tool realize python3-with-modules --tool-provisioning=path --tool-provisioning-for=python3=from-source
+repro tool realize: error: the project at /home/user/reprobuild-packages has no `uses:` entry for package `python3-with-modules`
+exit 2
+$ timeout 900 repro tool realize python3 --tool-provisioning=path --tool-provisioning-for=python3=from-source
+repro tool realize: error: `python3` could not be realized: tool-resolution failed: --tool-provisioning=from-source requested for "python3" but its sibling recipe at /home/user/reprobuild-packages/packages/source/python3 has not produced an artefact at /home/user/reprobuild-packages/packages/source/python3/.repro/output/python3/python3 (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/python3 --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+exit 1
+$ python3 -c "import jinja2, mako, markdown, setuptools, yaml"  (the dev shell python3 on PATH)
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    import jinja2, mako, markdown, setuptools, yaml
+ModuleNotFoundError: No module named 'jinja2'
+exit 1
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T19:59:53Z  exit: 0  duration: 43s  step: P1 probe: python3-with-modules and python3 under path provisioning (systemd and gobject-introspection need it)
+
+
+==============================================================================
+STEP D1b: dependency build: ncurses, rerun without the dev shell's LD_LIBRARY_PATH (for readline -> iwd, bluez; python3)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh ncurses ""'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:01:18Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<empty>
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/ncurses --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: checking graph actions=10
+
+[... 1197 progress-bar redraws collapsed ...]
+[########################] checked=10/10 built=10/10 running=0 executed sh -c...
+repro build packages/source/ncurses: exit 0
+outputs: packages/source/ncurses/.repro/output
+total 32
+drwxr-xr-x 7 gate gate 4096 Dec 11 20:03 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:55 ..
+-rw-r--r-- 1 gate gate   21 Dec 11 20:03 .realization-info
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:03 infocmp
+drwxr-xr-x 3 gate gate 4096 Dec 11 20:03 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:03 libNcursesw
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:03 libTinfow
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:03 tic
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:03:25Z  exit: 0  duration: 127s  step: D1b dependency build: ncurses, rerun without the dev shell's LD_LIBRARY_PATH (for readline -> iwd, bluez; python3)
+
+
+==============================================================================
+STEP D2: dependency build: readline (ncurses from source; for iwd, bluez)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh readline "ncurses=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:03:25Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=ncurses=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/readline --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "ncurses" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry ncurses=from-source selected --tool-provisioning=from-source)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=8
+
+[... 699 progress-bar redraws collapsed ...]
+[########################] checked=8/8 built=8/8 running=0 executed sh -c 'se...
+repro build packages/source/readline: exit 0
+outputs: packages/source/readline/.repro/output
+total 24
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:06 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:05 ..
+-rw-r--r-- 1 gate gate   21 Dec 11 20:06 .realization-info
+drwxr-xr-x 3 gate gate 4096 Dec 11 20:06 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:06 libHistory
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:06 libReadline
+pkg-config versions in the install mirror:
+usr/lib/pkgconfig/history.pc:Version: 8.2
+usr/lib/pkgconfig/readline.pc:Version: 8.2
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:06:54Z  exit: 0  duration: 209s  step: D2 dependency build: readline (ncurses from source; for iwd, bluez)
+
+
+==============================================================================
+STEP G8b: build iwd 3.12 (closure: ell, readline, ncurses from source) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh iwd "ell=from-source,readline=from-source,ncurses=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:06:54Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=ell=from-source,readline=from-source,ncurses=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/iwd --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+repro: note: tool provisioning override REPRO_TOOL_PROVISIONING_OVERRIDES entry ncurses=from-source names a package no `uses:` entry of this invocation references; it has no effect here
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "ell" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry ell=from-source selected --tool-provisioning=from-source)
+repro tools: fallback per-tool-override: "readline" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry readline=from-source selected --tool-provisioning=from-source)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=8
+
+[... 178 progress-bar redraws collapsed ...]
+[########################] checked=8/8 built=3/3 running=0 failed /nix/store/...
+repro build: action failed: autotools-make-build-iwdSource-build (exit code 2)
+make[1]: *** [Makefile:4235: src/iwd.8] Error 1
+make[1]: *** Waiting for unfinished jobs....
+make: *** [Makefile:1811: all] Error 2
+  GEN      ell/shared
+  GEN      src/builtin.h
+/nix/store/yvrwcs1a45rj8142n0l2w9q9s6akamjr-gnumake-4.4.1/bin/make --no-print-directory all-am
+  GEN      src/iwd.service
+  GEN      wired/ead.service
+  GEN      src/iwd.8
+Generated manual page src/iwd.8 does not exist
+
+repro build packages/source/iwd: exit 1
+outputs: packages/source/iwd/.repro/output
+total 20
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:59 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 19:59 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:59 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:59 iwctl
+drwxr-xr-x 2 gate gate 4096 Dec 11 19:59 iwdDaemon
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:07:16Z  exit: 1  duration: 22s  step: G8b build iwd 3.12 (closure: ell, readline, ncurses from source) + version
+
+
+==============================================================================
+STEP G14: just check-package <selector> (Justfile: nim check) for the 6 added recipes
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; rc=0; for p in ell iwd bluez cups upower power-profiles-daemon; do echo "\$ timeout 600 just check-package $p"; timeout 600 just check-package $p; r=$?; echo "exit $r"; [ $r -eq 0 ] || rc=1; done; exit $rc'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:07:16Z
+------------------------------------------------------------------------------
+$ timeout 600 just check-package ell
+nim check "packages/source/ell/repro.nim"
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/nim.cfg' [Conf]
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/config.nims' [Conf]
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+Hint: 
+227524 lines; 16.940s; 644.074MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/ell/repro.nim; out: unknownOutput [SuccessX]
+exit 0
+$ timeout 600 just check-package iwd
+nim check "packages/source/iwd/repro.nim"
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/nim.cfg' [Conf]
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/config.nims' [Conf]
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+..........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+/home/user/reprobuild-packages/packages/source/iwd/repro.nim(111, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/iwd/repro.nim(165, 3) template/generic instantiation of `packageImpl` from here
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+..
+/home/user/reprobuild-packages/packages/source/iwd/repro.nim(111, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/iwd/repro.nim(165, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/readline/repro.nim(101, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/readline/repro.nim(232, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+[... 11 output lines omitted ...]
+exit 0
+$ timeout 600 just check-package bluez
+nim check "packages/source/bluez/repro.nim"
+[... 336 output lines omitted ...]
+exit 0
+$ timeout 600 just check-package cups
+nim check "packages/source/cups/repro.nim"
+[... 191 output lines omitted ...]
+exit 0
+$ timeout 600 just check-package upower
+nim check "packages/source/upower/repro.nim"
+[... 215 output lines omitted ...]
+exit 0
+$ timeout 600 just check-package power-profiles-daemon
+nim check "packages/source/power-profiles-daemon/repro.nim"
+[... 216 output lines omitted ...]
+/home/user/reprobuild-packages/packages/source/polkit/repro.nim(55, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/polkit/repro.nim(197, 3) template/generic instantiation of `packageImpl` from here
+(16, 76) Warning: imported and not used: 'libxcrypt_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/polkit/repro.nim(55, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/polkit/repro.nim(197, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+(22, 74) Warning: imported and not used: 'duktape_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+(25, 70) Warning: imported and not used: 'pam_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+(7, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+(13, 72) Warning: imported and not used: 'glib2_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+(16, 86) Warning: imported and not used: 'glib2_introspection_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(129, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/upower/repro.nim(204, 3) template/generic instantiation of `packageImpl` from here
+(19, 72) Warning: imported and not used: 'expat_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(31, 73) Warning: imported and not used: 'polkit_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(7, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(16, 72) Warning: imported and not used: 'glib2_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(19, 88) Warning: imported and not used: 'gobject_introspection_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(22, 86) Warning: imported and not used: 'glib2_introspection_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(25, 75) Warning: imported and not used: 'libgudev_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(103, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim(164, 3) template/generic instantiation of `packageImpl` from here
+(28, 72) Warning: imported and not used: 'eudev_workspace_module' [UnusedImport]
+(28, 73) Warning: imported and not used: 'polkit_workspace_module' [UnusedImport]
+(7, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(16, 72) Warning: imported and not used: 'glib2_workspace_module' [UnusedImport]
+(19, 75) Warning: imported and not used: 'libgudev_workspace_module' [UnusedImport]
+(22, 72) Warning: imported and not used: 'eudev_workspace_module' [UnusedImport]
+(25, 73) Warning: imported and not used: 'upower_workspace_module' [UnusedImport]
+Hint: 
+232158 lines; 14.317s; 802.488MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/power-profiles-daemon/repro.nim; out: unknownOutput [SuccessX]
+exit 0
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:08:48Z  exit: 0  duration: 92s  step: G14 just check-package <selector> (Justfile: nim check) for the 6 added recipes
+
+
+==============================================================================
+STEP G15: just test-package <selector> (Justfile: the recipe's test_*.nim as standalone binaries) for the 6 added recipes
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; rc=0; for p in ell iwd bluez cups upower power-profiles-daemon; do echo "\$ timeout 900 just test-package $p"; timeout 900 just test-package $p; r=$?; echo "exit $r"; [ $r -eq 0 ] || rc=1; done; exit $rc'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:08:48Z
+------------------------------------------------------------------------------
+$ timeout 900 just test-package ell
+== packages/source/ell/test_ell_source.nim
+could not load: libclingo.so
+(compile with -d:nimDebugDlOpen for more information)
+Error: execution of an external program failed: '/home/user/reprobuild-packages/build/test-bin/test_ell_source'
+error: Recipe `test-package` failed with exit code 1
+exit 1
+$ timeout 900 just test-package iwd
+== packages/source/iwd/test_iwd_source.nim
+could not load: libclingo.so
+(compile with -d:nimDebugDlOpen for more information)
+Error: execution of an external program failed: '/home/user/reprobuild-packages/build/test-bin/test_iwd_source'
+error: Recipe `test-package` failed with exit code 1
+exit 1
+$ timeout 900 just test-package bluez
+== packages/source/bluez/test_bluez_source.nim
+could not load: libclingo.so
+(compile with -d:nimDebugDlOpen for more information)
+Error: execution of an external program failed: '/home/user/reprobuild-packages/build/test-bin/test_bluez_source'
+error: Recipe `test-package` failed with exit code 1
+exit 1
+$ timeout 900 just test-package cups
+== packages/source/cups/test_cups_source.nim
+could not load: libclingo.so
+(compile with -d:nimDebugDlOpen for more information)
+Error: execution of an external program failed: '/home/user/reprobuild-packages/build/test-bin/test_cups_source'
+error: Recipe `test-package` failed with exit code 1
+exit 1
+$ timeout 900 just test-package upower
+== packages/source/upower/test_upower_source.nim
+could not load: libclingo.so
+(compile with -d:nimDebugDlOpen for more information)
+Error: execution of an external program failed: '/home/user/reprobuild-packages/build/test-bin/test_upower_source'
+error: Recipe `test-package` failed with exit code 1
+exit 1
+$ timeout 900 just test-package power-profiles-daemon
+== packages/source/power-profiles-daemon/test_power_profiles_daemon_source.nim
+could not load: libclingo.so
+(compile with -d:nimDebugDlOpen for more information)
+Error: execution of an external program failed: '/home/user/reprobuild-packages/build/test-bin/test_power_profiles_daemon_source'
+error: Recipe `test-package` failed with exit code 1
+exit 1
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:12:20Z  exit: 1  duration: 212s  step: G15 just test-package <selector> (Justfile: the recipe's test_*.nim as standalone binaries) for the 6 added recipes
+
+
+==============================================================================
+STEP G6a: repro test, part of the full collection: the 16 catalog-wide tests
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "\$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest"; timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:12:20Z
+------------------------------------------------------------------------------
+$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/reprobuild-packages
+
+[... 18 progress-bar redraws collapsed ...]
+[########################] checked=1/1 built=1/1 running=0 executed /home/use...
+repro dev-env: ready in 2.7s (provider reused, environment re-derived)
+repro: checking graph actions=29
+
+[... 1693 progress-bar redraws collapsed ...]
+[##+++++++...............] checked=11/29 running=8 /home/user/engine-ws/repro...Terminated
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:12:50Z  exit: 143  duration: 30s  step: G6a repro test, part of the full collection: the 16 catalog-wide tests
+
+
+==============================================================================
+STEP G15b: just test-package <selector> (Justfile: the recipe's test_*.nim as standalone binaries) for the 6 added recipes
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; rc=0; for p in ell iwd bluez cups upower power-profiles-daemon; do echo "\$ timeout 900 just test-package $p"; timeout 900 just test-package $p; r=$?; echo "exit $r"; [ $r -eq 0 ] || rc=1; done; exit $rc'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:13:26Z
+------------------------------------------------------------------------------
+$ timeout 900 just test-package ell
+== packages/source/ell/test_ell_source.nim
+
+[Suite] ellSource source recipe
+  [OK] pins the kernel.org release tarball
+  [OK] declares the complete source dependency interface
+  [OK] configures only the library
+  [OK] publishes the shared library
+exit 0
+$ timeout 900 just test-package iwd
+== packages/source/iwd/test_iwd_source.nim
+
+[Suite] iwdSource source recipe
+  [OK] pins the kernel.org release tarball
+  [OK] declares the complete source dependency interface
+  [OK] links the external ell at the release iwd requires
+  [OK] installs units and D-Bus policy under its own /usr
+  [OK] applies every vendored fix before configuring, once
+  [OK] publishes the daemon and the client
+exit 0
+$ timeout 900 just test-package bluez
+== packages/source/bluez/test_bluez_source.nim
+
+[Suite] bluezSource source recipe
+  [OK] pins the kernel.org release tarball
+  [OK] declares the complete source dependency interface
+  [OK] takes the CUPS backend directory from the catalog's CUPS
+  [OK] installs units, D-Bus policy and udev files under its own /usr
+  [OK] builds without docutils
+  [OK] the experimental configurable is registered and off by default
+  [OK] overriding the configurable enables the experimental features
+  [OK] installs the built but uninstalled diagnostic tools
+  [OK] publishes the client and the library
+exit 0
+$ timeout 900 just test-package cups
+== packages/source/cups/test_cups_source.nim
+
+[Suite] cupsSource source recipe
+  [OK] pins the OpenPrinting release asset
+  [OK] declares the complete source dependency interface
+  [OK] installs units and D-Bus policy under its own /usr
+  [OK] does not read users, groups or paths from the build host
+  [OK] keeps the socket when the service stops
+  [OK] the libusb configurable is registered and on by default
+  [OK] overriding the configurable selects the usblp backend
+  [OK] publishes the scheduler, a client and the library
+exit 0
+$ timeout 900 just test-package upower
+== packages/source/upower/test_upower_source.nim
+
+[Suite] upowerSource source recipe
+  [OK] pins the GitLab tag archive
+  [OK] declares the complete source dependency interface
+  [OK] installs units, D-Bus files and udev data under its own /usr
+  [OK] builds without documentation tools or libimobiledevice
+  [OK] finds GLib's GIR files and polkit's ITS rules
+  [OK] the introspection configurable is registered and on by default
+  [OK] overriding the configurable drops the introspection data
+  [OK] publishes the daemon, the client and the library
+exit 0
+$ timeout 900 just test-package power-profiles-daemon
+== packages/source/power-profiles-daemon/test_power_profiles_daemon_source.nim
+
+[Suite] powerProfilesDaemonSource source recipe
+  [OK] pins the GitLab tag archive
+  [OK] declares the complete source dependency interface
+  [OK] the command-line client finds python-gobject at run time
+  [OK] installs units, D-Bus files and polkit policy under its own /usr
+  [OK] builds without the developer-only tools
+  [OK] publishes the daemon and the client
+exit 0
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:13:30Z  exit: 0  duration: 4s  step: G15b just test-package <selector> (Justfile: the recipe's test_*.nim as standalone binaries) for the 6 added recipes
+
+
+==============================================================================
+STEP G6a: repro test, part of the full collection: the 16 catalog-wide tests
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; echo "\$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest"; timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:13:30Z
+------------------------------------------------------------------------------
+$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/reprobuild-packages
+
+[... 18 progress-bar redraws collapsed ...]
+[########################] checked=1/1 built=1/1 running=0 executed /home/use...
+repro dev-env: ready in 2.8s (provider reused, environment re-derived)
+repro: checking graph actions=29
+
+[... 10170 progress-bar redraws collapsed ...]
+[########################] checked=29/29 built=29/29 running=0 executed /home...
+repro build: action failed: test-source-graph (exit code 1)
+
+[Suite] source recipe test graph
+  [OK] does not register source package implementations
+    test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+    compiled.outputs.len was 2
+[... 1 output lines omitted ...]
+repro build: action failed: test-platform-coverage (exit code 1)
+[... 2 output lines omitted ...]
+  [OK] a declaration round-trips
+  [OK] the header is required
+  [OK] a row with no reason is refused
+  [OK] a truncated row is refused rather than partly read
+  [OK] only the two declarable states are accepted
+  [OK] one cell declared twice is refused
+  [OK] comments and blank lines are not rows
+[... 2 output lines omitted ...]
+  [OK] an unexamined cell fails, and names the two ways to fix it
+  [OK] a declaration for a cell the catalog covers fails as stale
+  [OK] a declaration for a package or platform nobody reports fails
+[... 2 output lines omitted ...]
+  [OK] every cell is either realized or declared
+  [OK] the table is complete
+  [OK] the report renders the distinction it exists for
+[... 15 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 9 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 5 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 4 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 2 output lines omitted ...]
+  [FAILED] the host platform is fully covered
+  [OK] every source-realized cell names a real package, platform and recipe
+  [OK] an OS-limited declaration names real packages and real systems
+[... 1 output lines omitted ...]
+repro build: action failed: test-macos-app-contributions (exit code 1)
+[... 2 output lines omitted ...]
+  [OK] the twenty-five applications are each defined exactly once
+  [OK] every macOS record pins url, sha256, team id, bundle id, version and the bundle
+[... 1 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 2 output lines omitted ...]
+  [FAILED] each realizable application resolves for aarch64- and x86_64-darwin to the home archive realizer's application shapes
+  [OK] the applications whose casks link commands declare them, inside the bundle, and resolution exports them
+  [OK] installer-only applications select their record and are refused naming the realizer they lack
+  [OK] no definition offers a realization for Linux or Windows
+[... 1 output lines omitted ...]
+repro build: action failed: test-tree-sitter-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-tree-sitter-generation-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-rustup-contribution (exit code 1)
+[... 2 output lines omitted ...]
+  [OK] keeps the canonical interface and names the real manager
+  [OK] registered realization satisfies only its offered version and target
+    test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+[... 2 output lines omitted ...]
+  "schemaVersion": 1,
+[... 22 output lines omitted ...]
+            "version": "1.29.1",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "1.29.1",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the actual imported contribution
+
+repro test: no certificate for 'test-catalog' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-ci-workflow' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-source-inventory' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-source-graph' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tier-realizations' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-platform-coverage' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-everyday-coverage' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-lint-tool-interfaces' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-catalog-entries-place-completion' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-macos-app-contributions' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-generation-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-rustup-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-config-nims-resolves-dsl' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-gem-closure-manifest' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-msys2-root-closure-manifest' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: not certified by this run: test (declared by the project, not selected; 'repro certify' produces them)
+TEST-COUNTS: executed=16 passed=10 failed=6 skipped=0 cached=0 total=16 unit=test-commands
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:16:41Z  exit: 1  duration: 191s  step: G6a repro test, part of the full collection: the 16 catalog-wide tests
+
+
+==============================================================================
+STEP G9: build bluez 5.88 (direct library deps from source) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh bluez "glib2=from-source,dbus=from-source,eudev=from-source,ell=from-source,json-c=from-source,alsa-lib=from-source,libical=from-source,readline=from-source,cups=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:16:41Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=glib2=from-source,dbus=from-source,eudev=from-source,ell=from-source,json-c=from-source,alsa-lib=from-source,libical=from-source,readline=from-source,cups=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/bluez --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "glib2" but its sibling recipe at /home/user/reprobuild-packages/packages/source/glib2 has not produced an artefact at /home/user/reprobuild-packages/packages/source/glib2/.repro/output/glib2/glib2 (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/glib2 --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/bluez: exit 1
+outputs: packages/source/bluez/.repro/output
+total 20
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:19 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:19 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:19 bluetoothctl
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:19 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:19 libBluetooth
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:19:15Z  exit: 1  duration: 154s  step: G9 build bluez 5.88 (direct library deps from source) + version
+
+
+==============================================================================
+STEP G10: build cups 2.4.21 (direct library deps from source) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh cups "gnutls=from-source,dbus=from-source,pam=from-source,libusb=from-source,libacl=from-source,zlib=from-source,systemd=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:19:15Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=gnutls=from-source,dbus=from-source,pam=from-source,libusb=from-source,libacl=from-source,zlib=from-source,systemd=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/cups --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "gnutls" but its sibling recipe at /home/user/reprobuild-packages/packages/source/gnutls has not produced an artefact at /home/user/reprobuild-packages/packages/source/gnutls/.repro/output/gnutls/gnutls (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/gnutls --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/cups: exit 1
+outputs: packages/source/cups/.repro/output
+total 24
+drwxr-xr-x 6 gate gate 4096 Dec 11 20:21 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:21 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:21 cupsd
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:21 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:21 libCups
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:21 lpstat
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:21:28Z  exit: 1  duration: 133s  step: G10 build cups 2.4.21 (direct library deps from source) + version
+
+
+==============================================================================
+STEP G11: build upower 1.91.5 (direct library deps from source) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh upower "glib2=from-source,gobject-introspection=from-source,glib2-introspection=from-source,libgudev=from-source,eudev=from-source,polkit=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:21:28Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=glib2=from-source,gobject-introspection=from-source,glib2-introspection=from-source,libgudev=from-source,eudev=from-source,polkit=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/upower --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: the realizations of meson for this host name different programs (meson, meson.py): its nix realization (/home/user/engine-ws/reprobuild/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/meson.nim:58, executablePath "bin/meson"); its tarball realization (/home/user/engine-ws/reprobuild/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/meson.nim:73, executablePath "meson.py"). Declare `executable meson: name: "<binary>"` to say which one uses "meson >=0.60" means
+repro build packages/source/upower: exit 1
+outputs: packages/source/upower/.repro/output
+total 24
+drwxr-xr-x 6 gate gate 4096 Dec 11 20:23 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:23 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:23 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:23 libUpowerGlib
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:23 upower
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:23 upowerd
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:23:49Z  exit: 1  duration: 141s  step: G11 build upower 1.91.5 (direct library deps from source) + version
+
+
+==============================================================================
+STEP G12: build power-profiles-daemon 0.30 (direct library deps from source) + version
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; bash /home/user/gate-logs/build-pkg.sh power-profiles-daemon "glib2=from-source,libgudev=from-source,eudev=from-source,upower=from-source,polkit=from-source"'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:23:49Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=glib2=from-source,libgudev=from-source,eudev=from-source,upower=from-source,polkit=from-source
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/power-profiles-daemon --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: the realizations of meson for this host name different programs (meson, meson.py): its nix realization (/home/user/engine-ws/reprobuild/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/meson.nim:58, executablePath "bin/meson"); its tarball realization (/home/user/engine-ws/reprobuild/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/meson.nim:73, executablePath "meson.py"). Declare `executable meson: name: "<binary>"` to say which one uses "meson >=0.59" means
+repro build packages/source/power-profiles-daemon: exit 1
+outputs: packages/source/power-profiles-daemon/.repro/output
+total 20
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:26 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:26 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:26 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:26 powerProfilesDaemon
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:26 powerprofilesctl
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:26:20Z  exit: 1  duration: 151s  step: G12 build power-profiles-daemon 0.30 (direct library deps from source) + version
+
+
+==============================================================================
+STEP V1: versions the built packages report (ell, ncurses, readline)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; for p in ell ncurses readline; do echo "== $p: .pc files in the install mirror"; find packages/source/$p/.repro/output/install -name '*.pc' | sort | xargs -r grep -H '^Version:'; done; echo "\$ LD_LIBRARY_PATH=packages/source/ncurses/.repro/output/install/usr/lib packages/source/ncurses/.repro/output/tic/tic -V"; LD_LIBRARY_PATH=$PWD/packages/source/ncurses/.repro/output/install/usr/lib packages/source/ncurses/.repro/output/tic/tic -V'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:26:20Z
+------------------------------------------------------------------------------
+== ell: .pc files in the install mirror
+packages/source/ell/.repro/output/install/usr/lib/pkgconfig/ell.pc:Version: 0.83
+== ncurses: .pc files in the install mirror
+== readline: .pc files in the install mirror
+packages/source/readline/.repro/output/install/usr/lib/pkgconfig/history.pc:Version: 8.2
+packages/source/readline/.repro/output/install/usr/lib/pkgconfig/readline.pc:Version: 8.2
+$ LD_LIBRARY_PATH=packages/source/ncurses/.repro/output/install/usr/lib packages/source/ncurses/.repro/output/tic/tic -V
+ncurses 6.5.20240427
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:26:20Z  exit: 0  duration: 0s  step: V1 versions the built packages report (ell, ncurses, readline)
+
+
+==============================================================================
+STEP BASE-G6a: BASE CONTROL (not a gate step): the 6 catalog-wide tests that failed in G6a, on the base agents@b418f04d5ee0 (worktree /home/user/rp-base), same engine, siblings and environment
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; cd /home/user/rp-base; echo "base worktree: $(git rev-parse HEAD) tree $(git rev-parse 'HEAD^{tree}')"; echo "\$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution"; timeout 3000 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution'
+user: gate (uid 30033), login shell
+HEAD: b418f04d5ee0ece044c53920705bc20ed45a75bf  tree: 7fea93b9690a03efb146111b0f63dba5569dd20d
+start: 2026-12-11T20:26:25Z
+------------------------------------------------------------------------------
+base worktree: b418f04d5ee0ece044c53920705bc20ed45a75bf tree 7fea93b9690a03efb146111b0f63dba5569dd20d
+$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/rp-base
+
+[... 192 progress-bar redraws collapsed ...]
+[########################] checked=1/1 built=1/1 running=0 executed /home/use...
+repro dev-env: ready in 45.6s (provider compiled, environment re-derived)
+repro: checking graph actions=12
+
+[... 6218 progress-bar redraws collapsed ...]
+[########################] checked=12/12 built=12/12 running=0 failed /home/u...
+repro build: action failed: test-source-graph (exit code 1)
+
+[Suite] source recipe test graph
+  [OK] does not register source package implementations
+    test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+[... 2 output lines omitted ...]
+repro build: action failed: test-platform-coverage (exit code 1)
+[... 2 output lines omitted ...]
+  [OK] a declaration round-trips
+  [OK] the header is required
+  [OK] a row with no reason is refused
+  [OK] a truncated row is refused rather than partly read
+  [OK] only the two declarable states are accepted
+  [OK] one cell declared twice is refused
+  [OK] comments and blank lines are not rows
+[... 2 output lines omitted ...]
+  [OK] an unexamined cell fails, and names the two ways to fix it
+  [OK] a declaration for a cell the catalog covers fails as stale
+  [OK] a declaration for a package or platform nobody reports fails
+[... 2 output lines omitted ...]
+  [OK] every cell is either realized or declared
+  [OK] the table is complete
+  [OK] the report renders the distinction it exists for
+[... 15 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 9 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 5 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 4 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 2 output lines omitted ...]
+  [FAILED] the host platform is fully covered
+  [OK] every source-realized cell names a real package, platform and recipe
+  [OK] an OS-limited declaration names real packages and real systems
+[... 1 output lines omitted ...]
+repro build: action failed: test-macos-app-contributions (exit code 1)
+[... 2 output lines omitted ...]
+  [OK] the twenty-five applications are each defined exactly once
+  [OK] every macOS record pins url, sha256, team id, bundle id, version and the bundle
+[... 1 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 2 output lines omitted ...]
+  [FAILED] each realizable application resolves for aarch64- and x86_64-darwin to the home archive realizer's application shapes
+  [OK] the applications whose casks link commands declare them, inside the bundle, and resolution exports them
+  [OK] installer-only applications select their record and are refused naming the realizer they lack
+  [OK] no definition offers a realization for Linux or Windows
+[... 1 output lines omitted ...]
+repro build: action failed: test-tree-sitter-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-tree-sitter-generation-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-rustup-contribution (exit code 1)
+[... 2 output lines omitted ...]
+  [OK] keeps the canonical interface and names the real manager
+  [OK] registered realization satisfies only its offered version and target
+    test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+[... 2 output lines omitted ...]
+  "schemaVersion": 1,
+[... 22 output lines omitted ...]
+            "version": "1.29.1",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 19 output lines omitted ...]
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "1.29.1",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the actual imported contribution
+
+repro test: no certificate for 'test-source-graph' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-platform-coverage' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-macos-app-contributions' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-generation-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-rustup-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: not certified by this run: test (declared by the project, not selected; 'repro certify' produces them)
+TEST-COUNTS: executed=6 passed=0 failed=6 skipped=0 cached=0 total=6 unit=test-commands
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:32:08Z  exit: 1  duration: 343s  step: BASE-G6a BASE CONTROL (not a gate step): the 6 catalog-wide tests that failed in G6a, on the base agents@b418f04d5ee0 (worktree /home/user/rp-base), same engine, siblings and environment
+
+
+==============================================================================
+STEP G13: the tested tree equals the expected 70a2337b2595 (and no tracked file changed)
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; h=$(git rev-parse HEAD); t=$(git rev-parse 'HEAD^{tree}'); s=$(git status --porcelain --untracked-files=no); echo "\$ git rev-parse HEAD -> $h"; echo "\$ git rev-parse 'HEAD^{tree}' -> $t"; echo "\$ git status --porcelain --untracked-files=no -> [$s]"; case "$t" in 70a2337b2595*) if [ -z "$s" ]; then echo 'MATCH: tested tree 70a2337b25953adf6fd13b268b8ec177fb14fcfb = expected 70a2337b2595'; exit 0; fi;; esac; echo MISMATCH; exit 1'
+user: gate (uid 30033), login shell
+HEAD: f239183b3ec411cea8355646556417298d4d2bcd  tree: 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+start: 2026-12-11T20:32:08Z
+------------------------------------------------------------------------------
+$ git rev-parse HEAD -> f239183b3ec411cea8355646556417298d4d2bcd
+$ git rev-parse 'HEAD^{tree}' -> 70a2337b25953adf6fd13b268b8ec177fb14fcfb
+$ git status --porcelain --untracked-files=no -> []
+MATCH: tested tree 70a2337b25953adf6fd13b268b8ec177fb14fcfb = expected 70a2337b2595
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:32:08Z  exit: 0  duration: 0s  step: G13 the tested tree equals the expected 70a2337b2595 (and no tracked file changed)
+
+
+==============================================================================
+STEP BASE-glib2: BASE CONTROL (not a gate step): build glib2 (unchanged by the merge; meson, like upower and power-profiles-daemon) on the base agents@b418f04d5ee0, same engine and environment
+command: runuser -u gate -- bash -lc '. /home/user/gate-logs/gate-env.sh; cd /home/user/rp-base; echo "base worktree: $(git rev-parse HEAD) tree $(git rev-parse 'HEAD^{tree}')"; bash /home/user/gate-logs/build-pkg.sh glib2 ""'
+user: gate (uid 30033), login shell
+HEAD: b418f04d5ee0ece044c53920705bc20ed45a75bf  tree: 7fea93b9690a03efb146111b0f63dba5569dd20d
+start: 2026-12-11T20:32:12Z
+------------------------------------------------------------------------------
+base worktree: b418f04d5ee0ece044c53920705bc20ed45a75bf tree 7fea93b9690a03efb146111b0f63dba5569dd20d
+REPRO_TOOL_PROVISIONING_OVERRIDES=<empty>
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38)
+$ timeout 2700 repro build packages/source/glib2 --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+[... 1 progress-bar redraws collapsed ...]
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: the realizations of meson for this host name different programs (meson, meson.py): its nix realization (/home/user/engine-ws/reprobuild/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/meson.nim:58, executablePath "bin/meson"); its tarball realization (/home/user/engine-ws/reprobuild/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/meson.nim:73, executablePath "meson.py"). Declare `executable meson: name: "<binary>"` to say which one uses "meson >=0.79" means
+repro build packages/source/glib2: exit 1
+outputs: packages/source/glib2/.repro/output
+total 28
+drwxr-xr-x 7 gate gate 4096 Dec 11 20:34 .
+drwxr-xr-x 5 gate gate 4096 Dec 11 20:34 ..
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:34 install
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:34 libGModule
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:34 libGObject
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:34 libGio
+drwxr-xr-x 2 gate gate 4096 Dec 11 20:34 libGlib2
+pkg-config versions in the install mirror:
+------------------------------------------------------------------------------
+git status --porcelain after: []
+end: 2026-12-11T20:34:30Z  exit: 1  duration: 138s  step: BASE-glib2 BASE CONTROL (not a gate step): build glib2 (unchanged by the merge; meson, like upower and power-profiles-daemon) on the base agents@b418f04d5ee0, same engine and environment
+
+
+==============================================================================
+DIAGNOSTIC (not a gate step): BASE COMPARISON of the 6 catalog-wide tests that fail in G6a (merge f239183b, tree 70a2337b) and in BASE-G6a (base b418f04d, tree 7fea93b9), 2026-12-11T20:32:35Z
+Each step output was split into one block per failed test, from "repro build: action failed: <test> (exit code 1)" to the next such line or TEST-COUNTS, progress-bar lines dropped, the worktree path written <worktree> and /tmp names /tmp/<tmp>; the blocks were then compared with the engine's per-invocation notes "repro test: no certificate for '<test>' ..." excluded (one note per test named on the command line: 16 on the merge run, 6 on the base run; they print after the last failure block, which is rustup's).
+
+IDENTICAL  test-macos-app-contributions  (201 lines; merge sha256 d18da7a13a0fd98ae86af584cd01a8a5dd6edec0701b7637659b08622f77ac28, base sha256 d18da7a13a0fd98ae86af584cd01a8a5dd6edec0701b7637659b08622f77ac28)
+          test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+          resolution.archiveRoute was tarball
+          arInstaller was builtin
+IDENTICAL  test-platform-coverage  (70 lines; merge sha256 3aacea59d67516f447be4d81d5bc76ded4063bf0faecc7eee14fdcb6424b8128, base sha256 3aacea59d67516f447be4d81d5bc76ded4063bf0faecc7eee14fdcb6424b8128)
+          test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+          row.states[index] was covUpstreamNone
+          coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+IDENTICAL  test-rustup-contribution  (160 lines; merge sha256 48902112f92bb25362d3a8570f94830198953b0684e83a1fd55e2a2af6405172, base sha256 48902112f92bb25362d3a8570f94830198953b0684e83a1fd55e2a2af6405172)
+          test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+          readFile(root / "provisioning-contributions.json") was {
+          fresh was {
+IDENTICAL  test-source-graph  (6 lines; merge sha256 04192e4a9798797344a318c95e5c6c77e9b930ba173b12bc72bc015381afbd61, base sha256 04192e4a9798797344a318c95e5c6c77e9b930ba173b12bc72bc015381afbd61)
+          test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+          compiled.outputs.len was 2
+IDENTICAL  test-tree-sitter-contribution  (201 lines; merge sha256 2b96eef71ae6d85fc094a419d94fb324fa2812adc051d7a916d66a5e70e682ee, base sha256 2b96eef71ae6d85fc094a419d94fb324fa2812adc051d7a916d66a5e70e682ee)
+          fresh was {
+        [FAILED] published records match the imported module
+IDENTICAL  test-tree-sitter-generation-contribution  (201 lines; merge sha256 bcab4752e2a9a6fa0ebf4812080714f703c31391a03e5281c113259b09fb6a50, base sha256 bcab4752e2a9a6fa0ebf4812080714f703c31391a03e5281c113259b09fb6a50)
+          fresh was {
+        [FAILED] published records match the imported module
+
+with the notes included, test-rustup-contribution differs only in those notes: diff merge base ->
+160,162d159
+< repro test: no certificate for 'test-catalog' — it selects no certificate-producing node: no node marked w
+< repro test: no certificate for 'test-ci-workflow' — it selects no certificate-producing node: no node mark
+< repro test: no certificate for 'test-source-inventory' — it selects no certificate-producing node: no node
+164d160
+< repro test: no certificate for 'test-tier-realizations' — it selects no certificate-producing node: no nod
+166,168d161
+< repro test: no certificate for 'test-everyday-coverage' — it selects no certificate-producing node: no nod
+< repro test: no certificate for 'test-lint-tool-interfaces' — it selects no certificate-producing node: no 
+< repro test: no certificate for 'test-catalog-entries-place-completion' — it selects no certificate-produci
+173,175d165
+< repro test: no certificate for 'test-config-nims-resolves-dsl' — it selects no certificate-producing node:
+< repro test: no certificate for 'test-gem-closure-manifest' — it selects no certificate-producing node: no 
+< repro test: no certificate for 'test-msys2-root-closure-manifest' — it selects no certificate-producing no
+==============================================================================
+DIAGNOSTIC (not a gate step) after G8b, as user gate under the gate environment, HEAD f239183b3ec411cea8355646556417298d4d2bcd tree 70a2337b25953adf6fd13b268b8ec177fb14fcfb, 2026-12-11T20:08:30Z
+$ cd packages/source/iwd/build && make -n -d src/iwd.8   (dry run: prints what make would do, executes nothing)
+Considering target file 'src/iwd.8'.
+ Prerequisite 'Makefile' is newer than target 'src/iwd.8'.
+Must remake target 'src/iwd.8'.
+echo "  GEN     " src/iwd.8;test -f src/iwd.8 || { echo "Generated manual page src/iwd.8 does not exist"; false; }
+exit 0
+$ grep -n 'RST2MAN=' packages/source/iwd/build/config.log
+680:RST2MAN='no'
+$ ls -l --time-style=full-iso packages/source/iwd/src/src/iwd.8 packages/source/iwd/src/src/iwd.rst packages/source/iwd/build/Makefile
+-rw-r--r-- 1 gate gate 171490 2026-12-11 20:07:12.920523539 +0000 packages/source/iwd/build/Makefile
+-rw-r--r-- 1 gate gate 2410 2026-03-13 13:32:29.000000000 +0000 packages/source/iwd/src/src/iwd.8
+-rw-r--r-- 1 gate gate 1704 2019-11-14 20:04:59.000000000 +0000 packages/source/iwd/src/src/iwd.rst
+$ sed -n '1803,1804p;4234,4235p' packages/source/iwd/build/Makefile
+RST2MAN_PROCESS = $(AM_V_GEN)test -f $@ || \
+		{ echo "Generated manual page $@ does not exist"; false; }
+%.8: %.rst Makefile
+	$(RST2MAN_PROCESS)
