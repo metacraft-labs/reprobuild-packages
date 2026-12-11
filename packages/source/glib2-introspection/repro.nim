@@ -81,6 +81,8 @@ package glib2IntrospectionSource:
         ],
         srcPatches = @[
           glib2IntrospectionLddPatch(glibcLoader),
+          "cp -r src/subprojects/gvdb/gvdb src/gvdb",
+          "sed -i \"s|^subproject('gvdb')$|gvdb_dep = declare_dependency(sources: files('gvdb/gvdb-builder.c', 'gvdb/gvdb-reader.c'), include_directories: include_directories('.'))|; s|^gvdb_dep = dependency('gvdb')$|# gvdb_dep declared above|\" src/meson.build",
         ])
       discard pkg.executable("gio")
       discard pkg.executableAlias("glib2-introspection", sourceName = "gio")
