@@ -46,7 +46,11 @@ suite "numbat source recipe":
     check registeredAuthoredNativeBuildDeps("numbatSource") ==
       @["cargo >=1.92", "rustc >=1.92", "gcc >=11"]
     check registeredBuildDeps("numbatSource").len == 0
-    check registeredRuntimeDeps("numbatSource").len == 0
+
+  test "runs on the system's time-zone database":
+    # jiff compiles no database in on Linux; it reads /usr/share/zoneinfo,
+    # which the catalog's iana-tzdata installs.
+    check registeredRuntimeDeps("numbatSource") == @["iana-tzdata"]
 
   test "builds upstream's feature set and fixes no module path":
     resetBuildActionRegistry()

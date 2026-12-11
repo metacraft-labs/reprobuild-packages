@@ -43,6 +43,14 @@
 ## `fetching-policy = "never"` under `[exchange-rates]` in
 ## `~/.config/numbat/config.toml`.
 ##
+## ## Time zones
+##
+## The date and time functions use `jiff`, which bundles no time-zone
+## database on Linux: it reads the system's `/usr/share/zoneinfo` (or the
+## directory `TZDIR` names). The catalog's `iana-tzdata` installs that
+## directory, so it is a runtime dependency. Arithmetic with units does not
+## touch it.
+##
 ## ## The dependency closure
 ##
 ## `cargo-vendor.manifest` beside this file pins every crate of the
@@ -62,9 +70,9 @@
 ## Built in the cloud sandbox (V2), 2026-12-10: `repro build
 ## --tool-provisioning=path` with the engine of reprobuild 053c9e1, cargo and
 ## rustc 1.97 and gcc 15.2 installs `numbat` in 395 s; `numbat --version`
-## answers 1.24.0 and `numbat -e '3 ft -> m'` prints `0.9144 m`. Time-zone
-## conversions read the system's zoneinfo (jiff bundles no database on
-## Linux), which the recipe does not declare.
+## answers 1.24.0 and `numbat -e '3 ft -> m'` prints `0.9144 m`; a
+## conversion with `tz("Europe/Berlin")` resolves against the host's
+## zoneinfo, and the executable holds no copy of the database.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -114,4 +122,6 @@ package numbatSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    discard
+    # jiff reads /usr/share/zoneinfo for time zones; no database is
+    # compiled in on Linux.
+    "iana-tzdata"
