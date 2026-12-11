@@ -1,0 +1,685 @@
+From f8c206f530fdaec30a8327f522d65270a202c7b5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 08:39:14 +0000
+Subject: [PATCH] fix(image): make unix_chkpwd setuid root and give swaylock a
+ PAM service
+
+pam_unix.so checks the password of any account with a shadow entry by
+running /sbin/unix_chkpwd, the path compiled into it. /etc/shadow is
+readable by root alone, so a caller that is not root, such as a screen
+locker unlocking its own session, can check a password only through a
+root-setuid helper. The image shipped the helper at 0755 and had no
+swaylock PAM service, so swaylock fell back to the fail-closed 'other'
+service, and a locked session could never be unlocked.
+
+The guest inode policy now gives 04755 to each program in
+SETUID_PROGRAMS, sudo and /sbin/unix_chkpwd, through the one line in
+metadata() that decided sudo's mode, so the ISO, the container tar, the
+writable image and the integrity-checked root all carry it. Every
+directory either name is looked up in, through any symlink, loses group
+and other write, because whoever can write one decides which file the
+callers run, root's own password checks included. A target inside a
+user home, or a lookup that passes through one, is refused.
+
+The image installs /etc/pam.d/swaylock from config/pam-swaylock, which
+is upstream swaylock's own service: it authenticates as login does.
+Staging fails when the pam install tree has no unix_chkpwd. The health
+check asserts the helper's root-setuid mode, that the helper reads the
+configured user's shadow entry when that user runs it, and the swaylock
+service.
+
+This lands together with the reprobuild-packages change that makes the
+pam recipe ship unix_chkpwd as a declared artifact.
+---
+ .gitattributes                                |   1 +
+ docs/image-metadata.md                        |  23 ++-
+ .../scripts/reproos-health-check              |  32 ++++
+ recipes/reproos-iso/config/pam-swaylock       |   4 +
+ recipes/reproos-iso/package.nim               |   1 +
+ .../reproos-iso/scripts/stage-de-rootfs.sh    |  15 ++
+ repro/workflows.nim                           |   2 +
+ tests/root_policy_fixture.nim                 |  23 ++-
+ tests/test_attested_root_metadata.nim         |  53 +++++--
+ tests/test_image_metadata.py                  | 137 +++++++++++++++++-
+ tools/reproos_image_metadata.py               |  49 +++++--
+ 11 files changed, 300 insertions(+), 40 deletions(-)
+ create mode 100644 recipes/reproos-iso/config/pam-swaylock
+
+diff --git a/.gitattributes b/.gitattributes
+index acf1ebc..4bc3fa9 100644
+--- a/.gitattributes
++++ b/.gitattributes
+@@ -1,6 +1,7 @@
+ *.sh text eol=lf
+ recipes/reproos-iso/config/sudoers text eol=lf
+ recipes/reproos-iso/config/pam-sudo text eol=lf
++recipes/reproos-iso/config/pam-swaylock text eol=lf
+ recipes/reproos-iso/initramfs/init text eol=lf
+ recipes/reproos-iso/initramfs/init-disk text eol=lf
+ recipes/reproos-image/scripts/repro-sway-diag text eol=lf
+diff --git a/docs/image-metadata.md b/docs/image-metadata.md
+index 32dc783..57db82e 100644
+--- a/docs/image-metadata.md
++++ b/docs/image-metadata.md
+@@ -7,7 +7,7 @@ unprivileged build inputs; never recursively chown or chmod them as root.
+ - ISO: `build-iso.sh` emits SquashFS pseudo metadata with `-all-root`,
+   `-root-mode 0755`, and
+   `-pseudo-override`. The override is required for declared user-home owners.
+-  `-no-hardlinks` prevents sudo's privileged mode from reaching another alias.
++  `-no-hardlinks` prevents a setuid program's mode from reaching another alias.
+ - Writable installed QCOW2: `build-reproos-image.sh` applies the same policy to
+   its private mounted destination, after account/configuration installation.
+   The FAT ESP is excluded; other mounted descendants and device boundaries are
+@@ -33,10 +33,16 @@ unprivileged build inputs; never recursively chown or chmod them as root.
+ 
+ Everything defaults to `0:0`. Normal users' declared `/home/NAME` trees retain
+ their passwd UID/GID and non-privilege mode bits, including live's `0700` home. Incoming
+-setuid/setgid bits are removed; only the regular executable reached by guest
+-`/usr/bin/sudo` receives `04755`. Absolute guest links are resolved inside the
+-image, not against the build host. Escapes, cycles, missing sudo targets, and
+-sudo targets inside a user home are errors. Archive metadata excludes xattrs.
++setuid/setgid bits are removed; only the regular executables reached by guest
++`/usr/bin/sudo` and `/sbin/unix_chkpwd` receive `04755`. `/sbin/unix_chkpwd` is
++the path compiled into `pam_unix.so`, which runs the helper to check the
++password of any account with a shadow entry; `/etc/shadow` is readable by root
++alone, so without the bit a screen locker can lock a session and never unlock
++it. Every directory either name is looked up in, through any symlink, loses
++group and other write, as do the directories above each target. Absolute guest
++links are resolved inside the image, not against the build host. Escapes,
++cycles, missing setuid targets, a setuid target inside a user home, and a
++lookup that passes through one are errors. Archive metadata excludes xattrs.
+ These are offline packaging operations over an exclusively owned destination,
+ not a concurrent or hostile-filesystem editing API.
+ 
+@@ -47,7 +53,12 @@ executed as the configured non-root user. An empty `enrollment.complete` remains
+ a valid completion marker.
+ The source sudo plugin directory is linked at its compiled `/usr/libexec/sudo`
+ path, and the sudo PAM service uses the image's common account/session policy
+-instead of falling back to the deliberately denying `other` service.
++instead of falling back to the deliberately denying `other` service. The
++`swaylock` PAM service does the same for the screen locker: it authenticates as
++`login` does, which is upstream swaylock's own service file. Installed health
++checks assert root-setuid `/sbin/unix_chkpwd`, that the helper reads the
++configured user's shadow entry when that user runs it, and the `swaylock`
++service.
+ 
+ Run `repro build test-image-metadata` on Linux for small real SquashFS/tar fixtures,
+ source/cache preservation, guest symlink resolution, destination policy, and
+diff --git a/recipes/reproos-image/scripts/reproos-health-check b/recipes/reproos-image/scripts/reproos-health-check
+index 46d138d..06fef0a 100755
+--- a/recipes/reproos-image/scripts/reproos-health-check
++++ b/recipes/reproos-image/scripts/reproos-health-check
+@@ -186,6 +186,38 @@ else
+   fail "gshadow:primary:$expected_user"
+ fi
+ 
++# pam_unix.so runs /sbin/unix_chkpwd, the path compiled into it, to check the
++# password of any account with a shadow entry. /etc/shadow is readable by root
++# alone, so a caller that is not root -- a screen locker unlocking its own
++# session -- can check a password only through a root-setuid helper.
++if [[ "$(stat -Lc '%u:%g:%a' /sbin/unix_chkpwd 2>/dev/null)" == 0:0:4755 ]]; then
++  pass "pam:unix_chkpwd:root-setuid"
++else
++  fail "pam:unix_chkpwd:root-setuid"
++fi
++# Have the configured user ask the helper about an empty password. It exits 7
++# (PAM_AUTH_ERR) when it read that user's shadow entry and the password did
++# not match, and 0 when the entry holds an empty password; it exits 9
++# (PAM_AUTHINFO_UNAVAIL) when it could not read the entry at all.
++chkpwd_status=255
++if [[ "$user_record_found" == 1 ]]; then
++  /usr/bin/busybox su -s /bin/sh "$expected_user" \
++    -c '/sbin/unix_chkpwd "$(/usr/bin/id -un)" nullok </dev/null' \
++    >/dev/null 2>&1
++  chkpwd_status=$?
++fi
++case "$chkpwd_status" in
++  0|7) pass "pam:unix_chkpwd:reads-shadow:$expected_user" ;;
++  *) fail "pam:unix_chkpwd:reads-shadow:$expected_user" ;;
++esac
++# Without its own service, swaylock falls back to the fail-closed 'other'
++# service, which denies every unlock.
++if grep -qx 'auth include login' /etc/pam.d/swaylock 2>/dev/null; then
++  pass "pam:service:swaylock"
++else
++  fail "pam:service:swaylock"
++fi
++
+ if awk -F: '
+   $1 == "live" { found=1 }
+   {
+diff --git a/recipes/reproos-iso/config/pam-swaylock b/recipes/reproos-iso/config/pam-swaylock
+new file mode 100644
+index 0000000..17e159f
+--- /dev/null
++++ b/recipes/reproos-iso/config/pam-swaylock
+@@ -0,0 +1,4 @@
++# The swaylock screen locker checks the password of the user who locked the
++# session. As in upstream swaylock's own service file, it authenticates as
++# login does.
++auth include login
+diff --git a/recipes/reproos-iso/package.nim b/recipes/reproos-iso/package.nim
+index 43b5811..4e3a9fa 100644
+--- a/recipes/reproos-iso/package.nim
++++ b/recipes/reproos-iso/package.nim
+@@ -235,6 +235,7 @@ package reproosIso:
+         "recipes/reproos-iso/scripts/stage-de-rootfs.sh",
+         "recipes/reproos-iso/config/sudoers",
+         "recipes/reproos-iso/config/pam-sudo",
++        "recipes/reproos-iso/config/pam-swaylock",
+         "recipes/reproos-iso/scripts/normalize-source-runtime.sh",
+         "recipes/reproos-iso/scripts/source-runtime-providers.py",
+         "recipes/reproos-iso/scripts/build-base-rootfs.sh",
+diff --git a/recipes/reproos-iso/scripts/stage-de-rootfs.sh b/recipes/reproos-iso/scripts/stage-de-rootfs.sh
+index 6b39815..c490ffa 100644
+--- a/recipes/reproos-iso/scripts/stage-de-rootfs.sh
++++ b/recipes/reproos-iso/scripts/stage-de-rootfs.sh
+@@ -885,6 +885,15 @@ link_base_recipe_binaries() {
+       echo "[stage-de-rootfs] required source PAM modules missing" >&2
+       return 1
+     fi
++    # pam_unix.so runs /sbin/unix_chkpwd, the path compiled into it, to check
++    # the password of any account with a shadow entry. The sbin walk above
++    # links it at /usr/sbin, and the guest inode policy
++    # (tools/reproos_image_metadata.py) makes it setuid root; without it no
++    # such password check succeeds.
++    if [ ! -f "$install_root/sbin/unix_chkpwd" ]; then
++      echo "[stage-de-rootfs] required source PAM helper missing: unix_chkpwd" >&2
++      return 1
++    fi
+     local pam_security_dir
+     for pam_security_dir in usr/lib/security usr/lib64/security \
+       usr/lib/x86_64-linux-gnu/security; do
+@@ -2651,5 +2660,11 @@ chmod 0440 "$STAGE_DIR/etc/sudoers"
+ rm -f "$STAGE_DIR/etc/pam.d/sudo"
+ cp "$SCRIPT_DIR_SELF/../config/pam-sudo" "$STAGE_DIR/etc/pam.d/sudo"
+ chmod 0644 "$STAGE_DIR/etc/pam.d/sudo"
++# swaylock authenticates through its own PAM service. Without one, the same
++# fail-closed 'other' service denies every unlock: the session locks and never
++# unlocks.
++rm -f "$STAGE_DIR/etc/pam.d/swaylock"
++cp "$SCRIPT_DIR_SELF/../config/pam-swaylock" "$STAGE_DIR/etc/pam.d/swaylock"
++chmod 0644 "$STAGE_DIR/etc/pam.d/swaylock"
+ 
+ echo "[stage-de-rootfs] stage-dir bytes=$(du -sb "$STAGE_DIR" | awk '{print $1}')"
+diff --git a/repro/workflows.nim b/repro/workflows.nim
+index 78c0a65..2cf6fb1 100644
+--- a/repro/workflows.nim
++++ b/repro/workflows.nim
+@@ -1244,6 +1244,8 @@ package reproosWorkflows:
+         "repro/image_metadata_tools.nim",
+         "recipes/reproos-iso/config/sudoers",
+         "recipes/reproos-iso/config/pam-sudo",
++        "recipes/reproos-iso/config/pam-swaylock",
++        "recipes/reproos-iso/scripts/build-base-rootfs.sh",
+         "recipes/reproos-iso/scripts/build-iso.sh",
+         "recipes/reproos-iso/scripts/stage-de-rootfs.sh",
+         "recipes/reproos-image/scripts/build-reproos-image.sh",
+diff --git a/tests/root_policy_fixture.nim b/tests/root_policy_fixture.nim
+index 1096196..49248df 100644
+--- a/tests/root_policy_fixture.nim
++++ b/tests/root_policy_fixture.nim
+@@ -5,9 +5,9 @@
+ ## hash over an image it could not describe. So a gate that drives the
+ ## SHIPPED builder has to hand it a tree that is a root filesystem and not
+ ## just a directory: the policy needs ``/etc/passwd`` to know who owns a
+-## home, ``/usr/bin/sudo`` to know what gets the setuid bit, and
+-## ``/etc/sudoers`` + ``/etc/sudo.conf`` to know what must stay
+-## unwritable.
++## home, ``/usr/bin/sudo`` and ``/sbin/unix_chkpwd`` to know what gets the
++## setuid bit, and ``/etc/sudoers`` + ``/etc/sudo.conf`` to know what must
++## stay unwritable.
+ ##
+ ## Three gates need that shape only so that the builder will accept their
+ ## fixture at all, and it is written here ONCE for them. A second copy
+@@ -42,10 +42,14 @@ const
+ proc writeRootPolicyFixture*(dir: string; withHome = true) =
+   ## Add the files the guest inode policy needs to an existing tree.
+   ##
+-  ## Modes are deliberately the WRONG ones -- ``/usr/bin/sudo`` without
+-  ## its setuid bit, ``/etc/sudoers`` group-readable, ``/etc/sudo.conf``
+-  ## world-writable -- so that an image built from this tree only reaches
+-  ## the policy's answers if the policy actually ran.
++  ## Modes are deliberately the WRONG ones -- ``/usr/bin/sudo`` and
++  ## ``/sbin/unix_chkpwd`` without their setuid bits, ``/etc/sudoers``
++  ## group-readable, ``/etc/sudo.conf`` world-writable -- so that an image
++  ## built from this tree only reaches the policy's answers if the policy
++  ## actually ran.
++  ##
++  ## A tree that already has ``/sbin`` keeps it: the helper is written
++  ## into whatever is there.
+   for d in ["etc", "usr/bin", "home"]:
+     createDir(dir / d)
+   writeFile(dir / "etc/passwd",
+@@ -56,6 +60,11 @@ proc writeRootPolicyFixture*(dir: string; withHome = true) =
+   setFilePermissions(dir / "usr/bin/sudo",
+     {fpUserRead, fpUserWrite, fpUserExec,
+      fpGroupRead, fpGroupExec, fpOthersRead, fpOthersExec})
++  createDir(dir / "sbin")
++  writeFile(dir / "sbin/unix_chkpwd", "#!/bin/sh\nexit 9\n")
++  setFilePermissions(dir / "sbin/unix_chkpwd",
++    {fpUserRead, fpUserWrite, fpUserExec,
++     fpGroupRead, fpGroupExec, fpOthersRead, fpOthersExec})
+   writeFile(dir / "etc/sudoers", "root ALL=(ALL) ALL\n")
+   setFilePermissions(dir / "etc/sudoers",
+     {fpUserRead, fpUserWrite, fpGroupRead})
+diff --git a/tests/test_attested_root_metadata.nim b/tests/test_attested_root_metadata.nim
+index 9342b95..c004cf7 100644
+--- a/tests/test_attested_root_metadata.nim
++++ b/tests/test_attested_root_metadata.nim
+@@ -74,6 +74,11 @@ const
+   ShadowMode = 0o640
+   SudoPath = "usr/bin/sudo"
+   SudoMode = 0o4755
++  # Linux-PAM's password-check helper, which pam_unix.so runs at the
++  # compiled-in /sbin/unix_chkpwd. The fixture reaches it through merged
++  # /usr, as the image does, so the regular file is under usr/sbin.
++  HelperPath = "usr/sbin/unix_chkpwd"
++  HelperMode = 0o4755
+ 
+   # The one-character change layer 1 and layer 2 both make to a COPY of
+   # the policy. `metadata()` is the only place the setuid mode is
+@@ -239,16 +244,17 @@ proc nimListArg(text, callSite, argName: string): string =
+ 
+ proc buildPolicyFixture(dir: string) =
+   ## A root with the shape the policy describes and DELIBERATELY WRONG
+-  ## metadata: `/usr/bin/sudo` without its setuid bit, `/etc/shadow`
+-  ## group-readable, `/usr/bin` world-writable, everything owned by
+-  ## whoever is running this gate. If the policy does not run, none of
+-  ## those becomes the policy's answer by accident.
++  ## metadata: `/usr/bin/sudo` and `/sbin/unix_chkpwd` without their
++  ## setuid bits, `/etc/shadow` group-readable, `/usr/bin` and `/usr/sbin`
++  ## world-writable, everything owned by whoever is running this gate. If
++  ## the policy does not run, none of those becomes the policy's answer by
++  ## accident.
+   ##
+   ## A fixture, not a mock: the code under test is the shipped
+   ## `build-verity-root.sh`, the shipped policy and the real `mkfs.ext4`.
+   removeDir(dir)
+-  for d in ["etc", "usr/bin", "usr/share", "usr/lib", "home/repro/.config",
+-            "var/empty", "var/lib", "root"]:
++  for d in ["etc", "usr/bin", "usr/sbin", "usr/share", "usr/lib",
++            "home/repro/.config", "var/empty", "var/lib", "root"]:
+     createDir(dir / d)
+   writeFile(dir / "etc/passwd",
+     "root:x:0:0::/root:/bin/sh\n" &
+@@ -260,6 +266,11 @@ proc buildPolicyFixture(dir: string) =
+   setFilePermissions(dir / "usr/bin/sudo",
+     {fpUserRead, fpUserWrite, fpUserExec,
+      fpGroupRead, fpGroupExec, fpOthersRead, fpOthersExec})
++  writeFile(dir / HelperPath, "#!/bin/sh\nexit 9\n")
++  setFilePermissions(dir / HelperPath,
++    {fpUserRead, fpUserWrite, fpUserExec,
++     fpGroupRead, fpGroupExec, fpOthersRead, fpOthersExec})
++  createSymlink("usr/sbin", dir / "sbin")
+   writeFile(dir / "etc/sudoers", "root ALL=(ALL) ALL\n")
+   setFilePermissions(dir / "etc/sudoers",
+     {fpUserRead, fpUserWrite, fpGroupRead, fpGroupWrite})
+@@ -267,11 +278,12 @@ proc buildPolicyFixture(dir: string) =
+   setFilePermissions(dir / "etc/sudo.conf",
+     {fpUserRead, fpUserWrite, fpGroupRead, fpGroupWrite,
+      fpOthersRead, fpOthersWrite})
+-  # World-writable on purpose: /usr/bin is a trusted directory and the
+-  # policy has to take those bits off.
+-  setFilePermissions(dir / "usr/bin",
+-    {fpUserRead, fpUserWrite, fpUserExec, fpGroupRead, fpGroupWrite,
+-     fpGroupExec, fpOthersRead, fpOthersWrite, fpOthersExec})
++  # World-writable on purpose: /usr/bin and /usr/sbin are trusted
++  # directories and the policy has to take those bits off.
++  for d in ["usr/bin", "usr/sbin"]:
++    setFilePermissions(dir / d,
++      {fpUserRead, fpUserWrite, fpUserExec, fpGroupRead, fpGroupWrite,
++       fpGroupExec, fpOthersRead, fpOthersWrite, fpOthersExec})
+   writeFile(dir / "etc/os-release", "NAME=reproos-metadata-fixture\n")
+   writeFile(dir / "home/repro/.config/keep", "user-owned\n")
+   writeFile(dir / "usr/share/data with spaces", "quoting is not metadata\n")
+@@ -516,8 +528,9 @@ proc caseTheIsoDocumentTracksThePolicy(work: string) =
+          "renderer failed on the fixture root")
+     return
+   let records = parsePseudoFile(shipped)
+-  for path, wanted in {SudoPath: SudoMode, ShadowPath: ShadowMode,
+-                       "etc/sudoers": 0o440, "usr/bin": 0o755}.toTable:
++  for path, wanted in {SudoPath: SudoMode, HelperPath: HelperMode,
++                       ShadowPath: ShadowMode, "etc/sudoers": 0o440,
++                       "usr/bin": 0o755, "usr/sbin": 0o755}.toTable:
+     if path notin records:
+       fail("t_iso_and_image_apply_one_policy: the ISO document says " &
+            "nothing about " & path)
+@@ -536,8 +549,10 @@ proc caseTheIsoDocumentTracksThePolicy(work: string) =
+     return
+   pass("t_iso_and_image_apply_one_policy: the shipped SquashFS renderer " &
+        "gives " & SudoPath & " " & SudoMode.toOct(4) & " 0:0, " &
++       HelperPath & " " & HelperMode.toOct(4) & " 0:0, " &
+        ShadowPath & " " & ShadowMode.toOct(4) & " 0:0, etc/sudoers 0440 " &
+-       "0:0 and usr/bin 0755 0:0, and leaves home/repro to uid 1000")
++       "0:0 and usr/bin and usr/sbin 0755 0:0, and leaves home/repro to " &
++       "uid 1000")
+ 
+   let mutated = mutatedPolicy(work)
+   if mutated.len == 0: return
+@@ -547,6 +562,13 @@ proc caseTheIsoDocumentTracksThePolicy(work: string) =
+          "SquashFS renderer failed")
+     return
+   let moved = parsePseudoFile(after)
++  if moved.getOrDefault(HelperPath).mode != MutatedSudoMode:
++    fail("t_iso_and_image_apply_one_policy: changing `" & SudoModeSource &
++         "` to `" & SudoModeMutated & "` in metadata() left the ISO " &
++         "document saying " & moved.getOrDefault(HelperPath).mode.toOct(4) &
++         " for " & HelperPath & ". The helper's setuid mode is then " &
++         "decided somewhere other than the one line that decides sudo's")
++    return
+   if moved.getOrDefault(SudoPath).mode != MutatedSudoMode:
+     fail("t_iso_and_image_apply_one_policy: changing `" & SudoModeSource &
+          "` to `" & SudoModeMutated & "` in metadata() left the ISO " &
+@@ -558,7 +580,8 @@ proc caseTheIsoDocumentTracksThePolicy(work: string) =
+   pass("t_iso_and_image_apply_one_policy: one changed line in " &
+        "metadata() moves the ISO's own document from " &
+        SudoMode.toOct(4) & " to " & MutatedSudoMode.toOct(4) & " for " &
+-       SudoPath & ", so the document is a function of the policy")
++       SudoPath & " and " & HelperPath & ", so the document is a " &
++       "function of the policy")
+ 
+ # =====================================================================
+ # Layer 2 -- opt-in. A real ext4 image, made by the SHIPPED builder, and
+diff --git a/tests/test_image_metadata.py b/tests/test_image_metadata.py
+index 9a5ee96..80bd23b 100644
+--- a/tests/test_image_metadata.py
++++ b/tests/test_image_metadata.py
+@@ -41,8 +41,9 @@ class ImageMetadataTests(unittest.TestCase):
+         self.addCleanup(self.temporary.cleanup)
+         self.work = Path(self.temporary.name)
+         self.root = self.work / "rootfs"
+-        for directory in ("etc", "usr/bin", "opt/store/sudo/bin", "home/live",
+-                          "home/alice", "var/empty", "tmp"):
++        for directory in ("etc", "usr/bin", "usr/sbin", "opt/store/sudo/bin",
++                          "opt/store/pam/sbin", "home/live", "home/alice",
++                          "var/empty", "tmp"):
+             (self.root / directory).mkdir(parents=True, exist_ok=True)
+             (self.root / directory).chmod(0o755)
+         (self.root / "etc/passwd").write_text(
+@@ -60,6 +61,13 @@ class ImageMetadataTests(unittest.TestCase):
+         self.sudo.chmod(0o755)
+         (self.root / "usr/bin/sudo").symlink_to("/opt/store/sudo/bin/sudo")
+         (self.root / "usr/bin/sudoedit").symlink_to("sudo")
++        # pam_unix.so runs its helper at the compiled-in /sbin/unix_chkpwd,
++        # which the image reaches through merged /usr and a package link.
++        (self.root / "sbin").symlink_to("usr/sbin")
++        self.chkpwd = self.root / "opt/store/pam/sbin/unix_chkpwd"
++        self.chkpwd.write_text("fixture helper\n")
++        self.chkpwd.chmod(0o755)
++        (self.root / "usr/sbin/unix_chkpwd").symlink_to("/opt/store/pam/sbin/unix_chkpwd")
+         self.alias = self.root / "opt/store/sudo/bin/alias"
+         os.link(self.sudo, self.alias)
+         self.cache = self.work / "cached-sudo"
+@@ -103,6 +111,8 @@ class ImageMetadataTests(unittest.TestCase):
+             "etc/sudoers": ("-r--r-----", "0/0"),
+             "opt/store/sudo/bin/sudo": ("-rwsr-xr-x", "0/0"),
+             "opt/store/sudo/bin/alias": ("-rwxr-xr-x", "0/0"),
++            "opt/store/pam/sbin/unix_chkpwd": ("-rwsr-xr-x", "0/0"),
++            "usr/sbin": ("drwxr-xr-x", "0/0"),
+             "usr/bin/unapproved": ("-rwxr-xr-x", "0/0"),
+             "home/live": ("drwx------", "1000/1002"),
+             "home/alice/note with spaces": ("-rw-r--r--", "1001/1003"),
+@@ -115,6 +125,9 @@ class ImageMetadataTests(unittest.TestCase):
+                     r"^" + re.escape(mode) + r"\s+" + re.escape(owner) +
+                     r"\s+.* squashfs-root/" + re.escape(name) + r"$", re.M))
+         self.assertIn("squashfs-root/usr/bin/sudo -> /opt/store/sudo/bin/sudo", listing)
++        self.assertIn("squashfs-root/usr/sbin/unix_chkpwd -> /opt/store/pam/sbin/unix_chkpwd",
++                      listing)
++        self.assertIn("squashfs-root/sbin -> usr/sbin", listing)
+         self.assertEqual(before, self.snapshot())
+ 
+     def test_real_tar_metadata_determinism_and_source_unchanged(self):
+@@ -136,6 +149,8 @@ class ImageMetadataTests(unittest.TestCase):
+             self.assertTrue(archive.getmember("rootfs/opt/store/sudo/bin/alias").isreg())
+             self.assertEqual(archive.getmember("rootfs/usr/bin/sudo").linkname,
+                              "/opt/store/sudo/bin/sudo")
++            helper = archive.getmember("rootfs/opt/store/pam/sbin/unix_chkpwd")
++            self.assertEqual((helper.uid, helper.gid, helper.mode), (0, 0, 0o4755))
+         self.assertEqual(before, self.snapshot())
+ 
+     def test_apply_detaches_cache_and_does_not_follow_symlinks(self):
+@@ -147,6 +162,7 @@ class ImageMetadataTests(unittest.TestCase):
+                 os, "chown", side_effect=lambda *a, **kw: calls.append((a, kw))):
+             metadata.Policy(self.root).apply()
+         self.assertEqual(stat.S_IMODE(self.sudo.stat().st_mode), 0o4755)
++        self.assertEqual(stat.S_IMODE(self.chkpwd.stat().st_mode), 0o4755)
+         self.assertEqual(stat.S_IMODE(self.alias.stat().st_mode), 0o755)
+         self.assertEqual(self.cache.stat().st_mode, cache_before.st_mode)
+         self.assertEqual(self.cache.stat().st_uid, cache_before.st_uid)
+@@ -165,6 +181,63 @@ class ImageMetadataTests(unittest.TestCase):
+                 with self.assertRaises((ValueError, FileNotFoundError)):
+                     metadata.Policy(self.root)
+ 
++    def test_manifest_makes_exactly_sudo_and_unix_chkpwd_setuid_root(self):
++        # The one table every carrier is checked against. pam_unix.so runs
++        # /sbin/unix_chkpwd to check a shadowed password, and a caller that
++        # is not root -- a screen locker -- can read /etc/shadow only through
++        # it. Nothing else gains a privileged bit, whatever it was staged with.
++        self.assertEqual(metadata.guest_path(self.root, "/sbin/unix_chkpwd"), self.chkpwd)
++        table = metadata.Policy(self.root).expected()
++        privileged = {name: entry for name, entry in table.items()
++                      if entry[2] is not None and entry[2] & 0o6000}
++        self.assertEqual(privileged, {
++            "opt/store/sudo/bin/sudo": (0, 0, 0o4755),
++            "opt/store/pam/sbin/unix_chkpwd": (0, 0, 0o4755),
++        })
++        self.assertEqual(table["sbin"], (0, 0, None))
++        self.assertEqual(table["usr/sbin/unix_chkpwd"], (0, 0, None))
++
++    def test_refuse_unix_chkpwd_escape_loop_missing_or_not_a_program(self):
++        link = self.root / "usr/sbin/unix_chkpwd"
++        (self.root / "opt/store/pam/sbin/data").write_text("not a program\n")
++        (self.root / "opt/store/pam/sbin/data").chmod(0o644)
++        for target in ("../../../../outside", "/usr/sbin/unix_chkpwd", "/missing",
++                       "/opt/store/pam/sbin", "/opt/store/pam/sbin/data"):
++            with self.subTest(target=target):
++                link.unlink()
++                link.symlink_to(target)
++                with self.assertRaises((ValueError, FileNotFoundError)):
++                    metadata.Policy(self.root)
++
++    def test_refuse_unix_chkpwd_in_or_through_a_user_home(self):
++        # A user who can write a directory on the way to a setuid program
++        # chooses the file that root's own password checks run.
++        link = self.root / "usr/sbin/unix_chkpwd"
++        planted = self.root / "home/alice/unix_chkpwd"
++        planted.write_text("user's program\n")
++        planted.chmod(0o755)
++        (self.root / "home/alice/hop").symlink_to("/opt/store/pam/sbin/unix_chkpwd")
++        for target, refusal in (("/home/alice/unix_chkpwd", "must not reside in a user home"),
++                                ("/home/alice/hop", "reached through a user home")):
++            with self.subTest(target=target):
++                link.unlink()
++                link.symlink_to(target)
++                with self.assertRaisesRegex(ValueError, refusal):
++                    metadata.Policy(self.root)
++
++    def test_directories_leading_to_a_setuid_program_lose_group_and_other_write(self):
++        # usr/sbin holds only the link; it is neither /usr/bin nor above the
++        # helper, and is trusted because the name is looked up in it.
++        for directory in ("usr/sbin", "opt/store/pam", "opt/store/pam/sbin"):
++            (self.root / directory).chmod(0o777)
++        (self.root / "opt/elsewhere").mkdir()
++        (self.root / "opt/elsewhere").chmod(0o777)
++        policy = metadata.Policy(self.root)
++        for directory in ("usr/sbin", "opt/store/pam", "opt/store/pam/sbin"):
++            with self.subTest(directory=directory):
++                self.assertEqual(policy.metadata(self.root / directory), (0, 0, 0o755))
++        self.assertEqual(policy.metadata(self.root / "opt/elsewhere"), (0, 0, 0o777))
++
+     def test_guest_relative_directory_symlinks(self):
+         (self.root / "bin").symlink_to("usr/bin")
+         self.assertEqual(metadata.guest_path(self.root, "/bin/sudoedit"), self.sudo)
+@@ -249,6 +322,10 @@ class ImageMetadataTests(unittest.TestCase):
+         self.assertIn('cp "$SCRIPT_DIR_SELF/../config/sudoers"', stage)
+         self.assertIn('cp "$SCRIPT_DIR_SELF/../config/pam-sudo"', stage)
+         self.assertIn('"$install_usr/libexec/sudo/sudoers.so"', stage)
++        self.assertIn('[ ! -f "$install_root/sbin/unix_chkpwd" ]', stage)
++        self.assertIn('cp "$SCRIPT_DIR_SELF/../config/pam-swaylock" "$STAGE_DIR/etc/pam.d/swaylock"',
++                      stage)
++        self.assertIn('chmod 0644 "$STAGE_DIR/etc/pam.d/swaylock"', stage)
+         sudoers = (ROOT / "recipes/reproos-iso/config/sudoers").read_text()
+         self.assertIn("%sudo ALL=(ALL:ALL) NOPASSWD: ALL", sudoers)
+         self.assertIn("%wheel ALL=(ALL:ALL) NOPASSWD: ALL", sudoers)
+@@ -259,8 +336,64 @@ class ImageMetadataTests(unittest.TestCase):
+         self.assertIn('busybox su -s /bin/sh "$expected_user"', health)
+         self.assertIn("sudo -n /usr/bin/id -u", health)
+         self.assertIn("sudo:root-setuid", health)
++        self.assertIn("stat -Lc '%u:%g:%a' /sbin/unix_chkpwd", health)
++        self.assertIn("pam:unix_chkpwd:root-setuid", health)
++        self.assertIn("grep -qx 'auth include login' /etc/pam.d/swaylock", health)
+         self.assertIn("-root-mode 0755", (ROOT / "recipes/reproos-iso/scripts/build-iso.sh").read_text())
+ 
++    def test_swaylock_service_authenticates_through_pam_unix(self):
++        # The service swaylock opens, with its includes expanded against the
++        # service files the base root writes. Without its own file it would
++        # fall back to 'other', which denies everything.
++        base = (ROOT / "recipes/reproos-iso/scripts/build-base-rootfs.sh").read_text()
++        services = dict(re.findall(
++            r"""cat > "\$ROOTFS_DIR/etc/pam\.d/([\w.-]+)" <<'EOF'\n(.*?)\nEOF\n""", base, re.S))
++        services["swaylock"] = (ROOT / "recipes/reproos-iso/config/pam-swaylock").read_text()
++
++        def auth(name, seen=()):
++            self.assertNotIn(name, seen, "PAM include loop")
++            stack = []
++            for line in services[name].splitlines():
++                fields = line.split()
++                if not fields or fields[0].startswith("#") or fields[0] != "auth":
++                    continue
++                if fields[1] == "include":
++                    stack += auth(fields[2], seen + (name,))
++                else:
++                    stack.append(" ".join(fields[1:]))
++            return stack
++
++        self.assertEqual(auth("other"), ["required pam_deny.so"])
++        self.assertEqual(auth("swaylock"), ["requisite pam_nologin.so",
++                                            "required pam_unix.so nullok"])
++
++    def test_health_unix_chkpwd_probe_passes_only_a_shadow_read(self):
++        health = (ROOT / "recipes/reproos-image/scripts/reproos-health-check").read_text()
++        start = "# Have the configured user ask the helper about an empty password."
++        snippet = start + health.split(start, 1)[1].split("\nesac\n", 1)[0] + "\nesac\n"
++        fake, argv = self.work / "busybox", self.work / "argv"
++        bash = shutil.which("bash")
++        self.assertIsNotNone(bash, "declared tool missing: bash")
++        snippet = snippet.replace("/usr/bin/busybox", shlex.quote(str(fake)))
++        # 7: the entry was read and the empty password did not match; 0: the
++        # entry holds an empty password; 9: the entry could not be read.
++        for found, status, expected in ((1, 7, "PASS"), (1, 0, "PASS"), (1, 9, "FAIL"),
++                                        (1, 1, "FAIL"), (1, 126, "FAIL"), (0, 7, "FAIL")):
++            with self.subTest(found=found, status=status):
++                argv.unlink(missing_ok=True)
++                fake.write_text(f"#!{bash}\nprintf '%s\\n' \"$@\" > {shlex.quote(str(argv))}\n"
++                                f"exit {status}\n")
++                fake.chmod(0o755)
++                result = run(bash, "-c", f"expected_user=fixture\nuser_record_found={found}\n"
++                             "pass() { printf 'PASS\\n'; }\nfail() { printf 'FAIL\\n'; }\n" + snippet)
++                self.assertEqual(result.strip(), expected)
++                if found:
++                    self.assertEqual(argv.read_text().splitlines(), [
++                        "su", "-s", "/bin/sh", "fixture", "-c",
++                        '/sbin/unix_chkpwd "$(/usr/bin/id -un)" nullok </dev/null'])
++                else:
++                    self.assertFalse(argv.exists())
++
+     def test_health_requires_successful_exit_and_root_stdout(self):
+         health = (ROOT / "recipes/reproos-image/scripts/reproos-health-check").read_text()
+         snippet = health.split("# Running sudo as root", 1)[1].split("\nexpected_groups=", 1)[0]
+diff --git a/tools/reproos_image_metadata.py b/tools/reproos_image_metadata.py
+index d05b334..97d9001 100644
+--- a/tools/reproos_image_metadata.py
++++ b/tools/reproos_image_metadata.py
+@@ -12,8 +12,24 @@ import tarfile
+ import tempfile
+ 
+ 
+-def guest_path(root, name):
+-    """Resolve guest symlinks, including absolute links, without leaving root."""
++# The programs the image installs setuid root, by the guest names their
++# callers run them under. ``sudo`` is how the configured user administers
++# the machine. ``unix_chkpwd`` is Linux-PAM's password-check helper:
++# ``pam_unix.so`` runs it, at the path compiled into the module, to check
++# the password of any account with a shadow entry. ``/etc/shadow`` is
++# readable by root alone, so a caller that is not root, such as a screen
++# locker checking its own user's password, can lock a session but never
++# unlock it unless the helper is setuid root.
++SETUID_PROGRAMS = ("/usr/bin/sudo", "/sbin/unix_chkpwd")
++
++
++def guest_path(root, name, walked=None):
++    """Resolve guest symlinks, including absolute links, without leaving root.
++
++    ``walked``, when given, is a set that receives every directory a name
++    was looked up in on the way, including those a symlink led through:
++    whoever can write one of them can make ``name`` resolve elsewhere.
++    """
+     pending = name.split("/")
+     parts = []
+     hops = 0
+@@ -27,6 +43,8 @@ def guest_path(root, name):
+             parts.pop()
+             continue
+         path = root.joinpath(*parts, part)
++        if walked is not None:
++            walked.add(path.parent)
+         info = path.lstat()
+         if stat.S_ISLNK(info.st_mode):
+             hops += 1
+@@ -78,10 +96,14 @@ class Policy:
+         self.root = Path(root).absolute()
+         if self.root.is_symlink() or not self.root.is_dir() or self.root == Path("/"):
+             raise ValueError("expected a private image root directory, not / or a symlink")
+-        self.sudo = guest_path(self.root, "/usr/bin/sudo")
+-        sudo_mode = self.sudo.lstat().st_mode
+-        if not stat.S_ISREG(sudo_mode) or not sudo_mode & 0o111:
+-            raise ValueError("guest /usr/bin/sudo must resolve to a regular executable")
++        self.setuid = set()
++        walked = set()
++        for name in SETUID_PROGRAMS:
++            path = guest_path(self.root, name, walked)
++            mode = path.lstat().st_mode
++            if not stat.S_ISREG(mode) or not mode & 0o111:
++                raise ValueError(f"guest {name} must resolve to a regular executable")
++            self.setuid.add(path)
+         self.config_modes = {
+             guest_path(self.root, "/etc/sudo.conf"): 0o644,
+             guest_path(self.root, "/etc/sudoers"): 0o440,
+@@ -90,12 +112,19 @@ class Policy:
+             raise ValueError("sudo configuration must resolve to regular guest files")
+         self.trusted_dirs = set(guest_path(self.root, "/usr/bin").parents)
+         self.trusted_dirs.add(guest_path(self.root, "/usr/bin"))
+-        for path in (self.sudo, *self.config_modes):
++        # A directory that leads to a setuid program, even through a
++        # symlink, decides which file its callers run.
++        self.trusted_dirs.update(walked)
++        for path in (*self.setuid, *self.config_modes):
+             self.trusted_dirs.update(path.parents)
+         self.homes = account_homes(self.root)
+         if any(path.is_relative_to(self.root / home)
+-               for path in (self.sudo, *self.config_modes) for home in self.homes):
+-            raise ValueError("sudo and its configuration must not reside in a user home")
++               for path in (*self.setuid, *self.config_modes) for home in self.homes):
++            raise ValueError("setuid programs and sudo's configuration must not "
++                             "reside in a user home")
++        if any(path.is_relative_to(self.root / home)
++               for path in walked for home in self.homes):
++            raise ValueError("a setuid program must not be reached through a user home")
+ 
+     def entries(self, skip=()):
+         def walk(path):
+@@ -119,7 +148,7 @@ class Policy:
+                 break
+         if path == self.root or name == "var/empty":
+             mode = 0o755
+-        if path == self.sudo:
++        if path in self.setuid:
+             mode = 0o4755
+         elif path in self.trusted_dirs and not stat.S_ISLNK(info.st_mode):
+             mode &= ~0o022
+
+base-commit: 556c75ea610b708cd8ef4232d33817d04f1df91b
+-- 
+2.43.0
+
