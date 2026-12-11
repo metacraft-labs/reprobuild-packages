@@ -5,7 +5,7 @@
 ## artifacts the recipe publishes. They do not replace a real from-source
 ## build.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
@@ -76,10 +76,34 @@ suite "pariSource source recipe":
     buildPariSourcePackage()
     let script = configureAction().argValues("argv")[2]
     check "cd src && " in script
-    check ("../src/Configure --prefix=/usr --with-gmp --with-readline " &
-      "--graphic=svg --mt=pthread && ( " & PariKernelCheck & " ) && ( " &
-      PariReadlineCheck & " )") in script
+    check ("../src/Configure --prefix=/usr --with-gmp --graphic=svg " &
+      "--with-readline=" & pariReadlinePrefix() & " --mt=pthread && ( " &
+      PariKernelCheck & " ) && ( " & PariReadlineCheck & " )") in script
     check not script.contains("rm -rf")
+
+  test "clears an inherited LD, so Configure links with the C compiler":
+    resetBuildActionRegistry()
+    buildPariSourcePackage()
+    for action in [configureAction(),
+                   actionById("autotools-make-build-pariSource-src"),
+                   actionById("autotools-make-install-pariSource-src")]:
+      check ("LD", "") in action.env
+
+  test "passes the catalog's from-source readline prefix to Configure":
+    check pariReadlinePrefix().endsWith(
+      "/readline/.repro/output/install/usr")
+    let saved = getEnv("REPRO_FROM_SOURCE_ROOT")
+    putEnv("REPRO_FROM_SOURCE_ROOT", "/sources")
+    try:
+      check pariReadlinePrefix() ==
+        "/sources/readline/.repro/output/install/usr"
+      check "--with-readline=/sources/readline/.repro/output/install/usr" in
+        pariConfigureOptions(true)
+    finally:
+      if saved.len > 0:
+        putEnv("REPRO_FROM_SOURCE_ROOT", saved)
+      else:
+        delEnv("REPRO_FROM_SOURCE_ROOT")
 
   test "turning threads off drops --mt=pthread":
     setConfigurable[bool](PariThreadsConfigKey, false)
@@ -87,8 +111,8 @@ suite "pariSource source recipe":
       resetBuildActionRegistry()
       buildPariSourcePackage()
       let script = configureAction().argValues("argv")[2]
-      check ("../src/Configure --prefix=/usr --with-gmp --with-readline " &
-        "--graphic=svg && ") in script
+      check ("../src/Configure --prefix=/usr --with-gmp --graphic=svg " &
+        "--with-readline=" & pariReadlinePrefix() & " && ") in script
       check not script.contains("--mt=")
     finally:
       resetConfigurable(PariThreadsConfigKey)
