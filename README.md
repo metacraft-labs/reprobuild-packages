@@ -195,9 +195,9 @@ exact command that refreshes its manifest.
 Run `repro lint` to validate the source catalog layout, package identity
 policy, and test inventory. The layout check (`scripts/check_catalog.py`) also
 resolves every name in a recipe's dependency blocks against this catalog's
-recipes, interfaces and contributions and reprobuild's standard library, read
-from `$REPROBUILD_SRC` or `../reprobuild`, so a dependency nothing provides
-fails here rather than in a build. Run `repro test` for the recipe regression
+recipes and interfaces and reprobuild's standard library, read from
+`$REPROBUILD_SRC` or `../reprobuild`, so a dependency nothing provides fails
+here rather than in a build. Run `repro test` for the recipe regression
 tests and the catalog/inventory/graph checks. Each recipe test has its own
 compiled binary and execution edge; the root graph does not import the recipe
 modules.

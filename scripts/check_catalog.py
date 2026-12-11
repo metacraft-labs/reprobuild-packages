@@ -1,28 +1,29 @@
 """Check source recipe layout, the catalog's identity policy and that every
 dependency name a recipe declares resolves to a package.
 
-A name in a recipe's dependency block (`nativeBuildDeps:`, `buildDeps:`,
-`runtimeDeps:`, any other `...Deps:` block, and `uses:`), under every
-platform condition or variant arm, resolves when one of these provides it:
+Every selector in the dependency blocks of a source recipe or an interface
+(`uses:`, `buildDeps:`, `nativeBuildDeps:`, `runtimeDeps:`), under every
+`when` branch, variant arm and named block, names a package: its first word,
+as reprobuild reads it. That name resolves when one of these provides it:
 
-* a source recipe of this catalog, by its selector (`packages/source/<name>`);
-  a recipe's private `...Source` identity is not a package name;
-* an interface of this catalog (`packages/interfaces/*/repro.nim`) or the
-  package a provisioning contribution targets (`provisioningFor "<name>"` in
-  `packages/contributions/*/repro.nim`);
+* a source recipe of this catalog (`packages/source/<name>/repro.nim`); a
+  recipe's private `...Source` identity is not a package name;
+* an interface of this catalog (`packages/interfaces/<name>/repro.nim`
+  declaring package `<name>`); a provisioning contribution adds realizations
+  to a name defined elsewhere and defines none itself;
 * a package of reprobuild's standard library
   (`libs/repro_dsl_stdlib/src/repro_dsl_stdlib/`), or a library name the
   engine's from-source resolver maps to a recipe of this catalog
-  (`FromSourceRecipeAliases`, `libudev` -> `systemd`), both read from the
-  engine checkout config.nims compiles against: `$REPROBUILD_SRC`, else
+  (`FromSourceRecipeAliases`, such as `libudev` -> `systemd`), both read from
+  the engine checkout config.nims compiles against: `$REPROBUILD_SRC`, else
   `../reprobuild`.
 
-A `nimble:` name is resolved by the Nimble package index, which this check
-does not read. An entry that is not a string literal fails: the check reads
-recipes as text and does not skip what it cannot read.
+A `nimble:` name is left to the Nimble package index; any other namespace
+fails, as reprobuild refuses it. An entry that is not a string literal fails
+too: this check reads recipes as text and does not skip what it cannot read.
 
 Without this check a recipe that depends on a name nothing provides passes
-until a build tries to resolve that name.
+until a build needs that name.
 """
 
 import argparse
@@ -39,27 +40,42 @@ PROVIDER_DEP = re.compile(r'^\s*"pkgconf(?:\s|")', re.MULTILINE)
 PROVIDED_PACKAGE = re.compile(
     r'^package\s+(?:`(?P<quoted>[^`]+)`|"(?P<string>[^"]+)"|(?P<plain>[A-Za-z0-9_]+))\s*:',
     re.MULTILINE)
-CONTRIBUTION = re.compile(r'^provisioningFor\s+"(?P<name>[^"]+)"', re.MULTILINE)
-DEPENDENCY_BLOCK = re.compile(
-    r"^(?P<indent>[ \t]*)(?P<kind>uses|[a-z][A-Za-z]*Deps)[ \t]*:[ \t]*(?P<rest>.*)$")
-# An entry: a selector string, optionally bound to a Nim name
-# (`"nim >=2.2 <3.0" as nim2`).
-SELECTOR = re.compile(
-    r'^"(?P<selector>[^"\\]*)"(?:[ \t]+as[ \t]+[A-Za-z_][A-Za-z0-9_]*)?[ \t]*(?:#.*)?$')
-# The package a selector names: its text up to the version range, cut where
-# reprobuild's from-source resolver cuts it (`m9r14fStripConstraint`).
-SELECTOR_NAME = re.compile(r"[^\s<>=~^]*")
-NAMESPACES = {"nimble"}
-# Lines that shape a block without declaring anything: platform conditions
-# (`when not defined(windows):`), variant arms (`case`, `of`, `if`, `elif`,
-# `else`) and an empty block's `discard`. The entries of every arm are read.
+# A package's dependency blocks, by section head as the DSL compares it:
+# ignoring case and underscores. `dslDeps:` and the like are not among them.
+DEPENDENCY_HEADS = {"uses", "builddeps", "nativebuilddeps", "runtimedeps"}
+HEAD = re.compile(
+    r"^(?P<indent>[ \t]*)(?P<head>[A-Za-z][A-Za-z0-9_]*)(?P<rest>[ \t]*[:(].*|[ \t]+[^\s=.].*)$")
+STRING = re.compile(r'"""(?P<triple>.*?)"""|r?"(?P<plain>[^"\\]*)"')
+# Lines that shape a block without declaring anything: `when` branches,
+# variant gates (`if`/`else`, `case`/`of`), named blocks (`linux:`) and an
+# empty block's `discard`. The entries under every arm are read.
 STRUCTURE = re.compile(
-    r"^(?:(?:when|if|elif|of)\b.*:|case\b.*|else[ \t]*:|discard)[ \t]*(?:#.*)?$")
+    r"^(?:(?:when|elif|if|of)\b.*:|case\b.*|else[ \t]*:|[A-Za-z_][A-Za-z0-9_]*[ \t]*:|discard)"
+    r"[ \t]*(?:#.*)?$")
+NAMESPACES = ("nimble",)
 STDLIB = Path("libs") / "repro_dsl_stdlib" / "src" / "repro_dsl_stdlib"
 RECIPE_ALIASES = Path("libs") / "repro_tool_profiles" / "src" / "repro_tool_profiles.nim"
 ALIAS_TABLE = re.compile(
     r"^const FromSourceRecipeAliases\*\s*=\s*\[(?P<items>.*?)^\]", re.MULTILINE | re.DOTALL)
 ALIAS = re.compile(r'dependency:\s*"(?P<dependency>[^"]+)",\s*recipe:\s*"(?P<recipe>[^"]+)"')
+
+
+def string_literals(text: str) -> list[str] | None:
+    """The strings of `text` if it is a comma-separated list of string
+    literals (`"a", "b"`, a trailing comment allowed), else None."""
+    found = []
+    rest = text.strip()
+    while True:
+        literal = STRING.match(rest)
+        if not literal:
+            return None
+        found.append(literal["plain"] if literal["triple"] is None else literal["triple"])
+        rest = rest[literal.end():].lstrip()
+        if not rest or rest.startswith("#"):
+            return found
+        if not rest.startswith(","):
+            return None
+        rest = rest[1:].lstrip()
 
 
 def dependency_entries(source: str) -> list[tuple[int, str, str | None]]:
@@ -69,28 +85,51 @@ def dependency_entries(source: str) -> list[tuple[int, str, str | None]]:
     lines = source.splitlines()
     index = 0
     while index < len(lines):
-        block = DEPENDENCY_BLOCK.match(lines[index])
+        number = index + 1
+        head = HEAD.match(lines[index])
         index += 1
-        if not block:
+        if not head or head["head"].replace("_", "").lower() not in DEPENDENCY_HEADS:
             continue
-        rest = block["rest"].strip()
-        if rest and not rest.startswith("#"):
-            literal = SELECTOR.match(rest)
-            entries.append((index, block["kind"], literal["selector"] if literal else None))
+        kind = head["head"]
+        # `runtimeDeps: "a"` or `runtimeDeps "a", "b"`; otherwise a block.
+        inline = head["rest"].strip().removeprefix(":").strip()
+        if inline and not inline.startswith("#"):
+            selectors = string_literals(inline)
+            entries += ([(number, kind, selector) for selector in selectors]
+                        if selectors is not None else [(number, kind, None)])
             continue
-        indent = len(block["indent"].expandtabs())
+        indent = len(head["indent"].expandtabs())
         while index < len(lines):
-            line = lines[index]
+            line = lines[index].expandtabs()
             entry = line.strip()
             if entry and not entry.startswith("#"):
-                if len(line.expandtabs()) - len(line.expandtabs().lstrip()) <= indent:
+                if len(line) - len(line.lstrip()) <= indent:
                     break
                 if not STRUCTURE.match(entry):
-                    literal = SELECTOR.match(entry)
-                    entries.append(
-                        (index + 1, block["kind"], literal["selector"] if literal else None))
+                    selectors = string_literals(entry)
+                    entries += ([(index + 1, kind, selector) for selector in selectors]
+                                if selectors is not None else [(index + 1, kind, None)])
             index += 1
     return entries
+
+
+def namespace_defect(name: str) -> str:
+    """Why reprobuild refuses `name` as a namespaced package name, mirroring
+    its `splitNamespace`, or "" for a plain or well-formed namespaced name."""
+    namespace, colon, package = name.partition(":")
+    if not colon:
+        return ""
+    if not namespace:
+        return f"'{name}' has an empty namespace before `:`"
+    if not package:
+        return f"'{name}' names no package after `{namespace}:`"
+    if ":" in package:
+        return (f"'{name}' has more than one `:`; a selector is "
+                f"`<namespace>:<name>` or a plain name")
+    if namespace not in NAMESPACES:
+        return (f"'{name}' names the namespace `{namespace}:`, which no ecosystem "
+                f"defines (known: {', '.join(NAMESPACES)})")
+    return ""
 
 
 def declared_packages(path: Path) -> set[str]:
@@ -99,17 +138,12 @@ def declared_packages(path: Path) -> set[str]:
             for match in PROVIDED_PACKAGE.finditer(text)}
 
 
-def catalog_packages(root: Path, selectors: set[str]) -> set[str]:
-    """The package names this catalog provides: its source recipes'
-    `selectors`, its interfaces and the targets of its provisioning
-    contributions."""
-    names = set(selectors)
-    for path in sorted((root.parent / "interfaces").glob("*/repro.nim")):
-        names |= declared_packages(path)
-    for path in sorted((root.parent / "contributions").glob("*/repro.nim")):
-        names |= {match["name"] for match in
-                  CONTRIBUTION.finditer(path.read_text(encoding="utf-8-sig"))}
-    return names
+def interface_packages(root: Path) -> set[str]:
+    """The interfaces of the catalog whose `root` is `packages/source`: each
+    directory under `packages/interfaces` that declares its own name."""
+    return {path.parent.name
+            for path in sorted((root.parent / "interfaces").glob("*/repro.nim"))
+            if path.parent.name in declared_packages(path)}
 
 
 def engine_checkout() -> Path:
@@ -140,13 +174,12 @@ def engine_packages(engine: Path, recipes: set[str]) -> tuple[set[str], set[str]
 
 def check_dependencies(root: Path, recipes: list[Path]) -> list[str]:
     selectors = {recipe.name for recipe in recipes if (recipe / "repro.nim").is_file()}
-    provided = catalog_packages(root, selectors)
+    provided = selectors | interface_packages(root)
     # Source recipes by selector, as the other checks name them; interfaces
-    # and contributions by their directory under the catalog.
+    # by their directory under the catalog.
     definitions = [(recipe.name, recipe / "repro.nim") for recipe in recipes]
-    for kind in ("interfaces", "contributions"):
-        definitions += [(f"{kind}/{path.parent.name}", path)
-                        for path in sorted((root.parent / kind).glob("*/repro.nim"))]
+    definitions += [(f"interfaces/{path.parent.name}", path)
+                    for path in sorted((root.parent / "interfaces").glob("*/repro.nim"))]
     failures = []
     outside = []
     for label, definition in definitions:
@@ -157,20 +190,17 @@ def check_dependencies(root: Path, recipes: list[Path]) -> list[str]:
             where = f"{label}: repro.nim:{line}: {kind}"
             if selector is None:
                 failures.append(
-                    f"{where} entry is not a string literal; this check reads "
-                    f"dependency names as text, so write the selector out "
+                    f"{where}: entry is not a string literal; this check reads "
+                    f"dependency names as text, so spell the selector out "
                     f"(\"zlib >=1.2\")")
                 continue
-            name = SELECTOR_NAME.match(selector)[0]
-            namespace, _, _ = name.rpartition(":")
-            if not name:
-                failures.append(f"{where} selector {selector!r} names no package")
-            elif namespace and namespace not in NAMESPACES:
-                failures.append(
-                    f"{where} names '{name}' in namespace '{namespace}', which "
-                    f"reprobuild does not know")
-            elif not namespace and name not in provided:
-                outside.append((where, name))
+            words = selector.split()
+            if not words:
+                failures.append(f'{where}: "{selector}" names no package')
+            elif defect := namespace_defect(words[0]):
+                failures.append(f"{where}: {defect}")
+            elif ":" not in words[0] and words[0] not in provided:
+                outside.append((where, selector, words[0]))
     if outside:
         engine = engine_checkout()
         known = engine_packages(engine, selectors)
@@ -183,9 +213,10 @@ def check_dependencies(root: Path, recipes: list[Path]) -> list[str]:
         else:
             stdlib, aliases = known
             failures += [
-                f"{where} names '{name}', which no catalog recipe, interface or "
-                f"contribution and no reprobuild stdlib package provides"
-                for where, name in outside
+                f'{where}: "{selector}" names `{name}`, which no package provides: '
+                f"no recipe or interface of this catalog and no package of "
+                f"reprobuild's standard library declares it"
+                for where, selector, name in outside
                 if name not in stdlib and name.lower() not in aliases]
     return failures
 

@@ -11,6 +11,12 @@ from unittest import mock
 from check_catalog import check_catalog
 
 
+def unresolved(where, selector, name):
+    return (f'{where}: "{selector}" names `{name}`, which no package provides: '
+            f"no recipe or interface of this catalog and no package of "
+            f"reprobuild's standard library declares it")
+
+
 class CatalogTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="catalog checks ")
@@ -49,6 +55,15 @@ class CatalogTests(unittest.TestCase):
                      "repro_dsl_stdlib" / "packages")
         directory.mkdir(parents=True, exist_ok=True)
         (directory / f"{module}.nim").write_text(source, encoding="utf-8")
+
+    def recipe_aliases(self, *aliases):
+        directory = self.engine / "libs" / "repro_tool_profiles" / "src"
+        directory.mkdir(parents=True)
+        (directory / "repro_tool_profiles.nim").write_text(
+            "const FromSourceRecipeAliases* = [\n" + "".join(
+                f'  (dependency: "{dependency}", recipe: "{recipe}"),\n'
+                for dependency, recipe in aliases) + "]\n",
+            encoding="utf-8")
 
     def test_valid_recipes_and_support_directory(self):
         self.recipe("bash", 'package bashSource:\n  buildDeps:\n    "pkg-config"\n')
@@ -92,53 +107,102 @@ class CatalogTests(unittest.TestCase):
     def test_dependency_no_package_provides_fails(self):
         self.recipe("player", 'package playerSource:\n  buildDeps:\n    "sdl2 >=2.0"\n')
         self.assertEqual(check_catalog(self.root)[1], [
-            "player: repro.nim:3: buildDeps names 'sdl2', which no catalog "
-            "recipe, interface or contribution and no reprobuild stdlib "
-            "package provides",
+            unresolved("player: repro.nim:3: buildDeps", "sdl2 >=2.0", "sdl2"),
         ])
 
-    def recipe_aliases(self, *aliases):
-        directory = self.engine / "libs" / "repro_tool_profiles" / "src"
-        directory.mkdir(parents=True)
-        (directory / "repro_tool_profiles.nim").write_text(
-            "const FromSourceRecipeAliases* = [\n" + "".join(
-                f'  (dependency: "{dependency}", recipe: "{recipe}"),\n'
-                for dependency, recipe in aliases) + "]\n",
-            encoding="utf-8")
-
     def test_dependencies_resolve_against_catalog_and_stdlib(self):
-        # Every kind of provider, every dependency block, version constraints
-        # with and without a space, a Nim binding, a Nimble package and
-        # platform and variant arms: nothing to report.
+        # Every kind of provider, every dependency block in block and inline
+        # form, version ranges, string spellings, a Nimble package, `when`
+        # branches, variant gates and a named block: nothing to report.
         self.recipe("zlib", "package zlibSource:\n  discard\n")
         self.recipe("systemd", "package systemdSource:\n  discard\n")
         self.interface("lua", "package lua:\n  discard\n")
-        self.contribution("rustup", 'provisioningFor "rustup":\n  discard\n')
         self.stdlib_package("pkg_7zip", 'package "7zip":\n  discard\n')
         self.recipe_aliases(("libudev", "systemd"))
         self.recipe("app", "\n".join([
             "package appSource:",
             "  nativeBuildDeps:",
-            '    ## The host compiler.',
-            '    "gcc>=11"',
+            "    ## The host compiler.",
+            '    "gcc >=11"',
             "    when not defined(windows):",
-            '      "pkg-config >=0.29" as pkgConfig',
+            '      "pkg-config >=0.29"',
+            "    else:",
+            '      r"7zip"',
             "  buildDeps:",
             '    "zlib >=1.2 <2"  # a sibling source recipe',
-            "    case variant",
-            '    of "scripting":',
+            "    case scripting.value",
+            '    of "lua":',
             '      "lua"',
+            "    if udev.value:",
+            '      "libudev"',
             "    else:",
             "      discard",
-            "    if useUdev:",
-            '      "libudev"',
-            "  runtimeDeps:",
-            '    "rustup"',
-            '    "7zip"',
-            '    "nimble:jsony"',
+            '  runtimeDeps "zlib", """7zip"""',
+            "  uses:",
+            "    linux:",
+            '      "nimble:jsony"',
             "",
         ]))
         self.assertEqual(check_catalog(self.root), (3, []))
+
+    def test_every_dependency_block_is_resolved(self):
+        blocks = ("nativeBuildDeps", "buildDeps", "runtimeDeps", "uses")
+        self.recipe("app", "package appSource:\n" + "".join(
+            f'  {block}:\n    "missing-{block}"\n' for block in blocks))
+        failures = check_catalog(self.root)[1]
+        self.assertEqual(failures, [
+            unresolved(f"app: repro.nim:{3 + 2 * index}: {block}",
+                       f"missing-{block}", f"missing-{block}")
+            for index, block in enumerate(blocks)])
+
+    def test_block_heads_are_read_as_the_dsl_reads_them(self):
+        # Heads compare ignoring case and underscores, and take inline
+        # entries; `dslDeps:` names workspace projects, not packages.
+        self.recipe("app", "\n".join([
+            "package appSource:",
+            "  native_build_deps:",
+            '    "missing-a"',
+            '  runtimeDeps "missing-b", "missing-c"',
+            '  buildDeps: "missing-d"',
+            "  dslDeps:",
+            '    "reprobuild"',
+            "",
+        ]))
+        self.assertEqual(check_catalog(self.root)[1], [
+            unresolved("app: repro.nim:3: native_build_deps", "missing-a", "missing-a"),
+            unresolved("app: repro.nim:4: runtimeDeps", "missing-b", "missing-b"),
+            unresolved("app: repro.nim:4: runtimeDeps", "missing-c", "missing-c"),
+            unresolved("app: repro.nim:5: buildDeps", "missing-d", "missing-d"),
+        ])
+
+    def test_selector_is_the_first_word(self):
+        # reprobuild reads `gcc>=11` as one name, which nothing declares.
+        self.recipe("app", 'package appSource:\n  nativeBuildDeps:\n    "gcc>=11"\n')
+        self.assertEqual(check_catalog(self.root)[1], [
+            unresolved("app: repro.nim:3: nativeBuildDeps", "gcc>=11", "gcc>=11"),
+        ])
+
+    def test_names_under_every_arm_and_namespace_are_resolved(self):
+        self.recipe("app", "\n".join([
+            "package appSource:",
+            "  buildDeps:",
+            "    case display.value",
+            '    of "x11":',
+            '      "libx11"',
+            '    of "wayland":',
+            '      "wayland"',
+            "  runtimeDeps:",
+            '    "pypi:requests"',
+            '    "nimble:"',
+            "",
+        ]))
+        self.assertEqual(check_catalog(self.root)[1], [
+            "app: repro.nim:9: runtimeDeps: 'pypi:requests' names the namespace "
+            "`pypi:`, which no ecosystem defines (known: nimble)",
+            "app: repro.nim:10: runtimeDeps: 'nimble:' names no package after `nimble:`",
+            unresolved("app: repro.nim:5: buildDeps", "libx11", "libx11"),
+            unresolved("app: repro.nim:7: buildDeps", "wayland", "wayland"),
+        ])
 
     def test_recipe_alias_resolves_only_to_a_catalog_recipe(self):
         self.recipe("systemd", "package systemdSource:\n  discard\n")
@@ -150,42 +214,32 @@ class CatalogTests(unittest.TestCase):
             '    "libfoo"',
             "",
         ]))
-        failures = check_catalog(self.root)[1]
-        self.assertEqual(len(failures), 1, failures)
-        self.assertIn("app: repro.nim:4: buildDeps names 'libfoo'", failures[0])
+        self.assertEqual(check_catalog(self.root)[1], [
+            unresolved("app: repro.nim:4: buildDeps", "libfoo", "libfoo"),
+        ])
 
-    def test_names_under_every_arm_and_namespace_are_resolved(self):
+    def test_only_an_interface_named_after_its_package_defines_a_name(self):
+        # A contribution adds realizations to a name defined elsewhere, and
+        # the catalog finds an interface by its directory.
+        self.contribution("viewer-archive", 'provisioningFor "viewer":\n  discard\n')
+        self.interface("editor", "package writer:\n  discard\n")
         self.recipe("app", "\n".join([
             "package appSource:",
-            "  buildDeps:",
-            "    case variant",
-            '    of "x11":',
-            '      "libx11"',
-            "    else:",
-            '      "wayland"',
             "  runtimeDeps:",
-            '    "pypi:requests"',
+            '    "viewer"',
+            '    "editor"',
+            '    "writer"',
             "",
         ]))
-        failures = check_catalog(self.root)[1]
-        self.assertEqual(len(failures), 3, failures)
-        self.assertIn("app: repro.nim:9: runtimeDeps names 'pypi:requests' in "
-                      "namespace 'pypi'", failures[0])
-        self.assertIn("app: repro.nim:5: buildDeps names 'libx11'", failures[1])
-        self.assertIn("app: repro.nim:7: buildDeps names 'wayland'", failures[2])
-
-    def test_every_dependency_block_is_resolved(self):
-        blocks = ("nativeBuildDeps", "buildDeps", "runtimeDeps", "testDeps", "uses")
-        self.recipe("app", "package appSource:\n" + "".join(
-            f'  {block}:\n    "missing-{block}"\n' for block in blocks))
-        failures = check_catalog(self.root)[1]
-        self.assertEqual(len(failures), len(blocks), failures)
-        for block, failure in zip(blocks, failures):
-            self.assertIn(f"{block} names 'missing-{block}'", failure)
+        self.assertEqual(check_catalog(self.root)[1], [
+            unresolved("app: repro.nim:3: runtimeDeps", "viewer", "viewer"),
+            unresolved("app: repro.nim:4: runtimeDeps", "editor", "editor"),
+            unresolved("app: repro.nim:5: runtimeDeps", "writer", "writer"),
+        ])
 
     def test_interface_dependencies_are_resolved(self):
         self.recipe("zlib", "package zlibSource:\n  discard\n")
-        self.interface("viewer", '\n'.join([
+        self.interface("viewer", "\n".join([
             "package viewer:",
             "  runtimeDeps:",
             '    "zlib"',
@@ -193,32 +247,32 @@ class CatalogTests(unittest.TestCase):
             "",
         ]))
         self.assertEqual(check_catalog(self.root)[1], [
-            "interfaces/viewer: repro.nim:4: runtimeDeps names 'sdl2', which no "
-            "catalog recipe, interface or contribution and no reprobuild stdlib "
-            "package provides",
+            unresolved("interfaces/viewer: repro.nim:4: runtimeDeps", "sdl2", "sdl2"),
         ])
 
     def test_private_recipe_identity_is_not_a_package_name(self):
         self.recipe("zlib", "package zlibSource:\n  discard\n")
         self.recipe("app", 'package appSource:\n  buildDeps:\n    "zlibSource"\n')
-        failures = check_catalog(self.root)[1]
-        self.assertEqual(len(failures), 1, failures)
-        self.assertIn("app: repro.nim:3: buildDeps names 'zlibSource'", failures[0])
+        self.assertEqual(check_catalog(self.root)[1], [
+            unresolved("app: repro.nim:3: buildDeps", "zlibSource", "zlibSource"),
+        ])
 
     def test_unreadable_dependency_entry_fails(self):
         self.recipe("app", "\n".join([
             "package appSource:",
             "  buildDeps:",
             "    SdlSelector",
+            '    "nim >=2.2 <3.0" as nim2',
             '    ""',
             "",
         ]))
-        failures = check_catalog(self.root)[1]
-        self.assertEqual(failures, [
-            "app: repro.nim:3: buildDeps entry is not a string literal; this "
-            "check reads dependency names as text, so write the selector out "
-            "(\"zlib >=1.2\")",
-            "app: repro.nim:4: buildDeps selector '' names no package",
+        not_literal = ("entry is not a string literal; this check reads "
+                       "dependency names as text, so spell the selector out "
+                       "(\"zlib >=1.2\")")
+        self.assertEqual(check_catalog(self.root)[1], [
+            f"app: repro.nim:3: buildDeps: {not_literal}",
+            f"app: repro.nim:4: buildDeps: {not_literal}",
+            'app: repro.nim:5: buildDeps: "" names no package',
         ])
 
     def test_missing_engine_fails_only_for_names_outside_the_catalog(self):
@@ -244,9 +298,10 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(passed.returncode, 0, passed.stderr)
         self.assertIn("Validated 1 source recipes", passed.stdout)
         self.recipe("player", 'package playerSource:\n  runtimeDeps:\n    "sdl2"\n')
-        unresolved = subprocess.run(command, capture_output=True, text=True)
-        self.assertEqual(unresolved.returncode, 1, unresolved.stdout)
-        self.assertIn("player: repro.nim:3: runtimeDeps names 'sdl2'", unresolved.stderr)
+        missing = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(missing.returncode, 1, missing.stdout)
+        self.assertIn(unresolved("player: repro.nim:3: runtimeDeps", "sdl2", "sdl2"),
+                      missing.stderr)
 
 
 if __name__ == "__main__":
