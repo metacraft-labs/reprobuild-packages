@@ -2,9 +2,9 @@
 ## (amacneil/dbmate): plain-SQL migrations for PostgreSQL, MySQL, SQLite,
 ## ClickHouse and others.
 ##
-## The canonical identity of the package. `packages/source/dbmate` builds the
-## same release from source; the arm below realizes upstream's own Linux
-## x86_64 build of it.
+## The canonical identity of the package. `packages/source/dbmate` builds
+## 2.35.1 from source, the newest release the catalog's Go toolchain builds;
+## the arm below realizes upstream's own Linux x86_64 build of 2.39.0.
 ##
 ## ## Realizations
 ##

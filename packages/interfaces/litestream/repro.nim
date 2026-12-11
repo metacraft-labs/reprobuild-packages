@@ -1,9 +1,10 @@
 ## litestream -- continuous streaming replication of SQLite databases to
 ## object storage or another file system (benbjohnson/litestream).
 ##
-## The canonical identity of the package. `packages/source/litestream` builds
-## the same release from source; the arm below realizes upstream's own Linux
-## x86_64 build of it.
+## The canonical identity of the package. `packages/source/litestream`
+## builds 0.5.18 from source, the newest release the catalog's Go toolchain
+## builds; the arm below realizes upstream's own Linux x86_64 build of
+## 0.5.20.
 ##
 ## ## Realizations
 ##

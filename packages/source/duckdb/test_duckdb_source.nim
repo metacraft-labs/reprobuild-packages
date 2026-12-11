@@ -75,6 +75,9 @@ suite "duckdb source recipe":
     check parts.len >= 3
     check parts[0] == ".repro"
     check ".." notin parts
+    # ... and the build uses it: the constant alone would pass without it.
+    const recipeText = staticRead("repro.nim")
+    check "buildDir = DuckdbBuildDir," in recipeText
 
   test "defaults to no network extension installs":
     check readConfigurable[bool](DuckdbExtensionLoadKey) == false

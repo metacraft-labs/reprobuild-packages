@@ -65,6 +65,11 @@ suite "dbmate source recipe":
     check artifacts[0].artifactName == "dbmate"
     check artifacts[0].kind == dakExecutable
 
+  test "builds the static cgo binary":
+    # The zig declaration alone would pass without the flag that uses it.
+    const recipeText = staticRead("repro.nim")
+    check "\n        staticCgo = true)" in recipeText
+
   test "declares go and the zig toolchain of the static cgo build":
     let deps = registeredNativeBuildDeps("dbmateSource")
     check "go >=1.26.6" in deps
