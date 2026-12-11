@@ -1,0 +1,2132 @@
+GATE-INVALID: 11 of the 15 gate steps ran (8 passed, 3 failed) and 4 did not run (G3 the full repro test collection, G6 the dnsmasq build, G12 the lxc build, G13 the lxc setuid check). This tree is NOT tested and NOT a pass.
+
+# Gate log 2: reprobuild-packages, lander cloud-land-5
+
+Branch claude/land-reprobuild-packages-2, base agents@bd86595b9222e451e730a62e9313419740a62086.
+HEAD at the start of the gate: 33441b099ae91e2566cb67f476e1249343e7d377
+Tree under test (git rev-parse HEAD^{tree}, recorded before this log was added): 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+Expected tested tree (lander): 83653ddeed83: MATCH (83653ddeed83dd065f3628bd16adf6cd07b6cae9 starts with 83653ddeed83)
+
+## Gate definition and step count
+
+The gate is the AGENTS.md gate (`repro lint`, the managed pre-commit hook, and `repro test`) plus every check
+.pre-commit-config.yaml, the Justfile and .github/workflows/ci.yml define, plus the lander's extras.
+15 steps (G1-G15), each run under `bash -lc` from the dev shell:
+
+| step | source | what | result | exit | duration |
+|------|--------|------|--------|------|----------|
+| G1 | AGENTS.md, .pre-commit-config.yaml | repro lint: the pre-commit hook (stage pre-commit, all files), merge result staged | PASS | 0 | 257 s |
+| G2 | .pre-commit-config.yaml | the same hook at stage pre-push | PASS | 0 | 6 s |
+| G3 | AGENTS.md, repro.nim, ci.yml test leg | repro test: the full `test` collection (280 tests) | NOT RUN in full: see below | - | - |
+| G4 | Justfile | just check | PASS | 0 | 0 s |
+| G5 | Justfile ("the gate") | just coverage-check | PASS | 0 | 28 s |
+| G6 | lander | build dnsmasq 2.93 + print version | NOT RUN: see below | - | - |
+| G7 | lander | build ldns 1.9.2 + print version | PASS: drill -v "version 1.9.2 (ldns version 1.9.2)"; ldns.pc 1.9.2 | 0 | 332 s |
+| G8 | lander | build unbound 1.26.3 + print version | PASS: unbound -V "Version 1.26.3"; libunbound.pc 1.26.3 | 0 | 446 s |
+| G9 | lander | build libmnl 1.0.5 + print version | FAIL: configure finds no awk, cmp or diff | 1 | 29 s |
+| G10 | lander | build libnftnl 1.3.2 + print version | FAIL: libmnl has no artefact | 1 | 125 s |
+| G11 | lander | build iptables 1.8.13 + print version | FAIL: libmnl has no artefact | 1 | 179 s |
+| G12 | lander | build lxc 6.0.6 + print version | NOT RUN: see below | - | - |
+| G13 | lander | no file in lxc's output is setuid/setgid (find <out> -perm /6000) | NOT RUN: no lxc output | - | - |
+| G14 | lander | dnsmasq comes only from rbcat-F147 | PASS | 0 | 1 s |
+| G15 | Justfile | just check-package <selector> (nim check) for the 7 added recipes | PASS: 7 of 7 | 0 | 139 s |
+
+Step count: 15 defined; 11 ran (8 passed: G1 G2 G4 G5 G7 G8 G14 G15; 3 failed: G9 G10 G11); 4 did not run (G3,
+G6, G12, G13). Fewer steps ran than the gate defines, so the result is GATE-INVALID.
+
+The Justfile's other recipes are not gate steps: audit-consumers (a workspace audit for packages moved from
+reprobuild's stdlib, which this merge does not do), fingerprints (prints interface fingerprints), test-package
+(the per-recipe tests G3 runs; the 7 new ones ran there), coverage and everyday-coverage (reports; the Justfile
+calls everyday-coverage "a report, not a gate"), verify-macos-apps (macOS only, for macOS application
+definitions, which this merge does not touch).
+
+Supporting steps (not gate steps; in the step log below):
+- the narrowed `repro test` run standing in for part of G3: 23 targets, exit 1, 693 s, executed=23 passed=17 failed=6;
+- dependency builds: linux-headers 6.6.142 (exit 0, 205 s), zlib 1.3.1 (exit 0, 214 s), openssl 3.5.9 (exit 0, 408 s), expat 2.7.0 (exit 0, 185 s);
+- extra check: the coredns 1.15.0 and dnscrypt-proxy 2.1.21 pinned release archives (sha256 match, -version runs): exit 0, 4 s;
+- control run of the 6 failing catalog-wide tests on the base (G3 above): exit 1, 439 s, identical failures;
+
+## Why each step that did not pass did not
+
+G3, repro test: the full collection is 280 tests: 264 per-recipe source tests (every entry of source_tests.nim except
+  the kernel integration test) and 16 catalog-wide tests. Each source test compiles its own Nim binary. Gate 1
+  measured about 1.4 test binaries a minute on this container type (about 3.4 h projected); here the narrowed run
+  took 693 s for 23 tests, which projects to about 2.3 h for 280. The whole session had 3 h, of which building the
+  engine took 48 min (plus a 9 min first try), so the full collection could not fit at any point. What ran
+  instead is every test this merge can affect (it adds files and extends only the lists in repro.nim and
+  source_tests.nim): the 16 catalog-wide tests and the 7 new source tests
+  (test-{dnsmasq,ldns,unbound,libmnl,libnftnl,iptables,lxc}-source).
+  All 7 new source tests passed. 6 catalog-wide tests failed:
+    test-source-graph (compiled.outputs.len == 1), test-platform-coverage ("the host platform is fully covered"),
+    test-macos-app-contributions (archiveRoute == arInstaller), test-tree-sitter-contribution and
+    test-tree-sitter-generation-contribution ("published records match the imported module"),
+    test-rustup-contribution ("published records match the actual imported contribution").
+  The same 6 failed in gate 1's control run on the base agents@bd86595b (engine 988974bf).
+  Control with THIS engine (053c9e1a), on a detached worktree of the base agents@bd86595b9222 (tree 6635017e0336):
+  the same 6 tests, exit 1, 439 s, executed=6 passed=0 failed=6. Every failed check and [FAILED] line, with its
+  count, is identical on the merged tree and on the base (8 distinct lines: 56 "Check failed" lines and 5
+  "[FAILED]" test names). The merge neither causes nor fixes them; they are failures of the base as built here, not a pass.
+  The remaining 257 per-recipe source tests did not run.
+G6, dnsmasq, and G12, lxc: with their default configuration (package.dnsmasqSource.withDbus = true,
+  package.lxcSource.dbus = true) both need the dbus library, and packages/source/dbus declares "systemd >=240"
+  unconditionally. Under --tool-provisioning=path a library has no realization unless its recipe declares an
+  environmentPrefix arm, and nix provisioning cannot fetch here (GitHub 403), so dbus would have to be built from
+  source, after systemd from source. That chain (and lxc's libseccomp, libcap) does not fit the budget. The engine
+  offers no command-line flag to set a recipe configurable, so a dbus-less build would need a new consumer project:
+  that is authoring, which this landing does not allow. Neither recipe was built; nothing about them is claimed.
+G9, libmnl: the build reached upstream's configure, which printed "cmp: command not found", "diff: command not
+  found", "awk: command not found" and stopped at "config.status: error: could not create Makefile". The recipe's
+  nativeBuildDeps declare make, gcc, sed and grep only, and the engine puts only declared tools on an action's PATH.
+  libnftnl and iptables declare no awk either (ldns and unbound, which built, declare awk).
+  This is the merged recipe as it stands; nothing was changed. Whether CI's engine (the fleet pin 7925def1) builds it
+  differently was not checked: CI runs lint and test, and builds no recipe.
+G10, libnftnl, and G11, iptables: both name libmnl, so with libmnl=from-source the engine stopped at tool
+  resolution: "its sibling recipe at packages/source/libmnl has not produced an artefact".
+G13, lxc setuid/setgid: there is no lxc output to run `find <out> -perm /6000` on. Static evidence only, which is
+  not the check: packages/source/lxc/repro.nim deletes upstream's `install_mode: 'rwsr-xr-x'` line for lxc-user-nic,
+  fails the patch step if any meson.build still asks for a setuid or setgid mode, and declares the check action
+  lxcSource.no_setuid_setgid that fails the build if anything under the install tree is setuid or setgid.
+
+## CI matrix legs (F1)
+
+.github/workflows/ci.yml runs on pull requests into dev and stable, not on agents, with the fleet engine and nix
+provisioning (tarball on Windows):
+- lint, linux-x64 (`repro lint --daemon=off`): RUN locally as G1 and G2, with path provisioning instead of nix and
+  engine 053c9e1a instead of the fleet pin 7925def1: PASS.
+- test, linux-x64 (`repro test --daemon=off`): PARTLY RUN: 23 of 280 tests (G3 above): FAIL (6, same as base).
+- test, linux-arm64: NOT RUN: no linux-arm64 host here.
+- test, macos-arm64: NOT RUN: no macOS host here.
+- test, windows-x64: NOT RUN: no Windows host here.
+- test, windows-arm64: NOT RUN: no Windows host here.
+
+## Staging (F2)
+
+`git add -A` was run on the merge result before the hooks (G1 step log). It staged nothing: the merge result is
+the commit itself, so the index already equalled HEAD and the working tree was clean. The hooks then ran with
+--all-files, so they checked every path, the 21 paths the merges add or change among them (listed in the G1 log).
+
+## Other notes
+
+- Engine: 053c9e1a (repro.lock's pin), not CI's fleet pin 7925def1 (84 commits later); see Environment.
+- f06561a (andr-T05) is titled "add LXC 6.0, dnsmasq and iptables source recipes" but adds no dnsmasq file; the
+  dnsmasq files on this branch are rbcat-F147's, byte for byte (G14).
+- Recipe builds (G7-G11 and their dependency builds) ran with --tool-provisioning=path --daemon=off and
+  REPRO_TOOL_PROVISIONING_OVERRIDES naming from-source for each library dependency (built first, as a supporting
+  step: the engine pre-builds a from-source dependency only when the global mode is from-source) and zig=tarball;
+  each step's log line names its overrides.
+- Earlier G9 attempts, all exit 1: path provisioning alone (193 s: "linux-headers selects a library, and
+  --tool-provisioning=path has no realization for it"), then linux-headers=from-source before linux-headers was
+  built (3 s, twice: "has not produced an artefact"). The table shows the last attempt, after linux-headers built.
+- Attempts that did not complete (no end line in the step log): three libnftnl builds stopped by the integrator
+  (SIGTERM), each after its libmnl dependency had failed. One linux-headers step failed in 0 s because the
+  integrator's script dropped an empty argument; it was rerun. Each is marked with a NOTE where it happened.
+- Linkage of the two recipes that built is NOT hermetic here, and is reported as found: the dev shell exports
+  NIX_CFLAGS_COMPILE and NIX_LDFLAGS naming its own OpenSSL 3.6.1 (and out=/home/user/outputs/out), and the
+  dev-shell gcc-wrapper the engine runs under path provisioning reads them. drill's RUNPATH is
+  /home/user/outputs/out/lib:/nix/store/...-openssl-3.6.1/lib:..., so it loads the dev shell's libssl 3.6.1, not
+  the openssl recipe's 3.5.9. unbound's RUNPATH resolves libssl/libcrypto to the openssl recipe's 3.5.9
+  (ldd), yet `unbound -V` names "OpenSSL 3.6.1 27 Jan 2026", the version of the headers it was compiled
+  against. The versions printed for ldns (1.9.2) and unbound (1.26.3) are the recipes' own; the leak comes
+  from this container's dev shell, not from the merged recipes, and CI builds no recipe.
+- drill and libldns were run with LD_LIBRARY_PATH naming the catalog's built lib directories (drill's RUNPATH
+  does not name its own libldns.so.3 directory in the staged output); the step log says so where it happened.
+- Built outputs stay under packages/source/<recipe>/.repro/ (gitignored); `git status --porcelain` was empty after
+  every step.
+
+## Environment and revisions
+
+log assembled: 2026-12-11T12:09:13Z; gate started 2026-12-11T10:28:17Z (first step); session started 2026-12-11T09:50:58Z
+host: Linux 6.18.44-fc-v1523 x86_64; 4 vCPU; 15 GiB RAM; no swap
+git rev-parse HEAD at the start of the gate (recorded by the first step, 10:28:17Z): 33441b099ae91e2566cb67f476e1249343e7d377
+git rev-parse HEAD when this log was assembled (before the log commit): 33441b099ae91e2566cb67f476e1249343e7d377
+git rev-parse HEAD^{tree} (tested tree, recorded before the log was added): 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+expected tested tree (lander): 83653ddeed83
+git status --porcelain when assembled: '?? .land/ '
+
+## Merges (git merge --no-ff --no-edit <sha>, in order, onto agents@bd86595b9222e451e730a62e9313419740a62086)
+1. cloud-land-5/rbcat-F147@4eb81c20f0e2026c736074095aa2bb1710b2ab1c -> e98489a234e2e8c535142734d25549e831a4c064 (exit 0, no conflict)
+2. cloud-land-5/andr-T05@f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca -> 33441b099ae91e2566cb67f476e1249343e7d377 (exit 0, no conflict)
+   (git merge-base --is-ancestor <sha> origin/<branch>: exit 0 for both)
+
+## Environment
+- Toolchain: devshell-bundles closure bde672d771bf4fee (manifest on latest@35fbdba8, created 2026-11-05),
+  restored CLOSURE ONLY (the bundle's private sources were not restored): the published
+  claude-env-setup.sh with one added line 'sid="" s_bytes=0' after the manifest eval, run with
+  PROJECT=reprobuild DEVSHELL_GITHUB_REPO=metacraft-labs/devshell-bundles (exit 0, 35 s).
+  Every step runs under 'bash -lc', so it starts inside reprobuild-slim:default.
+  nim: Nim Compiler Version 2.3.1 [Linux: amd64]
+  gcc: gcc (GCC) 15.2.0
+  python3: Python 3.13.12
+  just: just 1.50.0
+  git: git version 2.53.0
+  prek: prek 0.3.11
+  pwsh: PowerShell 7.6.1
+- Engine: repro built by 'just bootstrap' from reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b
+  (the revision repro.lock pins), with reprobuild's own flake.lock/repro.lock sibling pins:
+    io-mon 5693a90f732af6b9fb7b42802f57747efebfa2df
+    nim-cli-spec 4b25b3fda304a567be036dfadbe4ef42b0c93924
+    nim-confutils 7ac80e942f9d63fd58097c356ef5c64fa2987109
+    nim-entrypoints d7edafaa9df1c7ae77d469754a463d4a512ec928
+    nim-shm-gset d0bef92147533b0767246dc37f0340c358c91e0d
+    nim-shm-lease 41089ceb88875a2fec2a090b9c7c27cf7515fe0a
+    nim-shm-queue effc3075dd9d014e07daefc112e9de1f5e0eacca
+    nim-stackable-hooks 88de09a62b23204bac9ca3dd2660822213221863
+    reprobuild-test-adapters 623455de87af523585bf958eea50b36bd6012ebb
+    runquota f3ef47f9844c9cbb78c96c319b6d80de5da0ef07
+    test-certificates-tools a726655886808d1062390d05c50f4fce03150eb4
+    reprobuild-ct-test-runner bb7a4b6ed4466f39292da4b819ed35a4ceb938ef
+  repro 0.2.38
+  NOTE: CI's engine is the fleet pin (metacraft-github-actions dev pins/reprobuild.json:
+  reprobuild 7925def1228c, 0.2.38), 84 commits after 053c9e1a. It was not built here.
+- Siblings on the compile path (config.nims), at the revisions repro.lock pins, exported as
+  REPROBUILD_SRC, SHM_GSET_SRC, STACKABLE_HOOKS_SRC, REPRO_TEST_ADAPTERS_SRC, CLI_SPEC_SRC, CONFUTILS_SRC:
+    /home/user/reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b
+    /home/user/nim-shm-gset aa97ef6bcbecfd5d43120d99debe5dd009b1bd87
+    /home/user/nim-stackable-hooks 5f6e278841e4426ee6391ed09d178d3aaf5a9ec0
+    /home/user/reprobuild-test-adapters 104298306a9af57da48db0495f043d9a9d92c3d0
+    /home/user/nim-cli-spec f84589d39e613ad168cd466cf2638ff01b9da733
+    /home/user/nim-confutils 7ac80e942f9d63fd58097c356ef5c64fa2987109
+- Bootstrap of the engine ('just bootstrap' in the worktree): a first try at width 2 was stopped after 517 s
+  (exit 143, too slow for the budget); the rerun with REPRO_BUILD_JOBS=4 exited 0 after 2891 s (10:53:40Z).
+- runquotad: the dev shell's runquota 0.1.3 lacks --idle-exit-after, which this engine passes; runquota
+  f3ef47f9 (reprobuild's pin) built with 'just build' (exit 0, 73 s) and named by RUNQUOTAD_BIN.
+- Every step runs as: bash -lc '<prefix>; <command>' (gate guard: login shell, so the dev shell's PATH), where
+  <prefix> sets: set -o pipefail; the six sibling *_SRC variables above; PATH=<engine>/build/bin:$PATH;
+  REPRO_TOOL_PROVISIONING=path; REPRO_BOOTSTRAP_CC=<dev-shell gcc-wrapper 15.2.0>;
+  REPRO_NIM_COMPILER=<dev-shell nim-fork 2.3.1> (the engine refuses Nim < 2.2.10 for the per-recipe test
+  binaries); REPRO_PORTABLE_CACHE=0 (the portable cache crashed with SIGSEGV in gate 1); RUNQUOTAD_BIN.
+- Provisioning: path, not CI's nix. GitHub archive, codeload and API downloads answer 403 here, so Nix
+  cannot fetch the github:NixOS/nixpkgs inputs the recipes' nix arms name. Release-asset downloads work.
+- Packages installed outside the dev shell (nix-shell -I nixpkgs=channel:nixos-unstable -p rsync libtool
+  gperf flex; exit 0, 34 s; only their bin directories are APPENDED to PATH, and only in the recipe-build
+  steps, so no dev-shell tool is shadowed): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4.
+  Where a step names zig=tarball, the engine realized zig by its tarball arm ("realized by its tarball arm" in the log).
+
+## Step log (every step in the order it ran: command, HEAD and tree, output, exit, duration)
+
+Each step's header and end line are complete. Its output is trimmed: progress-bar redraws are collapsed to
+their final state, and of each output longer than 90 lines the first 20 and last 60 lines are kept, plus every
+line that names an error, a failure, a check, TEST-COUNTS, a version, a result or an exit status; each gap
+says how many lines it omits. The untrimmed log (3907045 bytes, 2568 lines, sha256 8e3c1022344f37e56d8fcb4d91511a93c7f45415545993a4e837ecf538c3bab9)
+stayed in the session's scratch directory, which is not kept.
+
+
+==============================================================================
+STEP: landing check: dnsmasq comes only from rbcat-F147
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/check-dnsmasq.sh'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T10:28:17Z
+------------------------------------------------------------------------------
+$ git merge-base f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca 4eb81c20f0e2026c736074095aa2bb1710b2ab1c   (andr-T05 is built on rbcat-F147's tip)
+4eb81c20f0e2026c736074095aa2bb1710b2ab1c
+$ git log --format='%h %p %s' bd86595b9222e451e730a62e9313419740a62086..f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca
+f96e3a3 f06561a fix(lxc): install nothing setuid or setgid, and check the install tree
+f06561a 4eb81c2 feat(catalog): add LXC 6.0, dnsmasq and iptables source recipes
+4eb81c2 a90bf0c fix(dnsmasq): install the D-Bus policy and declare the version tools
+a90bf0c 675b5d6 fix(unbound): declare flex and bison for the out-of-tree build
+675b5d6 bd86595 feat(catalog): add dnsmasq, ldns, unbound, coredns and dnscrypt-proxy
+
+$ git log --format='%h %s' 4eb81c20f0e2026c736074095aa2bb1710b2ab1c..f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca   (andr-T05's own commits)
+f96e3a3 fix(lxc): install nothing setuid or setgid, and check the install tree
+f06561a feat(catalog): add LXC 6.0, dnsmasq and iptables source recipes
+
+$ git diff --name-status 4eb81c20f0e2026c736074095aa2bb1710b2ab1c f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca   (everything andr-T05 adds on top of rbcat-F147)
+A	packages/source/iptables/repro.nim
+A	packages/source/iptables/test_iptables_source.nim
+A	packages/source/libmnl/repro.nim
+A	packages/source/libmnl/test_libmnl_source.nim
+A	packages/source/libnftnl/repro.nim
+A	packages/source/libnftnl/test_libnftnl_source.nim
+A	packages/source/lxc/repro.nim
+A	packages/source/lxc/test_lxc_source.nim
+M	repro.nim
+M	source_tests.nim
+dnsmasq paths among them: (none)
+
+$ git diff --name-status e98489a234e2e8c535142734d25549e831a4c064 33441b099ae91e2566cb67f476e1249343e7d377   (what the andr-T05 merge changed in the tree)
+A	packages/source/iptables/repro.nim
+A	packages/source/iptables/test_iptables_source.nim
+A	packages/source/libmnl/repro.nim
+A	packages/source/libmnl/test_libmnl_source.nim
+A	packages/source/libnftnl/repro.nim
+A	packages/source/libnftnl/test_libnftnl_source.nim
+A	packages/source/lxc/repro.nim
+A	packages/source/lxc/test_lxc_source.nim
+M	repro.nim
+M	source_tests.nim
+dnsmasq paths among them: (none)
+
+$ git diff --name-status bd86595b9222e451e730a62e9313419740a62086 e98489a234e2e8c535142734d25549e831a4c064 | grep -i dnsmasq   (what the rbcat-F147 merge brought)
+A	packages/interfaces/dnsmasq/repro.nim
+A	packages/source/dnsmasq/repro.nim
+A	packages/source/dnsmasq/test_dnsmasq_source.nim
+
+$ git ls-tree -r --name-only HEAD | grep -i dnsmasq
+packages/interfaces/dnsmasq/repro.nim
+packages/source/dnsmasq/repro.nim
+packages/source/dnsmasq/test_dnsmasq_source.nim
+
+$ git diff --stat 4eb81c20f0e2026c736074095aa2bb1710b2ab1c HEAD -- packages/source/dnsmasq packages/interfaces/dnsmasq   (tested tree vs rbcat-F147's tip)
+identical
+
+$ git log --format='%h %s' bd86595b9222e451e730a62e9313419740a62086..HEAD -- packages/source/dnsmasq packages/interfaces/dnsmasq
+4eb81c2 fix(dnsmasq): install the D-Bus policy and declare the version tools
+a90bf0c fix(unbound): declare flex and bison for the out-of-tree build
+675b5d6 feat(catalog): add dnsmasq, ldns, unbound, coredns and dnscrypt-proxy
+
+$ git log --format='%h %s' 4eb81c20f0e2026c736074095aa2bb1710b2ab1c..f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca -- packages/source/dnsmasq packages/interfaces/dnsmasq   (must be empty)
+(empty)
+
+Other files that mention dnsmasq (not recipes for it):
+HEAD:packages/source/libgcrypt/repro.nim:22:##   * dnsmasq's DNSSEC validation links libgcrypt for the RSA / ECDSA
+HEAD:packages/source/libgcrypt/repro.nim:187:    ## + gpg-agent + gpgsm + libsecret + the GNOME Keyring + dnsmasq's
+HEAD:packages/source/lxc/repro.nim:93:## `lxc-net` calls `dnsmasq` and `iptables` (or `nft`) when it starts. They
+HEAD:source_tests.nim:31:  "packages/source/dnsmasq/test_dnsmasq_source.nim",
+
+Note: andr-T05 commit f06561a's message says it adds 'LXC 6.0, dnsmasq and iptables source recipes'
+      (and lists dnsmasq 2.93), but its diff adds no dnsmasq file: the dnsmasq recipe and interface
+      are rbcat-F147's (675b5d6, 4eb81c2), which andr-T05 is built on.
+RESULT: PASS: dnsmasq comes only from rbcat-F147; andr-T05 adds or changes no dnsmasq path.
+------------------------------------------------------------------------------
+end: 2026-12-11T10:28:18Z  exit: 0  duration: 1s  step: landing check: dnsmasq comes only from rbcat-F147
+
+==============================================================================
+STEP: landing check (extra): coredns and dnscrypt-proxy pinned release archives
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/check-archives.sh'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T10:28:49Z
+------------------------------------------------------------------------------
+== coredns
+$ curl -fsSL -o <scratch>/archives.Sdj7X2/coredns.tgz https://github.com/coredns/coredns/releases/download/v1.15.0/coredns_1.15.0_linux_amd64.tgz
+  pinned sha256: 2495c5b8f3fab6d0a336c397f1227b75406d86e6ec7125744a29df9e936ab8cd
+  fetched sha256: 2495c5b8f3fab6d0a336c397f1227b75406d86e6ec7125744a29df9e936ab8cd
+  MATCH
+$ coredns -version
+  CoreDNS-1.15.0
+  linux/amd64, go1.27.3, a6fde3f
+== dnscrypt-proxy
+$ curl -fsSL -o <scratch>/archives.Sdj7X2/dnscrypt-proxy.tgz https://github.com/DNSCrypt/dnscrypt-proxy/releases/download/2.1.21/dnscrypt-proxy-linux_x86_64-2.1.21.tar.gz
+  pinned sha256: 22561e748066de5a4a6fc383d7a6bb0826c895b50afe34077a5784eee5e238c0
+  fetched sha256: 22561e748066de5a4a6fc383d7a6bb0826c895b50afe34077a5784eee5e238c0
+  MATCH
+$ dnscrypt-proxy -version
+  2.1.21
+RESULT: PASS
+------------------------------------------------------------------------------
+end: 2026-12-11T10:28:53Z  exit: 0  duration: 4s  step: landing check (extra): coredns and dnscrypt-proxy pinned release archives
+
+==============================================================================
+STEP: repro lint: pre-commit hook (stage pre-commit, all files), merge result staged
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; echo "engine: $(command -v repro) ($(repro --version)); nim $(nim --version | head -1 | cut -d" " -f4); sibling reprobuild $(git -C ../reprobuild rev-parse HEAD)"; echo "\$ git add -A"; git add -A; echo "git status --porcelain: [$(git status --porcelain)]  (the merge result is the commit itself, so the index already equals HEAD)"; echo "added/changed paths of the merge (git diff --name-status bd86595b9222 HEAD):"; git diff --name-status bd86595b9222e451e730a62e9313419740a62086 HEAD; echo "\$ timeout 1800 pre-commit run --all-files --hook-stage pre-commit --verbose"; timeout 1800 pre-commit run --all-files --hook-stage pre-commit --verbose; rc=$?; echo "git status --porcelain after: [$(git status --porcelain)]"; exit $rc'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T10:55:12Z
+------------------------------------------------------------------------------
+engine: /home/user/engine-ws/reprobuild/build/bin/repro (repro 0.2.38); nim 2.3.1; sibling reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b
+$ git add -A
+git status --porcelain: []  (the merge result is the commit itself, so the index already equals HEAD)
+added/changed paths of the merge (git diff --name-status bd86595b9222 HEAD):
+A	packages/interfaces/coredns/repro.nim
+A	packages/interfaces/dnscrypt-proxy/repro.nim
+A	packages/interfaces/dnsmasq/repro.nim
+A	packages/interfaces/ldns/repro.nim
+A	packages/interfaces/unbound/repro.nim
+A	packages/source/dnsmasq/repro.nim
+A	packages/source/dnsmasq/test_dnsmasq_source.nim
+A	packages/source/iptables/repro.nim
+A	packages/source/iptables/test_iptables_source.nim
+A	packages/source/ldns/repro.nim
+A	packages/source/ldns/test_ldns_source.nim
+A	packages/source/libmnl/repro.nim
+A	packages/source/libmnl/test_libmnl_source.nim
+A	packages/source/libnftnl/repro.nim
+A	packages/source/libnftnl/test_libnftnl_source.nim
+A	packages/source/lxc/repro.nim
+A	packages/source/lxc/test_lxc_source.nim
+A	packages/source/unbound/repro.nim
+A	packages/source/unbound/test_unbound_source.nim
+M	repro.nim
+M	source_tests.nim
+$ timeout 1800 pre-commit run --all-files --hook-stage pre-commit --verbose
+Package catalog graph....................................................Passed
+- hook id: repro-lint
+- duration: 250.81s
+
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m01s in this step)
+repro: still loading project interface (3m01s in this step)
+repro: still loading project interface (4m01s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=2
+
+[++++++++++++............] checked=1/2 running=1 /home/user/engine-ws/reprobu...
+[........................] checked=2/2 built=0/2 running=2 /home/user/engine-...
+[........................] checked=2/2 built=0/2 running=2 /home/user/engine-...
+[........................] checked=2/2 built=0/2 running=2 /home/user/engine-...
+[############............] checked=2/2 built=1/2 running=1 /home/user/engine-...
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+
+git status --porcelain after: []
+------------------------------------------------------------------------------
+end: 2026-12-11T10:59:29Z  exit: 0  duration: 257s  step: repro lint: pre-commit hook (stage pre-commit, all files), merge result staged
+
+==============================================================================
+STEP: repro lint: pre-push hook (stage pre-push, all files)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; echo "\$ timeout 1800 pre-commit run --all-files --hook-stage pre-push --verbose"; timeout 1800 pre-commit run --all-files --hook-stage pre-push --verbose; rc=$?; echo "git status --porcelain after: [$(git status --porcelain)]"; exit $rc'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T10:59:34Z
+------------------------------------------------------------------------------
+$ timeout 1800 pre-commit run --all-files --hook-stage pre-push --verbose
+Package catalog graph....................................................Passed
+- hook id: repro-lint
+- duration: 5.16s
+
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: checking graph actions=2
+
+[++++++++++++............] checked=1/2 running=1 /home/user/engine-ws/reprobu...
+[........................] checked=2/2 built=0/2 running=2 /home/user/engine-...
+[........................] checked=2/2 built=0/2 running=2 /home/user/engine-...
+[........................] checked=2/2 built=0/2 running=2 /home/user/engine-...
+[############............] checked=2/2 built=1/2 running=1 /home/user/engine-...
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+
+git status --porcelain after: []
+------------------------------------------------------------------------------
+end: 2026-12-11T10:59:40Z  exit: 0  duration: 6s  step: repro lint: pre-push hook (stage pre-push, all files)
+
+==============================================================================
+STEP: just check (Justfile: pwsh scripts/check-catalog.ps1)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; echo "\$ timeout 600 just check"; timeout 600 just check'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T10:59:40Z
+------------------------------------------------------------------------------
+$ timeout 600 just check
+pwsh -NoProfile -File scripts/check-catalog.ps1
+Validated 328 source recipes with private implementation identities.
+------------------------------------------------------------------------------
+end: 2026-12-11T10:59:40Z  exit: 0  duration: 0s  step: just check (Justfile: pwsh scripts/check-catalog.ps1)
+
+==============================================================================
+STEP: just coverage-check (Justfile: the platform coverage gate)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; echo "\$ timeout 1200 just coverage-check"; timeout 1200 just coverage-check; rc=$?; echo "git status --porcelain after: [$(git status --porcelain)]"; exit $rc'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T10:59:40Z
+------------------------------------------------------------------------------
+$ timeout 1200 just coverage-check
+just coverage --check
+nim c -r --hints:off --warnings:off --out:"$PWD/build/dev-env-platform-coverage" --nimcache:"$PWD/build/nimcache-platform-coverage" tools/dev_env_platform_coverage.nim --check
+platform coverage: every cell is either realized or declared
+git status --porcelain after: []
+------------------------------------------------------------------------------
+end: 2026-12-11T11:00:08Z  exit: 0  duration: 28s  step: just coverage-check (Justfile: the platform coverage gate)
+
+==============================================================================
+STEP: repro test, narrowed to the 23 tests this merge can affect (16 catalog-wide + 7 new source tests)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; echo "$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest test-dnsmasq-source test-ldns-source test-unbound-source test-libmnl-source test-libnftnl-source test-iptables-source test-lxc-source"; timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest test-dnsmasq-source test-ldns-source test-unbound-source test-libmnl-source test-libnftnl-source test-iptables-source test-lxc-source; rc=$?; echo "git status --porcelain after: [$(git status --porcelain)]"; exit $rc'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:00:15Z
+------------------------------------------------------------------------------
+$ timeout 3000 repro test --daemon=off --tool-provisioning=path test-catalog test-ci-workflow test-source-inventory test-source-graph test-tier-realizations test-platform-coverage test-everyday-coverage test-lint-tool-interfaces test-catalog-entries-place-completion test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution test-config-nims-resolves-dsl test-gem-closure-manifest test-msys2-root-closure-manifest test-dnsmasq-source test-ldns-source test-unbound-source test-libmnl-source test-libnftnl-source test-iptables-source test-lxc-source
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/reprobuild-packages
+repro: still lowering project graph (1m00s in this step)
+
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[... 29721 output lines omitted ...]
+repro build: action failed: test-source-graph (exit code 1)
+[... 3 output lines omitted ...]
+    test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+[... 2 output lines omitted ...]
+repro build: action failed: test-platform-coverage (exit code 1)
+[... 11 output lines omitted ...]
+  [OK] an unexamined cell fails, and names the two ways to fix it
+  [OK] a declaration for a cell the catalog covers fails as stale
+  [OK] a declaration for a package or platform nobody reports fails
+[... 20 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 9 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 5 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 4 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 2 output lines omitted ...]
+  [FAILED] the host platform is fully covered
+[... 3 output lines omitted ...]
+repro build: action failed: test-macos-app-contributions (exit code 1)
+[... 3 output lines omitted ...]
+  [OK] every macOS record pins url, sha256, team id, bundle id, version and the bundle
+[... 1 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 2 output lines omitted ...]
+  [FAILED] each realizable application resolves for aarch64- and x86_64-darwin to the home archive realizer's application shapes
+[... 4 output lines omitted ...]
+repro build: action failed: test-tree-sitter-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-tree-sitter-generation-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-rustup-contribution (exit code 1)
+[... 3 output lines omitted ...]
+  [OK] registered realization satisfies only its offered version and target
+    test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+[... 2 output lines omitted ...]
+  "schemaVersion": 1,
+[... 22 output lines omitted ...]
+            "version": "1.29.1",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "1.29.1",
+[... 18 output lines omitted ...]
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the actual imported contribution
+
+repro test: no certificate for 'test-catalog' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-ci-workflow' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-source-inventory' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-source-graph' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tier-realizations' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-platform-coverage' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-everyday-coverage' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-lint-tool-interfaces' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-catalog-entries-place-completion' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-macos-app-contributions' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-generation-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-rustup-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-config-nims-resolves-dsl' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-gem-closure-manifest' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-msys2-root-closure-manifest' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-dnsmasq-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-ldns-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-unbound-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-libmnl-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-libnftnl-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-iptables-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-lxc-source' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: not certified by this run: test (declared by the project, not selected; 'repro certify' produces them)
+TEST-COUNTS: executed=23 passed=17 failed=6 skipped=0 cached=0 total=23 unit=test-commands
+git status --porcelain after: []
+------------------------------------------------------------------------------
+end: 2026-12-11T11:11:48Z  exit: 1  duration: 693s  step: repro test, narrowed to the 23 tests this merge can affect (16 catalog-wide + 7 new source tests)
+
+==============================================================================
+STEP: repro build packages/source/libmnl + version
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version.sh libmnl'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:12:14Z
+------------------------------------------------------------------------------
+$ timeout 2400 repro build packages/source/libmnl --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: still loading project interface (3m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: 'linux-headers' requested by uses "linux-headers >=4.19" selects a library (its arms anchor on headers or libraries), and --tool-provisioning=path has no realization for it: an executable named linux-headers on PATH does not supply them. Declare an environmentPrefix arm for it. --tool-provisioning=path takes tools from PATH only and does not fall back to an archive, Nix or a source recipe. Realize it with --tool-provisioning=nix (its package declares that realization for this host), or give `linux-headers` a per-tool provisioning override where the workspace declares one.
+repro build packages/source/libmnl: exit 1 after 193s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:15:27Z  exit: 1  duration: 193s  step: repro build packages/source/libmnl + version
+
+==============================================================================
+STEP: repro build packages/source/libnftnl + version
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version.sh libnftnl'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:15:27Z
+------------------------------------------------------------------------------
+$ timeout 2400 repro build packages/source/libnftnl --tool-provisioning=path --daemon=off
+repro: preparing build
+repro: loading project interface
+
+==============================================================================
+STEP: repro build packages/source/libmnl + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh libmnl linux-headers=from-source'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:18:09Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/libmnl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "linux-headers" but its sibling recipe at /home/user/reprobuild-packages/packages/source/linux-headers has not produced an artefact at /home/user/reprobuild-packages/packages/source/linux-headers/.repro/output/linux-headers/linux-headers (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/linux-headers --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/libmnl: exit 1 after 3s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:18:12Z  exit: 1  duration: 3s  step: repro build packages/source/libmnl + version (library deps from-source)
+
+==============================================================================
+STEP: repro build packages/source/libnftnl + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh libnftnl linux-headers=from-source,libmnl=from-source'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:18:12Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source,libmnl=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/libnftnl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+Terminated                 timeout 2400 repro build "packages/source/$p" --tool-provisioning=path --daemon=off "$@"
+repro build packages/source/libnftnl: exit 143 after 131s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+NOTE 2026-12-11T11:21:05Z: the libnftnl step above (started 11:18:12Z, chain A) was stopped by the integrator
+(SIGTERM, about 3 min in, still loading the project interface): its libmnl dependency had failed, so it
+could only fail the same way. Neither stopped libnftnl attempt (11:15:27Z, 11:18:12Z) has an end line;
+both count as NOT COMPLETED, not as results. Chain B below builds each dependency recipe first.
+==============================================================================
+
+==============================================================================
+STEP: dependency build: repro build packages/source/linux-headers (for libmnl, libnftnl, iptables)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh linux-headers '
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:21:05Z
+------------------------------------------------------------------------------
+<scratch>/build-and-version2.sh: line 8: $2: unbound variable
+------------------------------------------------------------------------------
+end: 2026-12-11T11:21:05Z  exit: 1  duration: 0s  step: dependency build: repro build packages/source/linux-headers (for libmnl, libnftnl, iptables)
+
+==============================================================================
+STEP: repro build packages/source/libmnl + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh libmnl linux-headers=from-source'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:21:05Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/libmnl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "linux-headers" but its sibling recipe at /home/user/reprobuild-packages/packages/source/linux-headers has not produced an artefact at /home/user/reprobuild-packages/packages/source/linux-headers/.repro/output/linux-headers/linux-headers (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/linux-headers --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/libmnl: exit 1 after 3s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:21:08Z  exit: 1  duration: 3s  step: repro build packages/source/libmnl + version (library deps from-source)
+
+==============================================================================
+STEP: repro build packages/source/libnftnl + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh libnftnl linux-headers=from-source,libmnl=from-source'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:21:08Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source,libmnl=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/libnftnl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+Terminated                 timeout 2400 repro build "packages/source/$p" --tool-provisioning=path --daemon=off "$@"
+repro build packages/source/libnftnl: exit 143 after 27s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+NOTE 2026-12-11T11:21:47Z: chain B, first try. The linux-headers step above failed before running repro (a quoting
+bug in the integrator's script dropped the empty override argument), so the libmnl step after it failed again
+for the missing linux-headers artefact, and the libnftnl step that followed was stopped by the integrator
+(SIGTERM, no end line, NOT COMPLETED). Chain B restarts below with the script fixed.
+==============================================================================
+
+==============================================================================
+STEP: dependency build: repro build packages/source/linux-headers (for libmnl, libnftnl, iptables)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh linux-headers '''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:21:47Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<unset>
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/linux-headers --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=4
+
+[++++++..................] checked=1/4 running=1 /home/user/engine-ws/reprobu...
+[++++++..................] checked=1/4 running=1 /home/user/engine-ws/reprobu...
+[++++++..................] checked=1/4 running=1 /home/user/engine-ws/reprobu...
+[++++++..................] checked=1/4 running=1 /home/user/engine-ws/reprobu...
+[... 604 output lines omitted ...]
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[######++++++............] checked=2/4 running=1 /home/user/engine-ws/reprobu...
+[############............] checked=2/4 running=0 executed sh -c 'set -e; mkdi...
+[############++++++......] checked=3/4 running=1 /home/user/engine-ws/reprobu...
+[##################......] checked=3/4 running=0 executed sh -c 'set -e; mkdi...
+[##################......] checked=4/4 built=3/4 running=1 /home/user/engine-...
+[##################......] checked=4/4 built=3/4 running=1 /home/user/engine-...
+[##################......] checked=4/4 built=3/4 running=1 /home/user/engine-...
+[########################] checked=4/4 built=4/4 running=0 executed sh -c 'se...
+repro build packages/source/linux-headers: exit 0 after 205s
+outputs: packages/source/linux-headers/.repro/output
+  total 16
+  drwxr-xr-x 3 root root 4096 Dec 11 11:25 .
+  drwxr-xr-x 5 root root 4096 Dec 11 11:24 ..
+  -rw-r--r-- 1 root root   21 Dec 11 11:25 .realization-info
+  drwxr-xr-x 3 root root 4096 Dec 11 11:25 install
+$ grep -E 'LINUX_VERSION_(MAJOR|PATCHLEVEL|SUBLEVEL)' packages/source/linux-headers/.repro/output/install/usr/include/linux/version.h
+  #define LINUX_VERSION_MAJOR 6
+  #define LINUX_VERSION_PATCHLEVEL 6
+  #define LINUX_VERSION_SUBLEVEL 142
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:25:12Z  exit: 0  duration: 205s  step: dependency build: repro build packages/source/linux-headers (for libmnl, libnftnl, iptables)
+
+==============================================================================
+STEP: repro build packages/source/libmnl + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh libmnl 'linux-headers=from-source''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:25:12Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/libmnl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "linux-headers" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry linux-headers=from-source selected --tool-provisioning=from-source)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=7
+
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[... 243 output lines omitted ...]
+[########################] checked=7/7 built=2/2 running=0 failed sh -c 'set ...
+repro build: action failed: exec-f41015c116d354d7 (exit code 1)
+../src/configure: line 6329: cmp: command not found
+../src/configure: line 8232: diff: command not found
+../src/configure: line 10375: awk: command not found
+../src/configure: line 10426: awk: command not found
+../src/configure: line 10970: awk: command not found
+./config.status: line 1242: awk: command not found
+config.status: error: could not create Makefile
+[... 27 output lines omitted ...]
+checking for grep that handles long lines and -e... /nix/store/wf7lr2hf43546jc5kwqh3dbxnpcnw1mn-gnugrep-3.12/bin/grep
+checking for egrep... /nix/store/wf7lr2hf43546jc5kwqh3dbxnpcnw1mn-gnugrep-3.12/bin/grep -E
+checking for fgrep... /nix/store/wf7lr2hf43546jc5kwqh3dbxnpcnw1mn-gnugrep-3.12/bin/grep -F
+checking for ld used by gcc... ld
+checking if the linker (ld) is GNU ld... yes
+checking for BSD- or MS-compatible name lister (nm)... nm
+checking the name lister (nm) interface... BSD nm
+checking whether ln -s works... yes
+checking the maximum length of command line arguments... 32768
+checking how to convert x86_64-pc-linux-gnu file names to x86_64-pc-linux-gnu format... func_convert_file_noop
+checking how to convert x86_64-pc-linux-gnu file names to toolchain format... func_convert_file_noop
+checking for ld option to reload object files... -r
+checking for objdump... objdump
+checking how to recognize dependent libraries... pass_all
+checking for dlltool... no
+checking how to associate runtime and link libraries... printf %s\n
+checking for archiver @FILE support... @
+checking for strip... strip
+checking for ranlib... ranlib
+checking command to parse nm output from gcc object... ok
+checking for sysroot... no
+checking for a working dd... 
+checking how to truncate binary pipes... /nix/store/af4a8i43kc2ss4rnmf0swkk2mprsw6xq-gnused-4.9/bin/sed -e 4q
+checking for mt... no
+checking if : is a manifest tool... no
+checking how to run the C preprocessor... gcc -E
+checking for ANSI C header files... yes
+checking for sys/types.h... yes
+checking for sys/stat.h... yes
+checking for stdlib.h... yes
+checking for string.h... yes
+checking for memory.h... yes
+checking for strings.h... yes
+checking for inttypes.h... yes
+checking for stdint.h... yes
+checking for unistd.h... yes
+checking for dlfcn.h... yes
+checking for objdir... .libs
+checking if gcc supports -fno-rtti -fno-exceptions... no
+checking for gcc option to produce PIC... -fPIC -DPIC
+checking if gcc PIC flag -fPIC -DPIC works... yes
+checking if gcc static flag -static works... no
+checking if gcc supports -c -o file.o... yes
+checking if gcc supports -c -o file.o... (cached) yes
+checking whether the gcc linker (ld -m elf_x86_64) supports shared libraries... yes
+checking whether -lc should be explicitly linked in... no
+checking dynamic linker characteristics... GNU/Linux ld.so
+checking how to hardcode library paths into programs... immediate
+checking whether stripping libraries is possible... yes
+checking if libtool supports shared libraries... yes
+checking whether to build shared libraries... yes
+checking whether to build static libraries... no
+checking whether compiler accepts -fvisibility=hidden... yes
+checking that generated files are newer than configure... done
+configure: creating ./config.status
+config.status: creating Makefile
+
+repro build packages/source/libmnl: exit 1 after 29s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:25:41Z  exit: 1  duration: 29s  step: repro build packages/source/libmnl + version (library deps from-source)
+
+==============================================================================
+STEP: repro build packages/source/libnftnl + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh libnftnl 'linux-headers=from-source,libmnl=from-source''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:25:41Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source,libmnl=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/libnftnl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "libmnl" but its sibling recipe at /home/user/reprobuild-packages/packages/source/libmnl has not produced an artefact at /home/user/reprobuild-packages/packages/source/libmnl/.repro/output/libmnl/libmnl (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/libmnl --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/libnftnl: exit 1 after 125s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:27:46Z  exit: 1  duration: 125s  step: repro build packages/source/libnftnl + version (library deps from-source)
+
+==============================================================================
+STEP: repro build packages/source/iptables + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh iptables 'linux-headers=from-source,libmnl=from-source,libnftnl=from-source''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:27:46Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=linux-headers=from-source,libmnl=from-source,libnftnl=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/iptables --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "libmnl" but its sibling recipe at /home/user/reprobuild-packages/packages/source/libmnl has not produced an artefact at /home/user/reprobuild-packages/packages/source/libmnl/.repro/output/libmnl/libmnl (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/libmnl --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+repro build packages/source/iptables: exit 1 after 179s
+no version printed: the build failed
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:30:45Z  exit: 1  duration: 179s  step: repro build packages/source/iptables + version (library deps from-source)
+
+==============================================================================
+STEP: dependency build: repro build packages/source/zlib (for openssl)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh zlib 'zig=tarball''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:30:45Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=zig=tarball
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/zlib --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: still loading project interface (3m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "zig" under --tool-provisioning=path was realized by its tarball arm (adapterStrength=strong, cachePortability=portable; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry zig=tarball selected --tool-provisioning=tarball)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=7
+
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[... 100 output lines omitted ...]
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[##########..............] checked=3/7 running=0 executed /nix/store/yvrwcs1a...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[#############...........] checked=4/7 running=0 executed /nix/store/yvrwcs1a...
+[#############++++.......] checked=5/7 running=1 /home/user/engine-ws/reprobu...
+[#################.......] checked=5/7 running=0 executed sh -c 'set -e; expo...
+[#################+++....] checked=6/7 running=1 /home/user/engine-ws/reprobu...
+[#################.......] checked=7/7 built=5/7 running=2 /home/user/engine-...
+[####################....] checked=7/7 built=6/7 running=1 /home/user/engine-...
+[####################....] checked=7/7 built=6/7 running=1 /home/user/engine-...
+[####################....] checked=7/7 built=6/7 running=1 /home/user/engine-...
+[########################] checked=7/7 built=7/7 running=0 executed sh -c 'se...
+repro build packages/source/zlib: exit 0 after 214s
+outputs: packages/source/zlib/.repro/output
+  total 20
+  drwxr-xr-x 4 root root 4096 Dec 11 11:34 .
+  drwxr-xr-x 5 root root 4096 Dec 11 11:33 ..
+  -rw-r--r-- 1 root root   21 Dec 11 11:34 .realization-info
+  drwxr-xr-x 3 root root 4096 Dec 11 11:34 install
+  drwxr-xr-x 2 root root 4096 Dec 11 11:34 libZ
+$ grep '^Version:' packages/source/zlib/.repro/output/install/usr/lib/pkgconfig/zlib.pc
+  Version: 1.3.1
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:34:19Z  exit: 0  duration: 214s  step: dependency build: repro build packages/source/zlib (for openssl)
+
+==============================================================================
+STEP: dependency build: repro build packages/source/openssl (for ldns, unbound)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh openssl 'zlib=from-source,zig=tarball''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:34:19Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=zlib=from-source,zig=tarball
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/openssl --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "zlib" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry zlib=from-source selected --tool-provisioning=from-source)
+repro tools: fallback per-tool-override: "zig" under --tool-provisioning=path was realized by its tarball arm (adapterStrength=strong, cachePortability=portable; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry zig=tarball selected --tool-provisioning=tarball)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=9
+
+[++......................] checked=1/9 running=1 /home/user/engine-ws/reprobu...
+[++......................] checked=1/9 running=1 /home/user/engine-ws/reprobu...
+[... 2367 output lines omitted ...]
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[########++..............] checked=4/9 running=1 /home/user/engine-ws/reprobu...
+[##########..............] checked=4/9 running=0 executed /nix/store/yvrwcs1a...
+[##########+++...........] checked=5/9 running=1 /home/user/engine-ws/reprobu...
+[#############...........] checked=5/9 running=0 executed sh -c 'set -e; expo...
+[#############+++........] checked=6/9 running=1 /home/user/engine-ws/reprobu...
+[#############+++++......] checked=7/9 running=2 /home/user/engine-ws/reprobu...
+[#############++++++++...] checked=8/9 running=3 /home/user/engine-ws/reprobu...
+[#############...........] checked=9/9 built=5/9 running=4 /home/user/engine-...
+[################........] checked=9/9 built=6/9 running=3 /home/user/engine-...
+[##################......] checked=9/9 built=7/9 running=2 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[#####################...] checked=9/9 built=8/9 running=1 /home/user/engine-...
+[########################] checked=9/9 built=9/9 running=0 executed sh -c 'se...
+repro build packages/source/openssl: exit 0 after 408s
+outputs: packages/source/openssl/.repro/output
+  total 28
+  drwxr-xr-x 6 root root 4096 Dec 11 11:41 .
+  drwxr-xr-x 5 root root 4096 Dec 11 11:36 ..
+  -rw-r--r-- 1 root root   21 Dec 11 11:41 .realization-info
+  drwxr-xr-x 3 root root 4096 Dec 11 11:41 install
+  drwxr-xr-x 2 root root 4096 Dec 11 11:41 libCrypto
+  drwxr-xr-x 2 root root 4096 Dec 11 11:41 libSsl
+  drwxr-xr-x 2 root root 4096 Dec 11 11:41 openssl
+$ grep '^Version:' packages/source/openssl/.repro/output/install/usr/lib64/pkgconfig/openssl.pc
+  Version: 3.5.9
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:41:07Z  exit: 0  duration: 408s  step: dependency build: repro build packages/source/openssl (for ldns, unbound)
+
+==============================================================================
+STEP: repro build packages/source/ldns + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh ldns 'openssl=from-source,zlib=from-source,zig=tarball''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:41:07Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=openssl=from-source,zlib=from-source,zig=tarball
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/ldns --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: note: tool provisioning override REPRO_TOOL_PROVISIONING_OVERRIDES entry zlib=from-source names a package no `uses:` entry of this invocation references; it has no effect here
+repro: note: tool provisioning override REPRO_TOOL_PROVISIONING_OVERRIDES entry zig=tarball names a package no `uses:` entry of this invocation references; it has no effect here
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "openssl" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry openssl=from-source selected --tool-provisioning=from-source)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=8
+
+[+++.....................] checked=1/8 running=1 /home/user/engine-ws/reprobu...
+[... 1667 output lines omitted ...]
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[#########+++............] checked=4/8 running=1 /home/user/engine-ws/reprobu...
+[############............] checked=4/8 running=0 executed /nix/store/yvrwcs1a...
+[############+++.........] checked=5/8 running=1 /home/user/engine-ws/reprobu...
+[###############.........] checked=5/8 running=0 executed sh -c 'set -e; expo...
+[###############+++......] checked=6/8 running=1 /home/user/engine-ws/reprobu...
+[###############++++++...] checked=7/8 running=2 /home/user/engine-ws/reprobu...
+[###############.........] checked=8/8 built=5/8 running=3 /home/user/engine-...
+[##################......] checked=8/8 built=6/8 running=2 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[#####################...] checked=8/8 built=7/8 running=1 /home/user/engine-...
+[########################] checked=8/8 built=8/8 running=0 executed sh -c 'se...
+repro build packages/source/ldns: exit 0 after 332s
+outputs: packages/source/ldns/.repro/output
+  total 24
+  drwxr-xr-x 5 root root 4096 Dec 11 11:46 .
+  drwxr-xr-x 5 root root 4096 Dec 11 11:43 ..
+  -rw-r--r-- 1 root root   21 Dec 11 11:46 .realization-info
+  drwxr-xr-x 2 root root 4096 Dec 11 11:46 drill
+  drwxr-xr-x 3 root root 4096 Dec 11 11:46 install
+  drwxr-xr-x 2 root root 4096 Dec 11 11:46 libLdns
+$ packages/source/ldns/.repro/output/drill/drill -v
+  (exit 127: packages/source/ldns/.repro/output/drill/drill: error while loading shared libraries: libldns.so.3: cannot open shared object file: No such file or directory); retrying with LD_LIBRARY_PATH=<catalog lib dirs>
+  packages/source/ldns/.repro/output/drill/drill version 1.9.2 (ldns version 1.9.2)
+  Written by NLnet Labs.
+  
+  Copyright (c) 2004-2008 NLnet Labs.
+  exit 0  [drill]
+$ grep '^Version:' packages/source/ldns/.repro/output/install/usr/lib/pkgconfig/ldns.pc
+  Version: 1.9.2
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:46:39Z  exit: 0  duration: 332s  step: repro build packages/source/ldns + version (library deps from-source)
+
+==============================================================================
+STEP: dependency build: repro build packages/source/expat (for unbound)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh expat '''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:46:39Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=<unset>
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/expat --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=7
+
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[+++.....................] checked=1/7 running=1 /home/user/engine-ws/reprobu...
+[... 275 output lines omitted ...]
+[###+++..................] checked=2/7 running=1 /home/user/engine-ws/reprobu...
+[###+++..................] checked=2/7 running=1 /home/user/engine-ws/reprobu...
+[###+++..................] checked=2/7 running=1 /home/user/engine-ws/reprobu...
+[###+++..................] checked=2/7 running=1 /home/user/engine-ws/reprobu...
+[###+++..................] checked=2/7 running=1 /home/user/engine-ws/reprobu...
+[######..................] checked=2/7 running=0 executed sh -c 'set -e; rm -...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[######++++..............] checked=3/7 running=1 /home/user/engine-ws/reprobu...
+[##########..............] checked=3/7 running=0 executed /nix/store/yvrwcs1a...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[##########+++...........] checked=4/7 running=1 /home/user/engine-ws/reprobu...
+[#############...........] checked=4/7 running=0 executed /nix/store/yvrwcs1a...
+[#############++++.......] checked=5/7 running=1 /home/user/engine-ws/reprobu...
+[#################.......] checked=5/7 running=0 executed sh -c 'set -e; expo...
+[#################+++....] checked=6/7 running=1 /home/user/engine-ws/reprobu...
+[#################.......] checked=7/7 built=5/7 running=2 /home/user/engine-...
+[####################....] checked=7/7 built=6/7 running=1 /home/user/engine-...
+[####################....] checked=7/7 built=6/7 running=1 /home/user/engine-...
+[####################....] checked=7/7 built=6/7 running=1 /home/user/engine-...
+[########################] checked=7/7 built=7/7 running=0 executed sh -c 'se...
+repro build packages/source/expat: exit 0 after 185s
+outputs: packages/source/expat/.repro/output
+  total 20
+  drwxr-xr-x 4 root root 4096 Dec 11 11:49 .
+  drwxr-xr-x 5 root root 4096 Dec 11 11:49 ..
+  -rw-r--r-- 1 root root   21 Dec 11 11:49 .realization-info
+  drwxr-xr-x 3 root root 4096 Dec 11 11:49 install
+  drwxr-xr-x 2 root root 4096 Dec 11 11:49 libExpat
+$ grep '^Version:' packages/source/expat/.repro/output/install/usr/lib/pkgconfig/expat.pc
+  Version: 2.7.0
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:49:44Z  exit: 0  duration: 185s  step: dependency build: repro build packages/source/expat (for unbound)
+
+==============================================================================
+STEP: repro build packages/source/unbound + version (library deps from-source)
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; bash <scratch>/build-and-version2.sh unbound 'openssl=from-source,zlib=from-source,zig=tarball,expat=from-source''
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:49:44Z
+------------------------------------------------------------------------------
+REPRO_TOOL_PROVISIONING_OVERRIDES=openssl=from-source,zlib=from-source,zig=tarball,expat=from-source
+PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4
+$ timeout 2400 repro build packages/source/unbound --tool-provisioning=path --daemon=off 
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: note: tool provisioning override REPRO_TOOL_PROVISIONING_OVERRIDES entry zlib=from-source names a package no `uses:` entry of this invocation references; it has no effect here
+repro: note: tool provisioning override REPRO_TOOL_PROVISIONING_OVERRIDES entry zig=tarball names a package no `uses:` entry of this invocation references; it has no effect here
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: fallback per-tool-override: "openssl" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry openssl=from-source selected --tool-provisioning=from-source)
+repro tools: fallback per-tool-override: "expat" under --tool-provisioning=path was realized by its from-source arm (adapterStrength=strong, cachePortability=local-only; per-tool override REPRO_TOOL_PROVISIONING_OVERRIDES entry expat=from-source selected --tool-provisioning=from-source)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=12
+
+[... 2795 output lines omitted ...]
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[######++................] checked= 4/12 running=1 /home/user/engine-ws/repro...
+[########................] checked= 4/12 running=0 executed /nix/store/yvrwcs...
+[########++..............] checked= 5/12 running=1 /home/user/engine-ws/repro...
+[##########..............] checked= 5/12 running=0 executed sh -c 'set -e; ex...
+[##########++............] checked= 6/12 running=1 /home/user/engine-ws/repro...
+[##########++++..........] checked= 7/12 running=2 /home/user/engine-ws/repro...
+[##########++++++........] checked= 8/12 running=3 /home/user/engine-ws/repro...
+[##########++++++++......] checked= 9/12 running=4 /home/user/engine-ws/repro...
+[##########++++++++++....] checked=10/12 running=5 /home/user/engine-ws/repro...
+[##########++++++++++++..] checked=11/12 running=6 /home/user/engine-ws/repro...
+[##########..............] checked=12/12 built= 5/12 running=7 /home/user/eng...
+[############............] checked=12/12 built= 6/12 running=6 /home/user/eng...
+[##############..........] checked=12/12 built= 7/12 running=5 /home/user/eng...
+[################........] checked=12/12 built= 8/12 running=4 /home/user/eng...
+[##################......] checked=12/12 built= 9/12 running=3 /home/user/eng...
+[####################....] checked=12/12 built=10/12 running=2 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[######################..] checked=12/12 built=11/12 running=1 /home/user/eng...
+[########################] checked=12/12 built=12/12 running=0 executed sh -c...
+repro build packages/source/unbound: exit 0 after 446s
+outputs: packages/source/unbound/.repro/output
+  total 40
+  drwxr-xr-x 9 root root 4096 Dec 11 11:57 .
+  drwxr-xr-x 5 root root 4096 Dec 11 11:52 ..
+  -rw-r--r-- 1 root root   21 Dec 11 11:57 .realization-info
+  drwxr-xr-x 4 root root 4096 Dec 11 11:57 install
+  drwxr-xr-x 2 root root 4096 Dec 11 11:57 libUnbound
+  drwxr-xr-x 2 root root 4096 Dec 11 11:57 unbound
+  drwxr-xr-x 2 root root 4096 Dec 11 11:57 unbound-anchor
+  drwxr-xr-x 2 root root 4096 Dec 11 11:57 unbound-checkconf
+  drwxr-xr-x 2 root root 4096 Dec 11 11:57 unbound-control
+  drwxr-xr-x 2 root root 4096 Dec 11 11:57 unbound-host
+$ packages/source/unbound/.repro/output/install/usr/bin/unbound -V
+  Version 1.26.3
+  
+  Configure line: --prefix=/usr --disable-static --sysconfdir=/etc --localstatedir=/var --sbindir=/usr/bin --with-ssl --with-libexpat --without-libevent --with-pthreads --enable-pie --enable-relro-now
+  Linked libs: mini-event internal (it uses select), OpenSSL 3.6.1 27 Jan 2026
+  exit 0  [unbound]
+$ grep '^Version:' packages/source/unbound/.repro/output/install/usr/lib/pkgconfig/libunbound.pc
+  Version: 1.26.3
+git status --porcelain after the build: ''
+------------------------------------------------------------------------------
+end: 2026-12-11T11:57:10Z  exit: 0  duration: 446s  step: repro build packages/source/unbound + version (library deps from-source)
+
+==============================================================================
+STEP: control (not a gate step): the 6 failing catalog-wide tests on the BASE agents@bd86595b9222, same engine
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; cd /home/user/rp-base && echo "base worktree: $(git rev-parse HEAD) tree $(git rev-parse HEAD^{tree})" && echo "$ timeout 2400 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution" && timeout 2400 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution; rc=$?; echo "git status --porcelain (base worktree) after: [$(git status --porcelain)]"; exit $rc'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T11:57:13Z
+------------------------------------------------------------------------------
+base worktree: bd86595b9222e451e730a62e9313419740a62086 tree 6635017e0336407ca32bee7e27cf94519e7d9055
+$ timeout 2400 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/rp-base
+
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[........................] checked=1/1 built=0/1 running=1 /home/user/engine-...
+[... 8493 output lines omitted ...]
+[########################] checked=12/12 built=12/12 running=0 failed /home/u...
+repro build: action failed: test-source-graph (exit code 1)
+[... 3 output lines omitted ...]
+    test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+[... 2 output lines omitted ...]
+repro build: action failed: test-platform-coverage (exit code 1)
+[... 11 output lines omitted ...]
+  [OK] an unexamined cell fails, and names the two ways to fix it
+  [OK] a declaration for a cell the catalog covers fails as stale
+  [OK] a declaration for a package or platform nobody reports fails
+[... 20 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 9 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 5 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 4 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 3 output lines omitted ...]
+    test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+[... 2 output lines omitted ...]
+  [FAILED] the host platform is fully covered
+[... 3 output lines omitted ...]
+repro build: action failed: test-macos-app-contributions (exit code 1)
+[... 3 output lines omitted ...]
+  [OK] every macOS record pins url, sha256, team id, bundle id, version and the bundle
+[... 1 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 3 output lines omitted ...]
+    test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+[... 2 output lines omitted ...]
+  [FAILED] each realizable application resolves for aarch64- and x86_64-darwin to the home archive realizer's application shapes
+[... 4 output lines omitted ...]
+repro build: action failed: test-tree-sitter-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-tree-sitter-generation-contribution (exit code 1)
+[... 14 output lines omitted ...]
+            "version": "0.27.0",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "0.27.0",
+[... 58 output lines omitted ...]
+            "version": "0.27.0",
+[... 50 output lines omitted ...]
+  [FAILED] published records match the imported module
+[... 1 output lines omitted ...]
+repro build: action failed: test-rustup-contribution (exit code 1)
+[... 3 output lines omitted ...]
+  [OK] registered realization satisfies only its offered version and target
+    test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+[... 2 output lines omitted ...]
+  "schemaVersion": 1,
+[... 22 output lines omitted ...]
+            "version": "1.29.1",
+[... 45 output lines omitted ...]
+  "schemaVersion": 1,
+[... 28 output lines omitted ...]
+            "version": "1.29.1",
+[... 1 output lines omitted ...]
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the actual imported contribution
+
+repro test: no certificate for 'test-source-graph' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-platform-coverage' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-macos-app-contributions' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-tree-sitter-generation-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: no certificate for 'test-rustup-contribution' — it selects no certificate-producing node: no node marked with `certificate "<name>", <handle>` (nor the implicit `test` node) is wholly in its plan, so the tests it selects ran without one — select a declared name ('repro certificates list') or mark the node in repro.nim
+repro test: not certified by this run: test (declared by the project, not selected; 'repro certify' produces them)
+TEST-COUNTS: executed=6 passed=0 failed=6 skipped=0 cached=0 total=6 unit=test-commands
+git status --porcelain (base worktree) after: []
+------------------------------------------------------------------------------
+end: 2026-12-11T12:04:32Z  exit: 1  duration: 439s  step: control (not a gate step): the 6 failing catalog-wide tests on the BASE agents@bd86595b9222, same engine
+
+==============================================================================
+STEP: just check-package <selector> (Justfile: nim check) for the 7 added recipes
+command: bash -lc '<sibling exports; PATH=<engine>/build/bin:$PATH; cd /home/user/reprobuild-packages>; rc=0; for p in dnsmasq ldns unbound libmnl libnftnl iptables lxc; do echo "$ timeout 600 just check-package $p"; timeout 600 just check-package $p 2>&1 | tail -5; r=${PIPESTATUS[0]}; echo "  exit $r [$p]"; [ $r -ne 0 ] && rc=1; done; echo "git status --porcelain after: [$(git status --porcelain)]"; exit $rc'
+HEAD: 33441b099ae91e2566cb67f476e1249343e7d377  tree: 83653ddeed83dd065f3628bd16adf6cd07b6cae9
+start: 2026-12-11T12:04:32Z
+------------------------------------------------------------------------------
+$ timeout 600 just check-package dnsmasq
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(10, 73) Warning: imported and not used: 'nettle_workspace_module' [UnusedImport]
+(13, 70) Warning: imported and not used: 'gmp_workspace_module' [UnusedImport]
+Hint: 
+230776 lines; 20.005s; 801.461MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/dnsmasq/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [dnsmasq]
+$ timeout 600 just check-package ldns
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+(7, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+Hint: 
+227472 lines; 17.194s; 643.887MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/ldns/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [ldns]
+$ timeout 600 just check-package unbound
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(13, 72) Warning: imported and not used: 'expat_workspace_module' [UnusedImport]
+(7, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+Hint: 
+227820 lines; 18.961s; 643.871MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/unbound/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [unbound]
+$ timeout 600 just check-package libmnl
+(1, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(7, 80) Warning: imported and not used: 'linux_headers_workspace_module' [UnusedImport]
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+Hint: 
+227367 lines; 18.698s; 643.844MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/libmnl/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [libmnl]
+$ timeout 600 just check-package libnftnl
+(13, 80) Warning: imported and not used: 'linux_headers_workspace_module' [UnusedImport]
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(10, 73) Warning: imported and not used: 'libmnl_workspace_module' [UnusedImport]
+Hint: 
+227524 lines; 19.322s; 643.863MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/libnftnl/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [libnftnl]
+$ timeout 600 just check-package iptables
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(10, 73) Warning: imported and not used: 'libmnl_workspace_module' [UnusedImport]
+(13, 75) Warning: imported and not used: 'libnftnl_workspace_module' [UnusedImport]
+Hint: 
+227805 lines; 20.283s; 643.887MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/iptables/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [iptables]
+$ timeout 600 just check-package lxc
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(19, 77) Warning: imported and not used: 'libseccomp_workspace_module' [UnusedImport]
+(22, 73) Warning: imported and not used: 'libcap_workspace_module' [UnusedImport]
+Hint: 
+230666 lines; 19.796s; 801.641MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/lxc/repro.nim; out: unknownOutput [SuccessX]
+  exit 0 [lxc]
+git status --porcelain after: []
+------------------------------------------------------------------------------
+end: 2026-12-11T12:06:52Z  exit: 0  duration: 139s  step: just check-package <selector> (Justfile: nim check) for the 7 added recipes
+
+## Appendix: the helper scripts the steps call
+
+<scratch> is the session's scratch directory. These scripts are not part of the repository; their
+final text is reproduced here so every step can be read and rerun. Only build-and-version2.sh changed
+during the gate: its handling of an empty override argument was fixed after chain B's first try (see the NOTE).
+
+### <scratch>/gate-step.sh
+
+#!/usr/bin/env bash
+# gate-step.sh <name> <command>
+# Runs <command> in a login shell (bash -lc) inside the reprobuild-packages
+# checkout, with the sibling variables pointed at the repro.lock checkouts and
+# the bootstrapped repro first on PATH. Appends the command, HEAD, start/end
+# time, exit status, duration and the complete output to $GATE_LOG, and a
+# summary row to $GATE_SUMMARY.
+set -u
+name="$1"; shift
+cmd="$*"
+: "${GATE_LOG:?}" "${GATE_SUMMARY:?}"
+REPO=/home/user/reprobuild-packages
+prefix='set -o pipefail
+export REPROBUILD_SRC=/home/user/reprobuild
+export SHM_GSET_SRC=/home/user/nim-shm-gset/src
+export STACKABLE_HOOKS_SRC=/home/user/nim-stackable-hooks/src
+export REPRO_TEST_ADAPTERS_SRC=/home/user/reprobuild-test-adapters/src
+export CLI_SPEC_SRC=/home/user/nim-cli-spec/src
+export CONFUTILS_SRC=/home/user/nim-confutils
+export PATH=/home/user/engine-ws/reprobuild/build/bin:$PATH
+export REPRO_TOOL_PROVISIONING=path
+export REPRO_BOOTSTRAP_CC=/nix/store/qd70v8g0561vm8m33kmnp79z00cgyi5n-gcc-wrapper-15.2.0/bin/gcc
+export REPRO_NIM_COMPILER=/nix/store/1v6ca9k4ksmnz1zyv85455xz8irafg08-nim-fork-2.3.1-codetracer/bin/nim
+export REPRO_PORTABLE_CACHE=0
+export RUNQUOTAD_BIN=/home/user/engine-ws/runquota/build/bin/runquotad
+cd /home/user/reprobuild-packages'
+{
+  echo
+  echo "=============================================================================="
+  echo "STEP: $name"
+  echo "command: bash -lc '<sibling exports; PATH=<engine>/build/bin:\$PATH; cd $REPO>; $cmd'"
+  echo "HEAD: $(git -C "$REPO" rev-parse HEAD)  tree: $(git -C "$REPO" rev-parse 'HEAD^{tree}')"
+  echo "start: $(date -u +%FT%TZ)"
+  echo "------------------------------------------------------------------------------"
+} >> "$GATE_LOG"
+s=$(date +%s)
+bash -lc "$prefix
+$cmd" >> "$GATE_LOG" 2>&1 < /dev/null
+rc=$?
+d=$(( $(date +%s) - s ))
+{
+  echo "------------------------------------------------------------------------------"
+  echo "end: $(date -u +%FT%TZ)  exit: $rc  duration: ${d}s  step: $name"
+} >> "$GATE_LOG"
+printf '%s\t%s\t%ss\t%s\n' "$name" "$rc" "$d" "$cmd" >> "$GATE_SUMMARY"
+echo "$name exit=$rc dur=${d}s"
+exit $rc
+
+### <scratch>/check-dnsmasq.sh
+
+#!/usr/bin/env bash
+# Landing check: dnsmasq comes only from rbcat-F147; andr-T05 adds or changes no dnsmasq recipe.
+set -u
+cd /home/user/reprobuild-packages
+B=bd86595b9222e451e730a62e9313419740a62086   # agents base
+F=4eb81c20f0e2026c736074095aa2bb1710b2ab1c   # cloud-land-5/rbcat-F147
+A=f96e3a33d8bac4cd9da3fdb0b340f3b0da2e28ca   # cloud-land-5/andr-T05
+M1=e98489a234e2e8c535142734d25549e831a4c064  # merge of rbcat-F147
+M2=33441b099ae91e2566cb67f476e1249343e7d377  # merge of andr-T05
+fail=0
+echo "\$ git merge-base $A $F   (andr-T05 is built on rbcat-F147's tip)"
+git merge-base "$A" "$F"
+echo "\$ git log --format='%h %p %s' $B..$A"
+git log --format='%h %p %s' "$B..$A"
+echo
+echo "\$ git log --format='%h %s' $F..$A   (andr-T05's own commits)"
+git log --format='%h %s' "$F..$A"
+echo
+echo "\$ git diff --name-status $F $A   (everything andr-T05 adds on top of rbcat-F147)"
+git diff --name-status "$F" "$A"
+d1=$(git diff --name-status "$F" "$A" | grep -i dnsmasq)
+echo "dnsmasq paths among them: ${d1:-(none)}"
+[ -n "$d1" ] && fail=1
+echo
+echo "\$ git diff --name-status $M1 $M2   (what the andr-T05 merge changed in the tree)"
+git diff --name-status "$M1" "$M2"
+d2=$(git diff --name-status "$M1" "$M2" | grep -i dnsmasq)
+echo "dnsmasq paths among them: ${d2:-(none)}"
+[ -n "$d2" ] && fail=1
+echo
+echo "\$ git diff --name-status $B $M1 | grep -i dnsmasq   (what the rbcat-F147 merge brought)"
+git diff --name-status "$B" "$M1" | grep -i dnsmasq
+echo
+echo "\$ git ls-tree -r --name-only HEAD | grep -i dnsmasq"
+git ls-tree -r --name-only HEAD | grep -i dnsmasq
+echo
+echo "\$ git diff --stat $F HEAD -- packages/source/dnsmasq packages/interfaces/dnsmasq   (tested tree vs rbcat-F147's tip)"
+d3=$(git diff "$F" HEAD -- packages/source/dnsmasq packages/interfaces/dnsmasq)
+if [ -z "$d3" ]; then echo "identical"; else git diff --stat "$F" HEAD -- packages/source/dnsmasq packages/interfaces/dnsmasq; fail=1; fi
+echo
+echo "\$ git log --format='%h %s' $B..HEAD -- packages/source/dnsmasq packages/interfaces/dnsmasq"
+git log --format='%h %s' "$B..HEAD" -- packages/source/dnsmasq packages/interfaces/dnsmasq
+echo
+echo "\$ git log --format='%h %s' $F..$A -- packages/source/dnsmasq packages/interfaces/dnsmasq   (must be empty)"
+d4=$(git log --format='%h %s' "$F..$A" -- packages/source/dnsmasq packages/interfaces/dnsmasq)
+echo "${d4:-(empty)}"
+[ -n "$d4" ] && fail=1
+echo
+echo "Other files that mention dnsmasq (not recipes for it):"
+git grep -n -i dnsmasq HEAD -- . ':!packages/source/dnsmasq' ':!packages/interfaces/dnsmasq'
+echo
+echo "Note: andr-T05 commit f06561a's message says it adds 'LXC 6.0, dnsmasq and iptables source recipes'"
+echo "      (and lists dnsmasq 2.93), but its diff adds no dnsmasq file: the dnsmasq recipe and interface"
+echo "      are rbcat-F147's (675b5d6, 4eb81c2), which andr-T05 is built on."
+if [ "$fail" = 0 ]; then echo "RESULT: PASS: dnsmasq comes only from rbcat-F147; andr-T05 adds or changes no dnsmasq path."; else echo "RESULT: FAIL"; fi
+exit $fail
+
+### <scratch>/check-archives.sh
+
+#!/usr/bin/env bash
+# Extra landing check for the two interface-only packages rbcat-F147 adds
+# (coredns, dnscrypt-proxy: no source recipe, realized by release archives):
+# fetch each pinned linux x86_64 archive, verify the pinned SHA-256, unpack it
+# into a fresh directory and print the version the binary reports.
+set -u
+w=$(mktemp -d <scratch>/archives.XXXXXX)
+fail=0
+check() {  # check <name> <url> <sha256> <strip> <exe> <version-flag>
+  local name="$1" url="$2" want="$3" strip="$4" exe="$5" flag="$6"
+  echo "== $name"
+  echo "\$ curl -fsSL -o $w/$name.tgz $url"
+  if ! curl -fsSL --retry 3 -o "$w/$name.tgz" "$url"; then echo "  download FAILED"; fail=1; return; fi
+  local got; got=$(sha256sum "$w/$name.tgz" | cut -d' ' -f1)
+  echo "  pinned sha256: $want"
+  echo "  fetched sha256: $got"
+  if [ "$got" != "$want" ]; then echo "  MISMATCH"; fail=1; return; fi
+  echo "  MATCH"
+  mkdir -p "$w/$name"
+  tar -C "$w/$name" --strip-components="$strip" -xzf "$w/$name.tgz" || { echo "  unpack FAILED"; fail=1; return; }
+  echo "\$ $exe $flag"
+  "$w/$name/$exe" $flag 2>&1 | head -3 | sed 's/^/  /'
+  [ "${PIPESTATUS[0]}" = 0 ] || fail=1
+}
+check coredns \
+  https://github.com/coredns/coredns/releases/download/v1.15.0/coredns_1.15.0_linux_amd64.tgz \
+  2495c5b8f3fab6d0a336c397f1227b75406d86e6ec7125744a29df9e936ab8cd 0 coredns -version
+check dnscrypt-proxy \
+  https://github.com/DNSCrypt/dnscrypt-proxy/releases/download/2.1.21/dnscrypt-proxy-linux_x86_64-2.1.21.tar.gz \
+  22561e748066de5a4a6fc383d7a6bb0826c895b50afe34077a5784eee5e238c0 1 dnscrypt-proxy -version
+rm -rf "$w"
+if [ "$fail" = 0 ]; then echo "RESULT: PASS"; else echo "RESULT: FAIL"; fi
+exit $fail
+
+### <scratch>/build-and-version.sh
+
+#!/usr/bin/env bash
+# build-and-version.sh <selector>: repro build of one source recipe, then its version.
+set -u
+p="$1"
+cd /home/user/reprobuild-packages
+s=$(date +%s)
+echo "\$ timeout 2400 repro build packages/source/$p --tool-provisioning=path --daemon=off"
+timeout 2400 repro build "packages/source/$p" --tool-provisioning=path --daemon=off
+rc=$?
+echo "repro build packages/source/$p: exit $rc after $(( $(date +%s) - s ))s"
+if [ "$rc" -eq 0 ]; then
+  bash <scratch>/print-version.sh "$p"; vrc=$?
+else
+  echo "no version printed: the build failed"; vrc=1
+fi
+echo "git status --porcelain after the build: '$(git status --porcelain | tr '\n' ' ')'"
+[ "$rc" -ne 0 ] && exit "$rc"
+exit "$vrc"
+
+### <scratch>/build-and-version2.sh
+
+#!/usr/bin/env bash
+# build-and-version2.sh <selector> <overrides> [extra repro args...]
+# repro build of one source recipe with path provisioning, library dependencies
+# realized per package (REPRO_TOOL_PROVISIONING_OVERRIDES), and the four tools the
+# dev shell lacks (rsync, libtool, gperf, flex; nixpkgs nixos-unstable) APPENDED to
+# PATH, so they never shadow a dev-shell tool. Then the version.
+set -u
+p="$1"; ov="${2-}"; shift; [ $# -gt 0 ] && shift
+cd /home/user/reprobuild-packages
+export PATH="$PATH:/nix/store/hjp9w5pp7dz8razs76vq9vmgaa05qgmz-rsync-3.5.2/bin:/nix/store/4r8jn1dqic4gbs2dybsaf9w4d2iiqdwc-libtool-2.6.2/bin:/nix/store/v118q67ghgl00pg719amcy7b5kxp7nc7-gperf-3.3/bin:/nix/store/h8ldfrkdhj5yb6pv1x92w4h1fjy0xq8x-flex-2.6.4/bin"
+if [ -n "$ov" ]; then export REPRO_TOOL_PROVISIONING_OVERRIDES="$ov"; else unset REPRO_TOOL_PROVISIONING_OVERRIDES; fi
+echo "REPRO_TOOL_PROVISIONING_OVERRIDES=${REPRO_TOOL_PROVISIONING_OVERRIDES-<unset>}"
+echo "PATH appended (nixpkgs nixos-unstable): rsync 3.5.2, libtool 2.6.2, gperf 3.3, flex 2.6.4"
+s=$(date +%s)
+echo "\$ timeout 2400 repro build packages/source/$p --tool-provisioning=path --daemon=off $*"
+timeout 2400 repro build "packages/source/$p" --tool-provisioning=path --daemon=off "$@"
+rc=$?
+echo "repro build packages/source/$p: exit $rc after $(( $(date +%s) - s ))s"
+if [ "$rc" -eq 0 ]; then
+  bash <scratch>/print-version.sh "$p"; vrc=$?
+else
+  echo "no version printed: the build failed"; vrc=1
+fi
+echo "git status --porcelain after the build: '$(git status --porcelain | tr '\n' ' ')'"
+[ "$rc" -ne 0 ] && exit "$rc"
+exit "$vrc"
+
+### <scratch>/print-version.sh
+
+#!/usr/bin/env bash
+# print-version.sh <selector>: prints the version of a built recipe from its outputs.
+# Runs each installed command from the recipe's output; when the dynamic loader
+# cannot find a library there, retries with LD_LIBRARY_PATH naming the catalog's
+# built library directories (said so in the output).
+set -u
+p="$1"
+cd /home/user/reprobuild-packages
+out="packages/source/$p/.repro/output"
+echo "outputs: $out"
+ls -la "$out" 2>&1 | sed 's/^/  /'
+libpath=$(find packages/source/*/.repro/output -maxdepth 4 -type d \( -name lib -o -name lib64 \) 2>/dev/null | sed "s|^|$PWD/|" | paste -sd: -)
+run() {  # run <label> <cmd...>
+  local label="$1"; shift
+  echo "\$ $*"
+  local o rc
+  o=$("$@" 2>&1); rc=$?
+  if [ $rc -ne 0 ] && printf '%s' "$o" | grep -q -E 'error while loading shared libraries|cannot open shared object'; then
+    echo "  (exit $rc: $(printf '%s' "$o" | head -1)); retrying with LD_LIBRARY_PATH=<catalog lib dirs>"
+    o=$(LD_LIBRARY_PATH="$libpath" "$@" 2>&1); rc=$?
+  fi
+  printf '%s\n' "$o" | head -4 | sed 's/^/  /'
+  echo "  exit $rc  [$label]"
+  return $rc
+}
+pcver() {  # pcver <name>
+  local f
+  f=$(find "$out" -name "$1.pc" -type f 2>/dev/null | head -1)
+  if [ -n "$f" ]; then echo "\$ grep '^Version:' $f"; grep '^Version:' "$f" | sed 's/^/  /'; else echo "no $1.pc under $out"; return 1; fi
+}
+findx() { find "$out" \( -type f -o -type l \) -name "$1" 2>/dev/null | sort | head -1; }
+rc=0
+case "$p" in
+  dnsmasq)  b=$(findx dnsmasq); [ -n "$b" ] && run dnsmasq "$b" --version || rc=1 ;;
+  ldns)     b=$(findx drill); [ -n "$b" ] && run drill "$b" -v || rc=1; pcver ldns || rc=1 ;;
+  unbound)  b=$(findx unbound); [ -n "$b" ] && run unbound "$b" -V || rc=1; pcver libunbound || rc=1 ;;
+  libmnl)   pcver libmnl || rc=1 ;;
+  libnftnl) pcver libnftnl || rc=1 ;;
+  iptables) b=$(findx xtables-nft-multi); [ -n "$b" ] && run nft "$b" iptables --version || rc=1
+            b=$(findx xtables-legacy-multi); [ -n "$b" ] && run legacy "$b" iptables --version || rc=1 ;;
+  lxc)      b=$(findx lxc-info); [ -n "$b" ] && run lxc-info "$b" --version || rc=1; pcver lxc || rc=1 ;;
+  linux-headers) f=$(find "$out" -path '*include/linux/version.h' | head -1); [ -n "$f" ] && { echo "\$ grep -E 'LINUX_VERSION_(MAJOR|PATCHLEVEL|SUBLEVEL)' $f"; grep -E 'define LINUX_VERSION_(MAJOR|PATCHLEVEL|SUBLEVEL)' "$f" | sed 's/^/  /'; } || rc=1 ;;
+  zlib)     pcver zlib || rc=1 ;;
+  openssl)  pcver openssl || rc=1 ;;
+  expat)    pcver expat || rc=1 ;;
+  *) echo "unknown selector $p"; rc=2 ;;
+esac
+exit $rc
+
+### <scratch>/check-lxc-setid.sh
+
+#!/usr/bin/env bash
+# Landing check: no file in lxc's output is setuid/setgid (find <out> -perm /6000 prints nothing).
+set -u
+cd /home/user/reprobuild-packages
+out=packages/source/lxc/.repro/output
+fail=0
+[ -d "$out" ] || { echo "no lxc output at $out (the lxc build did not publish)"; exit 2; }
+echo "\$ find $out -perm /6000   (the lander's command, on lxc's published output)"
+r=$(find "$out" -perm /6000 2>&1)
+printf '%s\n' "${r:-(prints nothing)}"
+[ -n "$r" ] && fail=1
+echo "files under $out: $(find "$out" \( -type f -o -type l \) | wc -l)"
+stamp=$(find packages/source/lxc -name no-setuid-setgid.stamp 2>/dev/null | head -1)
+if [ -n "$stamp" ]; then
+  dest=$(dirname "$stamp")
+  echo "the recipe's own check (action lxcSource.no_setuid_setgid) left its stamp: $stamp"
+  for d in "$dest"/*/; do
+    [ -d "$d" ] || continue
+    echo "\$ find ${d%/} -perm /6000   (meson install tree beside the stamp)"
+    r=$(find "${d%/}" -perm /6000 2>&1)
+    printf '%s\n' "${r:-(prints nothing)}"
+    [ -n "$r" ] && fail=1
+  done
+else
+  echo "no no-setuid-setgid.stamp found under packages/source/lxc"
+fi
+echo "lxc-user-nic (upstream installs it 4755):"
+find packages/source/lxc -name lxc-user-nic -exec ls -l {} + 2>/dev/null | sed 's/^/  /'
+echo "\$ grep -rn install_mode packages/source/lxc/src/src/lxc/cmd/meson.build"
+grep -rn install_mode packages/source/lxc/src/src/lxc/cmd/meson.build 2>&1 | sed 's/^/  /'
+if [ "$fail" = 0 ]; then echo "RESULT: PASS: nothing setuid or setgid in lxc's output"; else echo "RESULT: FAIL"; fi
+exit $fail
+
+### <scratch>/chain-b.sh
+
+#!/usr/bin/env bash
+# chain-b.sh: the recipe builds, dependencies first. A per-package from-source
+# override needs the dependency's own artefact (the engine pre-builds siblings
+# only when the global mode is from-source), so each dependency recipe is built
+# explicitly first, under the same path provisioning.
+S=<scratch>
+export GATE_LOG=$S/gate-steps.log GATE_SUMMARY=$S/gate-summary.tsv
+step() { bash $S/gate-step.sh "$1" "bash $S/build-and-version2.sh $2 '$3'"; }
+step "dependency build: repro build packages/source/linux-headers (for libmnl, libnftnl, iptables)" linux-headers ""
+step "repro build packages/source/libmnl + version (library deps from-source)" libmnl linux-headers=from-source
+step "repro build packages/source/libnftnl + version (library deps from-source)" libnftnl linux-headers=from-source,libmnl=from-source
+step "repro build packages/source/iptables + version (library deps from-source)" iptables linux-headers=from-source,libmnl=from-source,libnftnl=from-source
+step "dependency build: repro build packages/source/zlib (for openssl)" zlib zig=tarball
+step "dependency build: repro build packages/source/openssl (for ldns, unbound)" openssl zlib=from-source,zig=tarball
+step "repro build packages/source/ldns + version (library deps from-source)" ldns openssl=from-source,zlib=from-source,zig=tarball
+step "dependency build: repro build packages/source/expat (for unbound)" expat ""
+step "repro build packages/source/unbound + version (library deps from-source)" unbound openssl=from-source,zlib=from-source,zig=tarball,expat=from-source
+echo CHAIN-B-DONE
+
+### <scratch>/chain-c.sh
+
+#!/usr/bin/env bash
+# chain-c.sh: runs after chain B (one build or test at a time).
+S=<scratch>
+export GATE_LOG=$S/gate-steps.log GATE_SUMMARY=$S/gate-summary.tsv
+until grep -q CHAIN-B-DONE $S/chain-b.out; do sleep 10; done
+bash $S/gate-step.sh "control (not a gate step): the 6 failing catalog-wide tests on the BASE agents@bd86595b9222, same engine" 'cd /home/user/rp-base && echo "base worktree: $(git rev-parse HEAD) tree $(git rev-parse HEAD^{tree})" && echo "$ timeout 2400 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution" && timeout 2400 repro test --daemon=off --tool-provisioning=path test-source-graph test-platform-coverage test-macos-app-contributions test-tree-sitter-contribution test-tree-sitter-generation-contribution test-rustup-contribution; rc=$?; echo "git status --porcelain (base worktree) after: [$(git status --porcelain)]"; exit $rc'
+bash $S/gate-step.sh "just check-package <selector> (Justfile: nim check) for the 7 added recipes" 'rc=0; for p in dnsmasq ldns unbound libmnl libnftnl iptables lxc; do echo "$ timeout 600 just check-package $p"; timeout 600 just check-package $p 2>&1 | tail -5; r=${PIPESTATUS[0]}; echo "  exit $r [$p]"; [ $r -ne 0 ] && rc=1; done; echo "git status --porcelain after: [$(git status --porcelain)]"; exit $rc'
+echo CHAIN-C-DONE
