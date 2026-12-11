@@ -70,14 +70,20 @@
 ##     priority file where 3.8.8 read it. Since 3.8.11 the default is
 ##     ``${sysconfdir}/gnutls/config``, which under this recipe's ``/usr``
 ##     prefix would be ``/usr/etc/gnutls/config``.
+##   * ``--disable-tls11-support`` compiles out TLS 1.0, TLS 1.1 and DTLS 1.0
+##     (and the pre-standard DTLS 0.9), which RFC 8996 deprecates. 3.8.14
+##     added the option and still builds these protocols by default; upstream
+##     says a later release will not. No catalog package needs them, so the
+##     recipe offers no configurable for them. Priority strings that name
+##     them still parse, but the versions are never negotiated.
 ##   * ``--with-zlib=link`` and ``--with-brotli=link`` (the ``zlib`` and
 ##     ``brotli`` configurables), see Dependencies.
 ##   * ``--without-zstd``: zstd certificate compression stays off, so the
 ##     result does not depend on whether the build machine has libzstd.
 ##
-## 3.8.14's new ``--enable-tls11-support`` (on), ``--enable-hpke`` (off),
-## ``--enable-crypto-auditing`` (off) and ``--with-leancrypto`` (off) keep
-## their upstream defaults.
+## The other options added since 3.8.8, ``--enable-hpke``,
+## ``--enable-crypto-auditing`` and ``--with-leancrypto``, keep their
+## upstream defaults (off).
 ##
 ## ## Configurables
 ##
@@ -87,8 +93,10 @@
 ##     package links ``libgnutlsxx``.
 ##   * ``zlib`` and ``brotli`` (default on) — certificate compression with
 ##     each library, as Spack's ``zlib`` and ``brotli`` variants with the same
-##     defaults. Off passes ``--without-zlib`` / ``--without-brotli``; the
-##     dependency stays declared.
+##     defaults. Off passes ``--without-zlib`` / ``--without-brotli``. The
+##     dependency stays declared either way: dependency blocks are resolved
+##     when the recipe compiles, before any option is read, so they cannot
+##     depend on an option.
 ##
 ## ## Prior art
 ##
@@ -104,14 +112,16 @@
 ## ``gnutls/package.py`` lists 3.8.14 with this sha256 and passes
 ## ``--with-included-unistring --without-p11-kit`` with its ``zlib``,
 ## ``brotli`` and ``zstd`` variants on; ``zstd`` is not offered here (see
-## ``--without-zstd``).
+## ``--without-zstd``). Neither sets ``--enable-tls11-support``, so both
+## keep upstream's TLS 1.0 and 1.1; this recipe compiles them out (see
+## Configure flags).
 ##
 ## ## Library artifact
 ##
 ## gnutls's autotools build emits a single shared library
-## (``libgnutls.so``) bundling the TLS 1.0/1.1/1.2/1.3 record layer +
-## handshake state machine + certificate-validation pipeline + DTLS
-## datagram support + SRP / PSK / anonymous KEX layers. It is registered
+## (``libgnutls.so``) bundling the TLS 1.2/1.3 record layer + handshake
+## state machine + certificate-validation pipeline + DTLS 1.2 datagram
+## support + SRP / PSK / anonymous KEX layers. It is registered
 ## as ``libGnutls`` (PascalCased from the upstream SONAME ``gnutls`` per
 ## the libCrypto / libExpat / libGlib2 precedent of preserving the
 ## canonical ``lib`` prefix while PascalCasing the SONAME body).
@@ -153,7 +163,8 @@ const
     "brotli >=1.0",
   ]
     ## Both the build and the runtime dependencies: every one is a
-    ## ``DT_NEEDED`` entry of ``libgnutls.so``.
+    ## ``DT_NEEDED`` entry of ``libgnutls.so`` (zlib and brotli while their
+    ## options are on).
 
 proc gnutlsConfigureOptions*(cxx: bool = false; withZlib: bool = true;
                              withBrotli: bool = true): seq[string] =
@@ -169,6 +180,7 @@ proc gnutlsConfigureOptions*(cxx: bool = false; withZlib: bool = true;
     "--with-included-unistring",
     "--without-idn",
     "--with-system-priority-file=/etc/gnutls/config",
+    "--disable-tls11-support",
     (if withZlib: "--with-zlib=link" else: "--without-zlib"),
     (if withBrotli: "--with-brotli=link" else: "--without-brotli"),
     "--without-zstd",
@@ -236,10 +248,13 @@ package gnutlsSource:
     "gmp >=6.2"
     ## The ASN.1 parser, no longer bundled since 3.8.14.
     "libtasn1 >=4.20"
-    ## Certificate compression (``--with-zlib=link``).
+    ## Certificate compression (``--with-zlib=link``). Declared even when
+    ## the ``zlib`` option is off: dependency blocks are resolved when the
+    ## recipe compiles, before any option is read.
     "zlib"
     ## Certificate compression (``--with-brotli=link``); configure probes
-    ## ``libbrotlienc`` and ``libbrotlidec`` >= 1.0.0.
+    ## ``libbrotlienc`` and ``libbrotlidec`` >= 1.0.0. Declared even when
+    ## the ``brotli`` option is off, as zlib is.
     "brotli >=1.0"
 
   config:
@@ -252,8 +267,8 @@ package gnutlsSource:
 
   library libGnutls:
     ## ``libgnutls.so`` — the GNU TLS / DTLS library bundling the
-    ## TLS 1.0/1.1/1.2/1.3 record layer + handshake state machine +
-    ## certificate-validation pipeline + DTLS datagram support + SRP /
+    ## TLS 1.2/1.3 record layer + handshake state machine +
+    ## certificate-validation pipeline + DTLS 1.2 datagram support + SRP /
     ## PSK / anonymous KEX layers.
     discard
 
@@ -273,7 +288,9 @@ package gnutlsSource:
 
   runtimeDeps:
     ## ``libgnutls.so``'s ``DT_NEEDED`` entries beyond the C library.
-    ## libunistring is compiled from the bundled source above.
+    ## libunistring is compiled from the bundled source above. zlib and
+    ## brotli are needed only while their options are on, and stay declared
+    ## for the reason given under ``buildDeps:``.
     "nettle >=3.10"
     "gmp >=6.2"
     "libtasn1 >=4.20"

@@ -8,7 +8,8 @@
 ## The second suite checks a present build output (``repro build
 ## packages/source/gnutls``): the library, its ``gnutls.pc`` and header
 ## report 3.8.14, a program linked against it gets "3.8.14" from
-## ``gnutls_check_version``, and zlib and brotli are linked rather than
+## ``gnutls_check_version`` and finds TLS 1.0, TLS 1.1 and DTLS 1.0 missing
+## from ``gnutls_protocol_list``, and zlib and brotli are linked rather than
 ## loaded with ``dlopen``. Without a build output it skips.
 
 import std/[os, sequtils, strutils, unittest]
@@ -39,6 +40,7 @@ const ExpectedConfigureFlags = @[
   "--with-included-unistring",
   "--without-idn",
   "--with-system-priority-file=/etc/gnutls/config",
+  "--disable-tls11-support",
   "--with-zlib=link",
   "--with-brotli=link",
   "--without-zstd",
@@ -132,6 +134,12 @@ suite "gnutlsSource — from-source recipe":
     # recipe provides the library instead.
     check "--with-included-libtasn1" notin configureCommand()
 
+  test "configure compiles out TLS 1.0, TLS 1.1 and DTLS 1.0":
+    # RFC 8996 deprecates them; 3.8.14 still builds them unless told not to.
+    let flags = configureFlags()
+    check "--disable-tls11-support" in flags
+    check "--enable-tls11-support" notin flags
+
   test "configure links zlib and brotli instead of loading them with dlopen":
     let flags = configureFlags()
     check "--with-zlib=link" in flags
@@ -180,7 +188,7 @@ proc installUsr(selector: string): string =
     "install" / "usr"
 
 suite "gnutls build output":
-  test "a present build output reports 3.8.14 and links zlib and brotli":
+  test "a present build output: 3.8.14, no TLS 1.0/1.1, zlib and brotli linked":
     let usr = installUsr("gnutls")
     let library = usr / "lib" / "libgnutls.so.30"
     if not fileExists(library):
@@ -201,7 +209,8 @@ suite "gnutls build output":
                      "libgmp.so"]:
         check ("Shared library: [" & soname) in dynamic.output
 
-      # A program linked against the built library reports its version.
+      # A program linked against the built library reports its version,
+      # then the protocols the library supports.
       let work = getTempDir() / "gnutls-version-check-" & $getCurrentProcessId()
       createDir(work)
       try:
@@ -210,8 +219,13 @@ suite "gnutls build output":
 #include <gnutls/gnutls.h>
 int main(void) {
   const char *v = gnutls_check_version(NULL);
+  const gnutls_protocol_t *p;
   if (v == NULL) return 1;
   puts(v);
+  for (p = gnutls_protocol_list(); *p != 0; p++) {
+    const char *name = gnutls_protocol_get_name(*p);
+    if (name != NULL) puts(name);
+  }
   return 0;
 }
 """)
@@ -232,6 +246,14 @@ int main(void) {
           let run = uncontrolledExecCmdEx("env LD_LIBRARY_PATH=" &
             quoteShell(libPath) & " " & quoteShell(work / "version"))
           check run.exitCode == 0
-          check run.output.strip() == GnutlsVersion
+          let lines = run.output.strip().splitLines()
+          check lines[0] == GnutlsVersion
+          # --disable-tls11-support leaves TLS 1.2, TLS 1.3 and DTLS 1.2.
+          let protocols = lines[1 .. ^1]
+          checkpoint("supported protocols: " & protocols.join(" "))
+          for current in ["TLS1.2", "TLS1.3", "DTLS1.2"]:
+            check current in protocols
+          for legacy in ["TLS1.0", "TLS1.1", "DTLS0.9", "DTLS1.0"]:
+            check legacy notin protocols
       finally:
         removeDir(work)
