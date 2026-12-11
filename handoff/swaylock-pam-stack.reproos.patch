@@ -1,4 +1,4 @@
-From f8c206f530fdaec30a8327f522d65270a202c7b5 Mon Sep 17 00:00:00 2001
+From 19d509377ea058e17ae9d2a343d42b98375be339 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Fri, 11 Dec 2026 08:39:14 +0000
 Subject: [PATCH] fix(image): make unix_chkpwd setuid root and give swaylock a
@@ -33,16 +33,16 @@ pam recipe ship unix_chkpwd as a declared artifact.
 ---
  .gitattributes                                |   1 +
  docs/image-metadata.md                        |  23 ++-
- .../scripts/reproos-health-check              |  32 ++++
+ .../scripts/reproos-health-check              |  34 +++++
  recipes/reproos-iso/config/pam-swaylock       |   4 +
  recipes/reproos-iso/package.nim               |   1 +
  .../reproos-iso/scripts/stage-de-rootfs.sh    |  15 ++
  repro/workflows.nim                           |   2 +
- tests/root_policy_fixture.nim                 |  23 ++-
- tests/test_attested_root_metadata.nim         |  53 +++++--
+ tests/root_policy_fixture.nim                 |  28 +++-
+ tests/test_attested_root_metadata.nim         |  77 +++++++---
  tests/test_image_metadata.py                  | 137 +++++++++++++++++-
  tools/reproos_image_metadata.py               |  49 +++++--
- 11 files changed, 300 insertions(+), 40 deletions(-)
+ 11 files changed, 326 insertions(+), 45 deletions(-)
  create mode 100644 recipes/reproos-iso/config/pam-swaylock
 
 diff --git a/.gitattributes b/.gitattributes
@@ -106,10 +106,10 @@ index 32dc783..57db82e 100644
  Run `repro build test-image-metadata` on Linux for small real SquashFS/tar fixtures,
  source/cache preservation, guest symlink resolution, destination policy, and
 diff --git a/recipes/reproos-image/scripts/reproos-health-check b/recipes/reproos-image/scripts/reproos-health-check
-index 46d138d..06fef0a 100755
+index 46d138d..f85d8d1 100755
 --- a/recipes/reproos-image/scripts/reproos-health-check
 +++ b/recipes/reproos-image/scripts/reproos-health-check
-@@ -186,6 +186,38 @@ else
+@@ -186,6 +186,40 @@ else
    fail "gshadow:primary:$expected_user"
  fi
  
@@ -125,9 +125,11 @@ index 46d138d..06fef0a 100755
 +# Have the configured user ask the helper about an empty password. It exits 7
 +# (PAM_AUTH_ERR) when it read that user's shadow entry and the password did
 +# not match, and 0 when the entry holds an empty password; it exits 9
-+# (PAM_AUTHINFO_UNAVAIL) when it could not read the entry at all.
++# (PAM_AUTHINFO_UNAVAIL) when it could not read the entry at all. The user's
++# own shell expands $(/usr/bin/id -un), so it stays in single quotes here.
 +chkpwd_status=255
 +if [[ "$user_record_found" == 1 ]]; then
++  # shellcheck disable=SC2016
 +  /usr/bin/busybox su -s /bin/sh "$expected_user" \
 +    -c '/sbin/unix_chkpwd "$(/usr/bin/id -un)" nullok </dev/null' \
 +    >/dev/null 2>&1
@@ -216,7 +218,7 @@ index 78c0a65..2cf6fb1 100644
          "recipes/reproos-iso/scripts/stage-de-rootfs.sh",
          "recipes/reproos-image/scripts/build-reproos-image.sh",
 diff --git a/tests/root_policy_fixture.nim b/tests/root_policy_fixture.nim
-index 1096196..49248df 100644
+index 1096196..a03b017 100644
 --- a/tests/root_policy_fixture.nim
 +++ b/tests/root_policy_fixture.nim
 @@ -5,9 +5,9 @@
@@ -232,7 +234,7 @@ index 1096196..49248df 100644
  ##
  ## Three gates need that shape only so that the builder will accept their
  ## fixture at all, and it is written here ONCE for them. A second copy
-@@ -42,10 +42,14 @@ const
+@@ -42,10 +42,16 @@ const
  proc writeRootPolicyFixture*(dir: string; withHome = true) =
    ## Add the files the guest inode policy needs to an existing tree.
    ##
@@ -246,15 +248,20 @@ index 1096196..49248df 100644
 +  ## built from this tree only reaches the policy's answers if the policy
 +  ## actually ran.
 +  ##
-+  ## A tree that already has ``/sbin`` keeps it: the helper is written
-+  ## into whatever is there.
++  ## A tree whose ``/sbin`` is already a real directory keeps it. A
++  ## symlinked ``/sbin`` is refused rather than written through: an
++  ## absolute ``sbin -> /usr/sbin`` names the HOST's directory, and a
++  ## gate run as root would replace the host's own helper.
    for d in ["etc", "usr/bin", "home"]:
      createDir(dir / d)
    writeFile(dir / "etc/passwd",
-@@ -56,6 +60,11 @@ proc writeRootPolicyFixture*(dir: string; withHome = true) =
+@@ -56,6 +62,14 @@ proc writeRootPolicyFixture*(dir: string; withHome = true) =
    setFilePermissions(dir / "usr/bin/sudo",
      {fpUserRead, fpUserWrite, fpUserExec,
       fpGroupRead, fpGroupExec, fpOthersRead, fpOthersExec})
++  if symlinkExists(dir / "sbin"):
++    raise newException(ValueError, "root policy fixture: " & dir / "sbin" &
++      " is a symlink; the fixture writes the helper into a real directory")
 +  createDir(dir / "sbin")
 +  writeFile(dir / "sbin/unix_chkpwd", "#!/bin/sh\nexit 9\n")
 +  setFilePermissions(dir / "sbin/unix_chkpwd",
@@ -264,7 +271,7 @@ index 1096196..49248df 100644
    setFilePermissions(dir / "etc/sudoers",
      {fpUserRead, fpUserWrite, fpGroupRead})
 diff --git a/tests/test_attested_root_metadata.nim b/tests/test_attested_root_metadata.nim
-index 9342b95..c004cf7 100644
+index 9342b95..e3ad8c6 100644
 --- a/tests/test_attested_root_metadata.nim
 +++ b/tests/test_attested_root_metadata.nim
 @@ -74,6 +74,11 @@ const
@@ -381,6 +388,73 @@ index 9342b95..c004cf7 100644
  
  # =====================================================================
  # Layer 2 -- opt-in. A real ext4 image, made by the SHIPPED builder, and
+@@ -664,6 +687,7 @@ proc runLayer2(workRoot: string) =
+       return
+     let inImageShadow = statInImage(sudo, mountPoint, ShadowPath)
+     let inImageSudo = statInImage(sudo, mountPoint, SudoPath)
++    let inImageHelper = statInImage(sudo, mountPoint, HelperPath)
+     let inImageSudoers = statInImage(sudo, mountPoint, "etc/sudoers")
+     let inImageUsrBin = statInImage(sudo, mountPoint, "usr/bin")
+     let inImageHome = statInImage(sudo, mountPoint, "home/repro")
+@@ -674,6 +698,9 @@ proc runLayer2(workRoot: string) =
+       wrong.add ShadowPath & " is " & inImageShadow & ", want " & wantShadow
+     if inImageSudo != wantSudo:
+       wrong.add SudoPath & " is " & inImageSudo & ", want " & wantSudo
++    if inImageHelper != HelperMode.toOct(4) & " 0 0":
++      wrong.add HelperPath & " is " & inImageHelper & ", want " &
++                HelperMode.toOct(4) & " 0 0"
+     if inImageSudoers != "0440 0 0":
+       wrong.add "etc/sudoers is " & inImageSudoers & ", want 0440 0 0"
+     if inImageUsrBin != "0755 0 0":
+@@ -689,7 +716,8 @@ proc runLayer2(workRoot: string) =
+          ShadowPath & " at " & stagedShadow & " and " & SudoPath & " at " &
+          stagedSudo & "; INSIDE the image, read by the kernel's own ext4 " &
+          "driver off a read-only loop mount, they are " & inImageShadow &
+-         " and " & inImageSudo & " -- and etc/sudoers is 0440 0:0, " &
++         " and " & inImageSudo & " -- and " & HelperPath & " is " &
++         inImageHelper & ", etc/sudoers is 0440 0:0, " &
+          "usr/bin lost its group- and other-write, and home/repro kept " &
+          "its passwd owner")
+ 
+@@ -739,9 +767,9 @@ proc runLayer2(workRoot: string) =
+     # it interesting -- the setuid binary, the shadow file, a user home, a
+     # symlink and a name with a space in it.
+     var uncovered: seq[string] = @[]
+-    for name in [SudoPath, ShadowPath, "etc/sudoers", "home/repro",
+-                 "usr/share/relative-link", "usr/share/absolute-link",
+-                 "usr/share/data with spaces"]:
++    for name in [SudoPath, HelperPath, "sbin", ShadowPath, "etc/sudoers",
++                 "home/repro", "usr/share/relative-link",
++                 "usr/share/absolute-link", "usr/share/data with spaces"]:
+       if name notin document: uncovered.add name
+     if uncovered.len > 0:
+       fail("t_iso_and_image_apply_one_policy: the ISO's document does not " &
+@@ -932,7 +960,15 @@ proc runLayer2(workRoot: string) =
+            "not be mounted")
+       return
+     let mutatedSudo = statInImage(sudo, mountPoint, SudoPath)
++    let mutatedHelper = statInImage(sudo, mountPoint, HelperPath)
+     discard run(sudo & " umount " & quoteShell(mountPoint))
++    if mutatedHelper != MutatedSudoMode.toOct(4) & " 0 0":
++      fail("t_iso_and_image_apply_one_policy: changing `" & SudoModeSource &
++           "` to `" & SudoModeMutated & "` in metadata() left " &
++           HelperPath & " at " & mutatedHelper & " inside the ext4 image, " &
++           "so the helper's setuid mode is decided somewhere other than " &
++           "the one line that decides sudo's")
++      return
+     if mutatedSudo != MutatedSudoMode.toOct(4) & " 0 0":
+       fail("t_iso_and_image_apply_one_policy: changing `" & SudoModeSource &
+            "` to `" & SudoModeMutated & "` in metadata() left " & SudoPath &
+@@ -942,7 +978,8 @@ proc runLayer2(workRoot: string) =
+       return
+     pass("t_iso_and_image_apply_one_policy: the SAME one-line change to " &
+          "metadata() moves the ext4 image to " & mutatedSudo & " for " &
+-         SudoPath & ", exactly as it moved the ISO's pseudo-file. Both " &
++         SudoPath & " and " & HelperPath & ", exactly as it moved the " &
++         "ISO's pseudo-file. Both " &
+          "carriers read one policy")
+   finally:
+     teardown()
 diff --git a/tests/test_image_metadata.py b/tests/test_image_metadata.py
 index 9a5ee96..80bd23b 100644
 --- a/tests/test_image_metadata.py
