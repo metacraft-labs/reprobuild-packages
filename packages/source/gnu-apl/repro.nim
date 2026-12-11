@@ -7,7 +7,10 @@
 ## bytes downloaded from `GnuAplSourceUrl` on 2026-12-10, which verify
 ## against upstream's detached signature (`apl-2.0.tar.gz.sig`, key 3EB2 E2EC
 ## CB2F 040A 26CB 7F21 92B6 8B71 531B 6686) with the GNU keyring.
-## Build: not built.
+## Build: built in the cloud sandbox (V2): a path-mode `repro build` on
+## Linux x86_64 with GCC 15.2 and glibc 2.42. `apl --version` reports 2.0
+## with the build date 1970-01-01, `apl` evaluates `+/⍳100` to 5050, and
+## it links no curses or terminfo library.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/gn/gnuapl/package.nix` (1.9) builds with
 ## the default `configure` against readline, gettext and ncurses. Spack has

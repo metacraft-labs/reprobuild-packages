@@ -12,7 +12,10 @@
 ## 590A) and match the SHA-256 in the Arch User Repository's bc-gh
 ## PKGBUILD. The GitHub release page that lists upstream's own checksums
 ## could not be read from the build sandbox.
-## Build: not built.
+## Build: built in the cloud sandbox (V2): a path-mode `repro build` on
+## Linux x86_64 with GCC 15.2 and glibc 2.42. `bc-gh --version` reports
+## 7.1.0, and both `bc-gh` and `dc-gh` (a link to it) compute 2^200. The
+## executable links only the C library.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/ga/gavin-bc/package.nix` (7.1.0, as
 ## `gavin-bc`) runs `configure.sh` with its defaults on the GitHub tag
