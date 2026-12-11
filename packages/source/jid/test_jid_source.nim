@@ -50,8 +50,9 @@ suite "jid source recipe":
     for dep in registeredNativeBuildDeps("jidSource"):
       if dep.startsWith("go"):
         sawGo = true
-        # go.mod's `go 1.20` is below the floor every Go recipe shares.
-        check dep == "go >=1.23"
+        # go.mod's `go 1.20` is a language floor; the recipe asks for 1.26
+        # so tarball mode never picks an out-of-support Go.
+        check dep == "go >=1.26"
       check not dep.startsWith("gcc")
       check not dep.startsWith("clang")
       check not dep.startsWith("zig")

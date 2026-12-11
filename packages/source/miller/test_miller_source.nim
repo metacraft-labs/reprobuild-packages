@@ -78,7 +78,7 @@ suite "miller source recipe":
 suite "miller interface and source recipe agree":
   test "the archives publish the same command":
     let pkg = millerInterfacePackage()
-    check pkg.tarballProvisioning.len == 5
+    check pkg.tarballProvisioning.len == 6
     for slice in pkg.tarballProvisioning:
       check slice.executablePath.extractFilename.changeFileExt("") == "mlr"
       check slice.stripComponents == 1
@@ -109,7 +109,7 @@ suite "miller interface and source recipe agree":
       platforms.add(slice.os & "-" & slice.cpu)
     check platforms.deduplicate().len == platforms.len
     for platform in ["linux-x86_64", "linux-aarch64", "macos-x86_64",
-                     "macos-aarch64", "windows-x86_64"]:
+                     "macos-aarch64", "windows-x86_64", "windows-aarch64"]:
       check platform in platforms
 
   test "each slice's URL names the platform its os and cpu claim":
@@ -125,6 +125,7 @@ suite "miller interface and source recipe agree":
       ("macos", "x86_64", "darwin-amd64.tar.gz", "tar.gz"),
       ("macos", "aarch64", "darwin-arm64.tar.gz", "tar.gz"),
       ("windows", "x86_64", "windows-amd64.zip", "zip"),
+      ("windows", "aarch64", "windows-arm64.zip", "zip"),
     ]
     let slices = millerInterfacePackage().tarballProvisioning
     check slices.len == Published.len

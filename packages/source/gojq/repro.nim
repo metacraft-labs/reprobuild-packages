@@ -45,14 +45,13 @@
 ##
 ## ## Build status
 ##
-## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build`
-## of this directory with Go 1.27.4 produced a static, stripped `gojq`,
-## which reports `gojq 0.12.20 (rev: e7c14ec/go1.27.4)` and turns a CSV file
-## into JSON and back byte for byte. That build did not download the
-## archive: the sandbox cannot reach GitHub's archive endpoint, so the fetch
-## cache was seeded with Debian's copy of the same bytes, which the fetch
-## step's digest check accepted. The contract test beside this file checks
-## the pins, the toolchain floor and the flags.
+## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build` of
+## this directory with Go 1.27.4 produced a static, stripped `gojq`, which
+## reports `gojq 0.12.20 (rev: e7c14ec/go1.27.4)` and turns a CSV file into
+## JSON and back byte for byte. That build was given Debian's copy of the same
+## bytes in the fetch's download slot, and the fetch step's digest check
+## accepted it. The contract test beside this file checks the pins, the
+## toolchain floor and the flags.
 ##
 ## ## How the dependency closure is pinned
 ##

@@ -6,11 +6,10 @@
 ##
 ## The release assets are upstream's own for 6.24.0, as its `.goreleaser.yml`
 ## names them (`miller-<version>-<os>-<arch>`): a tar.gz for Linux and macOS,
-## x86_64 and aarch64, and a zip for Windows x86_64. Every archive wraps the
-## executable in one `miller-<version>-<os>-<arch>/` directory beside
-## `LICENSE.txt` and `README.md`, so each slice strips one component. The
-## Linux builds are static (cgo off). Upstream publishes no Windows arm64
-## build.
+## x86_64 and aarch64, and a zip for Windows x86_64 and aarch64. Every
+## archive wraps the executable in one `miller-<version>-<os>-<arch>/`
+## directory beside `LICENSE.txt` and `README.md`, so each slice strips one
+## component. The Linux builds are static (cgo off).
 ##
 ## Version 6.24.0, the version `packages/source/miller` builds from source.
 ## Every archive arm declares it, so a ranged `uses:` (`"miller >=6.24"`) can
@@ -94,4 +93,16 @@ package miller:
       os = "windows",
       lockIdentity = "tarball:miller@" & MillerVersion &
         ":windows-x86_64:sha256:c3f4bfc178b0263dc4cdb4d7da1cf605a16e0ee29b4b0efbce4f459101e5d189",
+      version = MillerVersion
+
+    tarball url = MillerBase & "windows-arm64.zip",
+      sha256 = "73b141883a936a9b8981e6c0fe5c7713c90bea343078968ca8d8af730897bcc2",
+      archiveType = "zip",
+      stripComponents = 1,
+      executablePath = "mlr.exe",
+      packageId = "miller@" & MillerVersion,
+      cpu = "aarch64",
+      os = "windows",
+      lockIdentity = "tarball:miller@" & MillerVersion &
+        ":windows-aarch64:sha256:73b141883a936a9b8981e6c0fe5c7713c90bea343078968ca8d8af730897bcc2",
       version = MillerVersion

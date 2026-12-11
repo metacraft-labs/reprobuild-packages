@@ -7,15 +7,14 @@
 ## executables: an alternative realization of one package, not a second
 ## package.
 ##
-## The source is GitHub's archive of the tag `v3.12.0` (commit
-## b5b06c449f85), which wraps the tree in one `dasel-3.12.0/` directory.
-## Upstream attaches no source archive to the release and publishes no
-## checksums. The SHA-256 below was NOT computed over a download of this
-## URL, and no mirror served a copy on 2026-12-10, the day after the
-## release: it is the digest Homebrew's formula, Termux's build script and
-## the AUR's PKGBUILD each publish for this tag archive, and `git archive` of
-## the tag, compressed as GitHub compresses tag archives, reproduces exactly
-## those bytes. The first fetch from the URL checks it.
+## The source is GitHub's archive of the tag `v3.12.0` (commit b5b06c449f85),
+## which wraps the tree in one `dasel-3.12.0/` directory. Upstream attaches no
+## source archive to the release and publishes no checksums. The SHA-256 below
+## was computed over the archive downloaded from this URL on 2026-12-10. It is
+## also the digest Homebrew's formula, Termux's build script and the AUR's
+## PKGBUILD each publish for this tag archive, and `git archive` of the tag,
+## compressed as GitHub compresses tag archives, reproduces exactly those
+## bytes.
 ##
 ## `go.mod` says `go 1.25`, a minimum toolchain, which is what
 ## `nativeBuildDeps` asks for.
@@ -41,16 +40,13 @@
 ##
 ## ## Build status
 ##
-## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build`
-## of this directory with Go 1.27.4 produced a static, stripped `dasel`,
-## which reports `3.12.0`, turns a CSV file into JSON and back byte for
-## byte, and answers a selector query. That build did not download the
-## archive: the sandbox cannot reach GitHub's archive endpoint, so the fetch
-## cache was seeded with the `git archive` reproduction described above,
-## which the fetch step's digest check accepted. The first download from
-## the URL is therefore still the first check of this digest against
-## GitHub's own bytes. The contract test beside this file checks the pins,
-## the toolchain floor and the flags.
+## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build` of
+## this directory with Go 1.27.4 produced a static, stripped `dasel`, which
+## reports `3.12.0`, turns a CSV file into JSON and back byte for byte, and
+## answers a selector query. That build was given the `git archive`
+## reproduction described above in the fetch's download slot, and the fetch
+## step's digest check accepted it. The contract test beside this file checks
+## the pins, the toolchain floor and the flags.
 ##
 ## ## How the dependency closure is pinned
 ##

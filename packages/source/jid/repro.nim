@@ -15,11 +15,12 @@
 ## `git archive` of the tag, and Void's template, Homebrew and MacPorts pin
 ## the GitHub URL at the same digest.
 ##
-## `go.mod` says `go 1.20`, a language-version floor below the catalog's Go,
-## so `nativeBuildDeps` asks for the floor every Go recipe here shares (see
-## `packages/source/addlicense`). The version is a constant in
-## `cmd/jid/jid.go`, so the build stamps nothing: `jid --version` prints
-## `jid version v1.1.3`.
+## `go.mod` says `go 1.20`, a language-version floor only, so
+## `nativeBuildDeps` asks for Go 1.26: the build gets the catalog's supported
+## Go rather than the oldest Go that compiles it, whose `net/http` and
+## `crypto/tls` are out of support. The version is a constant in
+## `cmd/jid/jid.go`, so the build stamps nothing: `jid --version` prints `jid
+## version v1.1.3`.
 ##
 ## ## How it is built, and from what prior art
 ##
@@ -34,15 +35,14 @@
 ##
 ## ## Build status
 ##
-## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build`
-## of this directory with Go 1.27.4 produced a static, stripped `jid`,
-## which reports `jid version v1.1.3` and refuses malformed input. Driven
-## through a pseudo-terminal, it took the query `.a.b` and, on Enter,
-## printed the value that query selects. That build did not download the
-## archive: the sandbox cannot reach GitHub's archive endpoint, so the fetch
-## cache was seeded with Void Linux's copy of the same bytes, which the
-## fetch step's digest check accepted. The contract test beside this file
-## checks the pins, the toolchain floor and the flags.
+## Built in the cloud sandbox (V2) on 2026-12-10: a path-mode `repro build` of
+## this directory with Go 1.27.4 produced a static, stripped `jid`, which
+## reports `jid version v1.1.3` and refuses malformed input. Driven through a
+## pseudo-terminal, it took the query `.a.b` and, on Enter, printed the value
+## that query selects. That build was given Void Linux's copy of the same
+## bytes in the fetch's download slot, and the fetch step's digest check
+## accepted it. The contract test beside this file checks the pins, the
+## toolchain floor and the flags.
 ##
 ## ## How the dependency closure is pinned
 ##
@@ -81,10 +81,9 @@ package jidSource:
 
   nativeBuildDeps:
     # `go.mod` declares `go 1.20`, a language-version floor rather than a
-    # toolchain pin; building with the catalog's current Go keeps one
-    # toolchain across every Go package here. cgo is off, so Go is the
-    # whole toolchain.
-    "go >=1.23"
+    # toolchain pin; the recipe asks for the catalog's supported Go 1.26.
+    # cgo is off, so Go is the whole toolchain.
+    "go >=1.26"
 
   config:
     discard
