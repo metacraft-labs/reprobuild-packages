@@ -73,7 +73,16 @@
 ##
 ## ## Build status
 ##
-## Not built. The recipe is checked by `test_rathole_source.nim` only.
+## Built in the cloud sandbox (V2), with path-provisioned tools: rustc
+## 1.97.0 and GCC 15.2.0. Nix-provisioned tools were not tried.
+## `rathole --version` reports 0.5.0, the build time above and exactly the
+## features this recipe selects. The binary carried a loopback HTTP service
+## over the plain TCP transport, the Noise transport and the rustls TLS
+## transport. The same output showed the git fields described above: they
+## named this catalog's commit, commit date and branch. Its panic messages
+## name vendored crates by their path in the checkout, as every native
+## `cargo_package` build's do: only the cross adapter remaps the project
+## root.
 ##
 ## ## Configuration
 ##

@@ -61,7 +61,14 @@
 ##
 ## ## Build status
 ##
-## Not built. The recipe is checked by `test_wstunnel_source.nim` only.
+## Built in the cloud sandbox (V2), with path-provisioned tools: rustc
+## 1.97.0 and GCC 15.2.0. Nix-provisioned tools were not tried.
+## `wstunnel --version` reports `wstunnel-cli 11.1.0`. The binary links no
+## TLS library, and carried a loopback HTTP service through both a `ws://`
+## and a `wss://` tunnel, the latter over rustls with AWS-LC. Its panic
+## messages name vendored crates by their path in the checkout, as every
+## native `cargo_package` build's do: only the cross adapter remaps the
+## project root.
 ##
 ## ## Configuration
 ##
