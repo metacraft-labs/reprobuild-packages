@@ -246,6 +246,57 @@ run their recipe's launcher from a directory of planted modules, `meson`'s
 also with empty entries in the caller's `PYTHONPATH`
 (`packages/source/python_launcher_checks.nim`).
 
+### Python entry scripts
+
+Many upstream commands are a Python script that starts with
+`#!/usr/bin/env python3` (or `python`), installed into `bin/` as is: `ddgr`
+and `tremc`, for example. Started by that line, the script runs without
+`-P` and without `PYTHONSAFEPATH`, so Python puts the script's own
+directory first on `sys.path`, and it takes the caller's whole
+`PYTHONPATH`, where a relative entry (`lib`, `.`) names a directory below
+the one the command is started from, ahead of the standard library, just as
+an empty entry names that directory itself.
+
+A recipe installs such a script with the catalog's standard launcher,
+`installPythonEntry` from `packages/source/python_entry_launcher.nim`:
+
+```nim
+import ../python_entry_launcher
+
+  executable ddgr:
+    build:
+      shell installPythonEntry("$extracted/ddgr", "ddgr")
+
+  runtimeDeps:
+    "python3 >=3.11"
+```
+
+The script goes to `libexec/<command>`, not executable, one level down as
+`bin/` is, so a script that finds its data from its own path still does.
+`bin/<command>` becomes an `sh` launcher that keeps only the absolute
+entries of the caller's `PYTHONPATH` (after the package's own module
+directories, `modules = [...]`), sets `PYTHONSAFEPATH=1` and runs
+`python3 -P` on the script. The variable is inherited by every Python
+program the command starts. A tool that runs hooks, the user's own Python
+programs, which may import modules from their own directory, passes
+`hooks = true` and gets `-P` alone. `interpreter = "python3-with-modules"`
+runs the catalog's Python with build modules instead, as
+`gobject-introspection`'s tools do.
+
+`scripts/check_catalog.py` (`repro lint`) rejects a recipe that writes a
+`#!` line that starts Python, that installs a file it ships with such a
+line into `bin/`, `sbin/` or `libexec/`, or that, needing Python at run
+time, copies, installs, moves or links anything else there without the
+standard launcher: only the upstream source shows a file's first line, so
+the check takes such a file to be upstream's Python entry script. A recipe
+that installs its scripts behind the launcher may keep the line for the
+copies its own build runs. `tests/fixtures/python-entry-scripts` holds the
+shapes it reads. `python3 scripts/check_catalog.py --installed <prefix>`
+reads a built prefix instead and lists every executable in its `bin/`,
+`sbin/` or `libexec/` that starts Python by its own `#!` line.
+`packages/source/test_python_entry_launcher.nim` runs the launcher from a
+directory of planted modules with relative `PYTHONPATH` entries.
+
 ## Contributor Checks
 
 Run `repro lint` to validate the source catalog layout, package identity

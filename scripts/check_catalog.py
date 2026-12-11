@@ -1,9 +1,15 @@
 """Check source recipe layout, the catalog's existing identity policy, and
-that Python launchers keep the working directory off sys.path."""
+that Python launchers keep the working directory off sys.path.
+
+With --installed PREFIX, check an installed prefix instead: no executable
+in its bin, sbin or libexec may be a Python script started by its own `#!`
+line rather than by the catalog's standard launcher."""
 
 import argparse
+import os
 from pathlib import Path
 import re
+import shlex
 import sys
 
 
@@ -403,6 +409,270 @@ def check_python_launchers(recipe):
     return launchers, failures
 
 
+# Python entry scripts
+# --------------------
+#
+# Upstream often ships a command as a Python script that starts with
+# `#!/usr/bin/env python3` (or `python`): ddgr and tremc, for example.
+# Started by that line, Python takes the caller's whole PYTHONPATH, where an
+# empty or relative entry names the working directory or a directory below
+# it, ahead of the standard library, and puts the script's own directory
+# first on sys.path, with neither -P nor PYTHONSAFEPATH. A recipe installs
+# such a script with `installPythonEntry` (packages/source/
+# python_entry_launcher.nim): the script goes to libexec and bin/ gets the
+# catalog's standard launcher, which keeps only the absolute PYTHONPATH
+# entries and runs `python3 -P` with PYTHONSAFEPATH=1 (not for a tool that
+# runs hooks). Its -P needs python3 >=3.11 at run time.
+#
+# The check reads the recipe, not what it installs:
+# - a `#!` line naming Python in a recipe's own text is an entry script the
+#   recipe writes, or rewrites from upstream's, itself, unless the recipe
+#   installs its scripts with the standard launcher, which runs the script
+#   without reading that line (gobject-introspection gives its tools one
+#   for the copies its own build runs);
+# - a file in the recipe directory with such a line, installed into
+#   $out/bin, $out/sbin or $out/libexec, is one the recipe ships;
+# - a file any other recipe step copies, installs, moves or links into
+#   those directories is taken to be an upstream Python entry script when
+#   the recipe needs Python at run time, since only the source shows the
+#   file's first line.
+# `--installed PREFIX` reads an installed prefix and finds the scripts
+# themselves, by their first line.
+
+ENTRY_DIRECTORIES = ("bin", "sbin", "libexec")
+STANDARD_ENTRY_LAUNCHER = "installPythonEntry"
+_STANDARD_CALLS = re.compile(r"\b(?:installPythonEntry|pythonEntryLauncher)\b")
+_INTERPRETER_ARGUMENT = re.compile(r"\binterpreter\s*=\s*(?P<computed>\S?)")
+# Interpreters other than python3 that the standard launcher may run, each
+# a CPython of at least 3.11: python3-with-modules is the catalog's CPython
+# 3.13 (or Nixpkgs' 3.12) with build modules added.
+_SAFE_PATH_INTERPRETERS = {"python3-with-modules"}
+_PYTHON_SHEBANG = re.compile(
+    r"#!\s*(?:[^\s'\"|]*/)?(?:env\s+(?:-\S+\s+)*)?"
+    r"(?P<interpreter>python[\w.+-]*)(?![\w.+-])")
+_ENTRY_DESTINATION = re.compile(
+    r"^(?:\$out|\$\{out\})/(?:" + "|".join(ENTRY_DIRECTORIES) + r")(?:/|$)")
+_RUNTIME_PYTHON = re.compile(r'^\s*"python(?:3(?:\.\d+)?)?(?:-with-modules)?(?:[\s"<>=!~^])')
+_COMMAND_SEPARATOR = re.compile(r"&&|\|\||[;|\n&]")
+_INSTALLERS = {
+    # The options of each that take a value.
+    "cp": {"-t", "-S", "--target-directory", "--suffix"},
+    "install": {"-t", "-S", "-m", "-o", "-g", "--target-directory", "--suffix",
+                "--mode", "--owner", "--group"},
+    "ln": {"-t", "-S", "--target-directory", "--suffix"},
+    "mv": {"-t", "-S", "--target-directory", "--suffix"},
+}
+
+
+def _words(command):
+    try:
+        return shlex.split(command, posix=True)
+    except ValueError:
+        return command.split()
+
+
+def _entry_installs(text):
+    """(offset, command, sources) for each `cp`, `install`, `ln` or `mv` in
+    `text` whose destination is in $out/bin, $out/sbin or $out/libexec."""
+    position = 0
+    for piece in _COMMAND_SEPARATOR.split(text):
+        offset = text.find(piece, position)
+        position = offset + len(piece)
+        words = _words(piece)
+        while words and (re.fullmatch(r"\w+=.*", words[0]) or words[0] in ("exec", "command")):
+            words = words[1:]
+        if not words or words[0] not in _INSTALLERS:
+            continue
+        takes_value = _INSTALLERS[words[0]]
+        target, operands, index = None, [], 1
+        directories_only = False
+        while index < len(words):
+            word = words[index]
+            name = word.split("=", 1)[0]
+            if word == "--":
+                operands += words[index + 1:]
+                break
+            if word.startswith("--"):
+                if name in takes_value and "=" not in word:
+                    index += 1
+                    value = words[index] if index < len(words) else ""
+                else:
+                    value = word.split("=", 1)[1] if "=" in word else ""
+                if name == "--target-directory":
+                    target = value
+                if name == "--directory":
+                    directories_only = True
+            elif word.startswith("-") and len(word) > 1:
+                cluster = word[1:]
+                for at, flag in enumerate(cluster):
+                    if "-" + flag in takes_value:
+                        value = cluster[at + 1:]
+                        if not value:
+                            index += 1
+                            value = words[index] if index < len(words) else ""
+                        if flag == "t":
+                            target = value
+                        break
+                    if words[0] == "install" and flag == "d":
+                        directories_only = True
+            else:
+                operands.append(word)
+            index += 1
+        if directories_only:
+            continue
+        if target is None:
+            if len(operands) < 2:
+                continue
+            target, operands = operands[-1], operands[:-1]
+        if _ENTRY_DESTINATION.match(target):
+            yield offset, " ".join(words).replace(UNKNOWN, "..."), operands
+
+
+def _python_shebang_files(recipe):
+    """{name: (relative path, #! line)} of the files shipped in `recipe`
+    whose first line starts Python."""
+    found = {}
+    for path in sorted(recipe.rglob("*")):
+        if not path.is_file() or path.suffix == ".nim":
+            continue
+        try:
+            with path.open(encoding="utf-8") as handle:
+                first = handle.readline()
+        except (OSError, UnicodeDecodeError):
+            continue
+        if first.startswith("#!") and _PYTHON_SHEBANG.match(first):
+            found[path.name] = (path.relative_to(recipe), first.strip())
+    return found
+
+
+def _standard_interpreters(statement):
+    """The interpreter of each standard-launcher call in `statement`:
+    its literal `interpreter = "..."` argument, python3 by default, or
+    UNKNOWN when the source computes it."""
+    found = []
+    for index, (kind, value, _) in enumerate(statement):
+        if kind != "code":
+            continue
+        for _ in _STANDARD_CALLS.finditer(value):
+            found.append("python3")
+        argument = _INTERPRETER_ARGUMENT.search(value)
+        if found and argument:
+            following = statement[index + 1] if index + 1 < len(statement) else None
+            literal = not argument["computed"] and following and following[0] == "str"
+            found[-1] = following[1] if literal else UNKNOWN
+    return found
+
+
+def check_python_entry_scripts(recipe):
+    """(standard launchers, failures) for one recipe directory."""
+    failures, standard, specs, interpreters = [], 0, [], []
+    runtime_python, runtime_spec = False, False
+    shebangs = []
+    shipped = _python_shebang_files(recipe)
+    for path, relative, kind in _recipe_files(recipe):
+        if kind != "nim":
+            continue
+        source = path.read_text(encoding="utf-8-sig")
+        runtime = _runtime_lines(source)
+        lines = source.splitlines()
+        runtime_python = runtime_python or any(
+            _RUNTIME_PYTHON.match(lines[number - 1]) for number in runtime)
+        tokens = _lex(source)
+        for token_kind, value, line in tokens:
+            if token_kind == "str" and _PYTHON3_SPEC.fullmatch(value):
+                specs.append((relative, line, value))
+                runtime_spec = runtime_spec or line in runtime
+        for statement in _statements(tokens):
+            for interpreter in _standard_interpreters(statement):
+                standard += 1
+                interpreters.append((relative, statement[0][2], interpreter))
+        for parts in _texts(tokens):
+            text = "".join(value for value, _ in parts)
+            where = lambda offset: f"{recipe.name}: {relative.as_posix()}:{_line_of(parts, offset)}: "
+            for match in _PYTHON_SHEBANG.finditer(text):
+                shebangs.append(
+                    where(match.start()) + f"writes the Python entry script line "
+                    f"`{match[0]}`, which starts Python without -P, without "
+                    "PYTHONSAFEPATH and with the caller's whole PYTHONPATH; install the "
+                    f"script with {STANDARD_ENTRY_LAUNCHER} "
+                    "(packages/source/python_entry_launcher.nim)")
+            for offset, command, sources in _entry_installs(text):
+                # A shipped file is usually named through a path the source
+                # computes (`sourcePackagePath(...)`), so match its name.
+                ships = sorted(
+                    name for name in shipped
+                    if any(re.search(r"(?<![\w.-])" + re.escape(name) + r"(?![\w.-])", source)
+                           for source in sources))
+                if ships:
+                    file, line = shipped[ships[0]]
+                    failures.append(
+                        where(offset) + f"`{command}` installs {file.as_posix()}, a "
+                        f"Python entry script (`{line}`); install it with "
+                        f"{STANDARD_ENTRY_LAUNCHER} (packages/source/"
+                        "python_entry_launcher.nim)")
+                elif runtime_python:
+                    failures.append(
+                        where(offset) + f"`{command}` installs an entry point in a "
+                        "recipe that runs Python, so it is taken to be upstream's "
+                        "`#!/usr/bin/env python3` script, which runs without -P, "
+                        "without PYTHONSAFEPATH and with the caller's whole PYTHONPATH; "
+                        f"install it with {STANDARD_ENTRY_LAUNCHER} "
+                        "(packages/source/python_entry_launcher.nim), which needs "
+                        f'runtimeDeps "{FLOOR_TEXT}"')
+    if not standard:
+        failures.extend(shebangs)
+    python3 = False
+    for relative, line, interpreter in interpreters:
+        if interpreter == "python3":
+            python3 = True
+        elif interpreter not in _SAFE_PATH_INTERPRETERS:
+            shown = "one this check cannot read" if interpreter == UNKNOWN else f"`{interpreter}`"
+            failures.append(
+                f"{recipe.name}: {relative.as_posix()}:{line}: the standard Python entry "
+                f"launcher runs {shown}, which is not known to take -P; run python3 and "
+                f'require "{FLOOR_TEXT}"')
+    if python3:
+        if not runtime_spec:
+            failures.append(
+                f'{recipe.name}: the standard Python entry launcher needs runtimeDeps '
+                f'"{FLOOR_TEXT}", the first python3 with -P')
+        for relative, line, value in specs:
+            floor = _floor(_PYTHON3_SPEC.fullmatch(value)["constraint"])
+            if floor is None or floor < SAFE_PATH_FLOOR:
+                failures.append(
+                    f'{recipe.name}: {relative.as_posix()}:{line}: "{value}" is below '
+                    f"{FLOOR_TEXT}, which the standard Python entry launcher needs "
+                    "for -P")
+    return standard, failures
+
+
+def unwrapped_entry_scripts(prefix: Path) -> list[str]:
+    """The executables in `prefix`'s bin, sbin and libexec that are Python
+    scripts started by their own `#!` line, each with that line."""
+    found = []
+    for directory in ENTRY_DIRECTORIES:
+        top = prefix / directory
+        if not top.is_dir():
+            continue
+        for path in sorted(top.rglob("*")):
+            try:
+                if not path.is_file() or not os.access(path, os.X_OK):
+                    continue
+                with path.open("rb") as handle:
+                    first = handle.readline(4096)
+            except OSError:
+                continue
+            line = first.decode("utf-8", "replace").strip()
+            if line.startswith("#!") and _PYTHON_SHEBANG.match(line):
+                found.append(
+                    f"{path.relative_to(prefix).as_posix()}: a Python entry script "
+                    f"started by `{line}`, without -P, without PYTHONSAFEPATH and with "
+                    "the caller's whole PYTHONPATH; install it with "
+                    f"{STANDARD_ENTRY_LAUNCHER} "
+                    "(packages/source/python_entry_launcher.nim)")
+    return found
+
+
 def _check(root: Path):
     if not root.is_dir():
         return 0, [f"{root}: missing source recipe directory"], 0
@@ -441,6 +711,9 @@ def _check(root: Path):
         found, launcher_failures = check_python_launchers(recipe)
         launchers += found
         failures.extend(launcher_failures)
+        found, entry_failures = check_python_entry_scripts(recipe)
+        launchers += found
+        failures.extend(entry_failures)
     return len(recipes), failures, launchers
 
 
@@ -455,7 +728,24 @@ def main() -> int:
         "--root", type=Path,
         default=Path(__file__).resolve().parents[1] / "packages" / "source",
     )
-    count, failures, launchers = _check(parser.parse_args().root)
+    parser.add_argument(
+        "--installed", type=Path, metavar="PREFIX",
+        help="check an installed prefix for Python entry scripts that run "
+             "without the standard launcher, instead of the recipes")
+    arguments = parser.parse_args()
+    if arguments.installed is not None:
+        if not arguments.installed.is_dir():
+            print(f"{arguments.installed}: not a directory", file=sys.stderr)
+            return 1
+        failures = unwrapped_entry_scripts(arguments.installed)
+        for failure in failures:
+            print(f"{arguments.installed}: {failure}", file=sys.stderr)
+        if failures:
+            return 1
+        print(f"{arguments.installed}: no Python entry script runs without the "
+              "standard launcher.")
+        return 0
+    count, failures, launchers = _check(arguments.root)
     if failures:
         for failure in failures:
             print(failure, file=sys.stderr)

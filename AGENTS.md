@@ -15,7 +15,13 @@ and requires `python3 >=3.11`, so the directory the command is started from
 never comes first on `sys.path`. `repro lint` rejects a `-c`, `-m` or stdin
 launcher without either; README.md, "Python launchers", has the rule. A
 launcher that passes the caller's `PYTHONPATH` on drops its empty entries,
-which stand for that directory too.
+which stand for that directory too. An upstream entry script that starts
+with `#!/usr/bin/env python3` (or `python`) is installed with
+`installPythonEntry` (`packages/source/python_entry_launcher.nim`), the
+standard launcher: `-P`, only the absolute `PYTHONPATH` entries, and
+`PYTHONSAFEPATH=1` except for a tool that runs hooks. `repro lint` rejects
+one installed any other way; README.md, "Python entry scripts", has the
+rule.
 
 Changes land on `dev`. Keep the public commit history user-facing and avoid
 workspace-specific implementation details.

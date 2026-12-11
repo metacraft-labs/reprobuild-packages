@@ -6,10 +6,11 @@ import sys
 import tempfile
 import unittest
 
-from check_catalog import check_catalog
+from check_catalog import check_catalog, unwrapped_entry_scripts
 
 
 FIXTURES = Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "python-launchers"
+ENTRY_FIXTURES = FIXTURES.with_name("python-entry-scripts")
 
 
 def nim_string(text):
@@ -275,6 +276,258 @@ class PythonLauncherTests(unittest.TestCase):
         self.assertEqual(len(failures), 1, failures)
         self.assertTrue(failures[0].startswith("demo: repro.nim:3: "), failures[0])
         self.assertIn("literally", failures[0])
+
+
+def entry_recipe(*steps, runtime='"python3 >=3.11"', native='"sh"'):
+    """A recipe whose build runs `steps`, each a shell command, or Nim code
+    when it starts with `=`."""
+    lines = "".join(
+        f"      shell {step[1:]}\n" if step.startswith("=") else f"      shell {nim_string(step)}\n"
+        for step in steps)
+    return (
+        "import repro_project_dsl\n"
+        "import ../python_entry_launcher\n\n"
+        "package demoSource:\n"
+        f"  nativeBuildDeps:\n    {native}\n"
+        "  executable demo:\n"
+        "    build:\n"
+        f"{lines}"
+        "  runtimeDeps:\n"
+        f"    {runtime}\n"
+    )
+
+
+class PythonEntryScriptTests(unittest.TestCase):
+    """Upstream entry scripts that start with `#!/usr/bin/env python3` (or
+    `python`), such as ddgr's and tremc's, run without -P, without
+    PYTHONSAFEPATH and with the caller's whole PYTHONPATH, where an empty or
+    relative entry names the working directory or one below it. A recipe
+    installs them with the standard launcher, `installPythonEntry`."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="entry checks ")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def failures(self, source, name="demo", files=()):
+        directory = self.root / name
+        directory.mkdir(exist_ok=True)
+        (directory / "repro.nim").write_text(source, encoding="utf-8")
+        for relative, content in files:
+            (directory / relative).parent.mkdir(parents=True, exist_ok=True)
+            (directory / relative).write_text(content, encoding="utf-8")
+        return check_catalog(self.root)[1]
+
+    def test_fixture_entry_scripts(self):
+        count, failures = check_catalog(ENTRY_FIXTURES)
+        self.assertEqual(count, 3)
+        self.assertEqual(len(failures), 2, failures)
+        unwrapped, written = failures
+        self.assertTrue(unwrapped.startswith(
+            "unwrapped-entry: repro.nim:24: `cp $extracted/demo $out/bin/demo`"), unwrapped)
+        self.assertTrue(written.startswith("written-entry: repro.nim:22: "), written)
+        self.assertIn("#!/usr/bin/env python3", written)
+        for failure in failures:
+            self.assertIn("installPythonEntry", failure)
+
+    def test_cli_rejects_the_entry_fixtures(self):
+        script = Path(__file__).with_name("check_catalog.py")
+        result = subprocess.run(
+            [sys.executable, str(script), "--root", str(ENTRY_FIXTURES)],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("unwrapped-entry: repro.nim:24:", result.stderr)
+        self.assertIn("written-entry: repro.nim:22:", result.stderr)
+        self.assertNotIn("wrapped-entry:", result.stderr.replace("unwrapped-entry:", ""))
+
+    def test_upstream_scripts_installed_as_is_are_rejected(self):
+        for step in [
+            "cp $extracted/ddgr $out/bin/ddgr && chmod 755 $out/bin/ddgr",
+            "cp $extracted/tremc $out/bin/tremc",
+            "cp $extracted/tremc $out/bin/",
+            "cp -p $extracted/tremc $out/bin/tremc",
+            "cp -t $out/bin $extracted/tremc",
+            "cp --target-directory=$out/bin $extracted/tremc",
+            "install -m 755 $extracted/tremc $out/bin/tremc",
+            "install -Dm755 $extracted/tremc $out/bin/tremc",
+            "install -D -m 0755 $extracted/tremc $out/sbin/tremc",
+            "ln -s ../share/tremc/tremc.py $out/bin/tremc",
+            "ln -sf ../share/tremc/tremc.py ${out}/bin/tremc",
+            "mv $out/share/tremc/tremc $out/bin/tremc",
+            "cp $extracted/helper $out/libexec/helper",
+            "mkdir -p $out/bin; cp $extracted/tremc $out/bin/tremc; chmod +x $out/bin/tremc",
+        ]:
+            with self.subTest(step=step):
+                failures = self.failures(entry_recipe(step, runtime='"python3"'))
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn("installs an entry point in a recipe that runs Python", failures[0])
+                self.assertIn("installPythonEntry", failures[0])
+
+    def test_any_python_runtime_dependency_counts(self):
+        step = "cp $extracted/demo $out/bin/demo"
+        for runtime in ['"python3"', '"python3 >=3.8"', '"python"', '"python3.12"',
+                        '"python3-with-modules"']:
+            with self.subTest(runtime=runtime):
+                self.assertEqual(len(self.failures(entry_recipe(step, runtime=runtime))), 1)
+
+    def test_other_installs_are_not_entry_scripts(self):
+        for step, runtime in [
+            # No Python at run time: whatever it installs does not start it.
+            ("cp $extracted/demo $out/bin/demo", '"sh"'),
+            ("cp $extracted/demo $out/bin/demo", "discard"),
+            # Not an entry directory.
+            ("cp -a $extracted/demo $out/share/demo/", '"python3"'),
+            ("cp $extracted/demo.py $out/lib/python3.13/site-packages/", '"python3"'),
+            # Directories and modes, not files.
+            ("mkdir -p $out/bin $out/libexec", '"python3"'),
+            ("install -d $out/bin", '"python3"'),
+            ("install -d -m 755 $out/bin", '"python3"'),
+            ("chmod 755 $out/bin/demo", '"python3"'),
+            # The standard launcher.
+            ("=installPythonEntry(\"$extracted/demo\", \"demo\")", '"python3 >=3.11"'),
+        ]:
+            with self.subTest(step=step, runtime=runtime):
+                self.assertEqual(self.failures(entry_recipe(step, runtime=runtime)), [])
+
+    def test_standard_launcher_needs_python_3_11(self):
+        step = "=installPythonEntry(\"$extracted/demo\", \"demo\")"
+        for runtime, native, expected in [
+            ('"python3 >=3.11"', '"sh"', None),
+            ('"python3 >=3.13"', '"python3 >=3.11"', None),
+            ('"python3 >=3.8"', '"sh"', 'repro.nim:11: "python3 >=3.8"'),
+            ('"python3"', '"sh"', 'repro.nim:11: "python3"'),
+            ('"python3 >=3.11"', '"python3 >=3.8"', 'repro.nim:6: "python3 >=3.8"'),
+            ("discard", '"sh"', 'runtimeDeps "python3 >=3.11"'),
+        ]:
+            with self.subTest(runtime=runtime, native=native):
+                failures = self.failures(entry_recipe(step, runtime=runtime, native=native))
+                if expected is None:
+                    self.assertEqual(failures, [])
+                else:
+                    self.assertEqual(len(failures), 1, failures)
+                    self.assertIn(expected, failures[0])
+                    self.assertIn("-P", failures[0])
+
+    def test_standard_launcher_interpreters(self):
+        with_modules = ('=installPythonEntry("$extracted/demo", "demo", '
+                        'interpreter = "python3-with-modules")')
+        self.assertEqual(self.failures(
+            entry_recipe(with_modules, runtime='"python3-with-modules"')), [])
+        for interpreter, shown in [('"python3.10"', "`python3.10`"),
+                                   ("someInterpreter", "cannot read")]:
+            with self.subTest(interpreter=interpreter):
+                step = ('=installPythonEntry("$extracted/demo", "demo", '
+                        f"interpreter = {interpreter})")
+                failures = self.failures(entry_recipe(step, runtime='"python3 >=3.11"'))
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn(shown, failures[0])
+
+    def test_python_lines_written_by_the_recipe(self):
+        for step in [
+            "printf '#!/usr/bin/env python3\\nimport demo\\n' > $out/bin/demo",
+            "printf '#!/usr/bin/env python\\nimport demo\\n' > $out/bin/demo",
+            "printf '#!/usr/bin/python3\\nimport demo\\n' > $out/bin/demo",
+            "printf '#!/usr/bin/env -S python3 -u\\nimport demo\\n' > $out/bin/demo",
+            "sed -i '1s|.*|#!/usr/bin/env python3-with-modules|' tools/demo.in",
+        ]:
+            with self.subTest(step=step):
+                failures = self.failures(entry_recipe(step, runtime='"sh"'))
+                self.assertEqual(len(failures), 1, failures)
+                self.assertIn("writes the Python entry script line `#!", failures[0])
+        # A launcher that starts Python itself is the launcher rule's.
+        self.assertEqual(self.failures(entry_recipe(
+            "printf '#!/bin/sh\\nexec python3 -P -m demo \"$@\"\\n' > $out/bin/demo")), [])
+
+    def test_a_recipe_with_the_standard_launcher_may_keep_the_line(self):
+        # gobject-introspection's build runs its tools from the build tree
+        # through their `#!` line; the installed copies run behind launchers.
+        source = entry_recipe(
+            "sed -i '1s|.*|#!/usr/bin/env python3-with-modules|' tools/demo.in",
+            '=installPythonEntry("$extracted/demo", "demo", '
+            'interpreter = "python3-with-modules")',
+            runtime='"python3-with-modules"')
+        self.assertEqual(self.failures(source), [])
+
+    def test_shipped_python_scripts(self):
+        script = ("demo.py", "#!/usr/bin/env python3\nprint('demo')\n")
+        installed = entry_recipe(
+            '="cp " & sourcePackagePath("demo", "demo.py") & " $out/bin/demo"',
+            runtime='"sh"')
+        failures = self.failures(installed, files=[script])
+        self.assertEqual(len(failures), 1, failures)
+        self.assertTrue(failures[0].startswith(
+            "demo: repro.nim:9: `cp ...demo...demo.py... $out/bin/demo` installs demo.py, "
+            "a Python entry script (`#!/usr/bin/env python3`)"), failures[0])
+        # Run at build time, it is not installed.
+        build_step = entry_recipe(
+            '="python3 " & sourcePackagePath("other", "demo.py")', runtime='"sh"')
+        failures = self.failures(build_step, name="other", files=[script])
+        self.assertEqual([f for f in failures if f.startswith("other:")], [])
+
+
+class InstalledPrefixTests(unittest.TestCase):
+    """`check_catalog.py --installed PREFIX` reads what a build installed:
+    an executable in bin, sbin or libexec whose first line starts Python is
+    an entry script without the standard launcher."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="installed prefix ")
+        self.addCleanup(self.temp.cleanup)
+        self.prefix = Path(self.temp.name)
+
+    def write(self, relative, content, mode):
+        path = self.prefix / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+        path.chmod(mode)
+
+    def run_check(self):
+        script = Path(__file__).with_name("check_catalog.py")
+        return subprocess.run(
+            [sys.executable, str(script), "--installed", str(self.prefix)],
+            capture_output=True, text=True)
+
+    def test_unwrapped_entry_scripts_are_rejected(self):
+        for relative, line in [
+            ("bin/ddgr", "#!/usr/bin/env python3"),
+            ("bin/tremc", "#!/usr/bin/env python"),
+            ("sbin/demo", "#!/usr/bin/python3.13"),
+            ("libexec/demo/helper", "#!/usr/bin/env python3-with-modules"),
+        ]:
+            with self.subTest(relative=relative):
+                self.write(relative, line + "\nimport demo\n", 0o755)
+                found = unwrapped_entry_scripts(self.prefix)
+                self.assertEqual(len(found), 1, found)
+                self.assertTrue(found[0].startswith(relative + ": "), found[0])
+                self.assertIn(line, found[0])
+                result = self.run_check()
+                self.assertEqual(result.returncode, 1, result.stdout)
+                self.assertIn(relative, result.stderr)
+                (self.prefix / relative).unlink()
+
+    def test_wrapped_entry_scripts_are_accepted(self):
+        self.write("bin/ddgr", "#!/bin/sh\nexec python3 -P \"$prefix/libexec/ddgr\" \"$@\"\n", 0o755)
+        self.write("libexec/ddgr", "#!/usr/bin/env python3\nimport demo\n", 0o644)
+        self.write("bin/tool", "\x7fELF\x02\x01\x01", 0o755)
+        self.write("share/demo/demo.py", "#!/usr/bin/env python3\n", 0o755)
+        self.assertEqual(unwrapped_entry_scripts(self.prefix), [])
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no Python entry script runs without the standard launcher", result.stdout)
+
+    def test_a_link_to_an_entry_script_is_one(self):
+        self.write("share/demo/demo.py", "#!/usr/bin/env python3\nimport demo\n", 0o755)
+        (self.prefix / "bin").mkdir()
+        (self.prefix / "bin" / "demo").symlink_to("../share/demo/demo.py")
+        found = unwrapped_entry_scripts(self.prefix)
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith("bin/demo: "), found[0])
+
+    def test_missing_prefix_fails(self):
+        self.prefix = self.prefix / "absent"
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not a directory", result.stderr)
 
 
 if __name__ == "__main__":
