@@ -39,6 +39,20 @@
 ## `libtinfo`, `libcurses` and `libncurses`; the catalog's ncurses is the
 ## wide-character build (`libtinfow`), so `LIBS=-ltinfow` satisfies the
 ## probe up front, the way the nano and procps recipes do.
+##
+## ## Certificate authorities
+##
+## lftp verifies the server's certificate on HTTPS and FTPS against
+## `ssl:ca-file`. Its GnuTLS build fills an empty `ssl:ca-file` from a list
+## of well-known bundle paths, but its OpenSSL build does not: it falls back
+## to OpenSSL's own default locations, which for the catalog's OpenSSL
+## (`--openssldir=/etc/ssl`) are `/etc/ssl/cert.pem` and the hashed files in
+## `/etc/ssl/certs`. The catalog's `ca-certificates` installs neither; it
+## installs `/etc/ssl/certs/ca-certificates.crt`. `LftpCaFilePatches` makes
+## that bundle `ssl:ca-file`'s default (in `src/resource.cc`), so the
+## certificate check finds the catalog's authorities. A user setting still
+## overrides it, and where the file is missing lftp warns and falls back to
+## OpenSSL's default locations.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -51,6 +65,17 @@ const
   LftpSourceUrl* = "https://lftp.yar.ru/ftp/lftp-" & LftpVersion & ".tar.xz"
   LftpSourceSha256* =
     "96e7199d7935be33cf6b1161e955b2aab40ab77ecdf2a19cea4fc1193f457edc"
+  LftpCaFile* = "/etc/ssl/certs/ca-certificates.crt"
+    ## The bundle the catalog's `ca-certificates` installs.
+  LftpCaFilePatches* = [
+    # `ssl:ca-file` defaults to the catalog's bundle (see the header). The
+    # pattern matches one line of the 4.9.3 `src/resource.cc`; the second
+    # command stops the build if it no longer does.
+    "sed -i 's|^\\( *{\"ssl:ca-file\",[[:space:]]*\\)\"\",|\\1\"" & LftpCaFile &
+      "\",|' ./src/src/resource.cc",
+    "grep -q '{\"ssl:ca-file\",[[:space:]]*\"" & LftpCaFile &
+      "\",' ./src/src/resource.cc",
+  ]
 
 proc lftpConfigureOptions*(opensslPrefix, readlinePrefix,
                            zlibPrefix: string): seq[string] =
@@ -111,7 +136,8 @@ package lftpSource:
         opensslPrefix = sourcePackageInstallRoot("openssl") & "/usr",
         readlinePrefix = sourcePackageInstallRoot("readline") & "/usr",
         zlibPrefix = sourcePackageInstallRoot("zlib") & "/usr")
-      let pkg = autotools_package(srcDir = "./src", configureOptions = opts)
+      let pkg = autotools_package(srcDir = "./src", configureOptions = opts,
+                                  srcPatches = @LftpCaFilePatches)
       discard pkg.executable("lftp")
     finally:
       clearCurrentOwningPackageOverride()

@@ -47,6 +47,33 @@ suite "lftp source recipe":
     # otherwise search for libtinfo, libcurses and libncurses and stop.
     check "LIBS=-ltinfow" in lftpConfigureOptions("/o", "/r", "/z")
 
+  test "verifies certificates against the catalog's CA bundle":
+    # lftp's OpenSSL build does not look for a bundle itself; the default of
+    # ssl:ca-file is set to the one ca-certificates installs.
+    check LftpCaFile == "/etc/ssl/certs/ca-certificates.crt"
+    check "ca-certificates" in registeredRuntimeDeps("lftpSource")
+    check LftpCaFilePatches.len == 2
+    check "./src/src/resource.cc" in LftpCaFilePatches[0]
+    check "ssl:ca-file" in LftpCaFilePatches[0]
+    check LftpCaFile in LftpCaFilePatches[0]
+    check LftpCaFilePatches[1].startsWith("grep -q ")
+    check LftpCaFile in LftpCaFilePatches[1]
+    resetBuildActionRegistry()
+    buildLftpSourcePackage()
+    var configureScripts = 0
+    for action in registeredBuildActions():
+      for arg in action.call.arguments:
+        if "configure" in arg.encodedValue and
+            "--with-openssl=" in arg.encodedValue:
+          inc configureScripts
+          var at = -1
+          for patch in LftpCaFilePatches:
+            let found = arg.encodedValue.find(patch)
+            check found > at
+            at = found
+          check at < arg.encodedValue.find("configure ")
+    check configureScripts >= 1
+
   test "leaves out expat, libidn2 and NLS, as nixpkgs":
     let opts = lftpConfigureOptions("/o", "/r", "/z")
     for flag in ["--without-expat", "--without-libidn2", "--disable-nls"]:
