@@ -1,8 +1,8 @@
 ## Contract tests for the spigot source recipe.
 ##
 ## They check the release pin, the libraries it builds against, the CMake
-## cache variables and the command the recipe publishes. They do not replace
-## a real from-source build.
+## cache variables, the source patches and the command the recipe publishes.
+## They do not replace a real from-source build.
 
 import std/[sequtils, strutils, unittest]
 
@@ -52,13 +52,16 @@ suite "spigotSource source recipe":
     for tool in ["autoconf", "automake", "halibut"]:
       check not nativeDeps.anyIt(it.startsWith(tool))
 
-  test "configures a release build that uses GMP":
+  test "configures a release build that uses GMP and wide-character curses":
     resetBuildActionRegistry()
     buildSpigotSourcePackage()
     let configure = registeredBuildActions().filterIt(
       it.carries("USE_GMP=ON"))
     check configure.len == 1
     for value in SpigotCacheVars:
+      check configure[0].carries(value)
+    for value in ["CURSES_NEED_WIDE=ON", "CURSES_HAVE_NCURSES_H=ON",
+                  "CURSES_EXTRA_LIBRARY:STRING=tinfow"]:
       check configure[0].carries(value)
     let build = actionById("cmake-build-spigotSource")
     for dep in ["gmp", "ncurses"]:
@@ -70,6 +73,13 @@ suite "spigotSource source recipe":
       SpigotRequireGmpPatch
     check "FATAL_ERROR" in SpigotRequireGmpPatch
     check SpigotRequireGmpPatch.endsWith(" src/CMakeLists.txt")
+
+  test "the source patch makes a missing curses a configure error":
+    check SpigotRequireCursesPatch.startsWith(
+      "sed -i 's/^include(FindCurses)$/find_package(Curses REQUIRED)/' " &
+      "src/CMakeLists.txt && ")
+    check SpigotRequireCursesPatch.endsWith(
+      "grep -q '^find_package(Curses REQUIRED)$' src/CMakeLists.txt")
 
   test "publishes the spigot command":
     let artifacts = registeredArtifacts("spigotSource")

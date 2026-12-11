@@ -8,7 +8,11 @@
 ## Digest: upstream publishes no checksum or signature. The SHA-256 was
 ## computed over the bytes downloaded from `SpigotSourceUrl` on 2026-12-10;
 ## Homebrew's spigot formula records the same digest for the same URL.
-## Build: not built.
+## Build: built in the cloud sandbox (V2): a path-mode `repro build` on
+## Linux x86_64 with GCC 15.2 and glibc 2.42, against the catalog's gmp and
+## ncurses built from source. `spigot --version` reports GMP as the
+## big-integer provider, `spigot -d50 pi` prints 50 correct decimals, and
+## the executable links libncursesw and libtinfow.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sp/spigot/package.nix` (20240909.f158e08)
 ## builds with CMake against gmp and ncurses, with halibut and perl for the
@@ -22,9 +26,27 @@
 ##
 ## GMP: `USE_GMP` (on by default) falls back to spigot's own big-integer code
 ## when it cannot find GMP. The recipe turns that fallback into a configure
-## error, so a build that lost GMP fails instead of running slower. ncurses
-## gives the terminfo access spigot uses to print tentative digits on a
-## terminal. `spigot --version` reports the big-integer provider.
+## error, so a build that lost GMP fails instead of running slower.
+## `spigot --version` reports the big-integer provider.
+##
+## Curses: ncurses gives the terminfo access spigot uses to print tentative
+## digits on a terminal. Without curses spigot still builds, with tentative
+## output turned off, so the recipe makes a missing curses a configure error
+## as well. The catalog's ncurses installs only the wide-character libraries,
+## `libncursesw` and a separate terminfo library, `libtinfow`, with
+## `ncurses.h` at the top of its include directory. The recipe describes that
+## layout to CMake's `FindCurses` with three cache variables:
+##
+## - `CURSES_NEED_WIDE`, so it looks for `libncursesw`.
+## - `CURSES_HAVE_NCURSES_H`: in wide mode `FindCurses` checks only for
+##   `ncursesw/` headers, and spigot needs one of these variables to pick
+##   its header.
+## - `CURSES_EXTRA_LIBRARY` set to `tinfow`: spigot calls `setupterm`,
+##   `tigetstr` and `tiparm`, which live in `libtinfow`. It is typed as a
+##   string, so CMake links `-ltinfow` instead of reading it as a path.
+##
+## Nixpkgs needs none of this: its ncurses also installs the narrow
+## `libncurses` names as links to the wide-character libraries.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -41,12 +63,21 @@ const
   SpigotCacheVars* = [
     "CMAKE_BUILD_TYPE=Release",
     "USE_GMP=ON",
+    "CURSES_NEED_WIDE=ON",
+    "CURSES_HAVE_NCURSES_H=ON",
+    "CURSES_EXTRA_LIBRARY:STRING=tinfow",
   ]
   SpigotRequireGmpPatch* =
     "sed -i 's/message(\"-- Bigint provider: internal\")/" &
     "message(FATAL_ERROR \"spigot: GMP was not found\")/' src/CMakeLists.txt"
     ## Makes the configure step fail where upstream would fall back to its
     ## own big-integer code.
+  SpigotRequireCursesPatch* =
+    "sed -i 's/^include(FindCurses)$/find_package(Curses REQUIRED)/' " &
+    "src/CMakeLists.txt && " &
+    "grep -q '^find_package(Curses REQUIRED)$' src/CMakeLists.txt"
+    ## Makes the configure step fail where upstream would build without
+    ## terminfo, and fails itself if the line it rewrites has changed.
 
 package spigotSource:
   versions:
@@ -103,7 +134,7 @@ package spigotSource:
         srcDir = "./src",
         generator = "Ninja",
         cacheVars = @SpigotCacheVars,
-        srcPatches = @[SpigotRequireGmpPatch])
+        srcPatches = @[SpigotRequireGmpPatch, SpigotRequireCursesPatch])
       discard pkg.executable("spigot")
       pkg.installTreeMirror()
     finally:
