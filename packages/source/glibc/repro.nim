@@ -193,6 +193,9 @@ package glibcSource:
     ## configure requires GNU awk; config.status compares generated files.
     "awk"
     "diff"
+    ## `make install` compresses the localedata charmaps with `gzip -9n`
+    ## (localedata/Makefile); without it the install stops with Error 127.
+    "gzip"
     ## python is required by the build for the misc/syscall-list code
     ## generators glibc 2.x switched to in the 2.32 cut.
     "python3 >=3.9"
