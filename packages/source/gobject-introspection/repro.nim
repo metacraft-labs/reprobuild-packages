@@ -91,6 +91,37 @@ import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 import ../source_recipe_paths
+import ../python_entry_launcher
+
+const GobjectIntrospectionPythonTools* = [
+  "g-ir-scanner", "g-ir-annotation-tool", "g-ir-doc-tool"]
+  ## The commands upstream configures from `tools/g-ir-tool-template.in`,
+  ## a Python script (`g-ir-doc-tool` only with the doc tool enabled).
+
+proc gobjectIntrospectionLauncherPatch*(): string =
+  ## Installs each Python tool as `installPythonEntry` installs an entry
+  ## script: the configured script to `libexec/<tool>`, not executable,
+  ## and `bin/<tool>` as the catalog's standard launcher, which runs
+  ## `python3-with-modules -P` on it with PYTHONSAFEPATH=1 and only the
+  ## absolute entries of the caller's PYTHONPATH. `libexec/` is one level
+  ## down, as `bin/` is, so the script's relocatable `<dir>/../lib` and
+  ## `<dir>/../share` probes still find giscanner and the GIR directory.
+  ## The build runs its own copy, from the build tree, through the `#!`
+  ## line the template patch gives it. The `sed -n` fails the patch if
+  ## upstream's install line has changed.
+  for tool in GobjectIntrospectionPythonTools:
+    result.add("printf '%s' " & quoteShell(pythonEntryLauncher(tool,
+      interpreter = "python3-with-modules")) & " > src/tools/" & tool &
+      ".launcher; ")
+  result.add("sed -i \"s|install_dir: get_option('bindir'),|" &
+    "install_dir: get_option('libexecdir'), install_mode: 'rw-r--r--',|\" " &
+    "src/tools/meson.build; ")
+  result.add("sed -n \"/install_dir: get_option('libexecdir'), " &
+    "install_mode: 'rw-r--r--',/q;\\$q1\" src/tools/meson.build; ")
+  result.add("printf '%s\\n' 'foreach tool : tools' " &
+    "\"  install_data(tool[0] + '.launcher', install_dir: get_option('bindir'), " &
+    "rename: tool[0], install_mode: 'rwxr-xr-x')\" 'endforeach' " &
+    ">> src/tools/meson.build")
 
 proc gobjectIntrospectionLddPatch*(glibcLoader: string): string =
   # The source loader has no host /lib fallback. Give just this invocation
@@ -226,6 +257,8 @@ package gobjectIntrospectionSource:
         ],
         srcPatches = @[
           gobjectIntrospectionLddPatch(glibcLoader),
+          gobjectIntrospectionLauncherPatch(),
+          # The `#!` line of the build tree's copy, which the build runs.
           "sed -i '1s|.*|#!/usr/bin/env python3-with-modules|' src/tools/g-ir-tool-template.in",
           "sed -i \"s/if not os.path.isfile(os.path.join(pylibdir, 'giscanner', '_giscanner' + py_mod_suffix)):/if not os.path.isdir(os.path.join(pylibdir, 'giscanner')):/\" src/tools/g-ir-tool-template.in",
           # Nix's Meson carries support for private GIR install directories
@@ -253,6 +286,7 @@ package gobjectIntrospectionSource:
     ## temporary introspection binary. Keep that tool in the scanner's runtime
     ## interface so every GIR-generating consumer receives it transitively.
     "ldd >=2.42"
-    ## The installed scanner's shebang needs this interpreter in every
-    ## consumer's runtime closure, not only while building the scanner.
+    ## The installed scanner's launcher runs this interpreter (CPython 3.12
+    ## or newer, so it takes `-P`) in every consumer's runtime closure, not
+    ## only while building the scanner.
     "python3-with-modules"

@@ -68,10 +68,14 @@ suite "source recipe test graph":
       check tool in executed.toolIdentityRefs
 
   test "the Python launcher tests declare what their recipes and launchers run":
-    for name in ["test-meson-source", "test-gyp-source"]:
+    for name in ["test-meson-source", "test-gyp-source",
+                 "test-python-entry-launcher"]:
       let executed = action("packages.run." & name)
       for tool in ["sh", "python3", "mkdir", "cp", "chmod", "dirname"]:
         check tool in executed.toolIdentityRefs
+    let introspection = action("packages.run.test-gobject-introspection-source")
+    for tool in ["sh", "sed", "chmod", "dirname"]:
+      check tool in introspection.toolIdentityRefs
 
   test "lint does not compile or execute source recipe tests":
     check targetDef("lint").actions ==

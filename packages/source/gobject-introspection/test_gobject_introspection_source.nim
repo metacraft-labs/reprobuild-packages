@@ -8,6 +8,7 @@ import repro_core/ambient_execution
 import repro_project_dsl
 
 import ./repro
+import ../python_entry_launcher
 
 when defined(reproProviderMode):
   import repro_core
@@ -64,7 +65,95 @@ when defined(linux):
     for line in probe.output.strip().splitLines():
       result.lines.add(line.replace(root, "<root>"))
 
+when defined(posix):
+  ## The lines of upstream's `tools/meson.build` (1.86.0) the launcher
+  ## patch edits, in their order there.
+  const UpstreamToolsMeson =
+    "tools = [\n" &
+    "  ['g-ir-scanner', 'scannermain', 'scanner_main'],\n" &
+    "  ['g-ir-annotation-tool', 'annotationmain', 'annotation_main'],\n" &
+    "]\n" &
+    "foreach tool : tools\n" &
+    "  tool_bin = configure_file(\n" &
+    "    input: 'g-ir-tool-template.in',\n" &
+    "    output: tool[0],\n" &
+    "    configuration: tools_conf,\n" &
+    "    install_dir: get_option('bindir'),\n" &
+    "  )\n" &
+    "endforeach\n"
+
+  proc runLauncherPatch(meson: string):
+      tuple[code: int, output, meson: string, launchers: seq[string]] =
+    let root = createTempDir("gir launcher patch ", "")
+    defer: removeDir(root)
+    createDir(root / "src/tools")
+    writeFile(root / "src/tools/meson.build", meson)
+    let patch = uncontrolledExecCmdEx(quoteShellCommand(@[
+      uncontrolledFindExe("sh"), "-ec", gobjectIntrospectionLauncherPatch()]),
+      workingDir = root)
+    result.code = patch.exitCode
+    result.output = patch.output
+    result.meson = readFile(root / "src/tools/meson.build")
+    for tool in GobjectIntrospectionPythonTools:
+      let path = root / "src/tools" / (tool & ".launcher")
+      result.launchers.add(if fileExists(path): readFile(path) else: "")
+
 suite "gobjectIntrospectionSource — from-source recipe smoke test":
+
+  test "the Python tools are installed behind the standard launcher":
+    let patch = gobjectIntrospectionLauncherPatch()
+    for tool in ["g-ir-scanner", "g-ir-annotation-tool", "g-ir-doc-tool"]:
+      check tool in GobjectIntrospectionPythonTools
+      check "> src/tools/" & tool & ".launcher" in patch
+    check "install_dir: get_option('libexecdir'), install_mode: 'rw-r--r--'," in patch
+    check "rename: tool[0], install_mode: 'rwxr-xr-x'" in patch
+
+  when defined(posix):
+    test "the launcher patch moves the scripts to libexec and installs launchers":
+      let run = runLauncherPatch(UpstreamToolsMeson)
+      check run.code == 0
+      check "install_dir: get_option('bindir'),\n  )" notin run.meson
+      check "    install_dir: get_option('libexecdir'), install_mode: 'rw-r--r--',\n" in
+        run.meson
+      check run.meson.endsWith("endforeach\n" &
+        "foreach tool : tools\n" &
+        "  install_data(tool[0] + '.launcher', install_dir: get_option('bindir'), " &
+        "rename: tool[0], install_mode: 'rwxr-xr-x')\n" &
+        "endforeach\n")
+      for index, tool in GobjectIntrospectionPythonTools:
+        check run.launchers[index] ==
+          pythonEntryLauncher(tool, interpreter = "python3-with-modules")
+
+    test "the launcher patch fails when upstream's install line changes":
+      let run = runLauncherPatch(UpstreamToolsMeson.replace(
+        "install_dir: get_option('bindir'),", "install_dir: bindir,"))
+      check run.code != 0
+
+    test "the scanner's launcher runs its libexec script with -P":
+      # A recording interpreter in place of python3-with-modules: the
+      # launcher's argv and the environment it passes are the claim.
+      let root = createTempDir("gir launcher run ", "")
+      defer: removeDir(root)
+      for directory in ["prefix/bin", "prefix/libexec", "tools", "work"]:
+        createDir(root / directory)
+      let shellPath = uncontrolledFindExe("sh")
+      writeFile(root / "tools/python3-with-modules", "#!" & shellPath &
+        "\nprintf '%s\\n' \"$@\" \"PYTHONPATH=${PYTHONPATH-unset}\" " &
+        "\"PYTHONSAFEPATH=${PYTHONSAFEPATH-unset}\"\n")
+      writeFile(root / "prefix/bin/g-ir-scanner",
+        pythonEntryLauncher("g-ir-scanner", interpreter = "python3-with-modules"))
+      writeFile(root / "prefix/libexec/g-ir-scanner", "")
+      for path in [root / "tools/python3-with-modules", root / "prefix/bin/g-ir-scanner"]:
+        setFilePermissions(path, {fpUserRead, fpUserWrite, fpUserExec})
+      let probe = uncontrolledExecCmdEx(quoteShellCommand(@[shellPath, "-ec",
+        "PATH=" & quoteShell(root / "tools") & ":$PATH " &
+        "PYTHONPATH='rel:/abs/one::.' exec " &
+        quoteShell(root / "prefix/bin/g-ir-scanner") & " --version"]),
+        workingDir = root / "work")
+      check probe.exitCode == 0
+      check probe.output.strip().splitLines() == @["-P",
+        root / "prefix/libexec/g-ir-scanner", "--version",
+        "PYTHONPATH=/abs/one", "PYTHONSAFEPATH=1"]
 
   test "fetch spec carries the upstream URL verbatim":
     let spec = registeredFetchSpec("gobjectIntrospectionSource")
@@ -92,6 +181,21 @@ suite "gobjectIntrospectionSource — from-source recipe smoke test":
       check tool notin registeredBuildDeps("gobjectIntrospectionSource")
 
   when defined(reproProviderMode):
+    test "the patch edge installs the tools behind the standard launcher":
+      var script = ""
+      for action in emittedActions():
+        if action.id == "meson-patch-gobjectIntrospectionSource":
+          for argument in action.call.arguments:
+            if argument.name == "argv":
+              # `sh -c <script>`, joined with the unit separator.
+              script = argument.encodedValue.split('\x1f')[^1]
+      let launcherPatch = gobjectIntrospectionLauncherPatch()
+      let shebang = "sed -i '1s|.*|#!/usr/bin/env python3-with-modules|' " &
+        "src/tools/g-ir-tool-template.in"
+      check launcherPatch in script
+      check shebang in script
+      check script.find(launcherPatch) < script.find(shebang)
+
     test "the patch edge records its native shell helpers":
       var found = false
       for action in emittedActions():
