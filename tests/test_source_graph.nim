@@ -76,6 +76,9 @@ suite "source recipe test graph":
     let introspection = action("packages.run.test-gobject-introspection-source")
     for tool in ["sh", "sed", "chmod", "dirname"]:
       check tool in introspection.toolIdentityRefs
+    let iproute2 = action("packages.run.test-iproute2-source")
+    for tool in ["sh", "sed"]:
+      check tool in iproute2.toolIdentityRefs
 
   test "lint does not compile or execute source recipe tests":
     check targetDef("lint").actions ==

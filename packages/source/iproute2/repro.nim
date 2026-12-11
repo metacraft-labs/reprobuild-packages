@@ -112,6 +112,20 @@ import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
+const Iproute2RoutelLine =
+  "^\tinstall -m 0755 $(SCRIPTS) $(DESTDIR)$(SBINDIR)$"
+  ## ip/Makefile's install line for `routel`, its one script.
+
+const Iproute2WithoutRoutelPatch* =
+  # `routel` is a Python entry script (`#! /usr/bin/env python3`) that
+  # needs Python at run time, which iproute2 does not otherwise; nixpkgs
+  # moves it out of the main output (`moveToOutput sbin/routel
+  # "$scripts"`). The second command fails the build while a recipe
+  # line of ip/Makefile still names the script, as it would if upstream
+  # changed the install line; a second run changes nothing.
+  "sed -i '/" & Iproute2RoutelLine & "/d' src/ip/Makefile; " &
+  "sed -n '/^\t.*\\(SCRIPTS\\|routel\\)/q1' src/ip/Makefile"
+
 # ---------------------------------------------------------------------------
 # Package declaration
 # ---------------------------------------------------------------------------
@@ -228,6 +242,7 @@ package iproute2Source:
       ]
       let patches = @[
         "sed -i 's|\\$CC -I\\$INCLUDE|\\$CC \\$CPPFLAGS \\$CFLAGS -I\\$INCLUDE \\$LDFLAGS|g' src/configure",
+        Iproute2WithoutRoutelPatch,
         "(cd src && ./configure --prefix=/usr --libdir=/usr/lib --libbpf_force=off)",
       ]
       let pkg = autotools_package(srcDir = "./src",

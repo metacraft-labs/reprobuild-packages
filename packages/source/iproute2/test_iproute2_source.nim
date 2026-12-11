@@ -22,7 +22,9 @@
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
-import std/[unittest]
+import std/[os, strutils, tempfiles, unittest]
+
+import repro_core/ambient_execution
 
 import repro_project_dsl
 
@@ -30,6 +32,52 @@ import repro_project_dsl
 # fetch spec + configure flags + four executable artifacts under
 # ``iproute2Source`` at module init time.
 import ./repro
+
+when defined(reproProviderMode):
+  import repro_core
+
+  proc emittedActions(): seq[BuildActionDef] =
+    let projectRoot = currentSourcePath.parentDir
+    let package = PackageDef(
+      packageName: "iproute2Source", sourceFile: projectRoot / "repro.nim",
+      hasDevEnv: false, devEnvBodyHash: "", toolUses: @[])
+    let request = ProviderGraphRequest(
+      kind: prkGraphInvocation, providerArtifactId: "test-provider",
+      entryPointId: "iproute2Source.root", entryPointBodyHash: "test-body",
+      reason: girExplicitUserRequest, arguments: projectRoot, namespace: "project")
+    let fragment = buildPackageFragment(package, request,
+      proc() = buildIproute2SourcePackage(), includeDefault = false)
+    for node in fragment.nodes:
+      if node.kind == gnkAction:
+        result.add(decodeBuildActionPayload(toBytes(node.payload)))
+
+const RecipeSource = staticRead("repro.nim")
+
+# The install rule of ip/Makefile as iproute2 6.12.0 ships it.
+const UpstreamIpMakefile =
+  "SCRIPTS=routel\n" &
+  "TARGETS=ip rtmon\n" &
+  "\n" &
+  "all: $(TARGETS) $(SCRIPTS)\n" &
+  "\n" &
+  "install: all\n" &
+  "\tinstall -m 0755 $(TARGETS) $(DESTDIR)$(SBINDIR)\n" &
+  "\tinstall -m 0755 $(SCRIPTS) $(DESTDIR)$(SBINDIR)\n" &
+  "\n" &
+  "clean:\n" &
+  "\trm -f $(ALLOBJ) $(TARGETS)\n"
+
+when defined(posix):
+  proc runRoutelPatch(makefile: string): tuple[code: int, makefile: string] =
+    let root = createTempDir("iproute2 routel patch ", "")
+    defer: removeDir(root)
+    createDir(root / "src/ip")
+    writeFile(root / "src/ip/Makefile", makefile)
+    let patch = uncontrolledExecCmdEx(quoteShellCommand(@[
+      uncontrolledFindExe("sh"), "-ec", Iproute2WithoutRoutelPatch]),
+      workingDir = root)
+    result.code = patch.exitCode
+    result.makefile = readFile(root / "src/ip/Makefile")
 
 const ExpectedUrl =
   "https://www.kernel.org/pub/linux/utils/net/iproute2/iproute2-6.12.0.tar.xz"
@@ -42,6 +90,39 @@ const ExpectedConfigureFlags = @[
 ]
 
 suite "iproute2Source — from-source recipe smoke test":
+
+  test "routel, a Python entry script, is not installed":
+    # It needs Python at run time, which iproute2 does not otherwise.
+    check "        Iproute2WithoutRoutelPatch," in RecipeSource
+    when defined(posix):
+      let run = runRoutelPatch(UpstreamIpMakefile)
+      check run.code == 0
+      check "$(SCRIPTS) $(DESTDIR)" notin run.makefile
+      check "\tinstall -m 0755 $(TARGETS) $(DESTDIR)$(SBINDIR)\n" in run.makefile
+      check run.makefile == UpstreamIpMakefile.replace(
+        "\tinstall -m 0755 $(SCRIPTS) $(DESTDIR)$(SBINDIR)\n", "")
+      # The configure action may run again over the same tree.
+      let again = runRoutelPatch(run.makefile)
+      check again.code == 0
+      check again.makefile == run.makefile
+
+  when defined(posix):
+    test "the routel patch fails when upstream's install line changes":
+      let changed = UpstreamIpMakefile.replace("$(SCRIPTS) $(DESTDIR)$(SBINDIR)",
+        "$(SCRIPTS) $(DESTDIR)$(BINDIR)")
+      let run = runRoutelPatch(changed)
+      check run.code != 0
+      check run.makefile == changed
+
+  when defined(reproProviderMode):
+    test "the configure action drops routel's install line":
+      var found = 0
+      for action in emittedActions():
+        for argument in action.call.arguments:
+          if argument.name == "argv" and
+              Iproute2WithoutRoutelPatch in argument.encodedValue:
+            inc found
+      check found == 1
 
   test "fetch spec carries the vendored URL verbatim":
     # M9.H registry round-trip — URL is recorded exactly as declared.

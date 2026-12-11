@@ -296,8 +296,9 @@ reads a built prefix instead and lists every executable in its `bin/`,
 `sbin/` or `libexec/` that starts Python by its own `#!` line: a script
 the upstream build system installs, which the recipe text does not show.
 A script that cannot sit behind the launcher, because something else runs
-it as Python source, is left out of the build instead, as `systemd`'s
-`ukify` is (`ukify=disabled`).
+it as Python source, or that would bring Python into a package that does
+not otherwise need it, is left out of the build instead: `systemd`'s
+`ukify` (`ukify=disabled`) and `iproute2`'s `routel`.
 `packages/source/test_python_entry_launcher.nim` runs the launcher from a
 directory of planted modules with relative `PYTHONPATH` entries.
 

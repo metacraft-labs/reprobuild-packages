@@ -172,6 +172,9 @@ package reprobuildPackages:
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "sed", "grep"])
+      elif name == "test-iproute2-source":
+        # Runs the routel patch against a fixture Makefile.
+        appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed"])
       elif name == "test-gobject-introspection-source":
         # Runs its source patches, then a launcher they write (`dirname`).
         appendRegisteredActionToolIdentityRefs(executed.id,
