@@ -61,6 +61,15 @@ suite "mpopSource source recipe":
                  "--without-libidn", "--without-libsecret", "--enable-nls"]:
       check flag in mpopConfigureOptions()
 
+  test "a configure without GnuTLS fails the build":
+    resetBuildActionRegistry()
+    buildMpopSourcePackage()
+    let script = configureAction().argValues("argv")[2]
+    check MpopTlsCheck == "grep -q '^#define HAVE_LIBGNUTLS 1' config.h"
+    let tlsCheck = " && ( " & MpopTlsCheck & " )"
+    check tlsCheck in script
+    check script.find("../src/configure ") < script.find(tlsCheck)
+
   test "turning nls off disables the message catalogs":
     setConfigurable[bool](MpopNlsConfigKey, false)
     try:

@@ -5,7 +5,7 @@
 ## no configure step, so the make variables below are passed on the make
 ## command line for both the build and the install.
 ##
-## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## Built from this recipe: a path-mode `repro build` on Linux
 ## x86_64 on 2026-12-10 with GCC 15.2 and GNU make 4.4.1; the installed
 ## tools then read a fixture Maildir (`test_mblaze_source.nim`).
 ##
@@ -71,7 +71,12 @@ const
   MblazeExecutables* = [
     "mlist", "mpick", "mscan", "mshow", "mhdr", "minc", "mflag", "mseq",
     "mthread", "mdeliver", "mcom", "mmkdir", "museragent",
+    "maddr", "magrep", "mdate", "mdirs", "mexport", "mflow", "mgenmid",
+    "mmime", "msed", "msort", "mcolor", "mless", "mquote",
+    "mbnc", "mfwd", "mrep", "mrefile",
   ]
+    ## Every command upstream's `install` target installs, the four
+    ## symlinks included.
 
 package mblazeSource:
   versions:
@@ -138,6 +143,61 @@ package mblazeSource:
   executable museragent:
     ## Prints `User-Agent: mblaze/<version>`; no other tool has a version
     ## flag.
+    discard
+
+  executable maddr:
+    discard
+
+  executable magrep:
+    discard
+
+  executable mdate:
+    discard
+
+  executable mdirs:
+    discard
+
+  executable mexport:
+    discard
+
+  executable mflow:
+    discard
+
+  executable mgenmid:
+    discard
+
+  executable mmime:
+    discard
+
+  executable msed:
+    discard
+
+  executable msort:
+    discard
+
+  executable mcolor:
+    discard
+
+  executable mless:
+    discard
+
+  executable mquote:
+    discard
+
+  executable mbnc:
+    ## A symlink to `mcom`, as upstream installs it.
+    discard
+
+  executable mfwd:
+    ## A symlink to `mcom`, as upstream installs it.
+    discard
+
+  executable mrep:
+    ## A symlink to `mcom`, as upstream installs it.
+    discard
+
+  executable mrefile:
+    ## A symlink to `mdeliver`, as upstream installs it.
     discard
 
   build:

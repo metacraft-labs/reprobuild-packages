@@ -46,8 +46,12 @@ suite "himalaya source recipe":
     check artifacts[0].kind == dakExecutable
 
   test "declares the Rust toolchain and the C compiler cc runs":
-    check registeredAuthoredNativeBuildDeps("himalayaSource") ==
-      @["cargo >=1.89", "rustc >=1.89", "gcc >=11"]
+    when defined(windows):
+      check registeredAuthoredNativeBuildDeps("himalayaSource") ==
+        @["cargo >=1.89", "rustc >=1.89"]
+    else:
+      check registeredAuthoredNativeBuildDeps("himalayaSource") ==
+        @["cargo >=1.89", "rustc >=1.89", "gcc >=11"]
     # rustls on ring: nothing to link from another recipe.
     check registeredBuildDeps("himalayaSource").len == 0
     check registeredRuntimeDeps("himalayaSource").len == 0

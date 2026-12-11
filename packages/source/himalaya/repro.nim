@@ -4,7 +4,7 @@
 ## crates.io, built with upstream's default Cargo features. Those use rustls
 ## on the `ring` backend for every TLS connection, so no OpenSSL is linked.
 ##
-## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## Built from this recipe: a path-mode `repro build` on Linux
 ## x86_64 on 2026-12-10 with Rust 1.97; `himalaya --version` printed
 ## `himalaya v3.0.0 ... +rustls-ring ...` and the executable links only
 ## libc, libm and libgcc_s.
@@ -101,9 +101,11 @@ package himalayaSource:
     # The Rust half of the toolchain, at the crate's `rust-version`.
     "cargo >=1.89"
     "rustc >=1.89"
-    # `ring`, `blake3` and the bundled SQLite compile C through the `cc`
-    # crate.
-    "gcc >=11"
+    when not defined(windows):
+      # `ring`, `blake3` and the bundled SQLite compile C through the `cc`
+      # crate. On the msvc target `cc` resolves `cl.exe` from the ambient
+      # MSVC environment, so this entry would be an unused install there.
+      "gcc >=11"
 
   config:
     ## Extra Cargo features, as nixpkgs' `buildFeatures`.

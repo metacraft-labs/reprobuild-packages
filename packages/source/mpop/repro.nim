@@ -6,7 +6,7 @@
 ## the message catalogs are generated already, so the build is a plain
 ## configure and make.
 ##
-## Built in the cloud sandbox (V2): a path-mode `repro build` on Linux
+## Built from this recipe: a path-mode `repro build` on Linux
 ## x86_64 on 2026-12-10, against the catalog's GnuTLS, Nettle and GMP built
 ## from their source recipes; `mpop --version` reported 1.4.23 with
 ## GnuTLS, and the executable links only libgnutls, libresolv and libc.
@@ -21,8 +21,10 @@
 ##
 ## * `--with-tls=gnutls` against the sibling `packages/source/gnutls`
 ##   recipe. mpop's configure looks GnuTLS up through pkg-config and, when
-##   it is not found, only warns and builds without TLS, so the test beside
-##   this recipe checks that a present build output reports GnuTLS.
+##   it is not found, only warns and builds without TLS, so the recipe
+##   checks `config.h` after configure and fails the build unless
+##   `HAVE_LIBGNUTLS` is defined. The test beside this recipe also checks
+##   that a present build output reports GnuTLS.
 ## * `--without-libgsasl`, `--without-libidn`, `--without-libsecret`: the
 ##   optional libraries are named explicitly, so the result does not depend
 ##   on what the build machine happens to have. The catalog packages
@@ -30,6 +32,13 @@
 ##   built-in methods.
 ## * `nls` (configurable, default on): `--enable-nls` or `--disable-nls`.
 ##   The message catalogs use the C library's gettext.
+##
+## ## GnuTLS version
+##
+## mpop links the catalog's GnuTLS, 3.8.8 when this recipe was written, and
+## takes its TLS fixes from that recipe: a newer GnuTLS in the catalog
+## reaches mpop when mpop is rebuilt. The declared floor is upstream's own,
+## `gnutls >=3.7.2`.
 ##
 ## ## Prior art
 ##
@@ -62,10 +71,13 @@ const
     ## The key of the `nls` configurable the `config:` block declares.
   MpopNativeBuildDeps* = [
     "awk",
+    "grep",
     "make",
     "gcc >=11",
     "pkg-config",
   ]
+  MpopTlsCheck* = "grep -q '^#define HAVE_LIBGNUTLS 1' config.h"
+    ## Run after configure: fail unless configure found GnuTLS.
   MpopBuildDeps* = [
     "gnutls >=3.7.2",
     "nettle >=3.7",
@@ -99,6 +111,8 @@ package mpopSource:
 
   nativeBuildDeps:
     "awk"
+    ## The post-configure check that GnuTLS was found.
+    "grep"
     "make"
     "gcc >=11"
     ## configure finds GnuTLS through pkg-config, and fails without it.
@@ -127,6 +141,8 @@ package mpopSource:
         srcDir = "./src",
         configureOptions = mpopConfigureOptions(
           readConfigurable[bool](MpopNlsConfigKey)),
+        # configure only warns when it does not find GnuTLS.
+        postConfigureCommands = @[MpopTlsCheck],
         # `install-info`, when the build machine has it, writes an Info
         # directory file that belongs to no package.
         postInstallCommands = @[
