@@ -18,6 +18,12 @@
 ## fetched sources untouched, so `RinutilsSrcPatches` writes it to the
 ## build tree instead. Nothing installs it.
 ##
+## Upstream's generated `RinutilsConfigVersion.cmake` reports version 1.2.3
+## instead of 0.10.3 (seen in this recipe's build output), so a consumer
+## that asks CMake for a minimum version (`find_package(Rinutils 0.10)`)
+## gets the wrong answer. freecell-solver, black-hole-solver and fortune-mod
+## ask for none, and `librinutils.pc` reports 0.10.3.
+##
 ## Prior art: Nixpkgs (`pkgs/by-name/ri/rinutils`) builds it with CMake and
 ## Perl, which `cmake/Shlomif_Common.cmake` requires at configure time. Its
 ## `postPatch` works around a `librinutils.pc.in` bug that 0.10.3 fixes
