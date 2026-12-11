@@ -65,6 +65,9 @@ suite "calcSource source recipe":
     let buildVars = build.argValues("vars")
     for value in calcMakeVars(true):
       check value in buildVars
+    check "EXTRA_CFLAGS=-Wno-error=format-security" in buildVars
+    check "READLINE_EXTRAS=-lhistory -ltinfow" in buildVars
+    check not buildVars.anyIt("-lncurses" in it)
     check not buildVars.anyIt(it.startsWith("T="))
     check not buildVars.anyIt(it.startsWith("LDCONFIG="))
     for dep in ["readline", "ncurses"]:

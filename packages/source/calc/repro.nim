@@ -10,7 +10,10 @@
 ## digest Nixpkgs records for the same release tarball. The source comes
 ## from upstream's own mirror (isthe.com): the GitHub release asset for
 ## 2.17.0.2 answers 404, though the same asset name serves 2.17.0.1.
-## Build: not built.
+## Build: built in the cloud sandbox (V2): a path-mode `repro build` on
+## Linux x86_64 with GCC 15.2 and glibc 2.42, against the catalog's readline
+## and ncurses built from source. `calc -v` reports 2.17.0.2, `calc 2^200`
+## prints 2^200, and `calc` links libreadline, libhistory and libtinfow.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/ca/calc/package.nix` (2.17.0.2) runs
 ## `make` with `T=$(out)`, installation directories relative to it,
@@ -33,8 +36,16 @@
 ##   page into `calc.usage` only to build a preformatted (cat) page, which
 ##   `make install` installs only when `CATDIR` is set; it is not set. The
 ##   troff manual page is installed as usual.
-## - It does not pass `-Wno-error=format-security`: that answers a flag
-##   Nixpkgs' compiler wrapper adds, and calc's own warnings are not errors.
+## - It sets `READLINE_EXTRAS=-lhistory -ltinfow` where upstream's default
+##   links `-lncurses`: the catalog's ncurses installs only the
+##   wide-character libraries, and its readline takes the terminfo functions
+##   from `libtinfow`. Nixpkgs keeps the default, because its ncurses also
+##   installs the narrow names as links.
+##
+## Like Nixpkgs, it passes `EXTRA_CFLAGS=-Wno-error=format-security`. calc
+## compiles with `-Wno-format`, and a compiler that adds
+## `-Werror=format-security` by default (as hardened toolchains do) then
+## rejects every compile, including the probe programs `make` builds first.
 ##
 ## The `readline` configurable only changes the `make` variables; `readline`
 ## and `ncurses` stay declared build and runtime dependencies either way,
@@ -62,11 +73,12 @@ const
   CalcMakeVars* = [
     "DEFAULT_LIB_INSTALL_PATH=/usr/lib",
     "MAN=:",
+    "EXTRA_CFLAGS=-Wno-error=format-security",
   ]
   CalcReadlineMakeVars* = [
     "USE_READLINE=-DUSE_READLINE",
     "READLINE_LIB=-lreadline",
-    "READLINE_EXTRAS=-lhistory -lncurses",
+    "READLINE_EXTRAS=-lhistory -ltinfow",
   ]
   CalcNoReadlineMakeVars* = [
     "USE_READLINE=",
