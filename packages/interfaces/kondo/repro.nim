@@ -55,6 +55,7 @@ package kondo:
         ":linux-x86_64:sha256:b8855f3ba710661d9d2fb37a32919531697e020b2c0973dc46b1ac52a38048bc",
       version = KondoVersion
 
+    # Upstream ships no musl aarch64 build; this one needs glibc 2.18 or newer.
     tarball url = KondoBase & "aarch64-unknown-linux-gnu.tar.gz",
       sha256 = "531cfc381e851300878e20f77ebd58724ddc28ecf5e48bec654f630f0bfc7fb0",
       archiveType = "tar.gz",

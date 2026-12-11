@@ -52,6 +52,7 @@ package diskus:
         ":linux-x86_64:sha256:6ed6fbbd8b14c9daf2e56e690ee16761ceea5bf73b48813b3d723d8498146dc4",
       version = DiskusVersion
 
+    # Upstream ships no musl aarch64 build; this one needs glibc 2.17 or newer.
     tarball url = DiskusBase & "aarch64-unknown-linux-gnu.tar.gz",
       sha256 = "de8d7b4147911ed228fffeb49e4d19bc42c23a65eb4e3db98058ad9778a835cb",
       archiveType = "tar.gz",
