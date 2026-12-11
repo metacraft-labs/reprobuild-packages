@@ -25,5 +25,8 @@ suite "perlSource from-source recipe smoke test":
     check configure.contains("gcc -print-search-dirs")
     check configure.contains("-Dplibpth=\"$libdirs\"")
     check configure.contains("-Dlibpth=\"$libdirs\"")
-    check configure.contains("-Dloclibpth= ")
-    check configure.endsWith("-Dlocincpth=")
+    # Configure ignores an empty -D symbol=; only -U symbol= empties it.
+    check configure.contains("-Uloclibpth= ")
+    check configure.endsWith("-Ulocincpth=")
+    check not configure.contains("-Dloclibpth=")
+    check not configure.contains("-Dlocincpth=")
