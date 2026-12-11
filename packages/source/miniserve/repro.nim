@@ -4,7 +4,7 @@
 ## Built in the cloud sandbox (V2): `repro build packages/source/miniserve`
 ## (PATH tool profile, rustc 1.97) produced a `miniserve` reporting
 ## `miniserve 0.35.0` and linking no OpenSSL. A file it served was
-## downloaded intact by this catalog's `aria2c` and `lftp`.
+## downloaded intact by `aria2c` and this catalog's `lftp`.
 ##
 ## ## Source
 ##

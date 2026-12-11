@@ -3,8 +3,8 @@
 ##
 ## Built in the cloud sandbox (V2): `repro build packages/source/dufs`
 ## (PATH tool profile, rustc 1.97) produced a `dufs` reporting `dufs 0.47.0`
-## and linking no OpenSSL. A file it served was downloaded intact by this
-## catalog's `aria2c`.
+## and linking no OpenSSL. A file it served was downloaded intact by
+## `aria2c`.
 ##
 ## ## Source
 ##
