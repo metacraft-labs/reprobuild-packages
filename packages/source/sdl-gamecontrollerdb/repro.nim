@@ -7,7 +7,7 @@
 ## takes the file whole (`dataFile`) from that commit's raw URL, whose bytes
 ## cannot move under the pin. The version is the commit's date. The SHA-256
 ## is of the bytes downloaded from that URL for this recipe. Status: built
-## in the cloud sandbox (V2).
+## from this recipe.
 ##
 ## The build only installs the file, as `usr/share/gamecontrollerdb.txt`,
 ## the path nixpkgs uses. SDL reads no default location: a game loads the

@@ -27,12 +27,12 @@ proc findCmakeConfigureAction(): BuildActionDef =
   raise newException(ValueError, "cmake configure action not found")
 
 suite "hidapiSource source recipe":
-  test "pins the release archive Debian publishes":
+  test "pins upstream's tag archive":
     let spec = registeredFetchSpec("hidapiSource")
     check spec.url == HidapiSourceUrl
     check spec.url ==
-      "https://deb.debian.org/debian/pool/main/h/hidapi/" &
-        "hidapi_0.15.0.orig.tar.gz"
+      "https://github.com/libusb/hidapi/archive/refs/tags/" &
+        "hidapi-0.15.0.tar.gz"
     check spec.hashHex == HidapiSourceHash
     check spec.hashAlg == dshaSha256
     check spec.kind == dfkTarball

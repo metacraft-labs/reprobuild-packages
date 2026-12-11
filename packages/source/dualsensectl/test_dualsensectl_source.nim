@@ -67,6 +67,10 @@ suite "dualsensectlSource source recipe":
     check "completion/_dualsensectl" in DualsensectlCompletionsPatch
     check "'zsh' / 'site-functions'" in DualsensectlCompletionsPatch
     check DualsensectlCompletionsPatch.endsWith(">> src/meson.build")
+    # Unit tests register no patch action (no project root), so check that
+    # the recipe hands the patch to meson_package.
+    const recipeText = staticRead("repro.nim")
+    check "srcPatches = @[DualsensectlCompletionsPatch]" in recipeText
 
   test "publishes the program":
     let artifacts = registeredArtifacts("dualsensectlSource")

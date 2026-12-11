@@ -10,7 +10,7 @@
 ## Source: the SourceForge release `linuxconsoletools-1.8.1.tar.bz2`
 ## (2022-05-21; there is no later release). Its SHA-256 is the one
 ## SourceForge publishes for the file, and the bytes downloaded for this
-## recipe hash to the same value. Status: built in the cloud sandbox (V2).
+## recipe hash to the same value. Status: built from this recipe.
 ##
 ## The project ships plain Makefiles and no configure step. The same make
 ## variables go to the build and the install, because `jscal-store` and
@@ -29,7 +29,11 @@
 ## * Upstream installs its udev helper and the Stelladaptor rules under
 ##   `$(DESTDIR)/lib/udev`, outside the prefix; they are moved under
 ##   `$(PREFIX)/lib/udev`, the merged-/usr location, as Debian moves them
-##   to udev's own directory.
+##   to udev's own directory. The Stelladaptor rules run
+##   `/usr/bin/evdev-joystick` by that absolute path, and `jscal-store`
+##   (`/bin/sh`) and `jscal-restore` (`/bin/bash`) call `udevadm` and keep
+##   calibrations in `/var/lib/joystick`, so they work on an image that
+##   installs the package at `/usr` with those host tools present.
 ##
 ## `SYSTEMD_SUPPORT` stays off, as in nixpkgs: it only adds an
 ## `sd_notify` call to `inputattach`, and upstream ships no unit file.

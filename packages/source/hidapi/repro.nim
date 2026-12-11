@@ -10,11 +10,10 @@
 ## release build.
 ##
 ## Source: hidapi 0.15.0 (2025-05-18), the release nixpkgs and Debian ship,
-## from the Debian archive's `hidapi_0.15.0.orig.tar.gz`, which is
-## upstream's GitHub archive of tag `hidapi-0.15.0` (top directory
-## `hidapi-hidapi-0.15.0`). Its SHA-256 is the one Debian's source package
-## publishes for the file, and the downloaded bytes match it. Status: not
-## built.
+## from upstream's GitHub archive of tag `hidapi-0.15.0` (top directory
+## `hidapi-hidapi-0.15.0`). Debian's `hidapi_0.15.0.orig.tar.gz` is the same
+## file: its SHA-256 is the one Debian's source package publishes, and the
+## bytes downloaded from the URL below match it. Status: not built.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -23,8 +22,8 @@ import repro_dsl_stdlib/types/package_result
 const
   HidapiVersion* = "0.15.0"
   HidapiSourceUrl* =
-    "https://deb.debian.org/debian/pool/main/h/hidapi/hidapi_" &
-      HidapiVersion & ".orig.tar.gz"
+    "https://github.com/libusb/hidapi/archive/refs/tags/hidapi-" &
+      HidapiVersion & ".tar.gz"
   HidapiSourceHash* =
     "5d84dec684c27b97b921d2f3b73218cb773cf4ea915caee317ac8fc73cef8136"
   HidapiSourceRepository* = "https://github.com/libusb/hidapi"

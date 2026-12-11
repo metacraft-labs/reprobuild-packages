@@ -4,10 +4,13 @@
 ## It reads the battery and firmware state and sets the lightbar, player
 ## LEDs, microphone, speaker volume, adaptive triggers and power-off of a
 ## controller connected over USB or Bluetooth, through the controller's
-## hidraw node. It finds the controller with libudev, talks to it with
-## hidapi's hidraw backend and uses D-Bus for its `monitor` command. Using
-## a controller needs access to its hidraw node, which game-devices-udev's
-## PlayStation rules give the user at the active seat.
+## hidraw node. It finds the controller and talks to it with hidapi's
+## hidraw backend, follows hotplug for its `monitor` command with a libudev
+## monitor on input devices, and asks BlueZ over the system D-Bus to power
+## off a controller connected over Bluetooth. Using a controller needs
+## access to its hidraw node, which udev rules such as the upstream
+## game-devices-udev project's PlayStation rules give the user at the
+## active seat.
 ##
 ## Source: tag `v0.7` (2025-02-08), commit `6fd63887`, the newest release.
 ## Upstream publishes no release archives or checksums, so the fetch is a
@@ -82,9 +85,9 @@ package dualsensectlSource:
     "pkg-config"
 
   buildDeps:
-    ## Finds the controllers among the hidraw devices.
+    ## The `monitor` command's hotplug watch on input devices.
     "libudev"
-    ## `dbus-1`, for the `monitor` command.
+    ## `dbus-1`, to ask BlueZ to power off a Bluetooth controller.
     "dbus"
     ## `hidapi-hidraw`, the hidraw backend.
     "hidapi"
