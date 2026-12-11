@@ -2,8 +2,8 @@
 dependency name a recipe declares resolves to a package.
 
 A name in a recipe's dependency block (`nativeBuildDeps:`, `buildDeps:`,
-`runtimeDeps:`, any other `...Deps:` block, and `uses:`) resolves when one of
-these provides it:
+`runtimeDeps:`, any other `...Deps:` block, and `uses:`), under every
+platform condition or variant arm, resolves when one of these provides it:
 
 * a source recipe of this catalog, by its selector (`packages/source/<name>`);
   a recipe's private `...Source` identity is not a package name;
@@ -11,9 +11,15 @@ these provides it:
   package a provisioning contribution targets (`provisioningFor "<name>"` in
   `packages/contributions/*/repro.nim`);
 * a package of reprobuild's standard library
-  (`libs/repro_dsl_stdlib/src/repro_dsl_stdlib/`), read from the engine
-  checkout config.nims compiles against: `$REPROBUILD_SRC`, else
+  (`libs/repro_dsl_stdlib/src/repro_dsl_stdlib/`), or a library name the
+  engine's from-source resolver maps to a recipe of this catalog
+  (`FromSourceRecipeAliases`, `libudev` -> `systemd`), both read from the
+  engine checkout config.nims compiles against: `$REPROBUILD_SRC`, else
   `../reprobuild`.
+
+A `nimble:` name is resolved by the Nimble package index, which this check
+does not read. An entry that is not a string literal fails: the check reads
+recipes as text and does not skip what it cannot read.
 
 Without this check a recipe that depends on a name nothing provides passes
 until a build tries to resolve that name.
@@ -36,11 +42,24 @@ PROVIDED_PACKAGE = re.compile(
 CONTRIBUTION = re.compile(r'^provisioningFor\s+"(?P<name>[^"]+)"', re.MULTILINE)
 DEPENDENCY_BLOCK = re.compile(
     r"^(?P<indent>[ \t]*)(?P<kind>uses|[a-z][A-Za-z]*Deps)[ \t]*:[ \t]*(?P<rest>.*)$")
-SELECTOR = re.compile(r'^"(?P<selector>[^"\\]*)"[ \t]*(?:#.*)?$')
+# An entry: a selector string, optionally bound to a Nim name
+# (`"nim >=2.2 <3.0" as nim2`).
+SELECTOR = re.compile(
+    r'^"(?P<selector>[^"\\]*)"(?:[ \t]+as[ \t]+[A-Za-z_][A-Za-z0-9_]*)?[ \t]*(?:#.*)?$')
+# The package a selector names: its text up to the version range, cut where
+# reprobuild's from-source resolver cuts it (`m9r14fStripConstraint`).
+SELECTOR_NAME = re.compile(r"[^\s<>=~^]*")
+NAMESPACES = {"nimble"}
 # Lines that shape a block without declaring anything: platform conditions
-# (`when not defined(windows):`) and an empty block's `discard`.
-STRUCTURE = re.compile(r"^(?:(?:when|elif)\b.*:|else\s*:|discard)[ \t]*(?:#.*)?$")
+# (`when not defined(windows):`), variant arms (`case`, `of`, `if`, `elif`,
+# `else`) and an empty block's `discard`. The entries of every arm are read.
+STRUCTURE = re.compile(
+    r"^(?:(?:when|if|elif|of)\b.*:|case\b.*|else[ \t]*:|discard)[ \t]*(?:#.*)?$")
 STDLIB = Path("libs") / "repro_dsl_stdlib" / "src" / "repro_dsl_stdlib"
+RECIPE_ALIASES = Path("libs") / "repro_tool_profiles" / "src" / "repro_tool_profiles.nim"
+ALIAS_TABLE = re.compile(
+    r"^const FromSourceRecipeAliases\*\s*=\s*\[(?P<items>.*?)^\]", re.MULTILINE | re.DOTALL)
+ALIAS = re.compile(r'dependency:\s*"(?P<dependency>[^"]+)",\s*recipe:\s*"(?P<recipe>[^"]+)"')
 
 
 def dependency_entries(source: str) -> list[tuple[int, str, str | None]]:
@@ -80,10 +99,11 @@ def declared_packages(path: Path) -> set[str]:
             for match in PROVIDED_PACKAGE.finditer(text)}
 
 
-def catalog_packages(root: Path, recipes: list[Path]) -> set[str]:
-    """The package names this catalog provides: its source selectors, its
-    interfaces and the targets of its provisioning contributions."""
-    names = {recipe.name for recipe in recipes if (recipe / "repro.nim").is_file()}
+def catalog_packages(root: Path, selectors: set[str]) -> set[str]:
+    """The package names this catalog provides: its source recipes'
+    `selectors`, its interfaces and the targets of its provisioning
+    contributions."""
+    names = set(selectors)
     for path in sorted((root.parent / "interfaces").glob("*/repro.nim")):
         names |= declared_packages(path)
     for path in sorted((root.parent / "contributions").glob("*/repro.nim")):
@@ -99,20 +119,28 @@ def engine_checkout() -> Path:
     return Path(__file__).resolve().parents[2] / "reprobuild"
 
 
-def stdlib_packages(engine: Path) -> set[str] | None:
-    """The packages reprobuild's standard library declares, or None without a
-    checkout to read them from."""
+def engine_packages(engine: Path, recipes: set[str]) -> tuple[set[str], set[str]] | None:
+    """The names reprobuild provides, or None without a checkout to read them
+    from: its standard library's packages, and the library names its
+    from-source resolver maps to one of `recipes`. That resolver matches an
+    alias ignoring case, so those come lowercased."""
     stdlib = engine / STDLIB
     if not stdlib.is_dir():
         return None
-    names = set()
+    packages = set()
     for path in sorted(stdlib.rglob("*.nim")):
-        names |= declared_packages(path)
-    return names
+        packages |= declared_packages(path)
+    source = engine / RECIPE_ALIASES
+    table = (ALIAS_TABLE.search(source.read_text(encoding="utf-8-sig"))
+             if source.is_file() else None)
+    aliases = {alias["dependency"].lower() for alias in ALIAS.finditer(table["items"])
+               if alias["recipe"] in recipes} if table else set()
+    return packages, aliases
 
 
 def check_dependencies(root: Path, recipes: list[Path]) -> list[str]:
-    provided = catalog_packages(root, recipes)
+    selectors = {recipe.name for recipe in recipes if (recipe / "repro.nim").is_file()}
+    provided = catalog_packages(root, selectors)
     # Source recipes by selector, as the other checks name them; interfaces
     # and contributions by their directory under the catalog.
     definitions = [(recipe.name, recipe / "repro.nim") for recipe in recipes]
@@ -127,27 +155,38 @@ def check_dependencies(root: Path, recipes: list[Path]) -> list[str]:
         source = definition.read_text(encoding="utf-8-sig")
         for line, kind, selector in dependency_entries(source):
             where = f"{label}: repro.nim:{line}: {kind}"
-            words = selector.split() if selector else []
-            if not words:
+            if selector is None:
                 failures.append(
-                    f"{where} entry is not a package selector string; write the "
-                    f"dependency as a string literal such as \"zlib >=1.2\"")
-            elif words[0] not in provided:
-                outside.append((where, words[0]))
+                    f"{where} entry is not a string literal; this check reads "
+                    f"dependency names as text, so write the selector out "
+                    f"(\"zlib >=1.2\")")
+                continue
+            name = SELECTOR_NAME.match(selector)[0]
+            namespace, _, _ = name.rpartition(":")
+            if not name:
+                failures.append(f"{where} selector {selector!r} names no package")
+            elif namespace and namespace not in NAMESPACES:
+                failures.append(
+                    f"{where} names '{name}' in namespace '{namespace}', which "
+                    f"reprobuild does not know")
+            elif not namespace and name not in provided:
+                outside.append((where, name))
     if outside:
         engine = engine_checkout()
-        stdlib = stdlib_packages(engine)
-        if stdlib is None:
+        known = engine_packages(engine, selectors)
+        if known is None:
             failures.append(
                 f"no reprobuild checkout at {engine}: {len(outside)} dependency "
                 f"names that no catalog package provides cannot be resolved "
                 f"against its standard library; set REPROBUILD_SRC to the engine "
                 f"checkout")
         else:
+            stdlib, aliases = known
             failures += [
                 f"{where} names '{name}', which no catalog recipe, interface or "
                 f"contribution and no reprobuild stdlib package provides"
-                for where, name in outside if name not in stdlib]
+                for where, name in outside
+                if name not in stdlib and name.lower() not in aliases]
     return failures
 
 
