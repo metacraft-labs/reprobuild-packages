@@ -6,8 +6,9 @@ Run the source recipes first (`repro build packages/source/perl-moo`,
 installs of the catalog's `perl`, its `libxcrypt` and the seven module
 recipes, the way a system image lays them out, and bind-mounts it over `/usr`
 in a private mount namespace, so neither the host's perl nor its modules are
-reachable. A `/usr/bin/sh` is linked in for the perl wrapper; the test's own
-interpreter and `mount` come from outside `/usr`.
+reachable. `/usr/bin/sh` and `/usr/bin/dirname`, which the perl wrapper runs,
+are linked in from outside `/usr`, as are the test's own interpreter and
+`mount`.
 
 It passes only if, inside that namespace:
 
@@ -15,7 +16,9 @@ It passes only if, inside that namespace:
 * `perl -MMoo -MPath::Tiny -MTemplate -e1` succeeds with `PERL5LIB` naming
   the composed module directory, and every module it loads comes from the
   composed `/usr`;
-* a Moo class, a Path::Tiny round trip and a Template expansion work;
+* a Moo class with a role and an `around` modifier (so Role::Tiny and
+  Class::Method::Modifiers load), a Path::Tiny round trip and a Template
+  expansion work, and no step reports a missing command;
 * without `PERL5LIB` the same `perl -MMoo -e1` fails (no ambient copy).
 
 Needs root (or user namespaces) for `unshare -m`. Prints the receipt's path.
@@ -35,12 +38,15 @@ MODULES = [
     "perl-moo", "perl-path-tiny", "perl-appconfig", "perl-template-toolkit",
 ]
 PROGRAM = r"""
+package Bumps; use Moo::Role; requires 'bump';
 package Counter; use Moo; has count => (is => 'rw', default => 0);
 sub bump { my $s = shift; $s->count($s->count + 1); $s }
+around bump => sub { my ($orig, $s) = @_; $s->$orig->$orig };
+with 'Bumps';
 package main;
 use Path::Tiny; use Template;
-my $c = Counter->new->bump->bump;
-die "Moo\n" unless $c->count == 2;
+my $c = Counter->new->bump;
+die "Moo\n" unless $c->count == 2 && $c->does('Bumps');
 my $dir = Path::Tiny->tempdir;
 $dir->child('in.tt')->spew_utf8('[% game %] has [% n %] cards');
 my $out = '';
@@ -124,12 +130,14 @@ def main():
         sources[name] = str(tree)
     # The module recipes' `bin/perl-*` commands and wrapped scripts print
     # build-tree paths; the composed image is addressed through /usr only.
-    sh = shutil.which("sh")
-    assert sh and not sh.startswith("/usr/"), "need a sh outside /usr"
+    # The perl wrapper also runs `dirname`; a ReproOS /usr has coreutils.
     (composed / "bin").mkdir(exist_ok=True)
-    if (composed / "bin/sh").exists():
-        (composed / "bin/sh").unlink()
-    (composed / "bin/sh").symlink_to(os.path.realpath(sh))
+    for tool in ["sh", "dirname"]:
+        found = shutil.which(tool)
+        assert found and not found.startswith("/usr/"), f"need a {tool} outside /usr"
+        if (composed / "bin" / tool).exists():
+            (composed / "bin" / tool).unlink()
+        (composed / "bin" / tool).symlink_to(os.path.realpath(found))
     python = os.path.realpath(sys.executable)
     assert not python.startswith("/usr/"), "run this with a python outside /usr"
     proc = subprocess.run(
@@ -145,8 +153,11 @@ def main():
     exercise = results["exercise"]
     assert exercise["exit"] == 0, exercise["stderr"]
     assert exercise["stdout"].splitlines()[-1] == "ok"
+    for name, result in results.items():
+        assert "command not found" not in result["stderr"], (name, result["stderr"])
     for line in exercise["stdout"].splitlines():
-        if line.startswith("INC "):
+        # Moo records the program's own Counter class as loaded from "-e".
+        if line.startswith("INC ") and line != "INC -e":
             assert line[4:].startswith("/usr/lib/perl5/"), line
     for module in ["Moo.pm", "Path/Tiny.pm", "Template.pm", "AppConfig.pm",
                    "Role/Tiny.pm", "Sub/Quote.pm", "Class/Method/Modifiers.pm"]:
