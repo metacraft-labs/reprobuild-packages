@@ -18,11 +18,12 @@
 ##
 ## Built in the cloud sandbox (V2).
 ##
-## Upstream defect in 3.26.1: `unstr` reads a table's header without
-## converting it from network byte order, so on a little-endian host it
-## calls every sorted or randomized table "in file order" and stops. With
-## `-c` it skips that test and writes the strings in table order, then
-## exits 1 when it runs past the offsets for the same reason.
+## Upstream defect in 3.26.1, patched here: `unstr` reads a table's header
+## without converting it from network byte order, so on a little-endian
+## host it calls every sorted or randomized table "in file order" and stops
+## (with `-c` it writes the strings, then exits 1 past the last offset).
+## `FortuneModUnstrByteOrderPatch` converts the five header fields after
+## reading them. Upstream's master branch still has the defect.
 ##
 ## ## Build
 ##
@@ -134,6 +135,19 @@ const
       "src/datfiles/off/CMakeLists.txt; " &
       "grep -q '^    DESTINATION \"share/games/fortunes/off\"$' " &
       "src/datfiles/off/CMakeLists.txt"
+  ## Convert `unstr`'s table header from network byte order right after
+  ## reading it (once: the `grep` keeps a rerun from converting twice).
+  FortuneModUnstrHeaderConversion* =
+    "    tbl.str_version = ntohl(tbl.str_version);" &
+      " tbl.str_numstr = ntohl(tbl.str_numstr);" &
+      " tbl.str_longlen = ntohl(tbl.str_longlen);" &
+      " tbl.str_shortlen = ntohl(tbl.str_shortlen);" &
+      " tbl.str_flags = ntohl(tbl.str_flags);"
+  FortuneModUnstrByteOrderPatch* =
+    "grep -q 'tbl.str_flags = ntohl(tbl.str_flags);' src/util/unstr.c || " &
+      "sed -i '/^    err_fread(tbl.stuff, sizeof(tbl.stuff), 1, Dataf);$/a\\" &
+      FortuneModUnstrHeaderConversion & "' src/util/unstr.c; " &
+      "grep -q 'tbl.str_flags = ntohl(tbl.str_flags);' src/util/unstr.c"
 
 proc offensiveRequested*(): bool =
   ## Whether this build includes the offensive databases: the `offensive`
@@ -147,6 +161,7 @@ proc fortuneModSourcePatches*(offensive: bool): seq[string] =
     FortuneModRulesOfAcquisitionPatch,
     FortuneModCookieInstallPatch,
     FortuneModOffensiveInstallPatch,
+    FortuneModUnstrByteOrderPatch,
   ]
   if not offensive:
     result.add(FortuneModMenWomenPatch)

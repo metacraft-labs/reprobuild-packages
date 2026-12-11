@@ -108,12 +108,13 @@ suite "fortuneModSource source recipe":
   test "the source adjustments install fortune to bin and keep the pages":
     for offensive in [false, true]:
       let patches = fortuneModSourcePatches(offensive)
-      check patches[0 .. 4] == @[
+      check patches[0 .. 5] == @[
         FortuneModBinDirPatch,
         FortuneModManPagePatch,
         FortuneModRulesOfAcquisitionPatch,
         FortuneModCookieInstallPatch,
         FortuneModOffensiveInstallPatch,
+        FortuneModUnstrByteOrderPatch,
       ]
     check "\"bin\"" in FortuneModBinDirPatch
     check "_fortune__generate_docbook" in FortuneModManPagePatch
@@ -181,11 +182,13 @@ suite "fortuneModSource source recipe":
         if found >= 0:
           at = found + adjustment.len
       # The rules that install the databases name prefix-relative
-      # directories.
+      # directories, and `unstr` converts the table header it reads.
       check "DESTINATION \"share/games/fortunes\"|' " &
         "src/datfiles/CMakeLists.txt" in script
       check "DESTINATION \"share/games/fortunes/off\"|' " &
         "src/datfiles/off/CMakeLists.txt" in script
+      check "tbl.str_flags = ntohl(tbl.str_flags);" in script
+      check "tbl.str_numstr = ntohl(tbl.str_numstr);" in script
       for tool in ["sh", "sed", "grep"]:
         let index = patches[0].toolIdentityRefs.find(tool)
         check index >= 0
