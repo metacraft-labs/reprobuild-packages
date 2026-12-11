@@ -35,12 +35,12 @@ const
     "gcc >=11",
     "python3",
     "pkg-config",
+    "gettext >=0.21",
   ]
   GlibBuildDeps* = [
     "pcre2 >=10.34",
     "libffi",
     "zlib",
-    "gettext >=0.21",
   ]
 
 package glib2Source:
@@ -61,12 +61,12 @@ package glib2Source:
     "gcc >=11"
     "python3"
     "pkg-config"
+    "gettext >=0.21"
 
   buildDeps:
     "pcre2 >=10.34"
     "libffi"
     "zlib"
-    "gettext >=0.21"
 
   config:
     discard

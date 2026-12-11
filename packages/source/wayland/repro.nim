@@ -165,7 +165,7 @@ package waylandSource:
     "ninja >=1.10"
     ## Meson consumes the pkg-config interface; provisioning may satisfy it
     ## with pkgconf, but the recipe names the public capability it invokes.
-    "pkg-config >=1.8"
+    "pkg-config"
     ## glibc's public limits.h delegates Linux ABI constants to
     ## linux/limits.h, so compiler feature probes need kernel headers.
     "linux-headers >=4.19"
