@@ -62,6 +62,7 @@ const sourceTestFiles* = [
   "packages/source/grub/test_grub_source.nim",
   "packages/source/gsettings-desktop-schemas/test_gsettings_desktop_schemas_source.nim",
   "packages/source/gtk4/test_gtk4_source.nim",
+  "packages/source/gyp/test_gyp_source.nim",
   "packages/source/gzip/test_gzip_source.nim",
   "packages/source/harfbuzz/test_harfbuzz_source.nim",
   "packages/source/highway/test_highway_source.nim",

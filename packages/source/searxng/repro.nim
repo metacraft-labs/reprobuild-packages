@@ -80,10 +80,19 @@ package searxngSource:
       shell "test -f $out/" & SitePackages & "/msgspec/_core.cpython-313-arm-linux-gnueabihf.so"
       # The launcher runs the host's interpreter (inside an add-on unit that
       # is the bound closure's /usr/bin/python3) with this tree first on the
-      # path. Arguments pass through to `searx.webapp`.
+      # path. Arguments pass through to `searx.webapp`. `-P` keeps the
+      # directory the launcher is started from off `sys.path`, where `-m`
+      # would otherwise put it first, ahead of `searx` and the standard
+      # library. Nothing here can hold the host's interpreter to 3.11, the
+      # first with `-P`, so the flag is on the command line, which an older
+      # interpreter refuses, rather than PYTHONSAFEPATH, which it ignores.
+      # The caller's PYTHONPATH follows this tree without its empty entries
+      # (a leading, trailing or doubled `:`), each of which would put the
+      # working directory back on `sys.path`, which `-P` does not filter.
       shell "printf '#!/bin/sh\\nPREFIX=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)\\n" &
-        "PYTHONPATH=\"$PREFIX/" & SitePackages & "${PYTHONPATH:+:$PYTHONPATH}\" " &
-        "exec /usr/bin/python3 -m searx.webapp \"$@\"\\n' > $out/bin/searxng"
+        "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; do [ -z \"$e\" ] || printf \":%%s\" \"$e\"; done)\\n" &
+        "PYTHONPATH=\"$PREFIX/" & SitePackages & "$CALLER_PYTHONPATH\" " &
+        "exec /usr/bin/python3 -P -m searx.webapp \"$@\"\\n' > $out/bin/searxng"
       shell "chmod +x $out/bin/searxng"
 
   runtimeDeps:
