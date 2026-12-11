@@ -2,12 +2,17 @@
 ## built from its KDE Frameworks 6.10.0 release tarball.
 ##
 ## libkdegames requires `KF6DNSSD` in its `find_package(KF6 ... REQUIRED)`
-## call, for the network-game code of its private library; that is the only
-## consumer in this catalog today. 6.10.0 is the KDE Frameworks release every
-## other KF6 recipe here pins.
+## call, for the network-game code of its private library. That is its only
+## consumer, and libkdegames is not in the catalog yet. 6.10.0 is the KDE
+## Frameworks release every other KF6 recipe here pins.
 ##
 ## Digest: the SHA-256 that download.kde.org publishes beside the tarball
 ## (`kdnssd-6.10.0.tar.xz.sha256`), checked against the downloaded bytes.
+## That file comes from the same host as the tarball, so the OpenPGP
+## signature beside it (`kdnssd-6.10.0.tar.xz.sig`) was checked too: it
+## verifies against Nicolas Fella's release key, fingerprint
+## `90A9 68AC A845 37CC 27B9  9EAF 2C8D F587 A6D4 AAC1`, as published in KDE's
+## release keyring (`sysadmin/release-keyring`, `keys/nicolasfella@key1.asc`).
 ## Not built: its consumers need the Qt 6 and KDE Frameworks closure, which
 ## was not built in the cloud sandbox.
 ##

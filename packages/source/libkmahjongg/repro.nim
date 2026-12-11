@@ -4,7 +4,13 @@
 ##
 ## Digest: the SHA-256 that download.kde.org publishes beside the tarball
 ## (`libkmahjongg-26.12.0.tar.xz.sha256`), checked against the downloaded
-## bytes. It matches the hash Nixpkgs pins.
+## bytes. It matches the hash Nixpkgs pins. That file comes from the same
+## host as the tarball, so the OpenPGP signature beside it
+## (`libkmahjongg-26.12.0.tar.xz.sig`) was checked too: it verifies against
+## Heiko Becker's release key, fingerprint
+## `D81C 0CB3 8EB7 25EF 6691  C385 BB46 3350 D6EF 31EF`, as published in
+## KDE's release keyring (`sysadmin/release-keyring`,
+## `keys/heikobecker@key1.asc`).
 ## Not built: it needs the Qt 6 and KDE Frameworks closure, which was not
 ## built in the cloud sandbox.
 ##
