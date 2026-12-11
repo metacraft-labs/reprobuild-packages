@@ -1,166 +1,158 @@
-## Source-from-tarball xz recipe — the SIXTY-THIRD real from-source
-## production recipe to exercise the M9.H/I/K trio. xz is THE canonical
-## modern LZMA2 compressor / decompressor on Linux — every
-## ``.tar.xz`` release tarball on ftp.gnu.org / kernel.org / freedesktop
-## reaches for ``xz`` (the binary) and ``liblzma`` (the library) for
-## extraction, and every recipe in this corpus that vendors a
-## ``.tar.xz`` source archive (kernel + glib2 + util-linux + gettext
-## + gnutls + qt6-base + ...) consumes ``xz``'s output transparently
-## via the c_cpp_* fetch action's ``tar -xf`` invocation, which probes
-## libmagic / file-extension and shells out to ``xzdec`` / ``xz`` for
-## the lzma path.
+## Source-from-tarball xz recipe: XZ Utils, the ``xz`` compressor /
+## decompressor and the ``liblzma`` library.
 ##
-## ## Why xz matters for the v1 desktop story
+## xz / liblzma sit at the foundation of source-tarball extraction and of
+## every package format that uses an LZMA payload:
 ##
-## xz / liblzma sit at the foundation of every modern source-tarball
-## extraction + every package format that uses lzma compression as its
-## payload codec:
+##   * Every recipe in this catalog whose ``fetch:`` names a ``.tar.xz``
+##     archive unpacks it with ``tar -xf``, which runs ``xz`` for the
+##     LZMA2 payload; the fetch edge declares ``xz`` for that reason.
+##   * Recipes that name ``xz`` directly: ``tar`` runs it for ``-J``;
+##     ``libtiff``, ``squashfs-tools`` and ``python3`` link ``liblzma``
+##     (TIFF's LZMA codec, squashfs's xz compressor, Python's ``lzma``
+##     module); the kernel's host-side objtool links it through libelf;
+##     ``curl``, ``find`` and ``gzip`` declare it for their ``.tar.xz``
+##     sources.
+##   * RPM, pacman (``.pkg.tar.xz``), dpkg (``data.tar.xz``) and ostree
+##     link ``liblzma`` or run ``xz`` for their payloads.
 ##
-##   * Every recipe in ``recipes/packages/source/`` that vendors a
-##     ``.tar.xz`` upstream archive depends transitively on ``xz``'s
-##     decompression path. The convention layer's M9.K fetch action
-##     shells out to ``tar -xf`` which auto-detects lzma framing and
-##     spawns ``xz --decompress`` for the payload.
-##   * RPM packages (Fedora / openSUSE / RHEL family) historically used
-##     lzma payload compression; modern RPMs use zstd but the lzma path
-##     is still supported by ``rpm2cpio`` for legacy archives.
-##   * Arch's pacman package format (``.pkg.tar.xz``) uses lzma payload
-##     compression; the ``pacman`` resolver shells out to ``xz``.
-##   * Debian's ``.deb`` packages can use lzma payload compression
-##     (``XZ-compressed``); ``dpkg`` shells out to ``xz`` for the
-##     ``data.tar.xz`` member.
-##   * The kernel's ``CONFIG_KERNEL_XZ`` + ``CONFIG_KEXEC_FILE`` paths
-##     decompress lzma-encoded payloads using the in-tree xz_dec/
-##     unpacker which mirrors the userspace liblzma's API surface.
-##   * GNOME's flatpak ``ostree`` repos use lzma compression for the
-##     content-addressed blob store; libostree links against liblzma.
+## ## Version: 5.8.5
 ##
-## ## sha256 strategy
+## 5.8.5 (2026-12-03) is upstream's current stable release, from v5.8,
+## the only branch upstream still releases from. It is the first release
+## that carries the fix for every liblzma and xz advisory upstream lists:
 ##
-## We vendor the upstream 5.6.3 .tar.xz at
-## ``recipes/packages/source/xz/vendor/xz-5.6.3.tar.xz`` and reference
-## it via a ``file://`` URL. The tukaani.org release URL is recorded as
-## ``sourceUrl`` in the ``versions:`` block for documentation and
-## future-bump purposes, but the live ``fetch:`` block points at the
-## vendored copy so the convention layer's emitted fetch action is
-## offline-reproducible.
+##   * CVE-2025-31115: the multithreaded .xz decoder frees memory too early
+##     on invalid input (5.3.3alpha to 5.8.0; fixed in 5.8.1). The previous
+##     pin, 5.6.3, is affected.
+##   * CVE-2026-34743: buffer overflow in ``lzma_index_append()`` (5.8.2
+##     and older).
+##   * GHSA-5qpq-xqfv-j9pg: invalid write when a decoder is reinitialized
+##     after an allocation failure (5.8.3 and older).
+##   * GHSA-vhhh-g38j-pr8q, GHSA-6237-3fq8-r2hg and GHSA-jvh7-x64f-69mg:
+##     LZMA2 encoder data corruption, x86 BCJ filter deadlock and data
+##     corruption, and threaded encoder reinitialization bugs (5.8.4 and
+##     older).
 ##
-## ## Version choice — 5.6.3 (current upstream stable, post-CVE-2024-3094)
+## 5.6.0 and 5.6.1 carry the CVE-2024-3094 backdoor; never pin either.
 ##
-## xz releases are cut on tukaani.org under tags of the form ``v<X>.<Y>.<Z>``.
-## 5.6.3 is the current stable as of mid-2026 — the 5.6.0 / 5.6.1
-## releases shipped the CVE-2024-3094 malicious backdoor, 5.6.2 was the
-## first clean post-incident release, and 5.6.3 ships the upstream's
-## subsequent build-determinism fixes + the rewritten ``build-to-host.m4``
-## sysmacro. The 5.6.x line carries the ABI-stable liblzma 5.x SONAME
-## the v1 desktop's tarball-extraction consumers depend on; anything
-## ``>=5.4`` covers the post-incident shape.
+## ## Source and digest
 ##
-## sha256 = db0590629b6f0fa36e74aea5f9731dc6f8df068ce7b7bafa45301832a5eebc3a
-##  (computed locally over the vendored ``xz-5.6.3.tar.xz``,
-##  1,503,860 bytes; downloaded once from the upstream URL recorded
-##  in ``versions:`` above).
+## The tarball is upstream's release asset on GitHub, where tukaani.org's
+## download links point; tukaani.org itself does not serve the 5.8
+## tarballs (``https://tukaani.org/xz/xz-5.8.5.tar.xz`` answers 404). The
+## sha256 is of that 1,677,716-byte file. It was recorded after
+## upstream's detached signature (``xz-5.8.5.tar.xz.sig``) verified as a
+## good signature by the primary key of Lasse Collin
+## <lasse.collin@tukaani.org>, fingerprint
+## ``3690 C240 CE51 B467 0D30  AD1C 38EE 757D 6918 4620``: the key
+## tukaani.org publishes at https://tukaani.org/misc/lasse_collin_pubkey.txt,
+## and the key keys.openpgp.org and keyserver.ubuntu.com serve under that
+## fingerprint verifies the same signature. The same key
+## signs the annotated ``v5.8.5`` tag, and the Codeberg and SourceForge
+## copies of the tarball have the same sha256. Every file in the tarball
+## that is also in the tag's tree is identical to it except ``ChangeLog``
+## (generated from the git log) and ``po/lv.po`` (merged at release time).
+## The files only in the tarball are autotools, libtool and gettext
+## output; ``m4/build-to-host.m4`` is gettext's serial-5 macro.
+##
+## The archive is ``.tar.xz``, as in Nixpkgs
+## (``pkgs/by-name/xz/xz/package.nix``). Spack takes the SourceForge
+## ``.tar.bz2`` of the same release.
 ##
 ## ## Build shape
 ##
-## The c_cpp_autotools convention (M9.K) reads both the M9.H ``fetch:``
-## block and the M9.I ``configureFlags:`` block off this package's
-## registries and lowers them into fetch + ``./configure`` + ``make``
-## BuildActions; the per-artifact build body + install glue lands in
-## M9.L; the recipe records the executable + library artifacts via the
-## ``executable`` + ``library`` blocks so the M9.K artifact registry
-## already knows what binary + shared object to expect.
+## The c_cpp_autotools convention reads the ``fetch:`` block and lowers it
+## into fetch + ``./configure`` + ``make`` + install actions through the
+## ``autotools_package`` constructor in ``build:``; the ``executable`` and
+## ``library`` blocks name the two artifacts it harvests.
 ##
 ## ## Artifacts
 ##
-## xz's autotools build emits two load-bearing outputs from a single
-## ``./configure`` + ``make`` invocation:
+##   * ``xz``      -- ``/usr/bin/xz``, the compressor / decompressor CLI.
+##   * ``libLzma`` -- ``liblzma.so`` (the upstream SONAME ``lzma``,
+##                    PascalCased like ``libCrypto`` / ``libExpat``).
 ##
-##   * ``xz``        — ``/usr/bin/xz``, the canonical compressor /
-##                      decompressor CLI consumed by ``tar -xf`` for
-##                      ``.tar.xz`` payloads + every distro packager.
-##   * ``libLzma``   — ``libLzma.so`` (PascalCased from the upstream
-##                      SONAME ``lzma``), the C library that linked
-##                      consumers (rpm / dpkg / pacman / kernel
-##                      module-load / ostree) reach for instead of
-##                      shelling out to the binary.
+## xz also installs ``xzdec``, ``lzmadec``, ``lzmainfo``, the ``unxz`` /
+## ``xzcat`` / ``lzma`` links and the ``xzdiff`` / ``xzgrep`` / ``xzless``
+## scripts under ``/usr/bin/``; only the canonical binary and the library
+## are recorded as artifacts.
 ##
-## NOTE: xz also installs ``xzdec`` (decode-only variant) + ``lzmainfo``
-## + ``unxz`` symlinks + the ``xzdiff`` / ``xzgrep`` shell wrappers
-## under ``/usr/bin/``; v1 only records the canonical compressor binary
-## + the load-bearing library. Downstream recipes that need ``xzdec``
-## for a lighter decoder-only profile would lift the artifact
-## registration in a follow-up batch.
+## ## Configure options
+##
+##   * ``--disable-static`` -- shared ``liblzma`` only, unless the
+##     ``staticLibrary`` configurable asks for the archive too.
+##   * ``--disable-doc``    -- no documentation beyond the man pages.
+##   * ``--disable-rpath``  -- no libtool RPATH; the install mirror embeds
+##     a portable ``$ORIGIN`` path instead (hence ``patchelf``).
+##
+## NLS, threads and the sandbox keep upstream's defaults, as in Nixpkgs
+## and Spack, neither of which sets them.
 ##
 ## ## Configurables
 ##
-## v1 ships NO configurables — the configure flags are hardcoded to
-## the modern-desktop baseline per the task brief:
-##
-##   * ``--disable-static`` — skip the static archive (not used by the
-##                              v1 desktop story; the liblzma consumers
-##                              link dynamically).
-##   * ``--disable-doc``    — skip the texinfo / pdf manual build
-##                              (heavy build-time cost, not needed at
-##                              runtime).
-##   * ``--disable-rpath``  — skip the libtool RPATH embedding (the v1
-##                              desktop's dynamic linker resolves via
-##                              standard /lib + /usr/lib search paths,
-##                              not via embedded RPATH).
+##   * ``staticLibrary: bool = false`` -- also build and install
+##     ``liblzma.a`` (``--enable-static``). It mirrors Spack's
+##     ``libs=static`` and Nixpkgs' ``enableStatic``. The default keeps the
+##     shared-only build this recipe always had, which is also Nixpkgs'
+##     default (its stdenv passes ``--disable-static``); Spack builds both
+##     by default. There is no static-only build (Nixpkgs ``enableStatic``
+##     passes ``--disable-shared``) because the ``libLzma`` artifact and
+##     the ``xz`` CLI use the shared library. Spack's ``pic`` variant only
+##     affects that static archive and is not mirrored.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
+const
+  XzVersion* = "5.8.5"
+  XzSourceUrl* =
+    "https://github.com/tukaani-project/xz/releases/download/v" & XzVersion &
+    "/xz-" & XzVersion & ".tar.xz"
+  XzSourceHash* =
+    "753b33d20371fc0765e202763ef7771000b255fcb0b73951cf8c2baa86be47d2"
+  XzSourceRepository* = "https://github.com/tukaani-project/xz.git"
+  XzStaticLibraryConfigKey* = "package.xzSource.staticLibrary"
+
 # ---------------------------------------------------------------------------
 # Package declaration
 # ---------------------------------------------------------------------------
 
+func xzConfigureOptions*(staticLibrary: bool): seq[string] =
+  ## The configure options for one choice of the configurables.
+  @[if staticLibrary: "--enable-static" else: "--disable-static",
+    "--disable-doc", "--disable-rpath"]
+
 proc xzConfigureOptions*(): seq[string] =
-  @["--disable-static", "--disable-doc", "--disable-rpath"]
+  ## The configure options for the configurables as currently set. Read
+  ## through the key-only reader, so a misspelt key fails instead of
+  ## quietly answering with a default.
+  xzConfigureOptions(readConfigurable[bool](XzStaticLibraryConfigKey))
 
 package xzSource:
-  ## From-source xz / liblzma — sixty-third M9.H/I/K production recipe.
-  ## THE canonical modern LZMA2 compressor on Linux; every ``.tar.xz``
-  ## extraction shells through ``xz``, every package format with lzma
-  ## payload (rpm / pacman / dpkg / ostree) links against ``liblzma``.
+  ## From-source xz / liblzma. Every ``.tar.xz`` extraction runs ``xz``;
+  ## every package format with an LZMA payload (rpm / pacman / dpkg /
+  ## ostree) links ``liblzma``.
   ##
-  ## Tier-2b c_cpp_autotools convention consumer: the convention layer
-  ## reads the ``fetch:`` block (registered via ``registeredFetchSpec``)
-  ## and the ``configureFlags:`` block (registered via
-  ## ``registeredBuildFlags`` on the ``"configure"`` channel) and
-  ## lowers them into fetch + configure BuildActions wired with the
-  ## right URL + hash + flags. One-executable + one-library artifact
-  ## recipe.
+  ## Tier-2b c_cpp_autotools convention consumer: the ``fetch:`` block
+  ## and the ``autotools_package`` constructor in ``build:`` lower into
+  ## fetch + configure + make + install actions. One-executable +
+  ## one-library artifact recipe.
 
   versions:
-    ## Pinned upstream tag. ``sourceUrl`` records the canonical
-    ## tukaani.org release tarball URL so a future maintainer running
-    ## ``repro update-source`` can re-fetch from upstream; the live
-    ## ``fetch:`` block below points at the vendored copy for
-    ## deterministic offline test reproduction.
-    ##
-    ## ``sourceRepository`` points at the canonical github.com mirror
-    ## the upstream maintainers publish the xz-utils source tree on
-    ## (after the CVE-2024-3094 incident the project migrated active
-    ## development to github.com/tukaani-project/xz).
-    "5.6.3":
-      sourceRevision = "v5.6.3"
-      sourceUrl = "https://tukaani.org/xz/xz-5.6.3.tar.xz"
-      sourceRepository = "https://github.com/tukaani-project/xz.git"
+    ## Pinned upstream release. ``sourceRevision`` is its signed tag and
+    ## ``sourceRepository`` upstream's primary Git repository.
+    "5.8.5":
+      sourceRevision = "v" & XzVersion
+      sourceUrl = XzSourceUrl
+      sourceRepository = XzSourceRepository
 
   fetch:
-    ## Vendored tarball (option 1 per the M9.K acceptance plan).
-    ## ``file://`` URL keeps the build deterministic when the network
-    ## is unavailable; the convention layer's argv carries this URL
-    ## verbatim so the engine's content-addressed cache fingerprint
-    ## stays stable across rebuilds.
-    ##
-    ## sha256 was computed over the vendored 1,503,860-byte tarball
-    ## downloaded once from the upstream URL recorded in
-    ## ``versions:`` above.
-    url: "https://tukaani.org/xz/xz-5.6.3.tar.xz"
-    sha256: "db0590629b6f0fa36e74aea5f9731dc6f8df068ce7b7bafa45301832a5eebc3a"
+    ## Upstream's release tarball; see "Source and digest" above for how
+    ## the sha256 was checked against upstream's signature.
+    url: XzSourceUrl
+    sha256: XzSourceHash
     extractStrip: 1
 
   nativeBuildDeps:
@@ -196,14 +188,14 @@ package xzSource:
     "patchelf"
 
   config:
-    ## No prefix lifted from `configureFlags:`; flags inlined in the `build:` block.
-    discard
+    ## Also build and install the static ``liblzma.a``
+    ## (``--enable-static``). Off by default: the shared library only.
+    staticLibrary: bool = false
+
   executable xz:
     ## ``/usr/bin/xz`` — the canonical LZMA2 compressor / decompressor
     ## CLI consumed by ``tar -xf`` for ``.tar.xz`` payloads + every
-    ## distro packager's payload-extraction path. v1 records the
-    ## artifact only; the per-artifact build body lands in M9.L when
-    ## the convention's make-spawn + install-glue closes.
+    ## distro packager's payload-extraction path.
     discard
 
   library libLzma:
@@ -212,12 +204,12 @@ package xzSource:
     ## of shelling out to the ``xz`` CLI. The upstream SONAME ``lzma``
     ## is PascalCased to ``libLzma`` per the libCrypto / libExpat /
     ## libGlib2 / libGnutls precedent of preserving the canonical
-    ## ``lib`` prefix while PascalCasing the SONAME body. v1 records
-    ## the artifact only; the per-artifact build body lands in M9.L.
+    ## ``lib`` prefix while PascalCasing the SONAME body.
     discard
 
   build:
-    ## M9.R.5b — explicit `build:` block constructed from the lifted `config:` values + the inlined verbatim flags. Calls the M9.R.2b high-level `autotools_package(...)` constructor.
+    ## The ``autotools_package`` constructor with the options the
+    ## configurables select.
     setCurrentOwningPackageOverride("xzSource")
     try:
       let pkg = autotools_package(
