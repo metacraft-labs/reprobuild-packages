@@ -9,8 +9,9 @@
 ## packages/source/gnutls``): the library, its ``gnutls.pc`` and header
 ## report 3.8.14, a program linked against it gets "3.8.14" from
 ## ``gnutls_check_version`` and finds TLS 1.0, TLS 1.1 and DTLS 1.0 missing
-## from ``gnutls_protocol_list``, and zlib and brotli are linked rather than
-## loaded with ``dlopen``. Without a build output it skips.
+## from ``gnutls_protocol_list``, zlib and brotli are linked rather than
+## loaded with ``dlopen``, and the library names the configured trust store.
+## Without a build output it skips.
 
 import std/[os, sequtils, strutils, unittest]
 
@@ -44,6 +45,10 @@ const ExpectedConfigureFlags = @[
   "--with-zlib=link",
   "--with-brotli=link",
   "--without-zstd",
+  "--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt",
+  "--disable-libdane",
+  "--without-tpm",
+  "--without-tpm2",
 ]
 
 const ExpectedLibraryDeps = @[
@@ -51,7 +56,7 @@ const ExpectedLibraryDeps = @[
   "gmp >=6.2",
   "libtasn1 >=4.20",
   "zlib",
-  "brotli >=1.0",
+  "brotli >=1.2.1",
 ]
 
 proc argValues(action: BuildActionDef; name: string): seq[string] =
@@ -148,6 +153,18 @@ suite "gnutlsSource — from-source recipe":
     check flags.filterIt(it.startsWith("--with-zlib") or
       it.startsWith("--with-brotli")).allIt(it.endsWith("=link"))
 
+  test "configure names the trust store and turns off what the catalog lacks":
+    # Left to configure, the trust store is the first CA bundle on the
+    # build machine, and DANE and both TPM backends follow whatever
+    # libraries the build machine has.
+    let flags = configureFlags()
+    check "--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt" in flags
+    check flags.filterIt(it.startsWith("--with-default-trust-store")).len == 1
+    for off in ["--disable-libdane", "--without-tpm", "--without-tpm2"]:
+      check off in flags
+    for on in ["--enable-libdane", "--with-tpm", "--with-tpm2"]:
+      check flags.filterIt(it == on or it.startsWith(on & "=")).len == 0
+
   test "the cxx configurable builds the C++ wrapper":
     setConfigurable[bool](GnutlsCxxConfigKey, true)
     try:
@@ -208,6 +225,16 @@ suite "gnutls build output":
                      "libtasn1.so.6", "libnettle.so", "libhogweed.so",
                      "libgmp.so"]:
         check ("Shared library: [" & soname) in dynamic.output
+      # DANE is a separate library, and the TPM backends would be loaded
+      # with dlopen: neither the DANE library nor the TPM code is built.
+      check not fileExists(usr / "lib" / "libgnutls-dane.so.0")
+      check not fileExists(usr / "lib" / "pkgconfig" / "gnutls-dane.pc")
+      let image = readFile(library)
+      for absent in ["libtspi", "libtss2"]:
+        check absent notin image
+
+      # The library names the configured trust store.
+      check image.contains("/etc/ssl/certs/ca-certificates.crt\0")
 
       # A program linked against the built library reports its version,
       # then the protocols the library supports.

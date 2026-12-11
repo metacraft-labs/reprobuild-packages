@@ -44,6 +44,13 @@
 ##   time; ``--with-zlib=link`` and ``--with-brotli=link`` link them, so they
 ##   are ``DT_NEEDED`` entries of ``libgnutls.so`` and ``Requires.private``
 ##   entries of ``gnutls.pc``, like every other dependency of this recipe.
+##   brotli is asked for at 1.2.1, the catalog's version, rather than
+##   configure's 1.0.0 minimum, so an older decoder is not picked up.
+## * The CA bundle is read at run time from
+##   ``/etc/ssl/certs/ca-certificates.crt`` (see
+##   ``--with-default-trust-store-file``). The system provides it, or the
+##   catalog's ``packages/source/ca-certificates`` recipe, which installs it
+##   at that path; it is not a dependency of the library itself.
 ##
 ## ## Configure flags
 ##
@@ -51,8 +58,11 @@
 ##
 ##   * ``--disable-static``   — skip the static archive.
 ##   * ``--disable-doc``      — skip the texinfo / pdf manual build.
-##   * ``--without-p11-kit``  — skip the PKCS#11 token-discovery layer; the
-##                               built-in certificate store is used.
+##   * ``--without-p11-kit``  — skip the PKCS#11 trust and token layer; the
+##                               system trust store is then only the file
+##                               named by
+##                               ``--with-default-trust-store-file``
+##                               (see below).
 ##   * ``--disable-tools``    — skip gnutls-cli, gnutls-serv and certtool.
 ##   * ``--disable-cxx``      — skip the C++ wrapper (the ``cxx``
 ##                               configurable below turns it on).
@@ -80,6 +90,16 @@
 ##     ``brotli`` configurables), see Dependencies.
 ##   * ``--without-zstd``: zstd certificate compression stays off, so the
 ##     result does not depend on whether the build machine has libzstd.
+##   * ``--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt``
+##     (not new in 3.8.14, but not passed before): without it, configure
+##     records the first CA bundle it finds on the build machine, and with
+##     ``--without-p11-kit`` that file is the library's whole system trust
+##     store. The path is the one the catalog's ``ca-certificates`` recipe
+##     installs.
+##   * ``--disable-libdane``, ``--without-tpm`` and ``--without-tpm2``: DANE
+##     (libunbound), TPM 1.2 (trousers) and TPM 2 (tpm2-tss) stay off. The
+##     catalog has none of these libraries, so configure would otherwise
+##     enable each one by whether the build machine has it.
 ##
 ## The other options added since 3.8.8, ``--enable-hpke``,
 ## ``--enable-crypto-auditing`` and ``--with-leancrypto``, keep their
@@ -160,7 +180,7 @@ const
     "gmp >=6.2",
     "libtasn1 >=4.20",
     "zlib",
-    "brotli >=1.0",
+    "brotli >=1.2.1",
   ]
     ## Both the build and the runtime dependencies: every one is a
     ## ``DT_NEEDED`` entry of ``libgnutls.so`` (zlib and brotli while their
@@ -184,6 +204,10 @@ proc gnutlsConfigureOptions*(cxx: bool = false; withZlib: bool = true;
     (if withZlib: "--with-zlib=link" else: "--without-zlib"),
     (if withBrotli: "--with-brotli=link" else: "--without-brotli"),
     "--without-zstd",
+    "--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt",
+    "--disable-libdane",
+    "--without-tpm",
+    "--without-tpm2",
   ]
 
 # ---------------------------------------------------------------------------
@@ -253,9 +277,10 @@ package gnutlsSource:
     ## recipe compiles, before any option is read.
     "zlib"
     ## Certificate compression (``--with-brotli=link``); configure probes
-    ## ``libbrotlienc`` and ``libbrotlidec`` >= 1.0.0. Declared even when
-    ## the ``brotli`` option is off, as zlib is.
-    "brotli >=1.0"
+    ## ``libbrotlienc`` and ``libbrotlidec`` >= 1.0.0, and the recipe asks
+    ## for 1.2.1 (see Dependencies). Declared even when the ``brotli``
+    ## option is off, as zlib is.
+    "brotli >=1.2.1"
 
   config:
     ## The C++ wrapper library ``libgnutlsxx`` (Nixpkgs ``cxxBindings``).
@@ -295,4 +320,4 @@ package gnutlsSource:
     "gmp >=6.2"
     "libtasn1 >=4.20"
     "zlib"
-    "brotli >=1.0"
+    "brotli >=1.2.1"
