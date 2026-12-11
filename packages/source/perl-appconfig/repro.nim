@@ -16,11 +16,16 @@
 ##   spack-packages 8dae3aff7ae3aef11a43261096832aa5ea7f602d:
 ##   Nixpkgs `perlPackages.AppConfig` (1.71) and Spack `perl-appconfig`
 ##   (1.71). Same version and digest.
-## * Verification: the contract tests check the fetch, the dependencies and
-##   the build actions.
-##   `packages/source/perl-moo/tests/verify_composed_perl.py` checks built
-##   modules: it composes `/usr` from the catalog's `perl` and these modules
-##   and runs `perl -MMoo -MPath::Tiny -MTemplate -e1` there.
+## * Verification: built with `repro build` (path-provisioned tools) against
+##   the catalog's `perl` 5.40.0, itself built from source.
+##   `packages/source/perl-moo/tests/verify_composed_perl.py` then composed
+##   `/usr` from the catalog's `perl`, `libxcrypt` and these modules, mounted
+##   it over `/usr` in a private mount namespace, and ran `perl -MMoo
+##   -MPath::Tiny -MTemplate -e1` and a program using a Moo role and modifier,
+##   Path::Tiny and a Template expansion, with every module loaded from
+##   `/usr/lib/perl5`; without `PERL5LIB` the same `perl` did not find Moo.
+##   The contract tests check the fetch, the dependencies and the build
+##   actions.
 
 import repro_project_dsl
 import ../perl_module_support

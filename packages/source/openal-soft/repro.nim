@@ -13,12 +13,14 @@
 ## is identical to upstream's `1.25.2` git tag.
 ##
 ## License: LGPL-2.0-or-later (the bundled fmt is MIT, PFFFT BSD-like).
-## Verification: the contract tests check the fetch, the dependency and the
-## configure options. `tests/verify_openal.py` checks a built copy: it
-## compiles a C program against the install, renders a tone through OpenAL
-## Soft's loopback device, and checks that `libopenal.so.1` and the libraries
-## it loads come from the catalog; with `AL/al.h` or `libopenal.so` withheld
-## the compile or the link must fail.
+## Verification: built from this recipe with `repro build` (path-provisioned
+## tools, the catalog's alsa-lib built from source). `tests/verify_openal.py`
+## then compiled a C program against the install, rendered a tone through
+## OpenAL Soft's loopback device, and found `libopenal.so.1` and
+## `libasound.so.2` loaded from the catalog's builds and no host header or
+## library in the CMake cache; with `AL/al.h` or `libopenal.so` withheld, the
+## compile or the link failed. The contract tests check the fetch, the
+## dependency and the configure options.
 ##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library. Backends are linked rather than dlopen()ed by soname
