@@ -38,7 +38,8 @@ suite "oha source recipe":
 
   test "declares make and configure's tools for jemalloc, and no system TLS":
     let deps = registeredNativeBuildDeps("ohaSource")
-    for tool in ["make", "awk", "cmp", "diff"]:
+    for tool in ["make", "sh", "awk", "cmp", "diff", "sed", "grep", "tr",
+                 "cat", "rm", "mkdir", "mv", "uname", "binutils"]:
       check tool in deps
     for absent in ["cmake", "perl", "nasm", "openssl", "pkg-config"]:
       check not deps.anyIt(it.startsWith(absent))
@@ -70,10 +71,25 @@ suite "oha source recipe":
 
   test "overriding an option reaches the build":
     setConfigurable[bool](OhaHttp3ConfigKey, true)
+    setConfigurable[bool](OhaLtoConfigKey, true)
     try:
       check ohaRequestedFeatures() == @["http3"]
+      resetBuildActionRegistry()
+      buildOhaSourcePackage()
+      var withFeature, withLto = 0
+      for action in registeredBuildActions():
+        if action.call.arguments.anyIt(it.name == "features" and
+            it.encodedValue == "http3"):
+          inc withFeature
+        if ("CARGO_PROFILE_RELEASE_LTO", "fat") in action.env:
+          inc withLto
+      check withFeature >= 2
+      check withLto >= 2
     finally:
       resetConfigurable(OhaHttp3ConfigKey)
+      resetConfigurable(OhaLtoConfigKey)
+      resetBuildActionRegistry()
+      buildOhaSourcePackage()
     check ohaRequestedFeatures().len == 0
 
 suite "oha interface":

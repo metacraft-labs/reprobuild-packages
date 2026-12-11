@@ -35,13 +35,15 @@
 ##
 ## `pkgs/by-name/gp/gping/package.nix` builds the same release with
 ## `rustPlatform.buildRustPackage` and no feature flags, puts `iputils` in
-## its `nativeCheckInputs` on Linux only (for its tests), and installs `gping.1` from the GitHub tree. The crate
-## does not ship `gping.1`, so this recipe publishes only the command.
+## its `nativeCheckInputs` on Linux only (for its tests), and installs
+## `gping.1` from the GitHub tree. The crate does not ship `gping.1`, so
+## this recipe publishes only the command.
 ## Nixpkgs exposes no override options for it and Spack has no package, so
 ## there is no option to mirror.
 ##
 ## Built in the cloud sandbox (V2): `repro build packages/source/gping` with
-## `--tool-provisioning=path`, then `gping --version` (2026-12-10).
+## `--tool-provisioning=path`, then `gping --version` (2026-12-10). Path
+## mode only; Nix- and tarball-mode builds were not run.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

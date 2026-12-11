@@ -9,8 +9,9 @@
 ## 1.17.0, the latest stable release (tag `v1.17.0`) and the version
 ## nixpkgs carries. The `.crate` SHA-256 below is the checksum crates.io's
 ## index publishes for `oha 1.17.0`; the downloaded crate was hashed and
-## matched it (2026-12-10). The crate needs rustc 1.88 or newer
-## (`rust-version`, edition 2024).
+## matched it (2026-12-10). The crate declares rustc 1.88 (`rust-version`,
+## edition 2024); its locked closure needs 1.89, which the recipe's
+## `rustc >=1.92` covers.
 ##
 ## ## TLS: rustls, not OpenSSL
 ##
@@ -27,8 +28,10 @@
 ## compile C on x86_64-linux-gnu through the `cc` crate: `aws-lc-sys` (the
 ## rustls crypto provider), `ring`, `libsqlite3-sys` (the `bundled` SQLite
 ## that `rusqlite` uses for `--db-url`) and `tikv-jemalloc-sys`, whose build
-## script runs jemalloc's own `configure` and `make`. Hence `gcc` and `make`
-## below.
+## script runs jemalloc's own `configure` and `make`. Hence `gcc`, `make`,
+## `binutils` (jemalloc's `ar`) and the shell tools its `configure` runs,
+## all declared below: the cargo edges get no tools beyond what the recipe
+## declares.
 ##
 ## ## Options
 ##
@@ -66,7 +69,8 @@
 ## whatever AWS-LC the host has.
 ##
 ## Built in the cloud sandbox (V2): `repro build packages/source/oha` with
-## `--tool-provisioning=path`, then `oha --version` (2026-12-10).
+## `--tool-provisioning=path`, then `oha --version` (2026-12-10). Path mode
+## only; Nix- and tarball-mode builds were not run.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -128,14 +132,26 @@ package ohaSource:
     # `tikv-jemalloc-sys`, and the driver rustc links the executable
     # through.
     "gcc >=11"
-    # `tikv-jemalloc-sys` runs jemalloc's autoconf `configure` and then
-    # `make`. Like the catalog's autotools recipes, the configure script
-    # needs awk, cmp and diff, and an action's PATH holds only what is
-    # declared.
+    # `tikv-jemalloc-sys`'s build script runs jemalloc's autoconf
+    # `configure` through `sh` and then `make`. Unlike `autotools_package`,
+    # `cargo_package` gives its edges no tool identities of its own, so the
+    # shell and every tool the configure script and the Makefile run are
+    # declared here (`ar` comes from binutils; `expr` comes with the
+    # coreutils of `tr` and `cat`).
     "make"
+    "sh"
     "awk"
     "cmp"
     "diff"
+    "sed"
+    "grep"
+    "tr"
+    "cat"
+    "rm"
+    "mkdir"
+    "mv"
+    "uname"
+    "binutils"
     # The vendor step unpacks each `.crate` (gzip tarballs; tar execs gzip).
     "tar"
     "gzip"

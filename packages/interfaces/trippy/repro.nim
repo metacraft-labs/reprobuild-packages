@@ -6,7 +6,9 @@
 ## below realizes it from upstream's own Linux x86_64 release archive.
 ##
 ## `trip` opens raw sockets, so it needs `CAP_NET_RAW` (or root) at run
-## time. Granting that belongs to the system that installs it.
+## time; its `-u`/`--unprivileged` mode is macOS-only in 0.13, so it does
+## not avoid this on Linux. Granting that belongs to the system that
+## installs it.
 ##
 ## Version 0.13.0 (tag `0.13.0`), the same release the source recipe
 ## builds. The archive `trippy-0.13.0-x86_64-unknown-linux-musl.tar.gz` is

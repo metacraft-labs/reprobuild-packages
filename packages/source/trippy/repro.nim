@@ -30,8 +30,9 @@
 ## ## What it needs at run time
 ##
 ## `trip` sends ICMP, UDP and TCP probes through raw sockets, so it needs
-## `CAP_NET_RAW` (or root) when it runs. Granting that capability belongs to
-## the system that installs it, not to this build.
+## `CAP_NET_RAW` (or root) when it runs. Its `-u`/`--unprivileged` mode is
+## macOS-only in 0.13, so it does not avoid this on Linux. Granting that
+## capability belongs to the system that installs it, not to this build.
 ##
 ## ## Nixpkgs prior art
 ##
@@ -42,7 +43,8 @@
 ## there is no option to mirror.
 ##
 ## Built in the cloud sandbox (V2): `repro build packages/source/trippy` with
-## `--tool-provisioning=path`, then `trip --version` (2026-12-10).
+## `--tool-provisioning=path`, then `trip --version` (2026-12-10). Path
+## mode only; Nix- and tarball-mode builds were not run.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
