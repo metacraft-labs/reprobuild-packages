@@ -98,6 +98,17 @@ suite "the standard Python entry launcher":
       check run.code == 0
       check run.imported == @["abs/entry_extra.py"]
 
+    test "the package's module directory comes first, without an empty entry":
+      # With no absolute caller entry left, PYTHONPATH is the module
+      # directory alone; a `:` after it would stand for the working
+      # directory.
+      for pythonPath in [none(string), some(""), some("lib:.")]:
+        let run = runPlanted("entryModulesDemoSource", "demo", EntryStub,
+          Shadows, ["--help"], pythonPath = pythonPath,
+          plantedInPrefix = ["share/demo/entry_extra.py"])
+        check run.code == 0
+        check run.imported == @["$out/share/demo/entry_extra.py"]
+
     test "the script's own directory stays off sys.path":
       # Modules beside the script, as in a shared /usr/libexec. Both -P and
       # PYTHONSAFEPATH keep that directory off; the hooks launcher has -P

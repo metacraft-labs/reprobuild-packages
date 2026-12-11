@@ -1,7 +1,7 @@
 ## Demo packages for packages/source/test_python_entry_launcher.nim, not
 ## catalog packages: one upstream entry script installed with the standard
-## launcher, once for a tool that runs hooks, and once as upstream's
-## `make install` installs it.
+## launcher, once for a tool that runs hooks, once with a module directory
+## of its own, and once as upstream's `make install` installs it.
 
 import repro_project_dsl
 
@@ -39,6 +39,26 @@ package entryHooksDemoSource:
   executable hookedDemo:
     build:
       shell installPythonEntry("$extracted/demo", "demo", hooks = true)
+
+  runtimeDeps:
+    "python3 >=3.11"
+
+package entryModulesDemoSource:
+  ## A script that imports modules installed in `share/demo`.
+  versions:
+    "1.0.0":
+      sourceRevision = "1.0.0"
+
+  nativeBuildDeps:
+    "sh"
+    "mkdir"
+    "cp"
+    "chmod"
+
+  executable modulesDemo:
+    build:
+      shell installPythonEntry("$extracted/demo", "demo",
+        modules = ["share/demo"])
 
   runtimeDeps:
     "python3 >=3.11"
