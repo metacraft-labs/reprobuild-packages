@@ -99,7 +99,7 @@
 ##                                ``BUILD_STATIC_LIBS=OFF`` json-c
 ##                                precedent and the expat
 ##                                ``--disable-static`` precedent.
-##   * ``--without-zlib=auto`` — let the autotools probe decide whether
+##   * ``--with-zlib=auto``    — let the autotools probe decide whether
 ##                                to link the host zlib (used for WOFF
 ##                                font decompression); falls back to
 ##                                freetype's bundled zlib.
@@ -107,7 +107,9 @@
 ##                                (only used for compressed PCF bitmap
 ##                                fonts which the v1 desktop story
 ##                                doesn't ship).
-##   * ``--without-png=auto``  — let the autotools probe decide whether
+##   * ``--with-brotli=no``    — build without brotli, which FreeType
+##                                needs only to open WOFF2 fonts.
+##   * ``--with-png=auto``     — let the autotools probe decide whether
 ##                                to link libpng (used for color-emoji
 ##                                bitmap fonts).
 ##   * ``--without-harfbuzz``  — break the freetype <-> harfbuzz

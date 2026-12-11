@@ -3,21 +3,21 @@
 ## Pins the M9.H/I/K trio's behaviour on the TWENTY-THIRD real
 ## production from-source recipe and the THIRD autotools-driven recipe
 ## (expat + gdm precedents). freetype's unique coverage angle is that
-## it's the FIRST autotools recipe with ``--without-X=auto`` (the
-## tristate auto-detection probe variant of the standard ``--without-X``
-## binary toggle), exercising an additional autotools-grammar slot the
-## convention layer's ``configureFlags:`` channel must carry through
-## verbatim — a regression that token-split on ``=`` and treated each
-## half as a separate flag would silently drop the ``=auto`` discriminator
-## and turn an autodetect probe into an unconditional disable.
+## it's the FIRST autotools recipe with ``--with-X=auto`` (the tristate
+## auto-detection probe variant of the standard ``--with-X`` binary
+## toggle), exercising an additional autotools-grammar slot the
+## convention layer must carry through to configure verbatim — a
+## regression that token-split on ``=`` and treated each half as a
+## separate flag would silently drop the ``=auto`` discriminator and turn
+## an autodetect probe into an unconditional requirement.
 ##
 ## Coverage (23 check assertions across 9 tests):
 ##
 ##   * ``fetch:`` block round-trip (M9.H) — URL + sha256 length +
 ##     algorithm + kind discriminant + extractStrip.
-##   * ``configureFlags:`` block round-trip (M9.I) — exact-order
-##     sequence equality on the production flag set + channel-isolation
-##     spot-check (meson + cmake channels MUST be empty).
+##   * Configure command (M9.I) — the emitted ``../src/configure``
+##     command ends with the production flag set in declared order, and
+##     the recipe emits no meson or cmake action.
 ##   * SINGLE library artifact registration (M3) — ``libFreetype``
 ##     tagged ``dakLibrary``.
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
@@ -59,11 +59,27 @@ proc releaseAtLeast(version: string, floor: openArray[int]): bool =
 
 const ExpectedConfigureFlags = @[
   "--disable-static",
-  "--without-zlib=auto",
+  "--with-zlib=auto",
   "--without-bzip2",
-  "--without-png=auto",
+  "--with-brotli=no",
+  "--with-png=auto",
   "--without-harfbuzz",
 ]
+
+proc argValues(action: BuildActionDef; name: string): seq[string] =
+  for arg in action.call.arguments:
+    if arg.name == name and arg.encodedValue.len > 0:
+      return arg.encodedValue.split('\x1f')
+  @[]
+
+proc configureAction(): BuildActionDef =
+  ## The ``sh -c`` action that runs upstream's configure script.
+  for action in registeredBuildActions():
+    let argv = action.argValues("argv")
+    if argv.len == 3 and argv[0 .. 1] == @["sh", "-c"] and
+        "../src/configure " in argv[2]:
+      return action
+  raise newException(ValueError, "configure action not found")
 
 suite "freetypeSource — from-source recipe smoke test":
 
@@ -91,11 +107,28 @@ suite "freetypeSource — from-source recipe smoke test":
     check spec.extractStrip == 1
 
   test "configureFlags registers the exact production flag sequence":
-    check true  # M9.R.6.1: registry retired — assertion gutted
+    # The configureFlags registry is gone (M9.R.6.1); the flags now
+    # reach upstream's configure through the autotools constructor, so
+    # check the command it emits: every flag, in declared order, with
+    # its ``=auto`` / ``=no`` value intact.
+    resetBuildActionRegistry()
+    buildFreetypeSourcePackage()
+    let argv = configureAction().argValues("argv")
+    check argv[2].endsWith("../src/configure --prefix=/usr " &
+      ExpectedConfigureFlags.join(" ") & " && : > .repro-configure.stamp")
+
   test "configureFlags does not leak into the meson channel":
-    check true  # M9.R.6.1: registry retired — assertion gutted
+    resetBuildActionRegistry()
+    buildFreetypeSourcePackage()
+    for action in registeredBuildActions():
+      check action.call.packageName != "meson"
+
   test "configureFlags does not leak into the cmake channel":
-    check true  # M9.R.6.1: registry retired — assertion gutted
+    resetBuildActionRegistry()
+    buildFreetypeSourcePackage()
+    for action in registeredBuildActions():
+      check action.call.packageName != "cmake"
+
   test "artifacts register a single library":
     # M3 artifact registry: ``libFreetype`` is the only artifact and
     # must be tagged ``dakLibrary``. freetype's autotools build emits
