@@ -190,12 +190,62 @@ range or reaches the network unpinned at build time. The generators:
 Each tool's header has its usage; each consuming recipe's header has the
 exact command that refreshes its manifest.
 
+## Python launchers
+
+A recipe that installs a command written in Python usually writes a small
+`sh` launcher that puts the package's modules on `PYTHONPATH` and starts
+`python3`. When the launcher runs `python3 -c CODE`, `python3 -m MODULE` or
+`python3 -` (the program on stdin), Python puts the directory the command
+is started from first on `sys.path`, ahead of the standard library and the
+package's own modules. A `random.py`, a `tempfile.py` or a directory named
+like the package, left in a checkout, a download folder or `/tmp`, is then
+imported, and runs as whoever typed the command.
+
+So every launcher keeps the working directory off `sys.path`:
+
+- Pass `-P` right after the interpreter, written out in the recipe:
+  `exec python3 -P -m foo.cli "$@"`. The lint cannot see a flag the
+  recipe computes.
+- Or set `PYTHONSAFEPATH=1` for the interpreter
+  (`PYTHONSAFEPATH=1 exec python3 -m ...`, or `export PYTHONSAFEPATH=1`).
+  Unlike `-P`, the variable is inherited by every Python process the
+  command starts, and each of those then loses its own script's directory
+  from `sys.path` too, so prefer `-P`.
+- `-I` also keeps the working directory off `sys.path`, from Python 3.4 on,
+  but it ignores `PYTHONPATH` as well.
+- `-P` and `PYTHONSAFEPATH` arrived in Python 3.11; an older interpreter
+  refuses the flag and silently ignores the variable. A recipe whose
+  launcher relies on either requires `python3 >=3.11` at run time, and
+  wherever else it names python3, since its build may run the launcher. A
+  launcher that runs the host's interpreter by absolute path
+  (`/usr/bin/python3`) cannot be held to 3.11 by a dependency, so it passes
+  `-P`, which an older interpreter refuses, rather than the variable.
+- A launcher that runs a script file
+  (`exec python3 "$prefix/share/foo/foo.py" "$@"`) is not affected: Python
+  puts the script's own directory first, and that is inside the package.
+- Neither `-P` nor the variable filters `PYTHONPATH`: an empty entry in the
+  caller's `PYTHONPATH` (a trailing `:`) still stands for the current
+  directory.
+
+`scripts/check_catalog.py`, part of `repro lint`, rejects a launcher that
+breaks these rules; `tests/fixtures/python-launchers` holds the shapes it
+reads. The check reads recipes only, not the programs they install. A
+program that starts Python again usually repeats the command it was started
+with: Meson writes it into `build.ninja`, and some tools re-run themselves
+as root through `sudo`, which drops `PYTHONSAFEPATH`. Such a recipe either
+runs the program's own script by path, as `meson` runs `meson.py`, so the
+re-run starts by path as well, or patches `-P` into the program's command
+line; either way its tests run the re-run too. The `meson` and `gyp` tests
+run their recipe's launcher from a directory of planted modules
+(`packages/source/python_launcher_checks.nim`).
+
 ## Contributor Checks
 
 Run `repro lint` to validate the source catalog layout, package identity
-policy, and test inventory. Run `repro test` for the recipe regression tests
-and the catalog/inventory/graph checks. Each recipe test has its own compiled
-binary and execution edge; the root graph does not import the recipe modules.
+policy, Python launchers (see above), and test inventory. Run `repro test`
+for the recipe regression tests and the catalog/inventory/graph checks. Each
+recipe test has its own compiled binary and execution edge; the root graph
+does not import the recipe modules.
 
 | Command | Scope |
 | --- | --- |

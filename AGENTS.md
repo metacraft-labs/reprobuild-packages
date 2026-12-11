@@ -9,6 +9,11 @@ Keep package recipes independently importable from
 `packages/source/<selector>/repro.nim`. Do not add aggregate imports that make
 every package part of every provider compile.
 
+A recipe that installs a Python command writes a launcher that runs
+`python3 -P` (or sets `PYTHONSAFEPATH=1`) and requires `python3 >=3.11`, so
+the directory the command is started from never comes first on `sys.path`.
+`repro lint` rejects any other; README.md, "Python launchers", has the rule.
+
 Changes land on `dev`. Keep the public commit history user-facing and avoid
 workspace-specific implementation details.
 
