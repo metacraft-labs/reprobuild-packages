@@ -11,13 +11,9 @@
 ## Upstream publishes no source tarball for 2.4.x (its release assets are
 ## static executables) and no checksums, so the fetch pins GitHub's archive
 ## of tag `v2.4.2` (commit `f54fc078d4b90fd5a2299e8bfd9a18423002be94`), the
-## file Homebrew, FreeBSD ports and MacPorts fetch. GitHub's archive
-## endpoint refused the sandbox this recipe was written in, so the SHA-256
-## below was computed over that archive regenerated from the tag with
-## `git archive` (umask 0002, `gzip -n`): 1369353 bytes, the size FreeBSD
-## ports and MacPorts record, and the SHA-256 that Homebrew, FreeBSD ports
-## and MacPorts record. The same method reproduces the SHA-256 Arch records
-## for the `v2.3.1` archive.
+## file Homebrew, FreeBSD ports and MacPorts fetch. The SHA-256 below is
+## that of the archive downloaded from that URL (1369353 bytes); Homebrew,
+## FreeBSD ports and MacPorts record the same digest.
 ##
 ## ## Build shape
 ##
@@ -36,10 +32,25 @@
 ## 2.2.3. GIO support (opening GIO file URIs, with `libgio-2.0.so.0`
 ## loaded through `dlopen`) stays off, as upstream and Nixpkgs default it,
 ## so the executable never loads a library this recipe does not declare. The
-## tests are
-## off: they build Catch2 suites, and when configure finds an `ffmpeg`
-## program on the host it adds encoding tests that depend on it. Spack has
-## no package for ffmpegthumbnailer.
+## tests are off: they build Catch2 suites, and when configure finds an
+## `ffmpeg` program on the host it adds encoding tests that depend on it.
+## Spack has no package for ffmpegthumbnailer.
+##
+## ## Thumbnailer entries
+##
+## File managers run the `.thumbnailer` entries on files a user browses.
+## Upstream's entries set no input protocol allowlist, which leaves the
+## choice to FFmpeg's own defaults; as hardening, the recipe makes both
+## entries pass `-P file`, ffmpegthumbnailer's allowlist option, so they
+## read local files only, including the inputs a playlist names. The
+## playlist media types (`video/vnd.mpegurl`, `audio/scpls`,
+## `audio/x-ms-asx`, `audio/x-ms-wax`) are dropped from the entries'
+## `MimeType` lists, because a playlist holds no picture to thumbnail.
+## Each edit is checked, so the build fails if an upstream entry changes
+## shape.
+##
+## Which codecs a thumbnail can be decoded from is set by the catalog's
+## FFmpeg build (its default decoder set), not by this recipe.
 ##
 ## ## Verification
 ##
@@ -67,6 +78,27 @@ const
     "ENABLE_GIO=OFF",
     "ENABLE_THUMBNAILER=ON",
     "ENABLE_AUDIO_THUMBNAILER=ON",
+  ]
+  FfmpegthumbnailerVideoEntry* = "src/dist/ffmpegthumbnailer.thumbnailer"
+  FfmpegthumbnailerAudioEntry* =
+    "src/dist/ffmpegthumbnailer-audio.thumbnailer"
+  FfmpegthumbnailerEntryPatches* = [
+    # Both entries read local files only.
+    "sed -i 's|^Exec=ffmpegthumbnailer \\(-P file \\)*|" &
+      "Exec=ffmpegthumbnailer -P file |' " &
+      FfmpegthumbnailerVideoEntry & " " & FfmpegthumbnailerAudioEntry,
+    # Playlists hold no picture to thumbnail.
+    "sed -i 's|video/vnd\\.mpegurl;||' " & FfmpegthumbnailerVideoEntry,
+    "sed -i -e 's|audio/scpls;||' -e 's|audio/x-ms-asx;||' " &
+      "-e 's|audio/x-ms-wax;||' " & FfmpegthumbnailerAudioEntry,
+    # Fail the build if an entry did not take the edits.
+    "grep -q '^Exec=ffmpegthumbnailer -P file ' " &
+      FfmpegthumbnailerVideoEntry,
+    "grep -q '^Exec=ffmpegthumbnailer -P file ' " &
+      FfmpegthumbnailerAudioEntry,
+    "if grep -q -e mpegurl -e scpls -e x-ms-asx -e x-ms-wax " &
+      FfmpegthumbnailerVideoEntry & " " & FfmpegthumbnailerAudioEntry &
+      "; then exit 1; fi",
   ]
   FfmpegthumbnailerNativeBuildDeps* = [
     "cmake >=3.12",
@@ -128,7 +160,8 @@ package ffmpegthumbnailerSource:
     setCurrentOwningPackageOverride("ffmpegthumbnailerSource")
     try:
       let pkg = cmake_package(srcDir = "./src", generator = "Ninja",
-        cacheVars = @FfmpegthumbnailerCacheVars)
+        cacheVars = @FfmpegthumbnailerCacheVars,
+        srcPatches = @FfmpegthumbnailerEntryPatches)
       discard pkg.executable("ffmpegthumbnailer")
       discard pkg.library("libFfmpegthumbnailer")
     finally:

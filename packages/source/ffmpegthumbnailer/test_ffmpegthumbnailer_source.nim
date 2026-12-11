@@ -50,6 +50,31 @@ suite "ffmpegthumbnailerSource source recipe":
     check actionArgumentsMention("ENABLE_AUDIO_THUMBNAILER=ON")
     check not actionArgumentsMention("ENABLE_STATIC=ON")
 
+  test "restricts both thumbnailer entries to local files":
+    # Unit tests register no patch action (no project root), so check that
+    # the recipe hands the patches to cmake_package.
+    const recipeText = staticRead("repro.nim")
+    check "srcPatches = @FfmpegthumbnailerEntryPatches" in recipeText
+    for entry in [FfmpegthumbnailerVideoEntry, FfmpegthumbnailerAudioEntry]:
+      check entry.startsWith("src/dist/")
+      check entry.endsWith(".thumbnailer")
+    let rewrite = FfmpegthumbnailerEntryPatches[0]
+    check "Exec=ffmpegthumbnailer -P file " in rewrite
+    check FfmpegthumbnailerVideoEntry in rewrite
+    check FfmpegthumbnailerAudioEntry in rewrite
+    var guarded = 0
+    for patch in FfmpegthumbnailerEntryPatches:
+      if patch.startsWith("grep -q '^Exec=ffmpegthumbnailer -P file '"):
+        inc guarded
+    check guarded == 2
+    var playlistTypes = ""
+    for patch in FfmpegthumbnailerEntryPatches:
+      if patch.startsWith("sed -i"):
+        playlistTypes.add(patch)
+    for mimeType in ["mpegurl", "audio/scpls", "audio/x-ms-asx",
+        "audio/x-ms-wax"]:
+      check mimeType in playlistTypes
+
   test "publishes the executable and the library":
     let artifacts = registeredArtifacts("ffmpegthumbnailerSource")
     check artifacts.mapIt(it.artifactName) ==
@@ -67,4 +92,5 @@ suite "ffmpegthumbnailer interface":
         found = true
         check pkg.executables.mapIt(it.exportName) == @["ffmpegthumbnailer"]
         check pkg.libraries.mapIt(it.name) == @["libFfmpegthumbnailer"]
+        check pkg.tarballProvisioning.len == 0
     check found

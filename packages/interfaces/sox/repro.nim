@@ -21,3 +21,7 @@ package sox:
   executable soxi:
     ## `soxi [-V] [-t|-r|-c|-s|-d|-D|-b|-B|-p|-e|-a] <file>...`.
     discard
+
+  library libSoxNg:
+    ## `libsox_ng.so.5`, with `sox_ng.h`, `sox.h`, `sox_ng.pc` and `sox.pc`.
+    discard

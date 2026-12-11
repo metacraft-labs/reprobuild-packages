@@ -56,6 +56,15 @@ suite "libmediainfoSource source recipe":
     check "--without-libcurl" in script
     check "--with-libcurl " notin script
 
+  test "finds ZenLib through pkg-config only":
+    resetBuildActionRegistry()
+    buildLibmediainfoSourcePackage()
+    let script = configureScript()
+    for patch in LibmediainfoSourcePatches:
+      check patch in script
+    check script.find(LibmediainfoSourcePatches[0]) <
+      script.find("autoreconf -fi")
+
   test "publishes the shared library":
     let artifacts = registeredArtifacts("libmediainfoSource")
     check artifacts.mapIt(it.artifactName) == @["libMediainfo"]

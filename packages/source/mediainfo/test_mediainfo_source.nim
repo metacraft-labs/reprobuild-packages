@@ -51,6 +51,15 @@ suite "mediainfoSource source recipe":
     check "--prefix=/usr" in script
     check "Project/GNU/GUI" notin script
 
+  test "finds MediaInfoLib and ZenLib through pkg-config only":
+    resetBuildActionRegistry()
+    buildMediainfoSourcePackage()
+    let script = configureScript()
+    for patch in MediainfoSourcePatches:
+      check patch in script
+    check script.find(MediainfoSourcePatches[0]) <
+      script.find("autoreconf -fi")
+
   test "publishes the mediainfo executable":
     let artifacts = registeredArtifacts("mediainfoSource")
     check artifacts.mapIt(it.artifactName) == @["mediainfo"]
@@ -66,4 +75,5 @@ suite "mediainfo interface":
         found = true
         check pkg.executables.mapIt(it.exportName) == @["mediainfo"]
         check pkg.libraries.len == 0
+        check pkg.tarballProvisioning.len == 0
     check found

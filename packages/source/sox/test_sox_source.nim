@@ -100,11 +100,12 @@ suite "soxSource source recipe":
     check artifacts[2].kind == dakLibrary
 
 suite "sox interface":
-  test "names the executables the recipe publishes":
+  test "names the executables and the library the recipe publishes":
     discard soxInterface.sox
     var found = false
     for pkg in registeredPackages():
       if pkg.packageName == "sox":
         found = true
         check pkg.executables.mapIt(it.exportName) == @["sox", "soxi"]
+        check pkg.libraries.mapIt(it.name) == @["libSoxNg"]
     check found

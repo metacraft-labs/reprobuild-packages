@@ -21,7 +21,10 @@
 ## sources and include directories relative to it. `make install` installs
 ## `libmediainfo.so.0`, the `MediaInfo/` and `MediaInfoDLL/` headers and
 ## `libmediainfo.pc`, whose `Requires: libzen` hands consumers ZenLib's
-## flags. configure finds ZenLib through `pkg-config libzen`.
+## flags. configure finds ZenLib through `pkg-config libzen`. Upstream's
+## `configure.ac` would first ask a `libzen-config` script found on the
+## PATH, which the catalog's ZenLib does not install; the recipe removes
+## that probe, so a `libzen-config` on the host is never consulted.
 ##
 ## ## Options
 ##
@@ -61,6 +64,13 @@ const
     "--without-libcurl",
     "--without-libmms",
     "--without-graphviz",
+  ]
+  LibmediainfoConfigureAc* = LibmediainfoProjectDir & "/configure.ac"
+  LibmediainfoSourcePatches* = [
+    # Find ZenLib through pkg-config only, never a host `libzen-config`.
+    "sed -i 's/command -v libzen-config/:/' " & LibmediainfoConfigureAc,
+    "if grep -q 'command -v lib' " & LibmediainfoConfigureAc &
+      "; then exit 1; fi",
   ]
   LibmediainfoNativeBuildDeps* = [
     "awk",
@@ -127,7 +137,8 @@ package libmediainfoSource:
         srcDir = "./" & LibmediainfoProjectDir,
         buildDir = LibmediainfoProjectDir,
         configureOptions = @LibmediainfoConfigureOptions,
-        patchHardcodedFile = true)
+        patchHardcodedFile = true,
+        srcPatches = @LibmediainfoSourcePatches)
       discard pkg.library("libMediainfo")
     finally:
       clearCurrentOwningPackageOverride()

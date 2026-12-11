@@ -21,8 +21,11 @@
 ## that directory, because `Makefile.am` names its sources and include
 ## directories relative to it. configure finds MediaInfoLib and ZenLib
 ## through `pkg-config libmediainfo` and `pkg-config libzen`;
-## `libmediainfo.pc` adds `-lz`. `make install` installs `bin/mediainfo`
-## only.
+## `libmediainfo.pc` adds `-lz`. Upstream's `configure.ac` would first ask
+## `libmediainfo-config` and `libzen-config` scripts found on the PATH,
+## which the catalog's libraries do not install; the recipe removes those
+## probes, so such scripts on the host are never consulted. `make
+## install` installs `bin/mediainfo` only.
 ##
 ## ## Options
 ##
@@ -50,6 +53,15 @@ const
   MediainfoProjectDir* = "src/Project/GNU/CLI"
     ## Upstream's autotools project for the command-line tool inside the
     ## extracted tree; also the build directory.
+  MediainfoConfigureAc* = MediainfoProjectDir & "/configure.ac"
+  MediainfoSourcePatches* = [
+    # Find MediaInfoLib and ZenLib through pkg-config only, never a host
+    # `libmediainfo-config` or `libzen-config`.
+    "sed -i -e 's/command -v libmediainfo-config/:/' " &
+      "-e 's/command -v libzen-config/:/' " & MediainfoConfigureAc,
+    "if grep -q 'command -v lib' " & MediainfoConfigureAc &
+      "; then exit 1; fi",
+  ]
   MediainfoNativeBuildDeps* = [
     "awk",
     "cmp",
@@ -118,7 +130,8 @@ package mediainfoSource:
       let pkg = autotools_package(
         srcDir = "./" & MediainfoProjectDir,
         buildDir = MediainfoProjectDir,
-        patchHardcodedFile = true)
+        patchHardcodedFile = true,
+        srcPatches = @MediainfoSourcePatches)
       discard pkg.executable("mediainfo")
     finally:
       clearCurrentOwningPackageOverride()
