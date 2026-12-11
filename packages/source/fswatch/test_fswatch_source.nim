@@ -5,6 +5,7 @@ import std/[sequtils, strutils, unittest]
 
 import repro_project_dsl
 
+import ../source_recipe_paths
 import ./repro
 
 proc configureScripts(): seq[string] =
@@ -13,6 +14,18 @@ proc configureScripts(): seq[string] =
     for arg in action.call.arguments:
       if arg.encodedValue.contains("/configure"):
         result.add(arg.encodedValue)
+
+proc configureActions(): seq[BuildActionDef] =
+  ## Every configure action the build registered.
+  for action in registeredBuildActions():
+    if action.call.arguments.anyIt(it.encodedValue.contains("/configure")):
+      result.add(action)
+
+proc actionById(id: string): BuildActionDef =
+  for action in registeredBuildActions():
+    if action.id == id:
+      return action
+  raise newException(ValueError, "action not found: " & id)
 
 suite "fswatchSource source recipe":
   test "pins the release's distribution tarball":
@@ -44,6 +57,23 @@ suite "fswatchSource source recipe":
     check artifacts.mapIt(it.kind) == @[dakExecutable, dakLibrary]
     for artifact in artifacts:
       check artifact.packageName == "fswatchSource"
+
+  test "links the command with a run path to its own library":
+    let rpath = (
+      "LDFLAGS",
+      "-Wl,-rpath," & sourcePackageInstallPath("fswatch", "usr", "lib"))
+    check fswatchBuildEnvironment() == @[rpath]
+
+    resetBuildActionRegistry()
+    buildFswatchSourcePackage()
+    let configures = configureActions()
+    check configures.len == 1
+    for action in configures:
+      check rpath in action.env
+    check rpath in actionById(
+      "autotools-make-build-fswatchSource-build").env
+    check rpath in actionById(
+      "autotools-make-install-fswatchSource-build").env
 
 suite "fswatchSource nls configurable":
   test "is registered and defaults to on":

@@ -21,14 +21,23 @@
 ## `nls` configurable turns it off (`--disable-nls`). The messages come from
 ## the C library's gettext. Spack has no package for it.
 ##
-## Build status: built in the cloud sandbox (V2) on 2026-12-10, with
-## `repro build` and tools from PATH: with the install tree's `usr/lib` on
-## the loader path, `fswatch -1` reported a file created in the watched
-## directory.
+## The `fswatch` program links against `libfswatch`. Nixpkgs' linker
+## wrapper puts the output's `lib` on the program's run path by itself;
+## here `LDFLAGS` puts the `usr/lib` of this package's install tree there,
+## as the gettext recipe does for its tools, so the staged `fswatch` loads
+## the library built with it. The install mirror rewrites the run path of
+## its own copy to `$ORIGIN`-relative entries.
+##
+## Build status: built in the cloud sandbox (V2) on 2026-12-11, with
+## `repro build` and tools from PATH: the staged `fswatch` found
+## `libfswatch` through its run path, and `fswatch -1` reported a file
+## created in the watched directory.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
+
+import ../source_recipe_paths
 
 const
   FswatchVersion* = "1.22.0"
@@ -59,6 +68,14 @@ proc fswatchNlsRequested*(): bool =
   ## key-only reader, so a misspelt key fails instead of answering with a
   ## default.
   readConfigurable[bool](FswatchNlsConfigKey)
+
+proc fswatchBuildEnvironment*(): seq[(string, string)] =
+  ## The environment of the configure, make and install actions: a run
+  ## path to the install tree's `usr/lib`, where `libfswatch` lands.
+  @[(
+    "LDFLAGS",
+    "-Wl,-rpath," & sourcePackageInstallPath("fswatch", "usr", "lib")
+  )]
 
 package fswatchSource:
   versions:
@@ -101,7 +118,8 @@ package fswatchSource:
     try:
       let pkg = autotools_package(
         srcDir = "./src",
-        configureOptions = fswatchConfigureOptions(fswatchNlsRequested()))
+        configureOptions = fswatchConfigureOptions(fswatchNlsRequested()),
+        extraEnv = fswatchBuildEnvironment())
       discard pkg.executable("fswatch")
       discard pkg.library("libfswatch")
     finally:
