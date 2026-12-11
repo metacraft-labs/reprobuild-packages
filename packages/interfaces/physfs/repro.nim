@@ -9,8 +9,8 @@
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. The
 ## from-source realization is `packages/source/physfs`, which builds the
-## shared library, its static archive, `physfs.h` and `physfs.pc`. No release
-## archive is pinned: upstream publishes source releases only.
+## shared library, its static archive, `physfs.h` and `physfs.pc`. No archive
+## arm: upstream publishes no binaries.
 
 import repro_project_dsl
 

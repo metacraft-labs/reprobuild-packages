@@ -11,7 +11,8 @@
 ## uncompressed tar, `opensfx-1.0.3.tar`. The build checks that tar against
 ## the SHA-256 computed over the bytes extracted on the same day, so what is
 ## installed is pinned as well as what is fetched.
-## Verification: not built.
+## Verification: built from this recipe with `repro build`; the install holds
+## `usr/share/games/openttd/baseset/opensfx-1.0.3.tar`.
 ##
 ## Why the release and not a source build: the sound container `opensfx.cat`
 ## is packed from the WAV sources by catcodec, which the catalog does not
@@ -31,8 +32,8 @@
 ## Prior art: Nixpkgs `pkgs/by-name/op/openttd-opensfx/package.nix` builds
 ## 1.0.3 from the tagged source tree with catcodec; its openttd copies the
 ## set's tar into its own base-set directory when `withOpenSFX` (default true)
-## is set. Here the set stays a package of its own that the openttd recipe
-## names as a run-time dependency. Spack has no package.
+## is set. Here the set stays a package of its own that an openttd recipe
+## can name as a run-time dependency. Spack has no package.
 ##
 ## License: CC-BY-SA-3.0 for the sounds; the other files are GPL-2.0-or-later
 ## or CDDL-1.1 (upstream readme, section 1.1).

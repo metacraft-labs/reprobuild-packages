@@ -11,7 +11,8 @@
 ## uncompressed tar, `opengfx-8.0.tar`. The build checks that tar against the
 ## SHA-256 computed over the bytes extracted on the same day, so what is
 ## installed is pinned as well as what is fetched.
-## Verification: not built.
+## Verification: built from this recipe with `repro build`; the install holds
+## `usr/share/games/openttd/baseset/opengfx-8.0.tar`.
 ##
 ## Why the release and not a source build: OpenGFX's sprites are compiled by
 ## NML (`nmlc`) and its base-set descriptor needs grfcodec's `grfid` for the
@@ -33,7 +34,7 @@
 ## 8.0 from the tagged source tree with grfcodec and nml and installs the
 ## extracted set; its openttd copies the set into its own base-set directory
 ## when `withOpenGFX` (default true) is set. Here the set stays a package of
-## its own that the openttd recipe names as a run-time dependency. Spack has
+## its own that an openttd recipe can name as a run-time dependency. Spack has
 ## no package.
 ##
 ## License: GPL-2.0-only.

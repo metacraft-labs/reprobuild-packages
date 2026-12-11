@@ -30,6 +30,8 @@ suite "physfsSource source recipe":
     let spec = registeredFetchSpec("physfsSource")
     check spec.url == PhysfsSourceUrl
     check spec.url.endsWith("libphysfs_" & PhysfsVersion & ".orig.tar.gz")
+    # The permanent snapshot copy, not the pool that drops old versions.
+    check spec.url.startsWith("https://snapshot.debian.org/archive/debian/")
     check spec.hashHex == PhysfsSourceHash
     check spec.hashHex.len == 64
     check spec.hashAlg == dshaSha256

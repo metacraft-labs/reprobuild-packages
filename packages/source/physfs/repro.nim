@@ -9,8 +9,13 @@
 ## `libphysfs_3.2.0.orig.tar.gz`, a GitHub snapshot of that tag (its top
 ## directory is `icculus-physfs-eb3383b`). Its SHA-256 is the one Debian
 ## records in `libphysfs_3.2.0-1.dsc`; the bytes downloaded on 2026-12-10
-## matched it.
-## Verification: not built.
+## matched it. The URL is snapshot.debian.org's permanent copy of the file
+## (first seen in the archive on 2026-01-21), which stays when Debian's pool
+## moves past 3.2.0.
+##
+## License: zlib.
+## Verification: built from this recipe with `repro build` (path-provisioned
+## tools); `pkg-config --modversion physfs` on the install reports 3.2.0.
 ##
 ## Build: upstream's CMake project, as the catalog's other CMake libraries are
 ## built (Ninja, a release build, `lib/` for the libraries). Upstream's
@@ -41,8 +46,8 @@ import repro_dsl_stdlib/types/package_result
 const
   PhysfsVersion* = "3.2.0"
   PhysfsSourceUrl* =
-    "https://deb.debian.org/debian/pool/main/libp/libphysfs/libphysfs_" &
-      PhysfsVersion & ".orig.tar.gz"
+    "https://snapshot.debian.org/archive/debian/20260121T143143Z/" &
+      "pool/main/libp/libphysfs/libphysfs_" & PhysfsVersion & ".orig.tar.gz"
   PhysfsSourceHash* =
     "c0e718a1f5ba464570a383c12771879aeddb5dabcc3385acc5f14a4c26b93301"
   PhysfsSourceRepository* = "https://github.com/icculus/physfs"
