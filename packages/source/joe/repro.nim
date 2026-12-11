@@ -28,7 +28,8 @@
 ## plain configure with no build inputs (a macOS-only patch); Spack has no
 ## package. Neither exposes build options, so this recipe has none.
 ##
-## Built: not built.
+## Built: not built. The cloud sandbox could not provision its ncurses
+## build dependency, so the first build of this recipe is the fleet's.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

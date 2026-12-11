@@ -29,7 +29,9 @@
 ## the GitLab tag with no build inputs and tests `dte -V`; Spack has no
 ## package. Neither exposes build options, so this recipe has none.
 ##
-## Built: not built.
+## Built in the cloud sandbox (V2) on 2026-12-10: `repro build
+## --tool-provisioning=path`, GCC 15.2; `dte -V` answers `dte 1.11.1`, and a
+## scripted open-edit-save under `script(1)` wrote the edited file.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -91,7 +93,10 @@ package dteSource:
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = @DteMakeVars,
-        skipConfigure = true)
+        skipConfigure = true,
+        # Upstream's build file; the `makefile` beside it only re-runs
+        # GNU make on it for BSD make users.
+        configureOutputFiles = @["GNUmakefile"])
       discard pkg.executable("dte")
     finally:
       clearCurrentOwningPackageOverride()

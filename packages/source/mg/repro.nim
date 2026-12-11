@@ -31,7 +31,8 @@
 ## untagged commit with ncurses and pkg-config; Spack (`mg`) builds ibara's
 ## 6.6 with ncurses. Neither exposes build options, so this recipe has none.
 ##
-## Built: not built.
+## Built: not built. The cloud sandbox could not provision its ncurses
+## build dependency, so the first build of this recipe is the fleet's.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -100,7 +101,9 @@ package mgSource:
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = @MgMakeVars,
-        skipConfigure = true)
+        skipConfigure = true,
+        # GNU make reads `GNUmakefile` before the BSD `Makefile` beside it.
+        configureOutputFiles = @["GNUmakefile"])
       discard pkg.executable("mg")
     finally:
       clearCurrentOwningPackageOverride()
