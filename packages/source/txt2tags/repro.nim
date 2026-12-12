@@ -22,7 +22,7 @@
 ##
 ## Digest: the SHA-256 that PyPI publishes for `txt2tags-3.9.tar.gz`; the
 ## bytes downloaded from files.pythonhosted.org on 2026-12-10 hash to it.
-## Status: not built.
+## Status: built in the cloud sandbox (V2).
 
 import repro_project_dsl
 
