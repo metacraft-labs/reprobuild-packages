@@ -378,9 +378,13 @@ suite "lxcSource source recipe":
         proc() = buildLxcSourcePackage(),
         includeDefault = false))
 
-      let patch = actions.findById("meson-patch-lxcSource").argvText()
+      let patchAction = actions.findById("meson-patch-lxcSource")
+      let patch = patchAction.argvText()
       for entry in LxcSrcPatches:
         check entry in patch
+      # The tools the patch step runs are on its PATH, `git` among them.
+      for tool in ["sh", "git", "grep", "sed"]:
+        check tool in patchAction.toolIdentityRefs
 
       var installId = ""
       for action in actions:
