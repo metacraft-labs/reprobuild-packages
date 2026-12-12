@@ -174,6 +174,7 @@ package wireplumberSource:
     ## gcc is the host C toolchain — wireplumber is C99 + GObject
     ## with light use of GNU extensions.
     "gcc >=11"
+    "python3"
     ## pkg-config is used by the meson configure step to probe for
     ## the pipewire + glib2 + lua + libsystemd dependencies.
     "pkg-config"
@@ -227,9 +228,8 @@ package wireplumberSource:
       let patches = @[
         # Seed Meson's offline wrap cache with the exact Lua source and
         # WrapDB build patch pinned by upstream's subprojects/lua.wrap.
-        "mkdir -p src/subprojects/packagecache",
-        "cp vendor/lua-5.5.0.tar.gz src/subprojects/packagecache/",
-        "cp vendor/lua_5.5.0-1_patch.zip src/subprojects/packagecache/",
+        "python3 -c \"import tarfile; tarfile.open('vendor/lua-5.5.0.tar.gz').extractall('src/vendor_lua')\"",
+        "sed -i \"s|lua_proj = subproject.*|# inlined vendored lua-5.5.0|; s|lua_dep = lua_proj.get_variable.*|lua_dep = declare_dependency(sources: files('vendor_lua/lua-5.5.0/src/lapi.c', 'vendor_lua/lua-5.5.0/src/lauxlib.c', 'vendor_lua/lua-5.5.0/src/lbaselib.c', 'vendor_lua/lua-5.5.0/src/lcode.c', 'vendor_lua/lua-5.5.0/src/lcorolib.c', 'vendor_lua/lua-5.5.0/src/lctype.c', 'vendor_lua/lua-5.5.0/src/ldblib.c', 'vendor_lua/lua-5.5.0/src/ldebug.c', 'vendor_lua/lua-5.5.0/src/ldo.c', 'vendor_lua/lua-5.5.0/src/ldump.c', 'vendor_lua/lua-5.5.0/src/lfunc.c', 'vendor_lua/lua-5.5.0/src/lgc.c', 'vendor_lua/lua-5.5.0/src/linit.c', 'vendor_lua/lua-5.5.0/src/liolib.c', 'vendor_lua/lua-5.5.0/src/llex.c', 'vendor_lua/lua-5.5.0/src/lmathlib.c', 'vendor_lua/lua-5.5.0/src/lmem.c', 'vendor_lua/lua-5.5.0/src/loadlib.c', 'vendor_lua/lua-5.5.0/src/lobject.c', 'vendor_lua/lua-5.5.0/src/lopcodes.c', 'vendor_lua/lua-5.5.0/src/loslib.c', 'vendor_lua/lua-5.5.0/src/lparser.c', 'vendor_lua/lua-5.5.0/src/lstate.c', 'vendor_lua/lua-5.5.0/src/lstring.c', 'vendor_lua/lua-5.5.0/src/lstrlib.c', 'vendor_lua/lua-5.5.0/src/ltable.c', 'vendor_lua/lua-5.5.0/src/ltablib.c', 'vendor_lua/lua-5.5.0/src/ltm.c', 'vendor_lua/lua-5.5.0/src/lundump.c', 'vendor_lua/lua-5.5.0/src/lutf8lib.c', 'vendor_lua/lua-5.5.0/src/lvm.c', 'vendor_lua/lua-5.5.0/src/lzio.c'), include_directories: include_directories('vendor_lua/lua-5.5.0/src'), compile_args: ['-DLUA_USE_POSIX', '-DLUA_USE_DLOPEN'], dependencies: [mathlib, cc.find_library('dl', required: false)], version: '5.5.0')|\" src/meson.build",
         # Upstream 0.5.14 declares a build-tree conf.pot output but writes
         # it into the source tree. Keep generated translations in Meson's
         # build directory so monitored builds leave sources immutable.

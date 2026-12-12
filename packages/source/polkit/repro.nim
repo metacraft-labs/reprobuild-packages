@@ -72,6 +72,7 @@ package polkitSource:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
+    "perl"
     ## meson's gnome module invokes glib-mkenums + glib-compile-resources
     ## at configure time.
     "glib2"

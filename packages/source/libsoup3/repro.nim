@@ -19,6 +19,7 @@ package libsoup3Source:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
+    "python3"
   buildDeps:
     "glib2 >=2.70"
     "nghttp2 >=1.50"

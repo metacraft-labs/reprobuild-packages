@@ -31,6 +31,7 @@ package xkeyboardConfigSource:
     "pkg-config"
     "gettext"
     "python3"
+    "perl"
 
   buildDeps:
     "libxkbcommon"

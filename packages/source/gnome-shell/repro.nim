@@ -208,6 +208,8 @@ package gnomeShellSource:
     "glib2 >=2.62"
     ## msgfmt compiles the shell's translation catalogs.
     "gettext"
+    "pkg-config"
+    "python3"
 
   buildDeps:
     ## glib2 is the foundation library gnome-shell consumes for the
@@ -333,6 +335,7 @@ package gnomeShellSource:
             sourcePackageInstallPath("gcr", "usr", "share", "gir-1.0"),
             sourcePackageInstallPath(
               "polkit", "usr", "share", "gir-1.0"),
+            sourcePackageInstallPath("mutter", "usr", "lib", "mutter-15"),
             sourcePackageInstallPath("mutter", "usr", "lib64", "mutter-15"),
             sourcePackageInstallPath(
               "mutter", "usr", "share", "gir-1.0"),
@@ -344,7 +347,13 @@ package gnomeShellSource:
             "harfbuzz", "at-spi2-core", "gsettings-desktop-schemas", "gcr",
             "polkit", "mutter", "gnome-desktop",
           ].mapIt(sourcePackageInstallPath(it, "usr", "share")).join(":")),
-          ])
+          ],
+        srcPatches = @[
+          "cp -a src/subprojects/gvc src/vendor_gvc && rm -rf src/vendor_gvc/.gitlab-ci && cp -a src/subprojects/shew src/vendor_shew",
+          "sed -i \"/^project(/,/^)/d; /is_subproject/d; s|^pkglibdir = .*||; s|^pkgdatadir = .*||; s|cdata|gvc_cdata|g; s|get_option('package_name')|meson.project_name()|g; s|get_option('package_version')|meson.project_version()|g; s|get_option('alsa')|false|g; s|get_option('static')|false|g; s|get_option('introspection')|true|g\" src/vendor_gvc/meson.build",
+          "sed -i \"/^project(/,/^)/d; /is_subproject/d; s|meson.project_name()|'shew'|g; s|get_option('package_name')|'gnome-shell'|g; s|^pkgdatadir = .*||; s|^pkglibdir = .*||\" src/vendor_shew/meson.build",
+          "sed -i \"/^libgvc = subproject(/,/^  'shew version does not match project version')$/{ s/^libgvc = subproject(.*/subdir('vendor_gvc')/; s/^  'shew version.*/subdir('vendor_shew')/; /^subdir('vendor_/!d; }\" src/meson.build",
+        ])
       discard pkg.executable("gnomeShell")
       # GNOME Shell installs its private libraries below
       # /usr/lib64/gnome-shell; the install-tree mirror preserves them.

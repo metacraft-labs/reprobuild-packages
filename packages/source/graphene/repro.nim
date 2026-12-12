@@ -105,6 +105,7 @@ package grapheneSource:
     "meson >=0.55"
     "ninja >=1.10"
     "gcc >=11"
+    "pkg-config"
     ## python3 is invoked at build time by graphene's meson scripts
     ## to generate the per-type accessor headers from the
     ## ``src/graphene-*.c`` source templates.
