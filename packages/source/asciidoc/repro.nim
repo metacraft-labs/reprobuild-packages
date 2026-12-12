@@ -19,6 +19,9 @@
 ## an `asciidoc` directory where the tool runs cannot shadow the package),
 ## and it drops any empty entry from `sys.path`. `-P` needs Python 3.11, so
 ## the recipe requires that rather than upstream's 3.5.
+## The caller's `PYTHONPATH` follows the module root without its empty
+## entries (a leading, trailing or doubled `:`), each of which would put the
+## working directory on `sys.path` ahead of the standard library.
 ##
 ## Upstream's other console script, `a2x`, is not published: it drives the
 ## DocBook toolchain (xsltproc and the DocBook XSL stylesheets, then dblatex,
@@ -67,7 +70,9 @@ proc asciidocLauncher*(command, module, entry: string): string =
   "printf '%s\\n' '#!/bin/sh' " &
     "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
     AsciidocModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
+    "'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+    "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)' " &
+    "'PYTHONPATH=\"$MODULE_ROOT$CALLER_PYTHONPATH\" exec python3 -P -c " &
     "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
     "del sys.argv[0]; from " & module & " import " & entry &
     " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &

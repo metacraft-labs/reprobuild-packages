@@ -14,6 +14,9 @@
 ## `txt2tags.py` where the tool runs cannot shadow the module), and it drops
 ## any empty entry from `sys.path`. `-P` needs Python 3.11, so the recipe
 ## requires that rather than upstream's 3.7.
+## The caller's `PYTHONPATH` follows the module root without its empty
+## entries (a leading, trailing or doubled `:`), each of which would put the
+## working directory on `sys.path` ahead of the standard library.
 ##
 ## Prior art: nixpkgs (`pkgs/by-name/tx/txt2tags`) builds the GitHub tag
 ## with setuptools through pip and runs upstream's test suite, which the
@@ -44,7 +47,9 @@ proc txt2tagsLauncher*(command, module, entry: string): string =
   "printf '%s\\n' '#!/bin/sh' " &
     "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
     Txt2tagsModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
+    "'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+    "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)' " &
+    "'PYTHONPATH=\"$MODULE_ROOT$CALLER_PYTHONPATH\" exec python3 -P -c " &
     "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
     "del sys.argv[0]; from " & module & " import " & entry &
     " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &

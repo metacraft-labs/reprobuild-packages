@@ -16,9 +16,13 @@
 ## keeps the working directory off `sys.path` (so a `docutils` directory
 ## where the tool runs cannot shadow the package), and it drops any empty
 ## entry from `sys.path`. `-P` needs Python 3.11, so the recipe requires
-## that rather than upstream's 3.9. `python-docutils` prints
-## the module root, like the catalog's other pure Python modules, for
-## recipes that assemble an interpreter with Docutils in it.
+## that rather than upstream's 3.9.
+## The caller's `PYTHONPATH` follows the module root without its empty
+## entries (a leading, trailing or doubled `:`), each of which would put the
+## working directory on `sys.path` ahead of the standard library.
+## `python-docutils` prints the module root, like the catalog's other pure
+## Python modules, for recipes that assemble an interpreter with Docutils in
+## it.
 ##
 ## Prior art: nixpkgs (`pkgs/development/python-modules/docutils`) and Spack
 ## (`py-docutils`) build a wheel with flit-core and install it with pip. This
@@ -66,7 +70,9 @@ proc docutilsLauncher*(command, module, entry: string): string =
   "printf '%s\\n' '#!/bin/sh' " &
     "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
     DocutilsModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
+    "'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+    "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)' " &
+    "'PYTHONPATH=\"$MODULE_ROOT$CALLER_PYTHONPATH\" exec python3 -P -c " &
     "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
     "del sys.argv[0]; from " & module & " import " & entry &
     " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &

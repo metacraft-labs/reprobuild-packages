@@ -1,11 +1,33 @@
 ## The `txt2tags` recipe: the PyPI sdist of txt2tags 3.9, its one module
 ## copied into place, with a launcher for the `txt2tags` console script.
 
-import std/[sequtils, strutils, unittest]
+import std/[options, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
 import ./repro
+
+when defined(posix):
+  import ../python_launcher_checks
+
+const
+  ## Enough of the sdist for the recipe's actions: the entry point imports
+  ## two standard-library modules a launcher's working directory could
+  ## shadow.
+  Txt2tagsStub = {
+    "txt2tags.py": "import random, tempfile\n" &
+      "def exec_command_line():\n" &
+      "    print('stub txt2tags')\n" &
+      "    return 0\n",
+  }
+
+when defined(posix):
+  proc runLauncher(planted: openArray[string];
+                   pythonPath = none(string)): PlantedRun =
+    resetDslPortShellStateForPackage("txt2tagsSource")
+    buildTxt2tagsSourcePackage()
+    runPlanted("txt2tagsSource", "txt2tags", Txt2tagsStub, planted,
+      ["--version"], pythonPath = pythonPath)
 
 suite "txt2tags source recipe":
   test "pins the PyPI sdist":
@@ -47,7 +69,9 @@ suite "txt2tags source recipe":
     check launcher ==
       "printf '%s\\n' '#!/bin/sh' " &
       "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)' " &
-      "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
+      "'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)' " &
+      "'PYTHONPATH=\"$MODULE_ROOT$CALLER_PYTHONPATH\" exec python3 -P -c " &
       "\"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; " &
       "from txt2tags import exec_command_line as main; sys.exit(main())\" " &
       "txt2tags \"$@\"' > $out/bin/txt2tags && chmod +x $out/bin/txt2tags"
@@ -60,3 +84,42 @@ suite "txt2tags source recipe":
 
   test "needs only an interpreter, the first with -P, at run time":
     check registeredRuntimeDeps("txt2tagsSource") == @["python3 >=3.11"]
+
+  test "the launcher drops the caller's empty PYTHONPATH entries":
+    resetDslPortShellStateForPackage("txt2tagsSource")
+    buildTxt2tagsSourcePackage()
+    let launcher = registeredShellActions("txt2tagsSource").mapIt(it.command)
+    check "${PYTHONPATH:+" notin launcher.join("\n")
+
+  when defined(posix):
+    test "the launcher imports nothing planted where it is started":
+      let run = runLauncher(["random.py", "tempfile.py", "txt2tags.py"])
+      check run.built
+      check run.code == 0
+      check "stub txt2tags" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "an empty entry in the caller's PYTHONPATH imports nothing planted":
+      # A leading, trailing or doubled `:` stands for the working directory,
+      # ahead of the standard library; the launcher drops such entries.
+      for callerPath in [":", "::", ":/nonexistent", "/nonexistent:",
+                         "/nonexistent::/nonexistent"]:
+        checkpoint "PYTHONPATH=" & callerPath
+        let run = runLauncher(["random.py", "tempfile.py"],
+          pythonPath = some(callerPath))
+        check run.built
+        check run.code == 0
+        check run.imported.len == 0
+        if run.code != 0 or run.imported.len > 0:
+          echo run.output
+
+    test "the caller's other PYTHONPATH entries still reach Python":
+      # The control: the working directory, named outright, stays on the
+      # path, so its plants are imported, and the test above can fail.
+      let run = runLauncher(["random.py", "tempfile.py"],
+        pythonPath = some("/nonexistent::{work}"))
+      check run.built
+      check run.code == 0
+      check run.imported == @["random.py", "tempfile.py"]
