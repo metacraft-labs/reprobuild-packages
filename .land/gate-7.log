@@ -1,0 +1,271 @@
+CONFLICT cloud-land-5/rbcat-F129-part source_tests.nim. No merge and no gate: 0 gate steps ran and there is no tested tree. On the manager's answer (2026-12-12) the batch's only input is excluded and listed for re-dispatch, so no input remains to gate.
+
+# Gate log 7: integrator merge onto metacraft-labs/reprobuild-packages agents@2b87d19c8733 (agents had moved past a448eb52)
+
+branch               claude/land-reprobuild-packages-7
+named base           agents@a448eb521c8fe91f304891815d5ca5c26597f8c8. agents had moved past it (6 first-parent commits,
+                     R2 and R3 below), so the merge was made onto the current tip, as the input note says: "If `agents`
+                     has moved past `a448eb52`, merge onto the current tip, and record it."
+base used            agents@2b87d19c87337150e4a30e68293ee0ab03ee799b (tree 3af96100548edb36f7557b6088717202a6340dc0), the
+                     tip at 09:21:31Z and again at 10:03:22Z (R1)
+input                cloud-land-5/rbcat-F129-part@5c4e682107e4b2f44dd804712022b14805c59013, contained in the fetched branch
+                     (R4); its tree 5c710591c2890f76dbed1eca85fee964fd8fb1ec equals the expected 5c710591c289 (R5). The held
+                     antimicrox and game-devices-udev are not in it.
+merge                `git merge --no-ff --no-edit 5c4e6821` onto 2b87d19c: CONFLICT (content) in source_tests.nim, exit 1
+                     (R7). Aborted with `git merge --abort` (R9): nothing resolved, edited or skipped. First run at
+                     09:21:31Z with the same result; re-run at 10:03:25Z for the record at the end of this log.
+merged               none
+HEAD                 2b87d19c87337150e4a30e68293ee0ab03ee799b before and after (R0, R9). This log's commit is its only child
+                     on this branch. Tree 3af96100 is agents' own tree and was NOT tested here.
+tested tree          none
+gate steps           0 ran. With no input left there is no merge result to gate, so this is neither a pass nor a
+                     GATE-INVALID run. No gate user was created, because no gate step ran.
+CI legs (F1)         0 of 6 run (listed below)
+time                 session 09:15:31Z to about 10:10Z, 2026-12-12
+
+## The conflict
+
+One hunk of source_tests.nim conflicts (R8). The file is the generated, sorted list of the source recipe tests
+(`repro run refresh-source-tests`, which runs `python3 scripts/source_test_catalog.py --write`). agents commit
+d3002bf9500915cc116ef7b7f8a479141c7788af ("feat(catalog): add aria2, lftp, croc, miniserve and dufs", landed in
+2b87d19c "Land rbcat-F159"; R10) inserted
+
+    "packages/source/dufs/test_dufs_source.nim",
+
+after the dosfstools entry, and the input inserts
+
+    "packages/source/dualsensectl/test_dualsensectl_source.nim",
+
+at the same place. The input's two other new entries (linuxconsoletools, sdl-gamecontrollerdb) merge cleanly, and no other
+file conflicts (R11). For information only: the same merge onto the named base a448eb52 is clean, with tree
+d6083178d7ef8c1a622acc08a621504bb205bb8c (R12, `git merge-tree`, no worktree change). It was not gated (decision 1 below).
+
+## Decisions (manager answer, 2026-12-12)
+
+1. rbcat-F129-part is EXCLUDED from this batch and listed for re-dispatch. The fix: rebase cloud-land-5/rbcat-F129-part
+   onto agents@2b87d19c87337150e4a30e68293ee0ab03ee799b and regenerate source_tests.nim with
+   `repro run refresh-source-tests`. scripts/source_test_catalog.py lists every packages/source/test_*.nim and
+   packages/source/*/test_*.nim, sorted, so the regenerated file keeps both the dufs and the dualsensectl entries. The
+   manager or the lander re-dispatches it. The merge onto the old a448eb52 is not gated.
+2. No input remains in this batch: nothing to gate on the current agents, and no re-cut, so there is no -recut branch.
+3. A gate uses the fleet's pinned engine, reprobuild 7925def1228c7e617739424128fcfb6afc125a5f (see Environment).
+
+## The gate for the re-dispatch (NOT RUN here; the exact commands)
+
+Run as an unprivileged user (`useradd -m gate`, worktree owned by it), each step as
+`runuser -u gate -- bash -lc '<command>'` in the merged worktree, with the merge result staged first (`git add -A`, F2).
+
+  G1   repro lint --tool-provisioning=path --daemon=off      the managed hook (.pre-commit-config.yaml), stages
+                                                             pre-commit and pre-push
+  G2   REPRO_TOOL_PROVISIONING=nix repro lint --daemon=off   CI job "lint (linux-x64)"
+  G3   repro test --daemon=off                               the `test` collection of repro.nim, CI job "test"
+                                                             (CI sets REPRO_TOOL_PROVISIONING=nix)
+  G4   just check                                            Justfile: pwsh scripts/check-catalog.ps1
+  G5   just coverage-check                                   Justfile: the platform coverage gate
+  V2a  repro build test-linuxconsoletools-source test-sdl-gamecontrollerdb-source test-hidapi-source \
+           test-dualsensectl-source --daemon=off
+       the contract tests the input adds (or `just test-package <selector>` for each of the four)
+  V2b  repro build packages/source/<selector> --tool-provisioning=path --daemon=off
+       for linuxconsoletools, sdl-gamecontrollerdb, hidapi (its closure first: kmod, eudev, libusb) and dualsensectl
+       (after hidapi and dbus), with library dependencies from their sibling recipes' from-source artefacts
+       (REPRO_TOOL_PROVISIONING_OVERRIDES=<dep>=from-source,..., as gate logs 1 to 3 did). Record each as
+       BUILT (version) or FAILED (first error line).
+  V2c  build-output checks. The input adds no build-output test file; the recipes state what to check:
+       `dualsensectl --version` prints 0.7.0; inputattach and evdev-joystick run; gamecontrollerdb.txt is installed
+       at usr/share/gamecontrollerdb.txt and loads with SDL_GameControllerAddMappingsFromFile; hidapi installs
+       libhidapi-hidraw.so.0 and libhidapi-libusb.so.0 with hidapi-hidraw.pc and hidapi-libusb.pc.
+
+Every step except G4 and G5 needs `repro`. Record a BASE COMPARISON on agents@2b87d19c for every failing step
+(convention b).
+
+## CI matrix legs (F1): .github/workflows/ci.yml is the only workflow
+
+  lint (linux-x64)        NOT RUN: no merge result to gate
+  test (linux-x64)        NOT RUN: no merge result to gate
+  test (linux-arm64)      NOT RUN: no merge result to gate; no arm64 host in this container either
+  test (macos-arm64)      NOT RUN: no merge result to gate; no macOS host either
+  test (windows-x64)      NOT RUN: no merge result to gate; no Windows host either
+  test (windows-arm64)    NOT RUN: no merge result to gate; no Windows host either
+
+## Added files (F2)
+
+None checked: nothing was merged. This commit adds only .land/gate-7.log.
+
+## Environment (for the re-dispatch; nothing here was copied into the branch)
+
+container            4 vCPU, 15 GiB RAM, no swap; ran as root; / had about 52 GB free after the restore
+dev shell            devshell-bundles `latest` @ f0be8cd1 (manifest created 2026-12-11T10:37:40Z), CLOSURE ONLY:
+                     closure a200957dcaae9451 (2984 MiB download, 9439 MiB unpacked, 67 s) with shells
+                     reprobuild-slim:default (primary) and workspace:default, restored by the published setup script
+                     through the contents API. Its private sources (6089e094adf39b84) were not restored, as
+                     reprobuild-pm Measurements/2026-12-10-Reprobuild-Bundle-Cloud-Probe.md asks until the owner
+                     decides.
+engine               fleet pin: metacraft-github-actions dev@dd1cfa7f, pins/reprobuild.json = reprobuild
+                     7925def1228c7e617739424128fcfb6afc125a5f (0.2.38). Checked out at /home/user/engine/reprobuild;
+                     `just bootstrap` started 09:21:27Z and was stopped at 09:22:55Z, once the conflict left nothing to gate.
+                     The bundle puts a prebuilt `repro 0.2.38` on the dev-shell PATH, built from reprobuild
+                     0d583ff988df1fe3bf076ca5678409d8726f52c6 (its source store path is identical to `git archive
+                     0d583ff9`), 25 commits after the pin: not the pinned engine, so a gate run with it is not landing
+                     evidence.
+siblings             cloned at the repro.lock pins of agents@2b87d19c: reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b,
+                     nim-shm-gset aa97ef6bcbecfd5d43120d99debe5dd009b1bd87, nim-stackable-hooks
+                     5f6e278841e4426ee6391ed09d178d3aaf5a9ec0, reprobuild-test-adapters
+                     104298306a9af57da48db0495f043d9a9d92c3d0, nim-cli-spec f84589d39e613ad168cd466cf2638ff01b9da733,
+                     nim-confutils 7ac80e942f9d63fd58097c356ef5c64fa2987109.
+                     The dev shell exports SHM_GSET_SRC, STACKABLE_HOOKS_SRC, REPRO_TEST_ADAPTERS_SRC, CLI_SPEC_SRC and
+                     CONFUTILS_SRC pointing at its own store copies, and config.nims prefers those variables over
+                     ../<name>. A gate meant to use the repro.lock pins must export them, and REPROBUILD_SRC, to the
+                     pinned checkouts.
+tools                in the dev shell: nim 2.3.1 (fork), just 1.50.0, clingo 5.8.0, gcc 15.2.0, git 2.53.0,
+                     pkg-config 0.29.2, patchelf 0.15.2, python3 3.13.18 (/usr/local/bin); from /usr/bin: ninja 1.11.1,
+                     autoconf, automake, bison, cmake 3.28.3. Not on PATH: meson (dualsensectl), libtool, flex, pwsh (G4).
+                     /usr/bin/cmake does not start inside the dev shell ("version `GLIBC_ABI_DT_X86_64_PLT' not found
+                     (required by .../glibc-2.42-61/lib/libdl.so.2)"): the dev shell's LD_LIBRARY_PATH loads Nix libraries
+                     into it, and it starts with LD_LIBRARY_PATH unset. hidapi builds with CMake.
+known defects        the lander's list, against agents@2b87d19c: the GMP-under-GCC-15 fix (5beeddc9, 8b9e2426) and
+                     glibc's gzip (9275b578) have landed since a448eb52; packages/source/ncurses has no change since
+                     a448eb52. Path mode's need for autoconf, automake, libtool and patchelf on PATH: libtool is missing
+                     here.
+installs             none outside the dev shell (the setup script realised zstd from cache.nixos.org for the restore)
+
+## Merge record (each command as run, wrapped as `bash -lc '<command string>'`, with its output, exit status and duration)
+
+==============================================================================
+STEP R0: environment
+start 2026-12-12T10:03:21Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'date -u; id -un; command -v git; git --version; git rev-parse --abbrev-ref HEAD; git rev-parse HEAD HEAD^{tree}'
+Sat Dec 12 10:03:21 UTC 2026
+root
+/nix/store/c0277k5giric1mn9dklllavbzvxl6hzb-git-2.53.0/bin/git
+git version 2.53.0
+claude/land-reprobuild-packages-7
+2b87d19c87337150e4a30e68293ee0ab03ee799b
+3af96100548edb36f7557b6088717202a6340dc0
+exit 0  duration 1160 ms
+==============================================================================
+STEP R1: fetch the landing branch and the input
+start 2026-12-12T10:03:22Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git fetch origin agents cloud-land-5/rbcat-F129-part && git rev-parse origin/agents origin/cloud-land-5/rbcat-F129-part'
+From https://github.com/metacraft-labs/reprobuild-packages
+ * branch            agents     -> FETCH_HEAD
+ * branch            cloud-land-5/rbcat-F129-part -> FETCH_HEAD
+2b87d19c87337150e4a30e68293ee0ab03ee799b
+5c4e682107e4b2f44dd804712022b14805c59013
+exit 0  duration 2734 ms
+==============================================================================
+STEP R2: has agents moved past the named base a448eb52? (exit 0 = yes)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git merge-base --is-ancestor a448eb521c8fe91f304891815d5ca5c26597f8c8 origin/agents'
+exit 0  duration 25 ms
+==============================================================================
+STEP R3: first-parent commits on agents since a448eb52
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git log --first-parent --format='%H %cI %s' a448eb521c8fe91f304891815d5ca5c26597f8c8..origin/agents'
+2b87d19c87337150e4a30e68293ee0ab03ee799b 2026-12-12T07:12:20+02:00 Land rbcat-F159: add lftp, miniserve and dufs, and croc's interface
+9275b5789b01d5bc8baa3de93ffff3e910968a7a 2026-12-11T18:28:30+02:00 fix(glibc): declare gzip for the localedata install
+8b9e2426679d3c241dc2a77c2f19b1af2432314f 2026-12-11T18:28:30+02:00 fix(gmp): use upstream's named parameters in the configure fix
+5beeddc9bb435c1f189aaeca4d0f69d15083b68f 2026-12-11T18:28:29+02:00 fix(gmp): configure GMP 6.3.0 under GCC 15
+af2f7784d93e32c8c427651c648d2232af35af91 2026-12-11T16:16:16+02:00 Land rbcat-F65: add inih and the rofi, bemenu, dunst, wob and wtype identities
+fa2b609faee669f0e8c6dfcd5b65cd9e360ef9cc 2026-12-11T09:34:31+02:00 Land rbcat-F68: add Noto CJK, Adwaita, Inter and Font Awesome
+exit 0  duration 25 ms
+==============================================================================
+STEP R4: does the fetched input branch contain the given sha? (exit 0 = yes)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git merge-base --is-ancestor 5c4e682107e4b2f44dd804712022b14805c59013 origin/cloud-land-5/rbcat-F129-part'
+exit 0  duration 19 ms
+==============================================================================
+STEP R5: input tree (expected 5c710591c289)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git rev-parse 5c4e682107e4b2f44dd804712022b14805c59013^{tree}'
+5c710591c2890f76dbed1eca85fee964fd8fb1ec
+exit 0  duration 17 ms
+==============================================================================
+STEP R6: landing branch at the current agents tip
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git checkout -B claude/land-reprobuild-packages-7 "$(git rev-parse origin/agents)" && git rev-parse HEAD HEAD^{tree}'
+Reset branch 'claude/land-reprobuild-packages-7'
+2b87d19c87337150e4a30e68293ee0ab03ee799b
+3af96100548edb36f7557b6088717202a6340dc0
+exit 0  duration 33 ms
+==============================================================================
+STEP R7: merge the input sha (no-ff, no-edit)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git merge --no-ff --no-edit 5c4e682107e4b2f44dd804712022b14805c59013'
+Auto-merging source_tests.nim
+CONFLICT (content): Merge conflict in source_tests.nim
+Automatic merge failed; fix conflicts and then commit the result.
+exit 1  duration 92 ms
+==============================================================================
+STEP R8: unmerged paths and the conflicting hunk (read-only)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git diff --name-only --diff-filter=U; git diff -- source_tests.nim'
+source_tests.nim
+diff --cc source_tests.nim
+index e60e324,f7bebd8..0000000
+--- a/source_tests.nim
++++ b/source_tests.nim
+@@@ -32,7 -31,7 +32,11 @@@ const sourceTestFiles* = 
+    "packages/source/dconf/test_dconf_source.nim",
+    "packages/source/dejavu-fonts/test_dejavu_fonts_source.nim",
+    "packages/source/dosfstools/test_dosfstools_source.nim",
+++<<<<<<< HEAD
+ +  "packages/source/dufs/test_dufs_source.nim",
+++=======
++   "packages/source/dualsensectl/test_dualsensectl_source.nim",
+++>>>>>>> 5c4e682107e4b2f44dd804712022b14805c59013
+    "packages/source/duktape/test_duktape_source.nim",
+    "packages/source/e2fsprogs/test_e2fsprogs_source.nim",
+    "packages/source/eudev/test_eudev_source.nim",
+@@@ -173,8 -168,8 +178,9 @@@
+    "packages/source/libxshmfence/test_libxshmfence_source.nim",
+    "packages/source/lilv/test_lilv_source.nim",
+    "packages/source/linux-headers/test_linux_headers_source.nim",
++   "packages/source/linuxconsoletools/test_linuxconsoletools_source.nim",
+    "packages/source/llm-api-proxy/test_llm_api_proxy_source.nim",
+ +  "packages/source/lua/test_lua_source.nim",
+    "packages/source/lv2/test_lv2_source.nim",
+    "packages/source/lvm2/test_lvm2_source.nim",
+    "packages/source/make/test_make_source.nim",
+@@@ -240,9 -229,9 +246,10 @@@
+    "packages/source/qt6-tools/test_qt6_tools_source.nim",
+    "packages/source/qt6-wayland/test_qt6_wayland_source.nim",
+    "packages/source/readline/test_readline_source.nim",
+ +  "packages/source/rinutils/test_rinutils_source.nim",
+    "packages/source/rsync/test_rsync_source.nim",
+    "packages/source/sddm/test_sddm_source.nim",
++   "packages/source/sdl-gamecontrollerdb/test_sdl_gamecontrollerdb_source.nim",
+    "packages/source/searxng/test_searxng_source.nim",
+    "packages/source/sed/test_sed_source.nim",
+    "packages/source/serd/test_serd_source.nim",
+exit 0  duration 30 ms
+==============================================================================
+STEP R9: abort: nothing resolved, edited or skipped
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git merge --abort && git status --short && git rev-parse HEAD HEAD^{tree}'
+2b87d19c87337150e4a30e68293ee0ab03ee799b
+3af96100548edb36f7557b6088717202a6340dc0
+exit 0  duration 44 ms
+==============================================================================
+STEP R10: which agents commit added the conflicting dufs entry (read-only)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git log --format='%H %cI %s' -S'packages/source/dufs/test_dufs_source.nim' a448eb521c8fe91f304891815d5ca5c26597f8c8..origin/agents -- source_tests.nim'
+d3002bf9500915cc116ef7b7f8a479141c7788af 2026-12-11T09:25:46+02:00 feat(catalog): add aria2, lftp, croc, miniserve and dufs
+exit 0  duration 26 ms
+==============================================================================
+STEP R11: read-only merge-tree onto the current tip (no worktree change)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git merge-tree --write-tree --name-only "$(git rev-parse origin/agents)" 5c4e682107e4b2f44dd804712022b14805c59013'
+3a355a0de85bcf46ae9fbfd6b97e8418c65194cf
+source_tests.nim
+
+Auto-merging source_tests.nim
+CONFLICT (content): Merge conflict in source_tests.nim
+exit 1  duration 30 ms
+==============================================================================
+STEP R12: read-only merge-tree onto the named base a448eb52 (information only; not gated, per the manager)
+start 2026-12-12T10:03:25Z  user root  HEAD 2b87d19c87337150e4a30e68293ee0ab03ee799b
+$ bash -lc 'git merge-tree --write-tree --name-only a448eb521c8fe91f304891815d5ca5c26597f8c8 5c4e682107e4b2f44dd804712022b14805c59013'
+d6083178d7ef8c1a622acc08a621504bb205bb8c
+exit 0  duration 26 ms
+==============================================================================
+steps recorded: 13 (integrator merge record; none of them is a gate step)
