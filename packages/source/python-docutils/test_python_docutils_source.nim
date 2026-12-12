@@ -55,17 +55,18 @@ suite "python-docutils source recipe":
       check ("from " & module & " import " & entry & " as main") in launcher
       check launcher.endsWith("> $out/bin/" & command &
         " && chmod +x $out/bin/" & command)
-      check "exec python3 -c" in launcher
+      # -P keeps the working directory off sys.path.
+      check "exec python3 -P -c" in launcher
       # A `docutils` directory in the working directory must not shadow
       # the installed package.
       check "sys.path[:] = [p for p in sys.path if p]" in launcher
     check docutilsLauncher("rst2man", "docutils.core", "rst2man") ==
       "printf '%s\\n' '#!/bin/sh' " &
       "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)' " &
-      "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -c " &
+      "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
       "\"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; " &
       "from docutils.core import rst2man as main; sys.exit(main())\" rst2man \"$@\"' " &
       "> $out/bin/rst2man && chmod +x $out/bin/rst2man"
 
-  test "needs the interpreter upstream supports at run time":
-    check registeredRuntimeDeps("pythonDocutilsSource") == @["python3 >=3.9"]
+  test "needs the first interpreter with -P at run time":
+    check registeredRuntimeDeps("pythonDocutilsSource") == @["python3 >=3.11"]

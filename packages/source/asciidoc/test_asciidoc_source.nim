@@ -46,12 +46,19 @@ suite "asciidoc source recipe":
     resetDslPortShellStateForPackage("asciidocSource")
     buildAsciidocSourcePackage()
     let launcher = registeredShellActions("asciidocSource")[2].command
-    check launcher == asciidocLauncher("asciidoc", "asciidoc.asciidoc", "cli")
+    check launcher ==
+      "printf '%s\\n' '#!/bin/sh' " &
+      "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)' " &
+      "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
+      "\"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; " &
+      "from asciidoc.asciidoc import cli as main; sys.exit(main())\" asciidoc \"$@\"' " &
+      "> $out/bin/asciidoc && chmod +x $out/bin/asciidoc"
     check "from asciidoc.asciidoc import cli as main" in launcher
-    check "exec python3 -c" in launcher
+    # -P keeps the working directory off sys.path.
+    check "exec python3 -P -c" in launcher
     check "sys.path[:] = [p for p in sys.path if p]" in launcher
     check launcher.endsWith(
       "> $out/bin/asciidoc && chmod +x $out/bin/asciidoc")
 
-  test "needs only an interpreter at run time":
-    check registeredRuntimeDeps("asciidocSource") == @["python3 >=3.5"]
+  test "needs only an interpreter, the first with -P, at run time":
+    check registeredRuntimeDeps("asciidocSource") == @["python3 >=3.11"]

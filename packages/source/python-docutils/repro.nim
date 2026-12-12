@@ -12,9 +12,11 @@
 ## upstream's `pyproject.toml` declares (`[project.scripts]`): `docutils` and
 ## the ten `rst2*` front ends. A launcher puts the module root first on
 ## `PYTHONPATH` and runs its entry point with the `python3` on `PATH`, the
-## arrangement of the catalog's `meson` recipe; it also drops the empty
-## (working directory) entry from `sys.path`, so a `docutils` directory
-## where the tool runs cannot shadow the package. `python-docutils` prints
+## arrangement of the catalog's `meson` recipe. It runs `python3 -P`, which
+## keeps the working directory off `sys.path` (so a `docutils` directory
+## where the tool runs cannot shadow the package), and it drops any empty
+## entry from `sys.path`. `-P` needs Python 3.11, so the recipe requires
+## that rather than upstream's 3.9. `python-docutils` prints
 ## the module root, like the catalog's other pure Python modules, for
 ## recipes that assemble an interpreter with Docutils in it.
 ##
@@ -64,7 +66,7 @@ proc docutilsLauncher*(command, module, entry: string): string =
   "printf '%s\\n' '#!/bin/sh' " &
     "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
     DocutilsModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -c " &
+    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
     "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
     "del sys.argv[0]; from " & module & " import " & entry &
     " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &
@@ -145,5 +147,6 @@ package pythonDocutilsSource:
     discard
 
   runtimeDeps:
-    ## `requires-python = ">=3.9"` in the sdist's pyproject.toml.
-    "python3 >=3.9"
+    ## `requires-python = ">=3.9"` in the sdist's pyproject.toml; the
+    ## launchers' `-P` needs 3.11.
+    "python3 >=3.11"

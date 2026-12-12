@@ -45,12 +45,18 @@ suite "txt2tags source recipe":
     buildTxt2tagsSourcePackage()
     let launcher = registeredShellActions("txt2tagsSource")[2].command
     check launcher ==
-      txt2tagsLauncher("txt2tags", "txt2tags", "exec_command_line")
+      "printf '%s\\n' '#!/bin/sh' " &
+      "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)' " &
+      "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -P -c " &
+      "\"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; " &
+      "from txt2tags import exec_command_line as main; sys.exit(main())\" " &
+      "txt2tags \"$@\"' > $out/bin/txt2tags && chmod +x $out/bin/txt2tags"
     check "from txt2tags import exec_command_line as main" in launcher
-    check "exec python3 -c" in launcher
+    # -P keeps the working directory off sys.path.
+    check "exec python3 -P -c" in launcher
     check "sys.path[:] = [p for p in sys.path if p]" in launcher
     check launcher.endsWith(
       "> $out/bin/txt2tags && chmod +x $out/bin/txt2tags")
 
-  test "needs only an interpreter at run time":
-    check registeredRuntimeDeps("txt2tagsSource") == @["python3 >=3.7"]
+  test "needs only an interpreter, the first with -P, at run time":
+    check registeredRuntimeDeps("txt2tagsSource") == @["python3 >=3.11"]
