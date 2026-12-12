@@ -16,6 +16,7 @@ const
   LibarchiveSourceRepository* = "https://github.com/libarchive/libarchive"
   LibarchiveBuildDir* = ".repro/build/libarchive"
   LibarchiveCacheVars* = [
+    "CMAKE_POLICY_VERSION_MINIMUM=3.5",
     "CMAKE_BUILD_TYPE=Release",
     "CMAKE_INSTALL_LIBDIR=lib",
     "BUILD_SHARED_LIBS=ON",

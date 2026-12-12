@@ -39,6 +39,7 @@ package gnomeSettingsDaemonSource:
     "gcc >=11"
     "pkg-config"
     "gettext"
+    "perl"
     "glib2 >=2.58"
 
   buildDeps:
@@ -110,6 +111,11 @@ package gnomeSettingsDaemonSource:
           "colord=true",
           "x11=false",
           "xwayland=true",
+        ],
+        srcPatches = @[
+          "cp -a src/subprojects/gvc src/vendor_gvc && rm -rf src/vendor_gvc/.gitlab-ci",
+          "sed -i \"/^project(/,/^)/d; /is_subproject/d; s|cdata|gvc_cdata|g; s|get_option('pkglibdir')|''|g; s|get_option('pkgdatadir')|''|g; s|get_option('package_name')|meson.project_name()|g; s|get_option('package_version')|meson.project_version()|g; s|get_option('alsa')|enable_alsa|g; s|get_option('static')|true|g; s|get_option('introspection')|false|g\" src/vendor_gvc/meson.build",
+          "sed -i \"/^libgvc = subproject(/,/^libgvc_dep = libgvc/{ s/^libgvc = subproject(.*/subdir('vendor_gvc')/; /^subdir('vendor_gvc')/!d; }; /NetworkManager support is not optional/d\" src/meson.build",
         ],
         extraEnv = @[
           ("LDFLAGS", rpathDirs.mapIt("-Wl,-rpath-link," & it).join(" ")),

@@ -75,6 +75,9 @@ package gnomeConsoleSource:
           "tests=false",
           "devel=false",
         ],
+        srcPatches = @[
+          "sed -i 's/update_desktop_database: true/update_desktop_database: false/' src/meson.build",
+        ],
         extraEnv = @[
           ("LDFLAGS", rpathDirs.mapIt("-Wl,-rpath-link," & it).join(" ")),
         ])

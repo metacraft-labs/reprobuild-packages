@@ -75,6 +75,10 @@ package appstreamSource:
           "compose=false",
           "zstd-support=true",
         ],
+        srcPatches = @[
+          "sed -i \"/^metainfo_i18n = i18n\\.itstool_join(/,/^)/{ s/^metainfo_i18n = .*/metainfo_i18n = files('org.freedesktop.appstream.cli.metainfo.xml')/; /^    /d; /^)$/d; }\" src/data/meson.build",
+          "sed -i \"\\|^subdir('docs/')$|d\" src/meson.build",
+        ],
         extraEnv = @[
           ("LDFLAGS", "-Wl,-rpath-link," &
             sourcePackageInstallPath("libxmlb", "usr", "lib") &

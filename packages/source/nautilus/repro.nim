@@ -85,7 +85,14 @@ package nautilusSource:
           "cloudproviders=false",
           "tests=none",
         ],
+        srcPatches = @[
+          "sed -i 's/update_desktop_database: true/update_desktop_database: false/' src/meson.build",
+        ],
         extraEnv = @[
+          ("CFLAGS", "-Wno-error=missing-include-dirs -I" &
+            sourcePackageInstallPath(
+              "gsettings-desktop-schemas", "usr", "include",
+              "gsettings-desktop-schemas")),
           ("LDFLAGS", rpathDirs.mapIt("-Wl,-rpath-link," & it).join(" ")),
         ])
       discard pkg.executable("nautilus")

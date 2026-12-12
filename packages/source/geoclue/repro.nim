@@ -34,6 +34,7 @@ package geoclueSource:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
+    "gettext"
     "glib2 >=2.74"
 
   buildDeps:

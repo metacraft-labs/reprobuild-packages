@@ -37,6 +37,7 @@ package libadwaitaSource:
     "pkg-config"
     "python3 >=3.10"
     "gettext"
+    "sassc"
     "glib2 >=2.76"
 
   buildDeps:

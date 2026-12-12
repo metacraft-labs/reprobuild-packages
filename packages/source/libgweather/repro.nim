@@ -75,6 +75,7 @@ package libgweatherSource:
         extraEnv = @[
           ("LDFLAGS", rpathDirs.mapIt("-Wl,-rpath-link," & it).join(" ")),
           ("PYTHONPATH", pyGobject & "/usr/lib/python3/site-packages:" &
+            pyGobject & "/usr/lib/python3.13/site-packages:" &
             pyGobject & "/usr/lib/python3.12/site-packages"),
           ("GI_TYPELIB_PATH", glibIntro & "/usr/lib/girepository-1.0"),
         ])
