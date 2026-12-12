@@ -1,0 +1,3247 @@
+##################################################################
+GATE LOG 5 -- metacraft-labs/reprobuild-packages -- lander cloud-land-5
+##################################################################
+This header was written after the run; the raw output of every step
+follows it unedited (section RAW RUN OUTPUT), then the base comparison.
+
+TESTED TREE d2f42f9014219ef33c89f2e30ec9586f81b70cba
+  = git rev-parse HEAD^{tree} of merge commit
+    8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9, recorded before this log was added
+
+MERGES (in order, by sha, git merge --no-ff --no-edit <sha>)
+  base: agents @ 60dcdf7f24366bdd87e7260e48e0881a77f5338a
+  cloud-land-5/rbcat-F199@1a9feb49cba284078c95a54c299a5c45867aaeb9
+    -> 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  (clean, no conflict)
+  check: git merge-base --is-ancestor 1a9feb49 origin/cloud-land-5/rbcat-F199 -> 0
+  input tree: git rev-parse 1a9feb49^{tree} = c8dd4305d28dc76611823dabb43156bf89f41805
+    (= the expected tree c8dd4305d28d)
+  input commits 8df995ea..1a9feb49 (7) are signed (status E: signed, key
+    not available here); a merge keeps them unchanged.
+
+STEPS: 20 defined, 20 ran (none skipped, none timed out); every step ran as
+`timeout <s> bash -lc '<command>'` as user gate (uid 30033).
+  step  exit  duration  result  command
+     1     0      2s    PASS    pre-commit hook repro-lint: repro lint --tool-provisioning=path --daemon=off
+     2     0      3s    PASS    pre-push hook repro-lint: repro lint --tool-provisioning=path --daemon=off
+     3     0      3s    PASS    CI lint (linux-x64): REPRO_TOOL_PROVISIONING=nix repro lint --daemon=off
+     4     1   6404s    FAIL    AGENTS.md `repro test` = CI test (linux-x64): REPRO_TOOL_PROVISIONING=nix repro test --daemon=off
+                                (TEST-COUNTS executed=289 passed=268 failed=21 skipped=0)
+     5     0      1s    PASS    just check (pwsh scripts/check-catalog.ps1: 337 source recipes validated)
+     6     0     16s    PASS    just coverage-check
+     7     0     11s    PASS    just check-package mblaze
+     8     0     11s    PASS    just check-package getmail6
+     9     0     12s    PASS    just check-package mpop
+    10     0     12s    PASS    just check-package himalaya
+    11     0     30s    PASS    just test-package mblaze     (V2 a)
+    12     0     23s    PASS    just test-package getmail6   (V2 a)
+    13     0     28s    PASS    just test-package mpop       (V2 a)
+    14     0     30s    PASS    just test-package himalaya   (V2 a)
+    15     0    131s    PASS    repro build packages/source/getmail6 --tool-provisioning=path --daemon=off (V2 b)
+    16     0    103s    PASS    repro build packages/source/mblaze --tool-provisioning=path --daemon=off (V2 b)
+    17     1    107s    FAIL    repro build packages/source/mpop --tool-provisioning=path --daemon=off (V2 b)
+    18     0      1s    PASS    just test-package getmail6   (V2 c, build output present)
+    19     0      0s    PASS    just test-package mblaze     (V2 c, build output present)
+    20     0      1s    NOT A PASS  just test-package mpop  (V2 c): exit 0, but its build-output
+                                test is SKIPPED because step 17 left no build output
+  F2: the hooks ran on the staged merge result: `git add -A` first (the
+  worktree was clean, so the index equals HEAD 8c1816c6), then the hook entry
+  (`repro-lint`, pass_filenames: false, always_run: true) on the whole
+  working tree, which holds the 13 added and 1 changed paths listed below.
+
+REQUIRED V2 (cloud-land-5)
+  (a) contract tests, all green:
+      mblaze 5/5 OK, getmail6 5/5 OK, mpop 7/7 OK, himalaya 12/12 OK
+      (steps 11-14; the four suites also passed inside step 4's repro test).
+      Their build-output suites SKIPPED there: nothing was built yet.
+  (b) source builds (path mode, user gate, login shell; mblaze's binaries
+      carry GCC 15.2.0, the dev shell's compiler):
+      getmail6  BUILT (6.21.4; `getmail --version` = "getmail 6.21.04", step 18)
+      mblaze    BUILT (1.4; `museragent` = "User-Agent: mblaze/1.4", step 19)
+      mpop      FAILED: "repro build: error: tool-resolution failed: gnutls
+                requested by uses "gnutls >=3.7.2" was not found in PATH while
+                --tool-provisioning=path is active." (step 17)
+                Path mode takes gnutls from PATH only and never builds it from
+                its source recipe, so the chain gmp -> nettle -> gnutls was not
+                started; mpop's own configure was never reached.
+                mpop does NOT fail only through gmp: it fails at tool
+                resolution for gnutls, before any library is built. gmp
+                itself builds from source here once libtool is provided
+                (SUPPLEMENTARY g2r), and the from-source route for gnutls
+                needs a pre-built gnutls artefact (SUPPLEMENTARY s2).
+  (c) build-output tests:
+      getmail6  PASS: version, and the probe that certificate verification is
+                ON by default ("verified by default"), step 18
+      mblaze    PASS: fixture Maildir read (mlist, mhdr, mscan, mshow,
+                museragent), step 19
+      mpop      SKIPPED (no build output: step 17 failed), step 20 -- not a pass
+      himalaya  build optional per the lander; not built (no Rust toolchain);
+                its build-output test SKIPPED in step 14
+
+BASE COMPARISON (convention b: a red check is PRE-EXISTING only if the same
+test fails the same way at base). Base = a separate clone of this repository
+checked out at 60dcdf7f24366bdd87e7260e48e0881a77f5338a (tree
+d12248528457a1205908091fdd39908b36dd3567) beside the same siblings; run as
+user gate with the same runner and the same commands. Raw output: section
+"RAW RUN OUTPUT -- BASE COMPARISON".
+
+  Step 4 (repro test, 21 failing suites of 289): base step BASE-4f ran the
+  same 21 suites with the same provisioning
+  (REPRO_TOOL_PROVISIONING=nix repro build <the 21 targets> --daemon=off):
+  exit 1 in 671s, the same 21 suites failed. Compared per suite: the
+  `[FAILED] <test>` names and every `Check failed:` line, with the checkout
+  path replaced by <checkout> (lines merge/base):
+    test-binutils-source                         IDENTICAL      20/20 lines; first: <checkout>/packages/source/binutils/test_binutils_source.nim(93, 31): Check failed: configureCommand.len > 0
+    test-cargo-sort-source                       IDENTICAL      2/2 lines; first: <checkout>/packages/source/cargo-sort/test_cargo_sort_source.nim(38, 12): Check failed: not dep.startsWith("gcc")
+    test-dejavu-fonts-source                     IDENTICAL      2/2 lines; first: <checkout>/packages/source/dejavu-fonts/test_dejavu_fonts_source.nim(70, 65): Check failed: registeredAuthoredNativeBuildDeps("dejavuFontsSource") ==
+    test-gdisk-source                            IDENTICAL      2/2 lines; first: <checkout>/packages/source/gdisk/test_gdisk_source.nim(33, 59): Check failed: registeredAuthoredNativeBuildDeps("gdiskSource") ==
+    test-glib2-introspection-source              IDENTICAL      2/2 lines; first: <checkout>/packages/source/glib2-introspection/test_glib2_introspection_source.nim(68, 26): Check failed: matchingActions == 1
+    test-grub-source                             IDENTICAL      2/2 lines; first: <checkout>/packages/source/grub/test_grub_source.nim(30, 15): Check failed: "sh" in registeredBuildDeps("grubSource")
+    test-kernel-source                           IDENTICAL      2/2 lines; first: <checkout>/packages/source/kernel/test_kernel_source.nim(243, 10): Check failed: found
+    test-macos-app-contributions                 IDENTICAL      49/49 lines; first: <checkout>/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    test-pango-source                            IDENTICAL      2/2 lines; first: <checkout>/packages/source/pango/test_pango_source.nim(127, 31): Check failed: matchingSetupActions == 1
+    test-platform-coverage                       IDENTICAL      7/7 lines; first: <checkout>/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    test-qt6-declarative-source                  IDENTICAL      4/4 lines; first: <checkout>/packages/source/qt6-declarative/test_qt6_declarative_source.nim(38, 19): Check failed: spec.url == ExpectedUrl
+    test-qt6-positioning-source                  IDENTICAL      4/4 lines; first: <checkout>/packages/source/qt6-positioning/test_qt6_positioning_source.nim(37, 19): Check failed: spec.url == ExpectedUrl
+    test-qt6-shadertools-source                  IDENTICAL      4/4 lines; first: <checkout>/packages/source/qt6-shadertools/test_qt6_shadertools_source.nim(39, 19): Check failed: spec.url == ExpectedUrl
+    test-qt6-svg-source                          IDENTICAL      4/4 lines; first: <checkout>/packages/source/qt6-svg/test_qt6_svg_source.nim(37, 19): Check failed: spec.url == ExpectedUrl
+    test-qt6-tools-source                        IDENTICAL      4/4 lines; first: <checkout>/packages/source/qt6-tools/test_qt6_tools_source.nim(38, 19): Check failed: spec.url == ExpectedUrl
+    test-qt6-wayland-source                      IDENTICAL      4/4 lines; first: <checkout>/packages/source/qt6-wayland/test_qt6_wayland_source.nim(39, 19): Check failed: spec.url == ExpectedUrl
+    test-rustup-contribution                     IDENTICAL      2/2 lines; first: <checkout>/tests/test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+    test-source-graph                            IDENTICAL      1/1 lines; first: <checkout>/tests/test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+    test-tree-sitter-contribution                IDENTICAL      1/1 lines; first: [FAILED] published records match the imported module
+    test-tree-sitter-generation-contribution     IDENTICAL      1/1 lines; first: [FAILED] published records match the imported module
+    test-zlib-source                             IDENTICAL      2/2 lines; first: <checkout>/packages/source/zlib/test_zlib_source.nim(32, 58): Check failed: registeredAuthoredNativeBuildDeps("zlibSource") ==
+    21 of 21 identical
+  => all 21 red suites are PRE-EXISTING (identical at base). None of them is
+     one of the four suites this merge adds; those passed in step 4 and in
+     steps 11-14.
+
+  Step 17 (repro build packages/source/mpop, path mode): base step BASE-17
+  ran the same command at base: exit 1, "repro build: error: path selector
+  'packages/source/mpop' names no file or directory" -- mpop does not exist
+  at base, so the failure is NOT identical and, under convention (b), counts
+  as caused by the merge. What fails is provisioning, not mpop's code: path
+  mode resolves the build dependency gnutls from PATH only (see REQUIRED V2
+  (b)). SUPPLEMENTARY shows the same build with the library chain taken from
+  the catalog's source recipes.
+
+  Step 20 (just test-package mpop): exit 0, but its build-output test is
+  SKIPPED because step 17 left no build output; recorded as not a pass.
+  Base step BASE-20 ran the same command at base (mpop does not exist there).
+
+KNOWN CATALOG DEFECTS (flagged, not fixed)
+  gmp / ncurses fail with GCC >= 15 (fix tasks 1-rbcat-gmp-gcc15 and
+    1-rbcat-ncurses-gcc15 queued). This tree's gmp recipe predates the gmp
+    fixes that later reached agents (5beeddc "fix(gmp): configure GMP 6.3.0
+    under GCC 15" and 8b9e242; neither is in base 60dcdf7f). See
+    SUPPLEMENTARY for what the mpop chain does when built from source: gmp
+    built (g2r), but with the system gcc 13.3.0, so the defect was not
+    exercised.
+  path mode needs autoconf/automake/libtool/patchelf on PATH: in this VM
+    autoconf and automake come from /usr/bin and patchelf from the dev shell;
+    `libtool` is not on PATH (only libtoolize), and gmp declares "libtool";
+    reproduced by SUPPLEMENTARY g1 (gmp stops at tool resolution).
+  glibc missing gzip: not exercised; no step builds glibc (the fix 9275b57
+    reached agents after this base).
+  mpop: does NOT fail only through gmp (see REQUIRED V2 (b), SUPPLEMENTARY):
+    step 17 stops at gnutls, which path mode takes from PATH only; gnutls's
+    package declares no nix or tarball realization for this host.
+
+ENGINE NOTE
+  Step 4 ends with: "repro test: no certificate -- dependency has unpushed
+  commits (../nim-cli-spec) -- publish it first". The siblings were checked
+  out with `git init` + `git fetch <pinned sha>`, so no remote-tracking
+  branch contains the pinned commit and the engine treats it as unpushed;
+  it then issues no test certificate. ../nim-cli-spec is at the commit
+  repro.lock pins (f84589d39e613ad168cd466cf2638ff01b9da733), fetched from
+  the remote. The exit status of step 4 comes from the 21 failing suites.
+
+SUPPLEMENTARY (diagnostics after the gate; not gate steps; merge tree
+d2f42f9014219ef33c89f2e30ec9586f81b70cba, user gate, raw output below)
+  s1  exit 1, 2s: repro build packages/source/mpop --tool-provisioning=path
+      --tool-provisioning-for gnutls=from-source --tool-provisioning-for
+      nettle=from-source --tool-provisioning-for gmp=from-source --daemon=off
+      -> "--tool-provisioning-for=gmp=from-source names a package no `uses:`
+      entry of the selected targets references" (gmp is not a direct use of
+      mpop, so the override is refused before any build).
+  s2  exit 1, 2s: the same without the gmp override
+      -> "repro build: error: tool-resolution failed: --tool-provisioning=from-source
+      requested for "gnutls" but its sibling recipe at .../packages/source/gnutls
+      has not produced an artefact at .../packages/source/gnutls/.repro/output/gnutls/gnutls
+      (or .exe). Build the recipe first: `repro build .../packages/source/gnutls
+      --no-runquota` (M9.R.9 auto-recurse did not pre-build it -- recursion may
+      be guarded against a cycle)."
+      The engine does not build mpop's library chain on its own in either mode;
+      each library recipe has to be built first, bottom-up.
+  g1  exit 1, 102s: repro build packages/source/gmp --tool-provisioning=path
+      --daemon=off
+      -> "repro build: error: tool-resolution failed: libtool requested by
+      uses "libtool" was not found in PATH while --tool-provisioning=path is
+      active." (the known path-mode defect: `libtool` is not on PATH here)
+  g2  exit 1, 16s: the same with --tool-provisioning-for libtool=nix
+      -> "repro build: action failed: autotools-fetch-gmpSource (exit code 77)"
+      / "curl: (77) error adding trust anchors from file: ...". This was my
+      invocation error, not a catalog result: g1 and g2 were started with
+      `su gate` (not a login), so the gate user inherited root's CA-bundle
+      variables, which name a file it cannot read. The gate steps, s2 and
+      g2r were started with `su - gate` (a clean login environment). g1's
+      result does not depend on this: every step runs under `bash -lc`, so
+      tool resolution sees the login PATH either way.
+  g2r exit 0, 86s: g2 rerun with `su - gate` -> gmp BUILT, GMP 6.3.0
+      (.repro/output/install/usr/lib/libgmp.so.10.5.0; gmp.h 6.3.0).
+      Its configure ran with CC=gcc = "gcc version 13.3.0 (Ubuntu
+      13.3.0-6ubuntu2~24.04.1)" (config.log; the library's .comment section
+      agrees). That is the system compiler in /usr/bin, not the dev shell's
+      GCC 15.2.0, which the login shell's `gcc` resolves to and which built
+      mblaze (its binaries' .comment: "GCC: (GNU) 15.2.0"). So this run
+      neither reproduces nor rules out the gmp GCC >= 15 defect.
+  Not run: nettle, gnutls and mpop from source on top of that gmp (the
+      bottom-up chain s2 asks for). The time budget ended first.
+
+CI MATRIX LEGS (.github/workflows/ci.yml, the repository's only workflow;
+it triggers on pushes to dev/stable and pull requests into dev/stable, never
+on agents, so no leg runs for this landing by itself)
+  lint (linux-x64)     run locally: step 3, the job's command
+                       (REPRO_TOOL_PROVISIONING=nix repro lint --daemon=off)
+  test (linux-x64)     run locally: step 4, the job's command
+                       (REPRO_TOOL_PROVISIONING=nix repro test --daemon=off)
+  test (linux-arm64)   NOT RUN: needs a Linux arm64 host; this VM is x86_64
+  test (macos-arm64)   NOT RUN: needs a macOS arm64 host
+  test (windows-x64)   NOT RUN: needs a Windows x64 host (tarball provisioning);
+                       himalaya's change is Windows-only, so this leg is the
+                       one that exercises it
+  test (windows-arm64) NOT RUN: needs a Windows arm64 host (x64 emulation)
+  How the two local legs differ from CI: the engine is the dev-shell bundle's
+  repro 0.2.38, built from reprobuild 0d583ff988df1fe3bf076ca5678409d8726f52c6
+  (its source narHash sha256-iw1Jbnmtuty+JxCcs8YFCMe7zZuokfyEU1vT+OKN0/E=
+  matches the bundled source), 26 commits after the fleet pin CI installs
+  (metacraft-github-actions dev pins/reprobuild.json:
+  7925def1228c7e617739424128fcfb6afc125a5f, 0.2.38). The siblings were
+  cloned by hand at the revisions repro.lock pins, which is what CI's
+  clone-siblings does; there is no Attic substituter here.
+
+ENVIRONMENT
+  VM: 4 vCPU, 16 GB, x86_64 Linux, container runs as root.
+  Gate user: every step ran as the unprivileged user `gate` (uid 30033),
+    created with useradd -m; the worktree and sibling checkouts were chowned
+    to it. No test reported a skip because of root or non-root.
+  Login shell: every step ran as `timeout <s> bash -lc '<command>'`; the
+    login profile enters the dev shell (reprobuild-slim:default, restored from
+    the devshell-bundles closure a200957dcaae9451; closure only, no bundled
+    sources).
+  Nix: the container's Nix is single-user (root). A nix-daemon was started so
+    the unprivileged user has a working store, as on a multi-user Nix host.
+    The engine provisions its tools from nixpkgs
+    addf7cf5f383a3101ecfba091b98d0a1263dc9b8, a `github:` flake reference;
+    GitHub archive downloads are refused in this VM (HTTP 403), so that
+    source was fetched with plain git and added to the store as
+    /nix/store/98mad1s6hrryyflb6qf6hd4xyb8r7cy4-source after its narHash
+    matched the pin (sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=).
+    Everything else came from cache.nixos.org or was built by Nix (nim 2.2.10
+    for the nix-mode legs).
+  Installed outside the dev shell: powershell 7.5.4 (nixpkgs addf7cf5, from
+    cache.nixos.org) for `just check` (step 5). Nothing installed with apt.
+  Path-mode tools on PATH: autoconf and automake from /usr/bin, patchelf from
+    the dev shell; `libtool` is not on PATH (only /usr/bin/libtoolize).
+
+NOT PART OF THIS GATE (named, not run)
+  himalaya source build: optional per the lander (its change is Windows-only);
+    the dev shell has no Rust toolchain (cargo, rustc) for a path-mode build.
+  repro build test-source-integration: the kernel configuration gate, kept
+    out of the `test` collection by repro.nim; not a landing gate.
+  repro build test-consumer-audit: a README contributor check, not in the
+    `test` collection, AGENTS.md, the Justfile gates, the hooks or CI.
+  Justfile reports and tools, not gates: audit-consumers, fingerprints,
+    coverage (its gate form coverage-check is step 6), everyday-coverage
+    ("A report, not a gate"), verify-macos-apps (macOS only; no macOS
+    application definition changed).
+  Format check: none is defined by AGENTS.md, the Justfile, the hooks or CI.
+
+RAW OUTPUT, AS CAPTURED
+  The engine redraws one terminal line with carriage returns (its
+  progress bar). In the sections below, each line's progress-bar
+  redraws are collapsed to the last one before each message and at the
+  end of the line; every other byte is as captured. The uncollapsed
+  captures (kept outside the repository) were:
+  /home/gate/gate/gate-5.log: 26746846 bytes, sha256 7f48493117693ec40f18672f3ff7a828aff31f8ba80568637650992eaecf90ed
+  /home/gate/gate/gate-5-base.log: 1919722 bytes, sha256 b292a4822c038e3d0ae4367a01ba3afaf070d9c2915efc8bb68291bbbb4006c5
+  /home/gate/gate/gate-5-supp.log: 84366 bytes, sha256 54aa64ba77a8f8d88ec05afd849e6bda18fdeb9d14233dde55c09fc0b3c6f3d0
+
+##################################################################
+RAW RUN OUTPUT -- main gate (run-gate.sh main)
+##################################################################
+##################################################################
+GATE LOG 5 -- reprobuild-packages, lander cloud-land-5, raw run output
+##################################################################
+started: 2026-12-12T09:22:30Z
+runner: gate uid=30033 gid=30033 on Linux 6.18.44-fc-v1607 x86_64
+git rev-parse HEAD (at the start): 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9
+git rev-parse HEAD^{tree}: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+parents: 60dcdf7f24366bdd87e7260e48e0881a77f5338a (base agents) 1a9feb49cba284078c95a54c299a5c45867aaeb9 (cloud-land-5/rbcat-F199)
+
+--- F2: the merge result staged before the hooks (git add -A; then status and index vs HEAD) ---
+git add -A: exit 0
+git status --porcelain:
+(end)
+git diff --cached --name-status HEAD (index vs HEAD; empty = the index holds the merge result):
+(end)
+paths the merge adds or changes (git diff --name-status HEAD^1 HEAD):
+A	packages/interfaces/getmail6/repro.nim
+A	packages/interfaces/himalaya/repro.nim
+A	packages/interfaces/mblaze/repro.nim
+A	packages/interfaces/mpop/repro.nim
+A	packages/source/getmail6/repro.nim
+A	packages/source/getmail6/test_getmail6_source.nim
+A	packages/source/himalaya/cargo-vendor.manifest
+A	packages/source/himalaya/repro.nim
+A	packages/source/himalaya/test_himalaya_source.nim
+A	packages/source/mblaze/repro.nim
+A	packages/source/mblaze/test_mblaze_source.nim
+A	packages/source/mpop/repro.nim
+A	packages/source/mpop/test_mpop_source.nim
+M	source_tests.nim
+(end)
+
+--- toolchain (login shell of the gate user) ---
+repro        /nix/store/h6jziz43xcwsxxy7aw7pap023z364smn-reprobuild-0.2.38/bin/repro
+nim          /nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/bin/nim
+gcc          /nix/store/qd70v8g0561vm8m33kmnp79z00cgyi5n-gcc-wrapper-15.2.0/bin/gcc
+python3      /usr/local/bin/python3
+just         /nix/store/vr4agmy8jw7f8kqynpizagdaqxy0ayw4-just-1.50.0/bin/just
+git          /nix/store/c0277k5giric1mn9dklllavbzvxl6hzb-git-2.53.0/bin/git
+make         /nix/store/yvrwcs1a45rj8142n0l2w9q9s6akamjr-gnumake-4.4.1/bin/make
+nix          /nix/var/nix/profiles/default/bin/nix
+pkg-config   /nix/store/v7mjkia7ki79s5i24ldbzq1khalhgzk0-pkg-config-wrapper-0.29.2/bin/pkg-config
+autoconf     /usr/bin/autoconf
+automake     /usr/bin/automake
+libtoolize   /usr/bin/libtoolize
+patchelf     /nix/store/66lksljlljdd5ppgvfk8g89y8xgqcxd7-patchelf-0.15.2/bin/patchelf
+gzip         /nix/store/9lhr1c3l9qzv8pzp3idmii1nwvxxjys3-gzip-1.14/bin/gzip
+repro 0.2.38
+Nim Compiler Version 2.3.1 [Linux: amd64]
+gcc (GCC) 15.2.0
+Python 3.13.18
+just 1.50.0
+git version 2.53.0
+GNU Make 4.4.1
+nix (Nix) 2.34.6
+pwsh for step 5: /nix/store/v690nd5xakbq6ikjl2qic1yhbhr13yjv-powershell-7.5.4/bin/pwsh (PowerShell 7.5.4)
+siblings (config.nims ../<name>), at the revisions repro.lock pins:
+  ../reprobuild 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b
+  ../nim-shm-gset aa97ef6bcbecfd5d43120d99debe5dd009b1bd87
+  ../nim-stackable-hooks 5f6e278841e4426ee6391ed09d178d3aaf5a9ec0
+  ../reprobuild-test-adapters 104298306a9af57da48db0495f043d9a9d92c3d0
+  ../nim-cli-spec f84589d39e613ad168cd466cf2638ff01b9da733
+  ../nim-confutils 7ac80e942f9d63fd58097c356ef5c64fa2987109
+nix store: Store URL: daemon
+engine pinned nixpkgs source present: /nix/store/98mad1s6hrryyflb6qf6hd4xyb8r7cy4-source
+gate steps defined: 20
+
+==================================================================
+STEP 1/20: pre-commit hook repro-lint (.pre-commit-config.yaml, stage pre-commit)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 2400 bash -lc 'cd /home/user/reprobuild-packages && repro lint --tool-provisioning=path --daemon=off'
+start: 2026-12-12T09:22:31Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: checking graph actions=2
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+------------------------------------------------------------------
+end: 2026-12-12T09:22:33Z  exit: 0  duration: 2s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 2/20: pre-push hook repro-lint (.pre-commit-config.yaml, stage pre-push)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 2400 bash -lc 'cd /home/user/reprobuild-packages && repro lint --tool-provisioning=path --daemon=off'
+start: 2026-12-12T09:22:33Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: checking graph actions=2
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+------------------------------------------------------------------
+end: 2026-12-12T09:22:36Z  exit: 0  duration: 3s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 3/20: CI job lint (linux-x64) command: REPRO_TOOL_PROVISIONING=nix repro lint --daemon=off
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 2400 bash -lc 'cd /home/user/reprobuild-packages && export REPRO_TOOL_PROVISIONING=nix && repro lint --daemon=off'
+start: 2026-12-12T09:22:36Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=2
+[########################] checked=2/2 built=2/2 running=0 executed python3 s...
+------------------------------------------------------------------
+end: 2026-12-12T09:22:39Z  exit: 0  duration: 3s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 4/20: AGENTS.md gate repro test = CI job test (linux-x64) command: REPRO_TOOL_PROVISIONING=nix repro test --daemon=off
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 7800 bash -lc 'cd /home/user/reprobuild-packages && export REPRO_TOOL_PROVISIONING=nix && repro test --daemon=off'
+start: 2026-12-12T09:22:39Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: still provisioning tools (1m00s in this step)
+repro: still provisioning tools (2m00s in this step)
+repro: still provisioning tools (3m00s in this step)
+repro: still provisioning tools (4m00s in this step)
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/reprobuild-packages
+[########################] checked=41/41 built=21/21 running=0 executed /nix/...
+repro dev-env: ready in 97.0s (provider compiled, environment re-derived)
+repro: checking graph actions=576
+[########################] checked=576/576 built=576/576 running=0 failed /ho...
+repro build: action failed: test-binutils-source (exit code 1)
+
+[Suite] binutilsSource — from-source recipe smoke test
+  [OK] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the real sha256 over the upstream tarball
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(93, 31): Check failed: configureCommand.len > 0
+    configureCommand.len was 0
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+  [FAILED] lowered configure action carries the production options
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(107, 31): Check failed: makeVarsEncoding.len > 0
+    makeVarsEncoding.len was 0
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was MAKEINFO
+    configuredOverrides was @[]
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was BISON
+    configuredOverrides was @[]
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was YACC
+    configuredOverrides was @[]
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was FLEX
+    configuredOverrides was @[]
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was LEX
+    configuredOverrides was @[]
+    /home/user/reprobuild-packages/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+  [FAILED] generated tools are disabled in the environment and recursive make
+  [OK] uses only tools required by the release archive
+  [OK] documentation suppression removes the texinfo dependency
+  [OK] artifacts register eleven executables all tagged dakExecutable
+  [OK] versions block records the upstream tag + URL + repository
+repro build: action failed: test-cargo-sort-source (exit code 1)
+
+[Suite] cargo-sort source recipe
+  [OK] pins the crates.io release
+  [OK] publishes the single command
+    /home/user/reprobuild-packages/packages/source/cargo-sort/test_cargo_sort_source.nim(38, 12): Check failed: not dep.startsWith("gcc")
+    dep.startsWith("gcc") was true
+  [FAILED] needs no C toolchain
+  [OK] realizes the same version the binary package fetches
+
+[Suite] cargo-sort vendored closure
+  [OK] every line parses and the count is the built one
+  [OK] every entry is a full crates.io pin
+  [OK] the package being built is not in its own closure
+  [OK] no crate appears twice
+repro build: action failed: test-dejavu-fonts-source (exit code 1)
+<block>:268:1-26: info: no atoms over signature occur in program:
+  variant_assigned/2
+
+[Suite] DejaVu fonts source recipe
+    /home/user/reprobuild-packages/packages/source/dejavu-fonts/test_dejavu_fonts_source.nim(70, 65): Check failed: registeredAuthoredNativeBuildDeps("dejavuFontsSource") ==
+    @["make", "fontforge"]
+    registeredAuthoredNativeBuildDeps("dejavuFontsSource") was @["awk", "diff", "make", "fontforge"]
+    @["make", "fontforge"] was @["make", "fontforge"]
+  [FAILED] installs generated core font families
+repro build: action failed: test-gdisk-source (exit code 1)
+
+[Suite] gdiskSource — from-source recipe smoke test
+  [OK] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+    /home/user/reprobuild-packages/packages/source/gdisk/test_gdisk_source.nim(33, 59): Check failed: registeredAuthoredNativeBuildDeps("gdiskSource") ==
+    @["make", "gcc >=11", "pkg-config"]
+    registeredAuthoredNativeBuildDeps("gdiskSource") was @["awk", "diff", "make", "gcc >=11", "pkg-config"]
+    @["make", "gcc >=11", "pkg-config"] was @["make", "gcc >=11", "pkg-config"]
+  [FAILED] build dependencies are exact
+  [OK] four partitioning tools are registered
+repro build: action failed: test-glib2-introspection-source (exit code 1)
+
+[Suite] glib2IntrospectionSource from-source recipe
+  [OK] fetch and version metadata pin the upstream release
+    /home/user/reprobuild-packages/packages/source/glib2-introspection/test_glib2_introspection_source.nim(68, 26): Check failed: matchingActions == 1
+    matchingActions was 0
+  [FAILED] compiled executables carry the source-built glibc runtime path
+  [OK] runtime closure includes every linked source library
+  [OK] introspection uses the source-built ELF loader for ldd probes
+  [OK] gio and its package-facing alias are registered
+repro build: action failed: test-grub-source (exit code 1)
+
+[Suite] grubSource from-source recipe
+  [OK] pins the upstream GRUB release tarball
+  [OK] records the upstream release metadata
+    /home/user/reprobuild-packages/packages/source/grub/test_grub_source.nim(30, 15): Check failed: "sh" in registeredBuildDeps("grubSource")
+    registeredBuildDeps("grubSource") was @["freetype >=2.10"]
+  [FAILED] builds the two boot platforms published by the package
+repro build: action failed: test-kernel-source (exit code 1)
+
+[Suite] kernelSource — from-source recipe smoke test
+  [OK] kbuild tools are explicit build-platform requirements
+  [OK] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the bzImage as dakExecutable
+  [OK] artifacts register vmlinux / systemMap / kernelRelease as dakFiles
+  [OK] versions block records the upstream tag + URL + repository
+
+[Suite] kernelSource — Android container fragment, off by default
+  [OK] the configurable is registered and defaults to off
+  [OK] the default rendering is byte-identical to the one without the fragment
+  [OK] the default rendering names no symbol the fragment adds
+  [OK] the Android rendering appends the fragment after the default one
+  [OK] the fragment asks for every symbol =y and sets only its strings
+  [OK] no global binder device: binderfs is the only source of them
+  [OK] the fragment does not contradict the default lists
+  [OK] the fragment lists are well formed
+  [OK] the fragment covers what an Android container needs
+    /home/user/reprobuild-packages/packages/source/kernel/test_kernel_source.nim(243, 10): Check failed: found
+  [FAILED] the registered build renders the default configuration
+  [OK] overriding the configurable turns the fragment on
+repro build: action failed: test-pango-source (exit code 1)
+
+[Suite] pangoSource — from-source recipe smoke test
+  [OK] fetch spec carries the canonical upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+    /home/user/reprobuild-packages/packages/source/pango/test_pango_source.nim(127, 31): Check failed: matchingSetupActions == 1
+    matchingSetupActions was 0
+  [FAILED] Meson setup action carries the exact production option sequence
+  [OK] retired build-flags registry cannot shadow explicit options
+  [OK] artifacts register two libraries
+  [OK] release metadata and dependency constraints match upstream
+repro build: action failed: test-qt6-declarative-source (exit code 1)
+
+[Suite] qt6DeclarativeSource — from-source recipe smoke test
+    /home/user/reprobuild-packages/packages/source/qt6-declarative/test_qt6_declarative_source.nim(38, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the three Qt6 declarative libraries
+  [OK] CMake actions carry Qt GUI transitive search-path dependencies
+    /home/user/reprobuild-packages/packages/source/qt6-declarative/test_qt6_declarative_source.nim(79, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-positioning-source (exit code 1)
+
+[Suite] qt6PositioningSource — from-source recipe smoke test
+    /home/user/reprobuild-packages/packages/source/qt6-positioning/test_qt6_positioning_source.nim(37, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the TWO Qt6 Positioning libraries
+    /home/user/reprobuild-packages/packages/source/qt6-positioning/test_qt6_positioning_source.nim(65, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-shadertools-source (exit code 1)
+
+[Suite] qt6ShaderToolsSource — from-source recipe smoke test
+    /home/user/reprobuild-packages/packages/source/qt6-shadertools/test_qt6_shadertools_source.nim(39, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the qsb executable + libQt6ShaderTools library
+    /home/user/reprobuild-packages/packages/source/qt6-shadertools/test_qt6_shadertools_source.nim(66, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-svg-source (exit code 1)
+
+[Suite] qt6SvgSource — from-source recipe smoke test
+    /home/user/reprobuild-packages/packages/source/qt6-svg/test_qt6_svg_source.nim(37, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the single Qt6 SVG library
+    /home/user/reprobuild-packages/packages/source/qt6-svg/test_qt6_svg_source.nim(62, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-tools-source (exit code 1)
+
+[Suite] qt6ToolsSource — from-source recipe smoke test
+    /home/user/reprobuild-packages/packages/source/qt6-tools/test_qt6_tools_source.nim(38, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register two executables with correct kinds
+    /home/user/reprobuild-packages/packages/source/qt6-tools/test_qt6_tools_source.nim(90, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-wayland-source (exit code 1)
+
+[Suite] qt6WaylandSource — from-source recipe smoke test
+    /home/user/reprobuild-packages/packages/source/qt6-wayland/test_qt6_wayland_source.nim(39, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the three Qt6 Wayland libraries
+    /home/user/reprobuild-packages/packages/source/qt6-wayland/test_qt6_wayland_source.nim(68, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-zlib-source (exit code 1)
+
+[Suite] zlib source recipe
+  [OK] pins the official release archive
+  [OK] records upstream version metadata
+    /home/user/reprobuild-packages/packages/source/zlib/test_zlib_source.nim(32, 58): Check failed: registeredAuthoredNativeBuildDeps("zlibSource") ==
+    @ZlibNativeBuildDeps & @["sh", "install-file"]
+    registeredAuthoredNativeBuildDeps("zlibSource") was @["make", "gcc >=11", "zig >=0.13 <0.14"]
+    @ZlibNativeBuildDeps & @["sh", "install-file"] was @["make", "gcc >=11", "zig >=0.13 <0.14", "sh", "install-file"]
+  [FAILED] declares the complete build-tool contract
+  [OK] exports the compression library interface
+  [OK] provider uses the upstream build contract for each platform
+repro build: action failed: test-source-graph (exit code 1)
+
+[Suite] source recipe test graph
+  [OK] does not register source package implementations
+    /home/user/reprobuild-packages/tests/test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+    compiled.outputs.len was 2
+repro build: action failed: test-platform-coverage (exit code 1)
+
+[Suite] the coverage notes file
+  [OK] a declaration round-trips
+  [OK] the header is required
+  [OK] a row with no reason is refused
+  [OK] a truncated row is refused rather than partly read
+  [OK] only the two declarable states are accepted
+  [OK] one cell declared twice is refused
+  [OK] comments and blank lines are not rows
+
+[Suite] what the gate catches
+  [OK] an unexamined cell fails, and names the two ways to fix it
+  [OK] a declaration for a cell the catalog covers fails as stale
+  [OK] a declaration for a package or platform nobody reports fails
+
+[Suite] the committed report
+  [OK] every cell is either realized or declared
+  [OK] the table is complete
+  [OK] the report renders the distinction it exists for
+    rustc on linux-x86_64: direct
+    cargo on linux-x86_64: direct
+    rustfmt on linux-x86_64: direct
+    clippy on linux-x86_64: direct
+    cargo-nextest on linux-x86_64: direct
+    python3 on linux-x86_64: direct
+    just on linux-x86_64: direct
+    node on linux-x86_64: direct
+    uv on linux-x86_64: direct
+    prek on linux-x86_64: direct
+    shfmt on linux-x86_64: direct
+    addlicense on linux-x86_64: nix
+    jq on linux-x86_64: nix
+    clang on linux-x86_64: nix
+    mingw-gcc on linux-x86_64: upstream-none
+    /home/user/reprobuild-packages/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    ninja on linux-x86_64: direct
+    go on linux-x86_64: direct
+    postgresql on linux-x86_64: nix
+    mailpit on linux-x86_64: nix
+    ergo on linux-x86_64: nix
+    neovim on linux-x86_64: nix
+    windows-terminal on linux-x86_64: upstream-none
+    /home/user/reprobuild-packages/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    piper on linux-x86_64: not-pinned
+    /home/user/reprobuild-packages/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covNotPinned
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    taplo on linux-x86_64: nix
+    cargo-sort on linux-x86_64: nix
+    wix on linux-x86_64: upstream-none
+    /home/user/reprobuild-packages/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    tmux on linux-x86_64: nix
+    msys2-libevent on linux-x86_64: upstream-none
+    /home/user/reprobuild-packages/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    msys2-ncurses on linux-x86_64: upstream-none
+    /home/user/reprobuild-packages/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+  [FAILED] the host platform is fully covered
+  [OK] every source-realized cell names a real package, platform and recipe
+  [OK] an OS-limited declaration names real packages and real systems
+repro build: action failed: test-macos-app-contributions (exit code 1)
+
+[Suite] macOS application definitions
+  [OK] the twenty-five applications are each defined exactly once
+  [OK] every macOS record pins url, sha256, team id, bundle id, version and the bundle
+    ghostty arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    ghostty x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    iterm2 arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    iterm2 x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    hammerspoon arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    hammerspoon x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    inkscape arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    inkscape x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    figma arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    figma x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    neovide arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    neovide x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    vscode arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    vscode x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    claude-desktop arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    claude-desktop x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    codex-desktop arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    codex-desktop x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    windows-app arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    windows-app x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    tigervnc arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    tigervnc x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    turbovnc arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    turbovnc x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    utm arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    utm x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    sqlitebrowser arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    sqlitebrowser x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    openwebstart arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    openwebstart x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    slack arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    slack x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    discord arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    discord x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    signal arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    signal x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    telegram arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    telegram x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    cursor arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    cursor x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    ledger-wallet arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    ledger-wallet x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity-ide arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity-ide x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    maccy arm64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    maccy x86_64
+    /home/user/reprobuild-packages/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+  [FAILED] each realizable application resolves for aarch64- and x86_64-darwin to the home archive realizer's application shapes
+  [OK] the applications whose casks link commands declare them, inside the bundle, and resolution exports them
+  [OK] installer-only applications select their record and are refused naming the realizer they lack
+  [OK] no definition offers a realization for Linux or Windows
+repro build: action failed: test-tree-sitter-contribution (exit code 1)
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": ""
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+    fresh was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "tree-sitter",
+      "targetInterfaceFingerprint": "615a1cf7519f1779f345957e62b58621bd89d931f5877010f49293815d977f11",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-x64.zip",
+          "mirrors": [],
+          "sha256": "46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-x86_64:sha256:46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 17
+          }
+        },
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the imported module
+repro build: action failed: test-tree-sitter-generation-contribution (exit code 1)
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": ""
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+    fresh was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "tree-sitter",
+      "targetInterfaceFingerprint": "882b1e92da51ab840f15eb1d9b334b8738094cf4086fd2cebfea4664e065525e",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-x64.zip",
+          "mirrors": [],
+          "sha256": "46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-x86_64:sha256:46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 17
+          }
+        },
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the imported module
+repro build: action failed: test-rustup-contribution (exit code 1)
+
+[Suite] rustup Windows manager contribution
+  [OK] keeps the canonical interface and names the real manager
+  [OK] registered realization satisfies only its offered version and target
+    /home/user/reprobuild-packages/tests/test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+    readFile(root / "provisioning-contributions.json") was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "rustup",
+      "targetInterfaceFingerprint": "a5cadf5264dd8dc88afa6cb7b1cf8c9659ffeb19d3be9b91736b1a49b41746f4",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "rustup",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-pc-windows-msvc/rustup-init.exe",
+          "mirrors": [],
+          "sha256": "6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "archiveType": "raw",
+          "executablePath": "bin/rustup.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "detail": {
+            "version": "1.29.1",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": ""
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+    fresh was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "rustup",
+      "targetInterfaceFingerprint": "a5cadf5264dd8dc88afa6cb7b1cf8c9659ffeb19d3be9b91736b1a49b41746f4",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "rustup",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-pc-windows-msvc/rustup-init.exe",
+          "mirrors": [],
+          "sha256": "6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "archiveType": "raw",
+          "executablePath": "bin/rustup.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "1.29.1",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the actual imported contribution
+
+repro test: no certificate — dependency has unpushed commits (../nim-cli-spec) — publish it first: run 'repro push' in ../nim-cli-spec, then certify again
+TEST-COUNTS: executed=289 passed=268 failed=21 skipped=0 cached=0 total=289 unit=test-commands
+------------------------------------------------------------------
+end: 2026-12-12T11:09:23Z  exit: 1  duration: 6404s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 5/20: Justfile check: just check (pwsh wrapper of scripts/check_catalog.py)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 900 bash -lc 'cd /home/user/reprobuild-packages && export PATH=/nix/store/v690nd5xakbq6ikjl2qic1yhbhr13yjv-powershell-7.5.4/bin:$PATH && just check'
+start: 2026-12-12T11:09:23Z
+------------------------------------------------------------------
+pwsh -NoProfile -File scripts/check-catalog.ps1
+Validated 337 source recipes with private implementation identities.
+------------------------------------------------------------------
+end: 2026-12-12T11:09:24Z  exit: 0  duration: 1s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 6/20: Justfile check: just coverage-check (platform coverage gate)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1800 bash -lc 'cd /home/user/reprobuild-packages && just coverage-check'
+start: 2026-12-12T11:09:24Z
+------------------------------------------------------------------
+just coverage --check
+nim c -r --hints:off --warnings:off --out:"$PWD/build/dev-env-platform-coverage" --nimcache:"$PWD/build/nimcache-platform-coverage" tools/dev_env_platform_coverage.nim --check
+platform coverage: every cell is either realized or declared
+------------------------------------------------------------------
+end: 2026-12-12T11:09:40Z  exit: 0  duration: 16s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 7/20: Justfile check: just check-package mblaze
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 900 bash -lc 'cd /home/user/reprobuild-packages && just check-package mblaze'
+start: 2026-12-12T11:09:40Z
+------------------------------------------------------------------
+nim check "packages/source/mblaze/repro.nim"
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/nim.cfg' [Conf]
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/config.nims' [Conf]
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+Hint: 
+227550 lines; 10.906s; 644.18MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/mblaze/repro.nim; out: unknownOutput [SuccessX]
+------------------------------------------------------------------
+end: 2026-12-12T11:09:51Z  exit: 0  duration: 11s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 8/20: Justfile check: just check-package getmail6
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 900 bash -lc 'cd /home/user/reprobuild-packages && just check-package getmail6'
+start: 2026-12-12T11:09:51Z
+------------------------------------------------------------------
+nim check "packages/source/getmail6/repro.nim"
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/nim.cfg' [Conf]
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/config.nims' [Conf]
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+..............................................................................................................................................................................................................................................................................................................................................................................................................................................
+/home/user/reprobuild/libs/repro_project_dsl/src/repro_project_dsl/macros_b.nim(10663, 31) Hint: duplicate import of 'types'; previous import here: /home/user/reprobuild-packages/packages/source/getmail6/repro.nim(69, 25) [DuplicateModuleImport]
+......
+Hint: 
+206436 lines; 9.867s; 644.168MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/getmail6/repro.nim; out: unknownOutput [SuccessX]
+------------------------------------------------------------------
+end: 2026-12-12T11:10:02Z  exit: 0  duration: 11s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 9/20: Justfile check: just check-package mpop
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 900 bash -lc 'cd /home/user/reprobuild-packages && just check-package mpop'
+start: 2026-12-12T11:10:02Z
+------------------------------------------------------------------
+nim check "packages/source/mpop/repro.nim"
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/nim.cfg' [Conf]
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/config.nims' [Conf]
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+...............................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(121, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(240, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/nettle/repro.nim(114, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/nettle/repro.nim(244, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(121, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(240, 3) template/generic instantiation of `packageImpl` from here
+(13, 113) Warning: imported and not used: 'gmp_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(121, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(240, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+..
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(121, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/gnutls/repro.nim(240, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+(19, 113) Warning: imported and not used: 'gmp_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+(16, 116) Warning: imported and not used: 'nettle_workspace_module' [UnusedImport]
+..
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+(13, 113) Warning: imported and not used: 'gmp_workspace_module' [UnusedImport]
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(99, 1) template/generic instantiation of `package` from here
+/home/user/reprobuild-packages/packages/source/mpop/repro.nim(155, 3) template/generic instantiation of `packageImpl` from here
+(10, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(13, 116) Warning: imported and not used: 'nettle_workspace_module' [UnusedImport]
+(4, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+(10, 116) Warning: imported and not used: 'gnutls_workspace_module' [UnusedImport]
+Hint: 
+228710 lines; 11.745s; 644.156MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/mpop/repro.nim; out: unknownOutput [SuccessX]
+------------------------------------------------------------------
+end: 2026-12-12T11:10:14Z  exit: 0  duration: 12s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 10/20: Justfile check: just check-package himalaya
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 900 bash -lc 'cd /home/user/reprobuild-packages && just check-package himalaya'
+start: 2026-12-12T11:10:14Z
+------------------------------------------------------------------
+nim check "packages/source/himalaya/repro.nim"
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/nim.cfg' [Conf]
+Hint: used config file '/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/config/config.nims' [Conf]
+Hint: used config file '/home/user/reprobuild-packages/config.nims' [Conf]
+.........................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................................
+(7, 43) Warning: imported and not used: 'gcc_module' [UnusedImport]
+Hint: 
+227664 lines; 11.695s; 644.141MiB peakmem; proj: /home/user/reprobuild-packages/packages/source/himalaya/repro.nim; out: unknownOutput [SuccessX]
+------------------------------------------------------------------
+end: 2026-12-12T11:10:26Z  exit: 0  duration: 12s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 11/20: V2(a) contract tests: just test-package mblaze
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package mblaze'
+start: 2026-12-12T11:10:26Z
+------------------------------------------------------------------
+== packages/source/mblaze/test_mblaze_source.nim
+
+[Suite] mblazeSource source recipe
+  [OK] pins the upstream release tarball
+  [OK] declares the complete source dependency interface
+  [OK] drives the upstream GNUmakefile without a configure step
+  [OK] keeps git and the build date out of museragent
+  [OK] publishes the mail tools
+
+[Suite] mblaze build output
+  [SKIPPED] a present build output reads a fixture Maildir
+------------------------------------------------------------------
+end: 2026-12-12T11:10:56Z  exit: 0  duration: 30s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 12/20: V2(a) contract tests: just test-package getmail6
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package getmail6'
+start: 2026-12-12T11:10:56Z
+------------------------------------------------------------------
+== packages/source/getmail6/test_getmail6_source.nim
+
+[Suite] getmail6Source source recipe
+  [OK] pins the PyPI source distribution
+  [OK] declares the complete source dependency interface
+  [OK] publishes every upstream script
+  [OK] install actions copy the application and write launchers
+  [OK] the installed copy verifies server certificates by default
+
+[Suite] getmail6 build output
+  [SKIPPED] a present build output reports the pinned version
+  [SKIPPED] a present build output verifies server certificates by default
+------------------------------------------------------------------
+end: 2026-12-12T11:11:19Z  exit: 0  duration: 23s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 13/20: V2(a) contract tests: just test-package mpop
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package mpop'
+start: 2026-12-12T11:11:19Z
+------------------------------------------------------------------
+== packages/source/mpop/test_mpop_source.nim
+
+[Suite] mpopSource source recipe
+  [OK] pins the upstream release tarball
+  [OK] declares the complete source dependency interface
+  [OK] the nls configurable is registered and defaults to on
+  [OK] configure selects GnuTLS and names every optional library
+  [OK] a configure without GnuTLS fails the build
+  [OK] turning nls off disables the message catalogs
+  [OK] publishes mpop and mpopd
+
+[Suite] mpop build output
+  [SKIPPED] a present build output reports its version and GnuTLS
+------------------------------------------------------------------
+end: 2026-12-12T11:11:47Z  exit: 0  duration: 28s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 14/20: V2(a) contract tests: just test-package himalaya
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package himalaya'
+start: 2026-12-12T11:11:47Z
+------------------------------------------------------------------
+== packages/source/himalaya/test_himalaya_source.nim
+
+[Suite] himalaya source recipe
+  [OK] fetches the himalaya crate and publishes the himalaya command
+  [OK] declares the Rust toolchain and the C compiler cc runs
+  [OK] the configurables mirror nixpkgs' defaults
+  [OK] features needing undeclared libraries are refused
+  [OK] the default build uses upstream's default features
+  [OK] the version stamp names the release, never an enclosing repository
+
+[Suite] himalaya interface
+  [OK] the prebuilt archive pins the version the recipe builds
+
+[Suite] himalaya vendored closure
+  [OK] every line parses and the count is the lock file's
+  [OK] every entry is a full crates.io pin
+  [OK] the crate itself is not in its own closure
+  [OK] no crate appears twice
+  [OK] the crates that compile C are the ones documented
+
+[Suite] himalaya build output
+  [SKIPPED] a present build output reports the pinned version
+------------------------------------------------------------------
+end: 2026-12-12T11:12:17Z  exit: 0  duration: 30s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 15/20: V2(b) source build (path mode): repro build packages/source/getmail6
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 3600 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/getmail6 --tool-provisioning=path --daemon=off'
+start: 2026-12-12T11:12:17Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=10
+[########################] checked=10/10 built=10/10 running=0 executed sh -c...
+------------------------------------------------------------------
+end: 2026-12-12T11:14:28Z  exit: 0  duration: 131s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 16/20: V2(b) source build (path mode): repro build packages/source/mblaze
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 3600 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/mblaze --tool-provisioning=path --daemon=off'
+start: 2026-12-12T11:14:28Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=36
+[########################] checked=36/36 built=36/36 running=0 executed sh -c...
+------------------------------------------------------------------
+end: 2026-12-12T11:16:11Z  exit: 0  duration: 103s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 17/20: V2(b) source build (path mode): repro build packages/source/mpop (gmp, nettle, gnutls)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 5400 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/mpop --tool-provisioning=path --daemon=off'
+start: 2026-12-12T11:16:11Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: gnutls requested by uses "gnutls >=3.7.2" was not found in PATH while --tool-provisioning=path is active. --tool-provisioning=path takes tools from PATH only and does not fall back to an archive, Nix or a source recipe. Its package declares no nix or tarball realization for this host, so --tool-provisioning=nix|tarball needs one added first, or give `gnutls` a per-tool provisioning override where the workspace declares one.
+------------------------------------------------------------------
+end: 2026-12-12T11:17:58Z  exit: 1  duration: 107s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 18/20: V2(c) build-output tests: just test-package getmail6 (certificate-verification probe)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package getmail6'
+start: 2026-12-12T11:17:58Z
+------------------------------------------------------------------
+== packages/source/getmail6/test_getmail6_source.nim
+
+[Suite] getmail6Source source recipe
+  [OK] pins the PyPI source distribution
+  [OK] declares the complete source dependency interface
+  [OK] publishes every upstream script
+  [OK] install actions copy the application and write launchers
+  [OK] the installed copy verifies server certificates by default
+
+[Suite] getmail6 build output
+  [OK] a present build output reports the pinned version
+  [OK] a present build output verifies server certificates by default
+------------------------------------------------------------------
+end: 2026-12-12T11:17:59Z  exit: 0  duration: 1s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 19/20: V2(c) build-output tests: just test-package mblaze
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package mblaze'
+start: 2026-12-12T11:17:59Z
+------------------------------------------------------------------
+== packages/source/mblaze/test_mblaze_source.nim
+
+[Suite] mblazeSource source recipe
+  [OK] pins the upstream release tarball
+  [OK] declares the complete source dependency interface
+  [OK] drives the upstream GNUmakefile without a configure step
+  [OK] keeps git and the build date out of museragent
+  [OK] publishes the mail tools
+
+[Suite] mblaze build output
+  [OK] a present build output reads a fixture Maildir
+------------------------------------------------------------------
+end: 2026-12-12T11:17:59Z  exit: 0  duration: 0s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP 20/20: V2(c) build-output tests: just test-package mpop
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 1200 bash -lc 'cd /home/user/reprobuild-packages && just test-package mpop'
+start: 2026-12-12T11:17:59Z
+------------------------------------------------------------------
+== packages/source/mpop/test_mpop_source.nim
+
+[Suite] mpopSource source recipe
+  [OK] pins the upstream release tarball
+  [OK] declares the complete source dependency interface
+  [OK] the nls configurable is registered and defaults to on
+  [OK] configure selects GnuTLS and names every optional library
+  [OK] a configure without GnuTLS fails the build
+  [OK] turning nls off disables the message catalogs
+  [OK] publishes mpop and mpopd
+
+[Suite] mpop build output
+  [SKIPPED] a present build output reports its version and GnuTLS
+------------------------------------------------------------------
+end: 2026-12-12T11:18:00Z  exit: 0  duration: 1s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+MAIN GATE FINISHED 2026-12-12T11:18:00Z; steps run: 20 of 20
+
+
+##################################################################
+RAW RUN OUTPUT -- BASE COMPARISON (run-compare.sh, base checkout 60dcdf7f)
+##################################################################
+
+##################################################################
+BASE COMPARISON RUN on /home/user/base-60dcdf7f (60dcdf7f24366bdd87e7260e48e0881a77f5338a) 2026-12-12T11:18:27Z
+##################################################################
+
+==================================================================
+STEP BASE-4f/20: step 4's 21 failing suites (nix provisioning, as step 4): repro build <targets>
+user: gate uid=30033
+repo: /home/user/base-60dcdf7f
+HEAD: 60dcdf7f24366bdd87e7260e48e0881a77f5338a  tree: d12248528457a1205908091fdd39908b36dd3567
+command: timeout 3600 bash -lc 'cd /home/user/base-60dcdf7f && export REPRO_TOOL_PROVISIONING=nix && repro build test-binutils-source test-cargo-sort-source test-dejavu-fonts-source test-gdisk-source test-glib2-introspection-source test-grub-source test-kernel-source test-macos-app-contributions test-pango-source test-platform-coverage test-qt6-declarative-source test-qt6-positioning-source test-qt6-shadertools-source test-qt6-svg-source test-qt6-tools-source test-qt6-wayland-source test-rustup-contribution test-source-graph test-tree-sitter-contribution test-tree-sitter-generation-contribution test-zlib-source --daemon=off'
+start: 2026-12-12T11:18:27Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro dev-env: preparing the environment for /home/user/base-60dcdf7f
+[########################] checked=41/41 built=21/21 running=0 executed /nix/...
+repro dev-env: ready in 53.8s (provider compiled, environment re-derived)
+repro: checking graph actions=42
+[########################] checked=42/42 built=42/42 running=0 failed /home/u...
+repro build: action failed: test-binutils-source (exit code 1)
+
+[Suite] binutilsSource — from-source recipe smoke test
+  [OK] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the real sha256 over the upstream tarball
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(93, 31): Check failed: configureCommand.len > 0
+    configureCommand.len was 0
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(95, 37): Check failed: configureCommand.contains(flag)
+  [FAILED] lowered configure action carries the production options
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(107, 31): Check failed: makeVarsEncoding.len > 0
+    makeVarsEncoding.len was 0
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was MAKEINFO
+    configuredOverrides was @[]
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was BISON
+    configuredOverrides was @[]
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was YACC
+    configuredOverrides was @[]
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was FLEX
+    configuredOverrides was @[]
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(109, 17): Check failed: name in configuredOverrides
+    name was LEX
+    configuredOverrides was @[]
+    /home/user/base-60dcdf7f/packages/source/binutils/test_binutils_source.nim(110, 37): Check failed: makeVarsEncoding.contains(name & "=" & value)
+  [FAILED] generated tools are disabled in the environment and recursive make
+  [OK] uses only tools required by the release archive
+  [OK] documentation suppression removes the texinfo dependency
+  [OK] artifacts register eleven executables all tagged dakExecutable
+  [OK] versions block records the upstream tag + URL + repository
+repro build: action failed: test-cargo-sort-source (exit code 1)
+
+[Suite] cargo-sort source recipe
+  [OK] pins the crates.io release
+  [OK] publishes the single command
+    /home/user/base-60dcdf7f/packages/source/cargo-sort/test_cargo_sort_source.nim(38, 12): Check failed: not dep.startsWith("gcc")
+    dep.startsWith("gcc") was true
+  [FAILED] needs no C toolchain
+  [OK] realizes the same version the binary package fetches
+
+[Suite] cargo-sort vendored closure
+  [OK] every line parses and the count is the built one
+  [OK] every entry is a full crates.io pin
+  [OK] the package being built is not in its own closure
+  [OK] no crate appears twice
+repro build: action failed: test-dejavu-fonts-source (exit code 1)
+<block>:268:1-26: info: no atoms over signature occur in program:
+  variant_assigned/2
+
+[Suite] DejaVu fonts source recipe
+    /home/user/base-60dcdf7f/packages/source/dejavu-fonts/test_dejavu_fonts_source.nim(70, 65): Check failed: registeredAuthoredNativeBuildDeps("dejavuFontsSource") ==
+    @["make", "fontforge"]
+    registeredAuthoredNativeBuildDeps("dejavuFontsSource") was @["awk", "diff", "make", "fontforge"]
+    @["make", "fontforge"] was @["make", "fontforge"]
+  [FAILED] installs generated core font families
+repro build: action failed: test-gdisk-source (exit code 1)
+
+[Suite] gdiskSource — from-source recipe smoke test
+  [OK] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+    /home/user/base-60dcdf7f/packages/source/gdisk/test_gdisk_source.nim(33, 59): Check failed: registeredAuthoredNativeBuildDeps("gdiskSource") ==
+    @["make", "gcc >=11", "pkg-config"]
+    registeredAuthoredNativeBuildDeps("gdiskSource") was @["awk", "diff", "make", "gcc >=11", "pkg-config"]
+    @["make", "gcc >=11", "pkg-config"] was @["make", "gcc >=11", "pkg-config"]
+  [FAILED] build dependencies are exact
+  [OK] four partitioning tools are registered
+repro build: action failed: test-glib2-introspection-source (exit code 1)
+
+[Suite] glib2IntrospectionSource from-source recipe
+  [OK] fetch and version metadata pin the upstream release
+    /home/user/base-60dcdf7f/packages/source/glib2-introspection/test_glib2_introspection_source.nim(68, 26): Check failed: matchingActions == 1
+    matchingActions was 0
+  [FAILED] compiled executables carry the source-built glibc runtime path
+  [OK] runtime closure includes every linked source library
+  [OK] introspection uses the source-built ELF loader for ldd probes
+  [OK] gio and its package-facing alias are registered
+repro build: action failed: test-grub-source (exit code 1)
+
+[Suite] grubSource from-source recipe
+  [OK] pins the upstream GRUB release tarball
+  [OK] records the upstream release metadata
+    /home/user/base-60dcdf7f/packages/source/grub/test_grub_source.nim(30, 15): Check failed: "sh" in registeredBuildDeps("grubSource")
+    registeredBuildDeps("grubSource") was @["freetype >=2.10"]
+  [FAILED] builds the two boot platforms published by the package
+repro build: action failed: test-kernel-source (exit code 1)
+
+[Suite] kernelSource — from-source recipe smoke test
+  [OK] kbuild tools are explicit build-platform requirements
+  [OK] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the bzImage as dakExecutable
+  [OK] artifacts register vmlinux / systemMap / kernelRelease as dakFiles
+  [OK] versions block records the upstream tag + URL + repository
+
+[Suite] kernelSource — Android container fragment, off by default
+  [OK] the configurable is registered and defaults to off
+  [OK] the default rendering is byte-identical to the one without the fragment
+  [OK] the default rendering names no symbol the fragment adds
+  [OK] the Android rendering appends the fragment after the default one
+  [OK] the fragment asks for every symbol =y and sets only its strings
+  [OK] no global binder device: binderfs is the only source of them
+  [OK] the fragment does not contradict the default lists
+  [OK] the fragment lists are well formed
+  [OK] the fragment covers what an Android container needs
+    /home/user/base-60dcdf7f/packages/source/kernel/test_kernel_source.nim(243, 10): Check failed: found
+  [FAILED] the registered build renders the default configuration
+  [OK] overriding the configurable turns the fragment on
+repro build: action failed: test-pango-source (exit code 1)
+
+[Suite] pangoSource — from-source recipe smoke test
+  [OK] fetch spec carries the canonical upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+    /home/user/base-60dcdf7f/packages/source/pango/test_pango_source.nim(127, 31): Check failed: matchingSetupActions == 1
+    matchingSetupActions was 0
+  [FAILED] Meson setup action carries the exact production option sequence
+  [OK] retired build-flags registry cannot shadow explicit options
+  [OK] artifacts register two libraries
+  [OK] release metadata and dependency constraints match upstream
+repro build: action failed: test-qt6-declarative-source (exit code 1)
+
+[Suite] qt6DeclarativeSource — from-source recipe smoke test
+    /home/user/base-60dcdf7f/packages/source/qt6-declarative/test_qt6_declarative_source.nim(38, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the three Qt6 declarative libraries
+  [OK] CMake actions carry Qt GUI transitive search-path dependencies
+    /home/user/base-60dcdf7f/packages/source/qt6-declarative/test_qt6_declarative_source.nim(79, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-positioning-source (exit code 1)
+
+[Suite] qt6PositioningSource — from-source recipe smoke test
+    /home/user/base-60dcdf7f/packages/source/qt6-positioning/test_qt6_positioning_source.nim(37, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the TWO Qt6 Positioning libraries
+    /home/user/base-60dcdf7f/packages/source/qt6-positioning/test_qt6_positioning_source.nim(65, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-shadertools-source (exit code 1)
+
+[Suite] qt6ShaderToolsSource — from-source recipe smoke test
+    /home/user/base-60dcdf7f/packages/source/qt6-shadertools/test_qt6_shadertools_source.nim(39, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the qsb executable + libQt6ShaderTools library
+    /home/user/base-60dcdf7f/packages/source/qt6-shadertools/test_qt6_shadertools_source.nim(66, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-svg-source (exit code 1)
+
+[Suite] qt6SvgSource — from-source recipe smoke test
+    /home/user/base-60dcdf7f/packages/source/qt6-svg/test_qt6_svg_source.nim(37, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the single Qt6 SVG library
+    /home/user/base-60dcdf7f/packages/source/qt6-svg/test_qt6_svg_source.nim(62, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-tools-source (exit code 1)
+
+[Suite] qt6ToolsSource — from-source recipe smoke test
+    /home/user/base-60dcdf7f/packages/source/qt6-tools/test_qt6_tools_source.nim(38, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is a 64-char sha256 hex string
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register two executables with correct kinds
+    /home/user/base-60dcdf7f/packages/source/qt6-tools/test_qt6_tools_source.nim(90, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-qt6-wayland-source (exit code 1)
+
+[Suite] qt6WaylandSource — from-source recipe smoke test
+    /home/user/base-60dcdf7f/packages/source/qt6-wayland/test_qt6_wayland_source.nim(39, 19): Check failed: spec.url == ExpectedUrl
+    spec.url was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz
+    ExpectedUrl was https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz
+  [FAILED] fetch spec carries the upstream URL verbatim
+  [OK] fetch spec hash is the upstream sha256
+  [OK] fetch spec is the tarball variant with extractStrip = 1
+  [OK] artifacts register the three Qt6 Wayland libraries
+    /home/user/base-60dcdf7f/packages/source/qt6-wayland/test_qt6_wayland_source.nim(68, 26): Check failed: vs[0].sourceUrl ==
+    "https://download.qt.io/official_releases/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz"
+    vs[0].sourceUrl was https://download.qt.io/archive/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz
+  [FAILED] versions block records the upstream tag + URL + repository
+repro build: action failed: test-zlib-source (exit code 1)
+
+[Suite] zlib source recipe
+  [OK] pins the official release archive
+  [OK] records upstream version metadata
+    /home/user/base-60dcdf7f/packages/source/zlib/test_zlib_source.nim(32, 58): Check failed: registeredAuthoredNativeBuildDeps("zlibSource") ==
+    @ZlibNativeBuildDeps & @["sh", "install-file"]
+    registeredAuthoredNativeBuildDeps("zlibSource") was @["make", "gcc >=11", "zig >=0.13 <0.14"]
+    @ZlibNativeBuildDeps & @["sh", "install-file"] was @["make", "gcc >=11", "zig >=0.13 <0.14", "sh", "install-file"]
+  [FAILED] declares the complete build-tool contract
+  [OK] exports the compression library interface
+  [OK] provider uses the upstream build contract for each platform
+repro build: action failed: test-source-graph (exit code 1)
+
+[Suite] source recipe test graph
+  [OK] does not register source package implementations
+    /home/user/base-60dcdf7f/tests/test_source_graph.nim(44, 35): Check failed: compiled.outputs.len == 1
+    compiled.outputs.len was 2
+repro build: action failed: test-platform-coverage (exit code 1)
+
+[Suite] the coverage notes file
+  [OK] a declaration round-trips
+  [OK] the header is required
+  [OK] a row with no reason is refused
+  [OK] a truncated row is refused rather than partly read
+  [OK] only the two declarable states are accepted
+  [OK] one cell declared twice is refused
+  [OK] comments and blank lines are not rows
+
+[Suite] what the gate catches
+  [OK] an unexamined cell fails, and names the two ways to fix it
+  [OK] a declaration for a cell the catalog covers fails as stale
+  [OK] a declaration for a package or platform nobody reports fails
+
+[Suite] the committed report
+  [OK] every cell is either realized or declared
+  [OK] the table is complete
+  [OK] the report renders the distinction it exists for
+    rustc on linux-x86_64: direct
+    cargo on linux-x86_64: direct
+    rustfmt on linux-x86_64: direct
+    clippy on linux-x86_64: direct
+    cargo-nextest on linux-x86_64: direct
+    python3 on linux-x86_64: direct
+    just on linux-x86_64: direct
+    node on linux-x86_64: direct
+    uv on linux-x86_64: direct
+    prek on linux-x86_64: direct
+    shfmt on linux-x86_64: direct
+    addlicense on linux-x86_64: nix
+    jq on linux-x86_64: nix
+    clang on linux-x86_64: nix
+    mingw-gcc on linux-x86_64: upstream-none
+    /home/user/base-60dcdf7f/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    ninja on linux-x86_64: direct
+    go on linux-x86_64: direct
+    postgresql on linux-x86_64: nix
+    mailpit on linux-x86_64: nix
+    ergo on linux-x86_64: nix
+    neovim on linux-x86_64: nix
+    windows-terminal on linux-x86_64: upstream-none
+    /home/user/base-60dcdf7f/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    piper on linux-x86_64: not-pinned
+    /home/user/base-60dcdf7f/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covNotPinned
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    taplo on linux-x86_64: nix
+    cargo-sort on linux-x86_64: nix
+    wix on linux-x86_64: upstream-none
+    /home/user/base-60dcdf7f/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    tmux on linux-x86_64: nix
+    msys2-libevent on linux-x86_64: upstream-none
+    /home/user/base-60dcdf7f/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+    msys2-ncurses on linux-x86_64: upstream-none
+    /home/user/base-60dcdf7f/tests/test_platform_coverage.nim(166, 32): Check failed: row.states[index] in coverage.RealizedStates
+    row.states[index] was covUpstreamNone
+    coverage.RealizedStates was {covDirect, covNix, covScoop, covSource}
+  [FAILED] the host platform is fully covered
+  [OK] every source-realized cell names a real package, platform and recipe
+  [OK] an OS-limited declaration names real packages and real systems
+repro build: action failed: test-macos-app-contributions (exit code 1)
+
+[Suite] macOS application definitions
+  [OK] the twenty-five applications are each defined exactly once
+  [OK] every macOS record pins url, sha256, team id, bundle id, version and the bundle
+    ghostty arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    ghostty x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    iterm2 arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    iterm2 x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    hammerspoon arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    hammerspoon x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    inkscape arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    inkscape x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    figma arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    figma x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    neovide arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    neovide x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    vscode arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    vscode x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    claude-desktop arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    claude-desktop x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    codex-desktop arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    codex-desktop x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    windows-app arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    windows-app x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    tigervnc arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    tigervnc x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    turbovnc arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    turbovnc x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    utm arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    utm x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    sqlitebrowser arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    sqlitebrowser x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    openwebstart arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    openwebstart x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    slack arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    slack x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    discord arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    discord x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    signal arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    signal x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    telegram arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    telegram x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    cursor arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    cursor x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    ledger-wallet arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    ledger-wallet x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity-ide arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    google-antigravity-ide x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    maccy arm64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+    maccy x86_64
+    /home/user/base-60dcdf7f/tests/test_macos_app_contributions.nim(161, 38): Check failed: resolution.archiveRoute == arInstaller
+    resolution.archiveRoute was tarball
+    arInstaller was builtin
+  [FAILED] each realizable application resolves for aarch64- and x86_64-darwin to the home archive realizer's application shapes
+  [OK] the applications whose casks link commands declare them, inside the bundle, and resolution exports them
+  [OK] installer-only applications select their record and are refused naming the realizer they lack
+  [OK] no definition offers a realization for Linux or Windows
+repro build: action failed: test-tree-sitter-contribution (exit code 1)
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": ""
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+    fresh was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "tree-sitter",
+      "targetInterfaceFingerprint": "615a1cf7519f1779f345957e62b58621bd89d931f5877010f49293815d977f11",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-x64.zip",
+          "mirrors": [],
+          "sha256": "46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-x86_64:sha256:46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 17
+          }
+        },
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the imported module
+repro build: action failed: test-tree-sitter-generation-contribution (exit code 1)
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": ""
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+    fresh was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "tree-sitter",
+      "targetInterfaceFingerprint": "882b1e92da51ab840f15eb1d9b334b8738094cf4086fd2cebfea4664e065525e",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-x64.zip",
+          "mirrors": [],
+          "sha256": "46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-x86_64:sha256:46188d31c1f3847307b03e92f3a3f60606eb04147609e26cdd50a07f7d0b35da",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 17
+          }
+        },
+        {
+          "packageName": "tree-sitter",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://github.com/tree-sitter/tree-sitter/releases/download/v0.27.0/tree-sitter-cli-windows-arm64.zip",
+          "mirrors": [],
+          "sha256": "e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "archiveType": "zip",
+          "executablePath": "tree-sitter.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "0.27.0",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "tree-sitter@0.27.0",
+          "lockIdentity": "tarball:tree-sitter@0.27.0:windows-aarch64:sha256:e44462444fa7fc873b07e6d0735c6772980c7be6024184b40529a17904da58bf",
+          "cpu": "aarch64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 28
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 13
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the imported module
+repro build: action failed: test-rustup-contribution (exit code 1)
+
+[Suite] rustup Windows manager contribution
+  [OK] keeps the canonical interface and names the real manager
+  [OK] registered realization satisfies only its offered version and target
+    /home/user/base-60dcdf7f/tests/test_rustup_contribution.nim(64, 61): Check failed: readFile(root / "provisioning-contributions.json") == fresh
+    readFile(root / "provisioning-contributions.json") was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "rustup",
+      "targetInterfaceFingerprint": "a5cadf5264dd8dc88afa6cb7b1cf8c9659ffeb19d3be9b91736b1a49b41746f4",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "rustup",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-pc-windows-msvc/rustup-init.exe",
+          "mirrors": [],
+          "sha256": "6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "archiveType": "raw",
+          "executablePath": "bin/rustup.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "detail": {
+            "version": "1.29.1",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": ""
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+    fresh was {
+  "format": "repro.provisioning-contributions",
+  "schemaVersion": 1,
+  "contributions": [
+    {
+      "targetPackage": "rustup",
+      "targetInterfaceFingerprint": "a5cadf5264dd8dc88afa6cb7b1cf8c9659ffeb19d3be9b91736b1a49b41746f4",
+      "contributor": "github:metacraft-labs/reprobuild-packages",
+      "developInterface": false,
+      "nixProvisioning": [],
+      "tarballProvisioning": [
+        {
+          "packageName": "rustup",
+          "contributor": "github:metacraft-labs/reprobuild-packages",
+          "url": "https://static.rust-lang.org/rustup/archive/1.29.1/x86_64-pc-windows-msvc/rustup-init.exe",
+          "mirrors": [],
+          "sha256": "6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "archiveType": "raw",
+          "executablePath": "bin/rustup.exe",
+          "executableAlias": "",
+          "prunePaths": [],
+          "nonRedistributable": false,
+          "launcher": "",
+          "closureManifest": "",
+          "closureEntries": [],
+          "gemClosure": "",
+          "gemEntries": [],
+          "gemBuildUses": [],
+          "gemBuildArgs": [],
+          "gemSubstitutions": [],
+          "detail": {
+            "version": "1.29.1",
+            "sha512": "",
+            "sha1": "",
+            "installMethod": "",
+            "extractPath": "",
+            "extraExecutables": [],
+            "installerArgs": [],
+            "pacmanPackages": [],
+            "bootstrapArgv": [],
+            "env": [],
+            "nested7z": false,
+            "msiAdminInstall": false,
+            "preInstall": [],
+            "preInstallUnrecognized": [],
+            "launcherEmit": [],
+            "cpuLevel": "",
+            "cpuFeatures": "",
+            "appBundle": "",
+            "bundleId": "",
+            "teamId": "",
+            "installerApp": "",
+            "elfInterpreter": "",
+            "elfRunpath": [],
+            "elfPatchDirs": [],
+            "gccLinkSpecs": "",
+            "gccSpecDefaults": [],
+            "elfRuntimePackage": "",
+            "executableExtraAliases": []
+          },
+          "stripComponents": 0,
+          "packageId": "rustup@1.29.1",
+          "lockIdentity": "tarball:rustup@1.29.1:windows-x86_64:sha256:6f4bef66261261fcb43131be8720bab817d403a09edec7455c371974b90bdb7e",
+          "cpu": "x86_64",
+          "os": "windows",
+          "location": {
+            "file": "repro.nim",
+            "line": 20
+          }
+        }
+      ],
+      "scoopProvisioning": [],
+      "homebrewProvisioning": [],
+      "location": {
+        "file": "repro.nim",
+        "line": 16
+      },
+      "imported": false
+    }
+  ]
+}
+
+  [FAILED] published records match the actual imported contribution
+
+------------------------------------------------------------------
+end: 2026-12-12T11:29:38Z  exit: 1  duration: 671s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+==================================================================
+STEP BASE-17/20: V2(b) source build (path mode): repro build packages/source/mpop (gmp, nettle, gnutls)
+user: gate uid=30033
+repo: /home/user/base-60dcdf7f
+HEAD: 60dcdf7f24366bdd87e7260e48e0881a77f5338a  tree: d12248528457a1205908091fdd39908b36dd3567
+command: timeout 5400 bash -lc 'cd /home/user/base-60dcdf7f && repro build packages/source/mpop --tool-provisioning=path --daemon=off'
+start: 2026-12-12T11:29:38Z
+------------------------------------------------------------------
+repro build: error: path selector 'packages/source/mpop' names no file or directory (/home/user/base-60dcdf7f/packages/source/mpop); no project is read for it, and the current directory's lock is not read in its place
+------------------------------------------------------------------
+end: 2026-12-12T11:29:38Z  exit: 1  duration: 0s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+BASE COMPARISON RUN FINISHED 2026-12-12T11:29:38Z
+
+##################################################################
+BASE COMPARISON RUN on /home/user/base-60dcdf7f (60dcdf7f24366bdd87e7260e48e0881a77f5338a) 2026-12-12T11:29:58Z
+##################################################################
+
+==================================================================
+STEP BASE-20/20: V2(c) build-output tests: just test-package mpop
+user: gate uid=30033
+repo: /home/user/base-60dcdf7f
+HEAD: 60dcdf7f24366bdd87e7260e48e0881a77f5338a  tree: d12248528457a1205908091fdd39908b36dd3567
+command: timeout 1200 bash -lc 'cd /home/user/base-60dcdf7f && just test-package mpop'
+start: 2026-12-12T11:29:58Z
+------------------------------------------------------------------
+no tests beside packages/source/mpop
+error: Recipe `test-package` failed with exit code 1
+------------------------------------------------------------------
+end: 2026-12-12T11:29:58Z  exit: 1  duration: 0s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+BASE COMPARISON RUN FINISHED 2026-12-12T11:29:58Z
+
+
+##################################################################
+RAW RUN OUTPUT -- SUPPLEMENTARY (diagnostic, not a gate step)
+##################################################################
+
+##################################################################
+SUPPLEMENTARY RUN (diagnostic, not a gate step) on /home/user/reprobuild-packages (8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9) 2026-12-12T11:29:58Z
+##################################################################
+
+==================================================================
+STEP MERGE-s1/20: supplementary: mpop with its library chain from source recipes (--tool-provisioning-for gnutls/nettle/gmp=from-source)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 3600 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/mpop --tool-provisioning=path --tool-provisioning-for gnutls=from-source --tool-provisioning-for nettle=from-source --tool-provisioning-for gmp=from-source --daemon=off'
+start: 2026-12-12T11:29:58Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro build: error: --tool-provisioning-for=gmp=from-source names a package no `uses:` entry of the selected targets references
+------------------------------------------------------------------
+end: 2026-12-12T11:30:00Z  exit: 1  duration: 2s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+SUPPLEMENTARY RUN (diagnostic, not a gate step) FINISHED 2026-12-12T11:30:00Z
+
+##################################################################
+SUPPLEMENTARY RUN (diagnostic, not a gate step) on /home/user/reprobuild-packages (8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9) 2026-12-12T11:30:25Z
+##################################################################
+
+==================================================================
+STEP MERGE-s2/20: supplementary: mpop with gnutls and nettle (its direct uses) from source recipes
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 3600 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/mpop --tool-provisioning=path --tool-provisioning-for gnutls=from-source --tool-provisioning-for nettle=from-source --daemon=off'
+start: 2026-12-12T11:30:25Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: --tool-provisioning=from-source requested for "gnutls" but its sibling recipe at /home/user/reprobuild-packages/packages/source/gnutls has not produced an artefact at /home/user/reprobuild-packages/packages/source/gnutls/.repro/output/gnutls/gnutls (or .exe). Build the recipe first: `repro build /home/user/reprobuild-packages/packages/source/gnutls --no-runquota` (M9.R.9 auto-recurse did not pre-build it — recursion may be guarded against a cycle).
+------------------------------------------------------------------
+end: 2026-12-12T11:30:27Z  exit: 1  duration: 2s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+SUPPLEMENTARY RUN (diagnostic, not a gate step) FINISHED 2026-12-12T11:30:27Z
+
+##################################################################
+SUPPLEMENTARY RUN (diagnostic, not a gate step) on /home/user/reprobuild-packages (8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9) 2026-12-12T11:32:57Z
+##################################################################
+
+==================================================================
+STEP MERGE-g1/20: dependency check: repro build packages/source/gmp (path mode)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 600 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/gmp --tool-provisioning=path --daemon=off'
+start: 2026-12-12T11:32:57Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: libtool requested by uses "libtool" was not found in PATH while --tool-provisioning=path is active. --tool-provisioning=path takes tools from PATH only and does not fall back to an archive, Nix or a source recipe. Realize it with --tool-provisioning=nix (its package declares that realization for this host), or give `libtool` a per-tool provisioning override where the workspace declares one.
+------------------------------------------------------------------
+end: 2026-12-12T11:34:39Z  exit: 1  duration: 102s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+SUPPLEMENTARY RUN (diagnostic, not a gate step) FINISHED 2026-12-12T11:34:39Z
+
+##################################################################
+SUPPLEMENTARY RUN (diagnostic, not a gate step) on /home/user/reprobuild-packages (8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9) 2026-12-12T11:35:00Z
+##################################################################
+
+==================================================================
+STEP MERGE-g2/20: dependency check: repro build packages/source/gmp (path mode; libtool, which PATH lacks, from nix)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 420 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/gmp --tool-provisioning=path --tool-provisioning-for libtool=nix --daemon=off'
+start: 2026-12-12T11:35:00Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro tools: warning: the Nix store paths of github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#libtool are not protected from garbage collection: cannot register Nix GC roots for 5 store path(s): no nix-store next to nix and none on PATH
+repro tools: fallback per-tool-override: "libtool" under --tool-provisioning=path was realized by its nix arm (adapterStrength=strong, cachePortability=portable; per-tool override --tool-provisioning-for=libtool=nix selected --tool-provisioning=nix)
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=7
+[########################] checked=7/7 built=1/1 running=0 failed sh -c 'set ...
+repro build: action failed: autotools-fetch-gmpSource (exit code 77)
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+curl: (77) error adding trust anchors from file: /root/.ccr/ca-bundle.crt
+
+------------------------------------------------------------------
+end: 2026-12-12T11:35:16Z  exit: 1  duration: 16s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+SUPPLEMENTARY RUN (diagnostic, not a gate step) FINISHED 2026-12-12T11:35:16Z
+
+##################################################################
+SUPPLEMENTARY RUN (diagnostic, not a gate step) on /home/user/reprobuild-packages (8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9) 2026-12-12T11:35:57Z
+##################################################################
+
+==================================================================
+STEP MERGE-g2r/20: dependency check, g2 rerun in a clean login environment (su - gate): repro build packages/source/gmp (path mode; libtool from nix)
+user: gate uid=30033
+repo: /home/user/reprobuild-packages
+HEAD: 8c1816c67d4941a1f1b6b5d34bcd0b21f87d54c9  tree: d2f42f9014219ef33c89f2e30ec9586f81b70cba
+command: timeout 420 bash -lc 'cd /home/user/reprobuild-packages && repro build packages/source/gmp --tool-provisioning=path --tool-provisioning-for libtool=nix --daemon=off'
+start: 2026-12-12T11:35:57Z
+------------------------------------------------------------------
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro: checking provider compile
+repro: running provider compile
+repro: checking project provider graph snapshot
+repro: reading lowered graph cache
+repro: lowering project graph
+repro: checking graph actions=7
+[########################] checked=7/7 built=7/7 running=0 executed sh -c 'se...
+------------------------------------------------------------------
+end: 2026-12-12T11:37:23Z  exit: 0  duration: 86s
+worktree after the step (git status --porcelain; ignored paths excluded):
+(end of status)
+
+SUPPLEMENTARY RUN (diagnostic, not a gate step) FINISHED 2026-12-12T11:37:23Z
+
+
+STEP SUMMARIES (from the runners' summary files: id, exit, seconds; PASS = exit 0;
+  step 20 exited 0 but is NOT-PASS: its mpop build-output test was SKIPPED)
+gate steps: 20 ran
+  step        1  exit   0       2s  PASS     pre-commit hook repro-lint (.pre-commit-config.yaml, stage pre-commit)
+  step        2  exit   0       3s  PASS     pre-push hook repro-lint (.pre-commit-config.yaml, stage pre-push)
+  step        3  exit   0       3s  PASS     CI job lint (linux-x64) command: REPRO_TOOL_PROVISIONING=nix repro lint --daemon=off
+  step        4  exit   1    6404s  FAIL     AGENTS.md gate repro test = CI job test (linux-x64) command: REPRO_TOOL_PROVISIONING=nix repro test --daemon=off
+  step        5  exit   0       1s  PASS     Justfile check: just check (pwsh wrapper of scripts/check_catalog.py)
+  step        6  exit   0      16s  PASS     Justfile check: just coverage-check (platform coverage gate)
+  step        7  exit   0      11s  PASS     Justfile check: just check-package mblaze
+  step        8  exit   0      11s  PASS     Justfile check: just check-package getmail6
+  step        9  exit   0      12s  PASS     Justfile check: just check-package mpop
+  step       10  exit   0      12s  PASS     Justfile check: just check-package himalaya
+  step       11  exit   0      30s  PASS     V2(a) contract tests: just test-package mblaze
+  step       12  exit   0      23s  PASS     V2(a) contract tests: just test-package getmail6
+  step       13  exit   0      28s  PASS     V2(a) contract tests: just test-package mpop
+  step       14  exit   0      30s  PASS     V2(a) contract tests: just test-package himalaya
+  step       15  exit   0     131s  PASS     V2(b) source build (path mode): repro build packages/source/getmail6
+  step       16  exit   0     103s  PASS     V2(b) source build (path mode): repro build packages/source/mblaze
+  step       17  exit   1     107s  FAIL     V2(b) source build (path mode): repro build packages/source/mpop (gmp, nettle, gnutls)
+  step       18  exit   0       1s  PASS     V2(c) build-output tests: just test-package getmail6 (certificate-verification probe)
+  step       19  exit   0       0s  PASS     V2(c) build-output tests: just test-package mblaze
+  step       20  exit   0       1s  NOT-PASS  V2(c) build-output tests: just test-package mpop
+base comparison steps: 3 ran
+  step  BASE-4f  exit   1     671s  FAIL     step 4's 21 failing suites (nix provisioning, as step 4): repro build <targets>
+  step  BASE-17  exit   1       0s  FAIL     V2(b) source build (path mode): repro build packages/source/mpop (gmp, nettle, gnutls)
+  step  BASE-20  exit   1       0s  FAIL     V2(c) build-output tests: just test-package mpop
+supplementary diagnostics on the merge tree (not gate steps): 5 ran
+  step MERGE-s1  exit   1       2s  FAIL     supplementary: mpop with its library chain from source recipes (--tool-provisioning-for gnutls/nettle/gmp=from-source)
+  step MERGE-s2  exit   1       2s  FAIL     supplementary: mpop with gnutls and nettle (its direct uses) from source recipes
+  step MERGE-g1  exit   1     102s  FAIL     dependency check: repro build packages/source/gmp (path mode)
+  step MERGE-g2  exit   1      16s  FAIL     dependency check: repro build packages/source/gmp (path mode; libtool, which PATH lacks, from nix)
+  step MERGE-g2r  exit   0      86s  PASS     dependency check, g2 rerun in a clean login environment (su - gate): repro build packages/source/gmp (path mode; libtool from nix)
+END OF GATE LOG 5
