@@ -10,6 +10,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 package pythonHttpxSocksSource:
   versions:
     "0.10.0":
@@ -27,10 +29,10 @@ package pythonHttpxSocksSource:
 
   executable `python-httpx-socks`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/httpx_socks $out/share/python-modules/"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-httpx-socks"
-      shell "chmod +x $out/bin/python-httpx-socks"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "cp -a \"$extracted/httpx_socks\" \"$out/share/python-modules/\""
+      for command in pythonModuleRootCommands("python-httpx-socks"):
+        shell command
 
   runtimeDeps:
     discard

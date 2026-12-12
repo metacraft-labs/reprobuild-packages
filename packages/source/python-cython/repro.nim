@@ -9,6 +9,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 const
   CythonVersion* = "3.3.2"
   CythonSourceUrl* =
@@ -34,10 +36,10 @@ package pythonCythonSource:
 
   executable `python-cython`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/Cython $extracted/pyximport $extracted/cython.py $out/share/python-modules/"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-cython"
-      shell "chmod +x $out/bin/python-cython"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "cp -a \"$extracted/Cython\" \"$extracted/pyximport\" \"$extracted/cython.py\" \"$out/share/python-modules/\""
+      for command in pythonModuleRootCommands("python-cython"):
+        shell command
 
   runtimeDeps:
     discard

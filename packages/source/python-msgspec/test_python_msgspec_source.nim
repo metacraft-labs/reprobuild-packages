@@ -1,9 +1,11 @@
 ## The `python-msgspec` realization: the piwheels armv7l wheel, kept whole by
 ## the fetch and unpacked by the build host's interpreter.
 
-import std/[strutils, unittest]
+import std/[os, strutils, unittest]
 
 import repro_project_dsl
+import ../python_module_fixture
+import ../python_module_root_test_fixture
 import ./repro
 
 suite "python-msgspec armv7l realization":
@@ -32,3 +34,14 @@ suite "python-msgspec armv7l realization":
     let artifacts = registeredArtifacts("pythonMsgspecSource")
     check artifacts.len == 1
     check artifacts[0].artifactName == "python-msgspec"
+
+when defined(linux):
+  suite "python-msgspec module-root command":
+    test "prints its own tree through symbolic links, and nothing without one":
+      let fixture = newFixtureDir("python-msgspec")
+      defer: removeFixtureDir(fixture)
+      let faults = rootCommandFaults(probePublishedRootCommand(fixture,
+        "pythonMsgspecSource", "python-msgspec", buildPythonMsgspecSourcePackage))
+      check faults.len == 0
+      if faults.len > 0:
+        echo faults.join("\n")

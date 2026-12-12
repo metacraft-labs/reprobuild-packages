@@ -6,6 +6,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 package pythonMarkupSafeSource:
   versions:
     "3.0.3":
@@ -23,10 +25,10 @@ package pythonMarkupSafeSource:
 
   executable `python-markupsafe`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/src/markupsafe $out/share/python-modules/"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-markupsafe"
-      shell "chmod +x $out/bin/python-markupsafe"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "cp -a \"$extracted/src/markupsafe\" \"$out/share/python-modules/\""
+      for command in pythonModuleRootCommands("python-markupsafe"):
+        shell command
 
   runtimeDeps:
     discard

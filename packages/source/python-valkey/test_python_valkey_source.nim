@@ -1,9 +1,11 @@
 ## The `python-valkey` recipe: the PyPI sdist SearXNG pins, copied as a
 ## module tree without pip.
 
-import std/[strutils, unittest]
+import std/[os, strutils, unittest]
 
 import repro_project_dsl
+import ../python_module_fixture
+import ../python_module_root_test_fixture
 import ./repro
 
 suite "python-valkey source recipe":
@@ -27,3 +29,14 @@ suite "python-valkey source recipe":
       check not dep.startsWith("gcc")
       check not dep.startsWith("clang")
       check not dep.startsWith("python3")
+
+when defined(linux):
+  suite "python-valkey module-root command":
+    test "prints its own tree through symbolic links, and nothing without one":
+      let fixture = newFixtureDir("python-valkey")
+      defer: removeFixtureDir(fixture)
+      let faults = rootCommandFaults(probePublishedRootCommand(fixture,
+        "pythonValkeySource", "python-valkey", buildPythonValkeySourcePackage))
+      check faults.len == 0
+      if faults.len > 0:
+        echo faults.join("\n")

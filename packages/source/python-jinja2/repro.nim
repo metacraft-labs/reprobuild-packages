@@ -6,6 +6,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 package pythonJinja2Source:
   versions:
     "3.1.6":
@@ -23,10 +25,10 @@ package pythonJinja2Source:
 
   executable `python-jinja2`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/src/jinja2 $out/share/python-modules/"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-jinja2"
-      shell "chmod +x $out/bin/python-jinja2"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "cp -a \"$extracted/src/jinja2\" \"$out/share/python-modules/\""
+      for command in pythonModuleRootCommands("python-jinja2"):
+        shell command
 
   runtimeDeps:
     "python-markupsafe"

@@ -168,6 +168,18 @@ package reprobuildPackages:
       elif name == "test-python3-with-modules-source":
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
+      elif name in ["test-python-msgspec-source",
+                    "test-python-httpx-socks-source",
+                    "test-python-valkey-source",
+                    "test-python-markupsafe-source",
+                    "test-python-packaging-source",
+                    "test-python-jinja2-source",
+                    "test-python-setuptools-source",
+                    "test-python-markdown-source",
+                    "test-python-cython-source"]:
+        # Runs the recipe's module-root command steps and the command.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "mkdir", "chmod", "readlink"])
       elif name == "test-gmp-source":
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,

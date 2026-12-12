@@ -1,9 +1,11 @@
 ## Interface and build-step tests for the Cython source recipe.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
+import ../python_module_fixture
+import ../python_module_root_test_fixture
 import ./repro
 
 suite "pythonCythonSource source recipe":
@@ -31,3 +33,14 @@ suite "pythonCythonSource source recipe":
   test "publishes the module-root command":
     let artifacts = registeredArtifacts("pythonCythonSource")
     check artifacts.mapIt(it.artifactName) == @["python-cython"]
+
+when defined(linux):
+  suite "python-cython module-root command":
+    test "prints its own tree through symbolic links, and nothing without one":
+      let fixture = newFixtureDir("python-cython")
+      defer: removeFixtureDir(fixture)
+      let faults = rootCommandFaults(probePublishedRootCommand(fixture,
+        "pythonCythonSource", "python-cython", buildPythonCythonSourcePackage))
+      check faults.len == 0
+      if faults.len > 0:
+        echo faults.join("\n")

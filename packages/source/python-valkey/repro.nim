@@ -10,6 +10,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 package pythonValkeySource:
   versions:
     "6.1.1":
@@ -27,10 +29,10 @@ package pythonValkeySource:
 
   executable `python-valkey`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/valkey $out/share/python-modules/"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-valkey"
-      shell "chmod +x $out/bin/python-valkey"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "cp -a \"$extracted/valkey\" \"$out/share/python-modules/\""
+      for command in pythonModuleRootCommands("python-valkey"):
+        shell command
 
   runtimeDeps:
     discard

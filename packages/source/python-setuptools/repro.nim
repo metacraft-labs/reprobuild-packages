@@ -5,6 +5,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 package pythonSetuptoolsSource:
   versions:
     "80.9.0":
@@ -22,11 +24,11 @@ package pythonSetuptoolsSource:
 
   executable `python-setuptools`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "cp -a $extracted/setuptools $extracted/_distutils_hack $extracted/pkg_resources $out/share/python-modules/"
-      shell "printf \"import os; var = 'SETUPTOOLS_USE_DISTUTILS'; enabled = os.environ.get(var, 'local') == 'local'; enabled and __import__('_distutils_hack').add_shim();\\n\" > $out/share/python-modules/distutils-precedence.pth"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-setuptools"
-      shell "chmod +x $out/bin/python-setuptools"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "cp -a \"$extracted/setuptools\" \"$extracted/_distutils_hack\" \"$extracted/pkg_resources\" \"$out/share/python-modules/\""
+      shell "printf \"import os; var = 'SETUPTOOLS_USE_DISTUTILS'; enabled = os.environ.get(var, 'local') == 'local'; enabled and __import__('_distutils_hack').add_shim();\\n\" > \"$out/share/python-modules/distutils-precedence.pth\""
+      for command in pythonModuleRootCommands("python-setuptools"):
+        shell command
 
   runtimeDeps:
     discard

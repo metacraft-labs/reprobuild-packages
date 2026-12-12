@@ -25,6 +25,8 @@
 
 import repro_project_dsl
 
+import ../python_module_root
+
 package pythonMsgspecSource:
   versions:
     "0.21.1":
@@ -44,11 +46,11 @@ package pythonMsgspecSource:
 
   executable `python-msgspec`:
     build:
-      shell "mkdir -p $out/bin $out/share/python-modules"
-      shell "python3 -m zipfile -e $extracted/source $out/share/python-modules"
-      shell "test -f $out/share/python-modules/msgspec/_core.cpython-313-arm-linux-gnueabihf.so"
-      shell "printf '#!/bin/sh\nMODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)\necho \"$MODULE_ROOT\"\n' > $out/bin/python-msgspec"
-      shell "chmod +x $out/bin/python-msgspec"
+      shell "mkdir -p \"$out/bin\" \"$out/share/python-modules\""
+      shell "python3 -m zipfile -e \"$extracted/source\" \"$out/share/python-modules\""
+      shell "test -f \"$out/share/python-modules/msgspec/_core.cpython-313-arm-linux-gnueabihf.so\""
+      for command in pythonModuleRootCommands("python-msgspec"):
+        shell command
 
   runtimeDeps:
     discard
