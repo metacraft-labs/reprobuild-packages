@@ -66,7 +66,25 @@ suite "mgSource source recipe":
       check action.call.packageName notin ["meson", "cmake"]
 
   test "links terminfo alone, as Debian does":
-    check "CURSES_LIBS=-ltinfow" in MgMakeVars
+    resetBuildActionRegistry()
+    buildMgSourcePackage()
+    var makes = 0
+    for action in registeredBuildActions():
+      if action.call.packageName == "make":
+        check "CURSES_LIBS=-ltinfow" in action.argByName("vars").encodedValues()
+        inc makes
+    check makes == 2
+
+  test "declares GNUmakefile as the configure step's output":
+    resetBuildActionRegistry()
+    buildMgSourcePackage()
+    var configures = 0
+    for action in registeredBuildActions():
+      if action.commandStatsId == "autotools_package.configure":
+        check "build/GNUmakefile" in action.outputs
+        check "build/Makefile" notin action.outputs
+        inc configures
+    check configures == 1
 
   test "publishes the editor":
     let artifacts = registeredArtifacts("mgSource")

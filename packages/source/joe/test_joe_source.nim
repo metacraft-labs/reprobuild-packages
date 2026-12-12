@@ -7,6 +7,12 @@ import repro_project_dsl
 import ./repro
 import ../../interfaces/joe/repro as joeInterface
 
+proc argByName(action: BuildActionDef; name: string): PublicCliArg =
+  for arg in action.call.arguments:
+    if arg.name == name:
+      return arg
+  raise newException(ValueError, "no argument named '" & name & "'")
+
 suite "joeSource source recipe":
   test "pins the SourceForge release tarball":
     let spec = registeredFetchSpec("joeSource")
@@ -39,7 +45,29 @@ suite "joeSource source recipe":
     check actions.anyIt(it.call.packageName == "make")
     for action in actions:
       check action.call.packageName notin ["meson", "cmake", "cargo"]
-    check "LIBS=-ltinfow" in JoeConfigureOptions
+
+  test "configures and builds inside the source tree, linking libtinfow":
+    resetBuildActionRegistry()
+    buildJoeSourcePackage()
+    var configure: BuildActionDef
+    var makes = 0
+    for action in registeredBuildActions():
+      if action.commandStatsId == "autotools_package.configure":
+        configure = action
+      elif action.call.packageName == "make":
+        check action.cwdCustomPath == "src"
+        if action.argByName("targets").encodedValue.len == 0:
+          # The compile writes into the source tree it was configured in.
+          check action.declaredOutputs == @["src"]
+        inc makes
+    check makes == 2
+    let script = configure.argByName("argv").encodedValue.split('\x1f')[2]
+    check "mkdir -p src && cd src && " in script
+    check "../src/configure --prefix=/usr LIBS=-ltinfow" in script
+    # An in-tree build keeps the extracted source; nothing is wiped.
+    check "rm -rf" notin script
+    check configure.declaredOutputs == @["src"]
+    check configure.outputs == @["src/Makefile"]
 
   test "publishes the editor":
     let artifacts = registeredArtifacts("joeSource")

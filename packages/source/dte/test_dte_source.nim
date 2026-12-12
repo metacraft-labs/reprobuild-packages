@@ -63,6 +63,17 @@ suite "dteSource source recipe":
     check builds == 1
     check installs == 1
 
+  test "declares GNUmakefile as the configure step's output":
+    resetBuildActionRegistry()
+    buildDteSourcePackage()
+    var configures = 0
+    for action in registeredBuildActions():
+      if action.commandStatsId == "autotools_package.configure":
+        check "build/GNUmakefile" in action.outputs
+        check "build/Makefile" notin action.outputs
+        inc configures
+    check configures == 1
+
   test "publishes the editor":
     let artifacts = registeredArtifacts("dteSource")
     check artifacts.mapIt(it.artifactName) == @["dte"]

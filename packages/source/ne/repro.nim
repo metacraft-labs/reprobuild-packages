@@ -33,6 +33,26 @@
 ##   tputs); Debian links `-ltinfo` the same way. `-lm` is appended by the
 ##   makefile.
 ## * `STRIP=true` leaves stripping to the install mirror, as Debian does.
+## * The archive ships `src/version.texinfo` as a symlink to
+##   `../doc/version.texinfo`, a file `version.pl` writes during the build.
+##   The dangling link would stop the copy into the build tree (`cp -aL`),
+##   so it is removed first; `src/makefile` recreates it
+##   (`version.texinfo: ../doc/version.texinfo`).
+## * The top-level `build` target runs
+##   `( cd src; $(MAKE) clean; $(MAKE) ...; $(STRIP) ne )`, so the
+##   subshell's status is that of the last command (`true` here) and a
+##   failed compile is reported as success. The recipe chains it with `&&`
+##   so a compile failure fails the build step.
+## * Serial make: `src/makefile` is not parallel-safe. `ansi.o`,
+##   `syn_utf8.o` and `syn_utils.o` do not depend on the generated
+##   `enums.h`, and the multi-target rule that generates `enums.h`,
+##   `names.c`, ... runs once per target in parallel. Debian builds ne with
+##   `--no-parallel`; Nixpkgs does not enable parallel building.
+##   `makeJobs = 1` sets `MAKEFLAGS=-j1`, but the engine appends the `-j`
+##   width RunQuota grants to the make command line, and that wins (a
+##   `repro build` with this recipe still compiled in parallel). So the
+##   recipe also appends `.NOTPARALLEL:` to `src/makefile`, which GNU make
+##   honours at any `-j`.
 ##
 ## Install puts `usr/bin/ne`, its syntax and macro files under
 ## `usr/share/ne` (the compiled-in global directory), the man page, the
@@ -43,8 +63,24 @@
 ## needs) and `-lncurses`; Spack has no package. Neither exposes build
 ## options, so this recipe has none.
 ##
-## Built: not built. The cloud sandbox could not provision its ncurses
-## build dependency, so the first build of this recipe is the fleet's.
+## Built: not with `repro build`. On 2026-12-11 and 2026-12-12 native
+## builds on x86_64 Linux (GCC 15.3, GNU make 4.4.1, texinfo 7.2, Nixpkgs
+## ncurses 6.6 with `libtinfow` linked to its `libncursesw`) repeated this
+## recipe's steps: the patches above, the copy into `build/`, make with
+## these make variables, and the install. With `MAKEFLAGS=-j1` and `-j8` on
+## the make command line, as the engine runs it, the build installed
+## `usr/bin/ne` 3 times out of 3, and `ne --help` reports
+## `ne, the nice editor 3.3.4 (2025-02-06)`. Without the `.NOTPARALLEL`
+## patch the same build failed 2 times out of 2, and without the link
+## removal the copy step failed. A `repro build` on 2026-12-12 with Nix
+## provisioning (`--tool-provisioning=nix`, before the `.NOTPARALLEL`
+## patch) copied the tree and failed its build step on the missing
+## `curses.h` of the Nix ncurses realization. It also compiled in parallel,
+## which is how the `-j` override was found. No `repro build` of this
+## recipe has succeeded yet, for ncurses reasons: path provisioning has no
+## realization of the ncurses library, the Nix one lacks the headers and
+## `libtinfow`, and the catalog's ncurses recipe failed to build its C++
+## binding with GCC 15.3.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -65,11 +101,27 @@ const
     "LIBS=-ltinfow",
     "STRIP=true",
   ]
+  NeVersionTexinfoLink* = "src/src/version.texinfo"
+    ## Shipped as a symlink to `../doc/version.texinfo`, which only
+    ## `version.pl` creates, so it dangles in the extracted tree.
+  NeLoudBuildPatch* =
+    "sed -i '/^build:/,/^$/s/; / \\&\\& /g' src/makefile"
+    ## Chains the top-level `build` recipe's subshell with `&&`.
+  NeSerialMakefilePatch* =
+    "grep -qx '.NOTPARALLEL:' src/src/makefile || " &
+      "printf '\\n.NOTPARALLEL:\\n' >> src/src/makefile"
+    ## GNU make runs a makefile that names `.NOTPARALLEL` serially at any
+    ## `-j`, including the width the engine appends to the command line.
   NeSrcPatches* = [
     "sed -i 's|\\./version\\.pl |perl version.pl |' src/makefile",
     "sed -i 's/localtime(time())/gmtime($ENV{SOURCE_DATE_EPOCH} || time)/g' " &
       "src/version.pl",
+    NeLoudBuildPatch,
+    NeSerialMakefilePatch,
+    "rm -f " & NeVersionTexinfoLink,
   ]
+  NeMakeJobs* = 1
+    ## `src/makefile` is not parallel-safe; see the header.
   NeNativeBuildDeps* = [
     "make",
     "gcc >=11",
@@ -129,6 +181,7 @@ package neSource:
         skipConfigure = true,
         srcPatches = @NeSrcPatches,
         extraEnv = @[("SOURCE_DATE_EPOCH", NeSourceDateEpoch)],
+        makeJobs = NeMakeJobs,
         configureOutputFiles = @["makefile"])
       discard pkg.executable("ne")
     finally:

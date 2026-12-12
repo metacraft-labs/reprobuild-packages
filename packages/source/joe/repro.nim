@@ -24,12 +24,27 @@
 ## to its built-in termcap reader. There is no gettext: JOE reads its own
 ## `.po` files at run time.
 ##
+## The build runs inside the extracted source tree (`buildDir = "src"`, as
+## the vim and procps recipes do). Configured from a separate build
+## directory, JOE 4.8 fails even with a serial make:
+## `joe/util/termidx.c:8: fatal error: types.h: No such file or directory`.
+##
 ## Prior art: Nixpkgs (`pkgs/by-name/jo/joe`) uses the same tarball and a
 ## plain configure with no build inputs (a macOS-only patch); Spack has no
 ## package. Neither exposes build options, so this recipe has none.
 ##
-## Built: not built. The cloud sandbox could not provision its ncurses
-## build dependency, so the first build of this recipe is the fleet's.
+## Built: not with `repro build`. On 2026-12-11 a native build on x86_64
+## Linux (GCC 15.3, GNU make 4.4.1, Nixpkgs ncurses 6.6 with `libtinfow`
+## linked to its `libncursesw`) repeated this recipe's steps: configure
+## with `--prefix=/usr LIBS=-ltinfow` inside the source tree (`tgetflag`:
+## "none required"), make with `MAKEFLAGS=-j4`, and install. It installed
+## `usr/bin/joe` and its `jmacs`, `jpico`, `jstar` and `rjoe` links. The
+## same steps from a separate `build/` directory failed. A `repro build`
+## with Nix provisioning (`--tool-provisioning=nix`) on 2026-12-12 stopped
+## in configure: the Nix ncurses realization has no `libtinfow`. No
+## `repro build` of this recipe has succeeded yet: path provisioning has
+## no realization of the ncurses library, and the catalog's ncurses recipe
+## failed to build its C++ binding with GCC 15.3.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -46,6 +61,8 @@ const
   JoeConfigureOptions* = [
     "LIBS=-ltinfow",
   ]
+  JoeBuildDir* = "src"
+    ## In-tree: JOE 4.8 does not build outside its source tree.
   JoeNativeBuildDeps* = [
     "awk",
     "grep",
@@ -96,6 +113,7 @@ package joeSource:
     try:
       let pkg = autotools_package(
         srcDir = "./src",
+        buildDir = JoeBuildDir,
         configureOptions = @JoeConfigureOptions)
       discard pkg.executable("joe")
     finally:

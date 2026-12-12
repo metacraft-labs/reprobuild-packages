@@ -19,6 +19,16 @@ proc encodedValues(arg: PublicCliArg): seq[string] =
   else:
     @[]
 
+proc configureAction(actions: seq[BuildActionDef]): BuildActionDef =
+  for action in actions:
+    if action.commandStatsId == "autotools_package.configure":
+      return action
+  raise newException(ValueError, "no configure action")
+
+proc inlineScript(action: BuildActionDef): string =
+  let argv = action.argByName("argv").encodedValues()
+  if argv.len >= 3: argv[2] else: ""
+
 suite "neSource source recipe":
   test "pins the upstream tag archive":
     let spec = registeredFetchSpec("neSource")
@@ -66,8 +76,59 @@ suite "neSource source recipe":
     check installs == 1
 
   test "stamps the release date, not the build date":
-    check NeSrcPatches.anyIt("SOURCE_DATE_EPOCH" in it and "version.pl" in it)
-    check NeSourceDateEpoch == "1738860744"
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    let actions = registeredBuildActions()
+    let configure = actions.configureAction()
+    check "SOURCE_DATE_EPOCH" in configure.inlineScript()
+    check "src/version.pl" in configure.inlineScript()
+    var stamped = 0
+    for action in actions:
+      if action.call.packageName == "make":
+        check ("SOURCE_DATE_EPOCH", "1738860744") in action.env
+        inc stamped
+    check stamped == 2
+
+  test "copies the source tree past its dangling version.texinfo link":
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    let script = registeredBuildActions().configureAction().inlineScript()
+    let removal = script.find("rm -f src/src/version.texinfo;")
+    check removal >= 0
+    check removal < script.find("cp -aL src/. build/")
+
+  test "fails the build step when the compile fails":
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    let script = registeredBuildActions().configureAction().inlineScript()
+    let chaining = script.find(NeLoudBuildPatch & ";")
+    check chaining >= 0
+    check chaining < script.find("cp -aL src/. build/")
+    check "s/; / \\&\\& /g" in NeLoudBuildPatch
+
+  test "runs make serially":
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    # The engine's granted -j overrides MAKEFLAGS; .NOTPARALLEL does not.
+    let script = registeredBuildActions().configureAction().inlineScript()
+    let serial = script.find(NeSerialMakefilePatch & ";")
+    check serial >= 0
+    check serial < script.find("cp -aL src/. build/")
+    check "printf '\\n.NOTPARALLEL:\\n' >> src/src/makefile" in
+      NeSerialMakefilePatch
+    var makes = 0
+    for action in registeredBuildActions():
+      if action.call.packageName == "make":
+        check ("MAKEFLAGS", "-j1") in action.env
+        inc makes
+    check makes == 2
+
+  test "declares the lowercase makefile as the configure step's output":
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    let configure = registeredBuildActions().configureAction()
+    check "build/makefile" in configure.outputs
+    check "build/Makefile" notin configure.outputs
 
   test "publishes the editor":
     let artifacts = registeredArtifacts("neSource")
