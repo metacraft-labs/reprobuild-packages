@@ -97,7 +97,7 @@
 ##     the clone's root, so every link resolves inside the clone.
 ##   * fa12709a
 ##     (`patches/0002-lxc-copy-fix-hostname-truncation-during-clone.patch`)
-##     adds `O_TRUNC`, which the replaced `fopen(..., "w")` implied, so a
+##     adds `O_TRUNC`, which the replaced `fopen(path, "we")` implied, so a
 ##     shorter name leaves no stale bytes behind.
 ##
 ## The diffs are upstream's, unchanged; both apply to 6.0.6 one line
@@ -226,11 +226,16 @@ func lxcGitApplyCommand*(patch: string): string =
   ## though, it reads the diff's paths from the checkout's top, skips those
   ## outside the current directory and still exits 0, and the recipe builds
   ## inside this repository's checkout. So it runs in `src/`, resolved
-  ## physically, with that directory's parent as the ceiling git does not
-  ## search above, and without system or global configuration, as
-  ## `cabal_package` applies its patches. The fetch step unpacks a fresh
-  ## tree on every build, so a diff is never applied twice.
-  "(root=$PWD; cd -P src && GIT_CEILING_DIRECTORIES=\"${PWD%/*}\" " &
+  ## physically, with that directory's parent as the ceiling, so git looks
+  ## for a repository in `src/` alone, and without system or global
+  ## configuration, as `cabal_package` applies its patches. `GIT_DIR` and
+  ## `GIT_WORK_TREE`, which would name a repository past the ceiling, are
+  ## unset, and `./src` keeps `cd` off `CDPATH`: a build that inherits the
+  ## caller's environment can carry any of the three. The fetch step
+  ## unpacks a fresh tree on every build; a tree that already has a diff
+  ## fails the step instead of taking it twice.
+  "(root=$PWD; unset GIT_DIR GIT_WORK_TREE; cd -P ./src && " &
+    "GIT_CEILING_DIRECTORIES=\"${PWD%/*}\" " &
     "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null " &
     "git apply -p1 --whitespace=nowarn \"$root/" & patch & "\")"
 

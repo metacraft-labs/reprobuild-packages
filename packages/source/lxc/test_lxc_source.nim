@@ -94,47 +94,43 @@ proc srcPatchScript(lines: seq[string] = @LxcSrcPatches): string =
   ## The source-patch step's script: by default every line the build runs.
   "set -e; " & lines.join("; ")
 
-const LxcContainerC = "src/src/lxc/lxccontainer.c"
+const
+  LxcContainerC = "src/src/lxc/lxccontainer.c"
+  RecipeDirInCheckout = "packages/source/lxc"
+    ## Where the recipe sits in its repository's checkout.
+  ReleaseHostnamePath = "\"%s/etc/hostname\", bdev->dest"
+    ## How the release builds the `/etc/hostname` path it hands to
+    ## `fopen()`; the file has no other line like it.
 
 proc recipeFile(rel: string): string =
   currentSourcePath.parentDir / rel
 
-proc hunkImages(patch: string): tuple[before, after: string] =
-  ## The text a vendored diff's hunks expect and the text they leave, each
-  ## hunk after a line of its own, so `git apply` finds every hunk by its
-  ## context.
+proc hunkPreimage(patch: string): string =
+  ## The text a vendored diff's hunks expect, each hunk after a line of its
+  ## own, so `git apply` finds every hunk by its context.
   var inHunk = false
   for line in readFile(recipeFile(patch)).splitLines():
     if line.startsWith("diff --git "):
       inHunk = false
     elif line.startsWith("@@ "):
       inHunk = true
-      result.before.add("/* ... */\n")
-      result.after.add("/* ... */\n")
-    elif inHunk and line.len > 0:
-      let text = line[1 .. ^1] & "\n"
-      case line[0]
-      of ' ':
-        result.before.add(text)
-        result.after.add(text)
-      of '-':
-        result.before.add(text)
-      of '+':
-        result.after.add(text)
-      else:
-        discard
+      result.add("/* ... */\n")
+    elif inHunk and line.len > 0 and line[0] in {' ', '-'}:
+      result.add(line[1 .. ^1] & "\n")
 
-proc fixFixture(lxccontainer: string): string =
+proc fixFixture(lxccontainer: string): tuple[checkout, root: string] =
   ## A recipe root with the vendored diffs and an unpacked "release" that
-  ## holds `lxccontainer.c` and lxc-user-nic's `meson.build`. The root is a
-  ## git checkout, as the recipe's own directory is.
-  result = createTempDir("lxc-src-fixes-", "")
-  createDir(result / "patches")
+  ## holds `lxccontainer.c` and lxc-user-nic's `meson.build`, as deep in a
+  ## git checkout as the recipe is in its own.
+  result.checkout = createTempDir("lxc-src-fixes-", "")
+  result.root = result.checkout / RecipeDirInCheckout
+  createDir(result.root / "patches")
   for patch in LxcUpstreamPatches:
-    copyFile(recipeFile(patch), result / patch)
-  writeMesonFile(result, "src/src/lxc/cmd/meson.build", UpstreamUserNicBlock)
-  writeMesonFile(result, LxcContainerC, lxccontainer)
-  doAssert runSh("git init -q", result) == 0
+    copyFile(recipeFile(patch), result.root / patch)
+  writeMesonFile(result.root, "src/src/lxc/cmd/meson.build",
+    UpstreamUserNicBlock)
+  writeMesonFile(result.root, LxcContainerC, lxccontainer)
+  doAssert runSh("git init -q", result.checkout) == 0
 
 const ConfigKeys = [
   LxcSeccompConfigKey,
@@ -284,13 +280,13 @@ suite "lxcSource source recipe":
       @LxcSetuidSrcPatches
 
   test "the patch step fixes lxc-copy's hostname write in a git checkout":
-    let release = hunkImages(LxcUpstreamPatches[0]).before
-    check "fopen(path, \"we\")" in release
-    let tree = fixFixture(release)
-    defer: removeDir(tree)
+    let release = hunkPreimage(LxcUpstreamPatches[0])
+    check ReleaseHostnamePath in release
+    let (checkout, tree) = fixFixture(release)
+    defer: removeDir(checkout)
     check runSh(srcPatchScript(), tree) == 0
     let fixed = readFile(tree / LxcContainerC)
-    check "fopen(path, \"we\")" notin fixed
+    check ReleaseHostnamePath notin fixed
     check "hfd = openat2(dir, \"/etc/hostname\", &how, sizeof(how));" in fixed
     check ".flags = O_RDWR | O_TRUNC," in fixed
     check ".resolve = RESOLVE_IN_ROOT" in fixed
@@ -298,32 +294,64 @@ suite "lxcSource source recipe":
     check "install_mode" notin readFile(tree / "src/src/lxc/cmd/meson.build")
 
   test "the patch step fails rather than keep the release's hostname write":
-    let release = hunkImages(LxcUpstreamPatches[0]).before
+    let release = hunkPreimage(LxcUpstreamPatches[0])
     block:
       # The second diff changes a line the first adds.
-      let tree = fixFixture(release)
-      defer: removeDir(tree)
+      let (checkout, tree) = fixFixture(release)
+      defer: removeDir(checkout)
       check runSh(srcPatchScript(@[LxcSrcPatches[1], LxcSrcPatches[0]]),
         tree) != 0
     block:
       # The guard refuses the release's code, and the first fix alone.
-      let tree = fixFixture(release)
-      defer: removeDir(tree)
+      let (checkout, tree) = fixFixture(release)
+      defer: removeDir(checkout)
       check runSh(srcPatchScript(@[LxcHostnameFixGuard]), tree) != 0
       check runSh(srcPatchScript(@[LxcSrcPatches[0], LxcHostnameFixGuard]),
+        tree) != 0
+      check ".resolve = RESOLVE_IN_ROOT" in readFile(tree / LxcContainerC)
+    block:
+      # Without its ceiling, `git apply` finds the checkout around the
+      # recipe, skips the diff and exits 0; the guard fails the step.
+      let (checkout, tree) = fixFixture(release)
+      defer: removeDir(checkout)
+      let applyFirst = lxcGitApplyCommand(LxcUpstreamPatches[0])
+      let noCeiling =
+        applyFirst.replace("GIT_CEILING_DIRECTORIES=\"${PWD%/*}\" ", "")
+      check noCeiling != applyFirst
+      check runSh(srcPatchScript(@[noCeiling]), tree) == 0
+      check readFile(tree / LxcContainerC) == release
+      check runSh(srcPatchScript(@[noCeiling, LxcHostnameFixGuard]),
         tree) != 0
     block:
       # A tree that already has the fixes, as a later release would, takes
       # neither diff again.
-      let tree = fixFixture(release)
-      defer: removeDir(tree)
+      let (checkout, tree) = fixFixture(release)
+      defer: removeDir(checkout)
       check runSh(srcPatchScript(), tree) == 0
       check runSh(srcPatchScript(), tree) != 0
     block:
-      let tree = fixFixture(release)
-      defer: removeDir(tree)
+      let (checkout, tree) = fixFixture(release)
+      defer: removeDir(checkout)
       removeFile(tree / LxcContainerC)
       check runSh(srcPatchScript(), tree) != 0
+
+  test "the patch step ignores an inherited GIT_DIR, GIT_WORK_TREE or CDPATH":
+    # A build that inherits the caller's environment can carry them: the
+    # first two name the checkout around the recipe, past the ceiling, and
+    # the third offers `cd` another `src`.
+    let release = hunkPreimage(LxcUpstreamPatches[0])
+    let decoy = createTempDir("lxc-src-cdpath-", "")
+    defer: removeDir(decoy)
+    createDir(decoy / "src")
+    for exports in ["GIT_DIR=$1 GIT_WORK_TREE=$2", "CDPATH=$3"]:
+      let (checkout, tree) = fixFixture(release)
+      defer: removeDir(checkout)
+      let env = exports % [quoteShell(checkout / ".git"),
+        quoteShell(checkout), quoteShell(decoy)]
+      check runSh("export " & env & "; " & srcPatchScript(), tree) == 0
+      let fixed = readFile(tree / LxcContainerC)
+      check ".resolve = RESOLVE_IN_ROOT" in fixed
+      check ".flags = O_RDWR | O_TRUNC," in fixed
 
   test "fails the build when an installed file is setuid or setgid":
     for bits in ["", "u+s", "g+s"]:
