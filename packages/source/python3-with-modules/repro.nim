@@ -8,6 +8,7 @@ import std/os
 
 import repro_project_dsl
 
+import ../python_module_root_guard
 import ../source_recipe_paths
 
 const ModuleRootScript =
@@ -41,6 +42,7 @@ package python3WithModulesSource:
     "cp"
     "chmod"
     "ln"
+    "readlink"
 
   buildDeps:
     "python3 >=3.8"
@@ -58,15 +60,24 @@ package python3WithModulesSource:
       # can choose the ABI of this environment, especially in a cross build.
       shell ModuleRootScript & "mkdir -p \"$MODULE_ROOT\"; " &
         "cp -a \"$extracted/mako\" \"$MODULE_ROOT/\"; " &
-        "MARKUPSAFE_ROOT=$(python-markupsafe); cp -a \"$MARKUPSAFE_ROOT/markupsafe\" \"$MODULE_ROOT/\"; " &
-        "PACKAGING_ROOT=$(python-packaging); cp -a \"$PACKAGING_ROOT/packaging\" \"$MODULE_ROOT/\""
+        pythonModuleRootCopy("python-markupsafe", "markupsafe", "$MODULE_ROOT",
+          "python3-with-modules") & "; " &
+        pythonModuleRootCopy("python-packaging", "packaging", "$MODULE_ROOT",
+          "python3-with-modules")
       shell ModuleRootScript &
-        "JINJA2_ROOT=$(python-jinja2); cp -a \"$JINJA2_ROOT/jinja2\" \"$MODULE_ROOT/\""
+        pythonModuleRootCopy("python-jinja2", "jinja2", "$MODULE_ROOT",
+          "python3-with-modules")
       shell ModuleRootScript &
-        "SETUPTOOLS_ROOT=$(python-setuptools); cp -a \"$SETUPTOOLS_ROOT/setuptools\" " &
-        "\"$SETUPTOOLS_ROOT/_distutils_hack\" \"$SETUPTOOLS_ROOT/pkg_resources\" " &
-        "\"$SETUPTOOLS_ROOT/distutils-precedence.pth\" \"$MODULE_ROOT/\"; " &
-        "MARKDOWN_ROOT=$(python-markdown); cp -a \"$MARKDOWN_ROOT/markdown\" \"$MODULE_ROOT/\""
+        pythonModuleRootCopy("python-setuptools", "setuptools",
+          "$MODULE_ROOT", "python3-with-modules") & "; " &
+        pythonModuleRootCopy("python-setuptools", "_distutils_hack",
+          "$MODULE_ROOT", "python3-with-modules") & "; " &
+        pythonModuleRootCopy("python-setuptools", "pkg_resources",
+          "$MODULE_ROOT", "python3-with-modules") & "; " &
+        pythonModuleRootCopy("python-setuptools", "distutils-precedence.pth",
+          "$MODULE_ROOT", "python3-with-modules") & "; " &
+        pythonModuleRootCopy("python-markdown", "markdown", "$MODULE_ROOT",
+          "python3-with-modules")
       shell "ln -sf python3 \"$out/bin/python3-with-modules\""
 
   runtimeDeps:

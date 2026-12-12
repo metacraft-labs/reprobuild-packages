@@ -41,6 +41,8 @@ import std/[sequtils, strutils]
 
 import repro_project_dsl
 
+import ../python_module_root_guard
+
 const
   SearxngCommit = "dce3bb69bb45519bde01c610e09e45cd42fd896c"
   SearxngDate = "2026.05.16"
@@ -76,6 +78,8 @@ const
     "case $SEARXNG_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
     "PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -P -m searx.webapp \"$@\"",
   ]
+  SearxngModuleDeps* = ["python-msgspec", "python-httpx-socks", "python-valkey"]
+    ## The commands whose module roots are copied into the prefix.
 
 package searxngSource:
   versions:
@@ -95,29 +99,38 @@ package searxngSource:
     "python-msgspec"
     "python-httpx-socks"
     "python-valkey"
+    # Resolves each command to the prefix it is installed in, to check the
+    # root it prints (python_module_root_guard.nim).
+    "readlink"
 
   executable searxng:
     build:
-      shell "mkdir -p $out/bin $out/" & SitePackages
-      shell "cp -a $extracted/searx $out/" & SitePackages & "/"
+      shell "mkdir -p \"$out/bin\" \"$out/" & SitePackages & "\""
+      shell "cp -a \"$extracted/searx\" \"$out/" & SitePackages & "/\""
       shell "printf '%s\\n' " &
         "'VERSION_STRING=\"" & SearxngDate & "+" & SearxngCommit[0 .. 7] & "\"' " &
         "'VERSION_TAG=\"" & SearxngDate & "+" & SearxngCommit[0 .. 7] & "\"' " &
         "'DOCKER_TAG=\"" & SearxngDate & "-" & SearxngCommit[0 .. 7] & "\"' " &
         "'GIT_URL=\"https://github.com/searxng/searxng\"' " &
         "'GIT_BRANCH=\"master\"' " &
-        "> $out/" & SitePackages & "/searx/version_frozen.py"
-      shell "for dep in python-msgspec python-httpx-socks python-valkey; do " &
-        "root=$($dep); cp -a \"$root\"/. $out/" & SitePackages & "/; done"
-      shell "test -f $out/" & SitePackages & "/msgspec/_core.cpython-313-arm-linux-gnueabihf.so"
+        "> \"$out/" & SitePackages & "/searx/version_frozen.py\""
+      # Each root is copied only once it is matched to the dependency's own
+      # installed tree (python_module_root_guard.nim).
+      shell pythonModuleRootCopy("python-msgspec", ".",
+          "$out/" & SitePackages, "searxng") & "; " &
+        pythonModuleRootCopy("python-httpx-socks", ".",
+          "$out/" & SitePackages, "searxng") & "; " &
+        pythonModuleRootCopy("python-valkey", ".",
+          "$out/" & SitePackages, "searxng")
+      shell "test -f \"$out/" & SitePackages & "/msgspec/_core.cpython-313-arm-linux-gnueabihf.so\""
       # The launcher runs the host's interpreter (inside an add-on unit that
       # is the bound closure's /usr/bin/python3) with this tree first on the
       # path. Arguments pass through to `searx.webapp`. See
       # `SearxngLauncherLines` for how it finds the tree.
       shell "printf '%s\\n' " &
         SearxngLauncherLines.mapIt("'" & it & "'").join(" ") &
-        " > $out/bin/searxng"
-      shell "chmod +x $out/bin/searxng"
+        " > \"$out/bin/searxng\""
+      shell "chmod +x \"$out/bin/searxng\""
 
   runtimeDeps:
     # The runtime is the HOST's: CPython 3.13 and the C-extension packages

@@ -1,17 +1,21 @@
-import std/[os, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_core/ambient_execution
 import repro_project_dsl
 
+import ../python_module_fixture
+import ../python_module_root_test_fixture
 import ./repro
 
 when defined(reproProviderMode) and defined(linux):
   var fixtureNumber = 0
 
-  proc assembleFixture(layout: string; plainPaths = false): tuple[
+  proc assembleFixture(layout: string; plainPaths = false;
+                       stub: proc (dep: string): StubRoot = nil): tuple[
       code: int, diagnostic: string, sourceCopied: bool,
       bootstrapCalled: bool, targetCalled: bool, correctModules: bool,
-      staleRemoved: bool, stampPreserved: bool, aliasPresent: bool] =
+      staleRemoved: bool, stampPreserved: bool, aliasPresent: bool,
+      refused: bool, copied: seq[string]] =
     inc fixtureNumber
     let root = getTempDir() /
       ("repro-python-assembly-" & $getCurrentProcessId() & "-" & $fixtureNumber)
@@ -24,13 +28,12 @@ when defined(reproProviderMode) and defined(linux):
     let bin = root / "tools"
     let outDir = root / (if plainPaths: "output" else: "output prefix")
     let extracted = root / (if plainPaths: "mako" else: "mako source")
-    let modules = root / (if plainPaths: "modules" else: "module sources")
     let sourceMarker = root / "target-called"
     let bootstrapMarker = root / "bootstrap-called"
     let shellPath = uncontrolledFindExe("sh")
     doAssert shellPath.len > 0
     for path in [prefix / "bin", bootstrap / "bin", bin, outDir / ".stamps",
-                 extracted / "mako", modules]:
+                 extracted / "mako"]:
       createDir(path)
     if layout != "missing":
       createDir(prefix / "lib/python3.13")
@@ -50,20 +53,23 @@ when defined(reproProviderMode) and defined(linux):
       "  *) printf '%s\\n' 9.99;;\nesac\n")
     setFilePermissions(bin / "python3", {fpUserRead, fpUserWrite, fpUserExec})
     writeFile(extracted / "mako/__init__.py", "# fixture\n")
-    for name in ["markupsafe", "packaging", "jinja2", "setuptools",
-                 "_distutils_hack", "pkg_resources", "markdown"]:
-      createDir(modules / name)
-      writeFile(modules / name / "__init__.py", "# fixture\n")
-    writeFile(modules / "distutils-precedence.pth", "# fixture\n")
-    for name in ["markupsafe", "packaging", "jinja2", "setuptools", "markdown"]:
-      let helper = bin / ("python-" & name)
-      writeFile(helper, "#!" & shellPath & "\nprintf '%s\\n' " &
-        quoteShell(modules) & "\n")
-      setFilePermissions(helper, {fpUserRead, fpUserWrite, fpUserExec})
+    # Each module root is installed in its own prefix, its command reached
+    # through a symbolic link, as the catalog's module-root recipes install.
+    let roots = rootFixture(root, [
+      ("python-markupsafe", @[("markupsafe/__init__.py", "# fixture\n")]),
+      ("python-packaging", @[("packaging/__init__.py", "# fixture\n")]),
+      ("python-jinja2", @[("jinja2/__init__.py", "# fixture\n")]),
+      ("python-setuptools", @[("setuptools/__init__.py", "# fixture\n"),
+        ("_distutils_hack/__init__.py", "# fixture\n"),
+        ("pkg_resources/__init__.py", "# fixture\n"),
+        ("distutils-precedence.pth", "# fixture\n")]),
+      ("python-markdown", @[("markdown/__init__.py", "# fixture\n")])],
+      stub)
     let oldPath = getEnv("PATH")
     let hadRoot = existsEnv("REPRO_FROM_SOURCE_ROOT")
     let oldRoot = getEnv("REPRO_FROM_SOURCE_ROOT")
-    putEnv("PATH", bin & PathSep & oldPath)
+    putEnv("PATH", roots.guardBin & PathSep & bin & PathSep & roots.pathBin &
+      PathSep & oldPath)
     putEnv("REPRO_FROM_SOURCE_ROOT", sourceRoot)
     defer:
       putEnv("PATH", oldPath)
@@ -95,6 +101,10 @@ when defined(reproProviderMode) and defined(linux):
     result.staleRemoved = not fileExists(outDir / "old-bootstrap-file")
     result.stampPreserved = fileExists(outDir / ".stamps/keep")
     result.aliasPresent = symlinkExists(outDir / "bin/python3-with-modules")
+    result.refused = fileExists(roots.refused)
+    let sitePackages = outDir / "lib/python3.13/site-packages"
+    if dirExists(sitePackages):
+      result.copied = listTree(sitePackages)
 
 suite "python3WithModulesSource recipe":
   test "the copied interpreter is a package input, not a bootstrap tool":
@@ -154,3 +164,23 @@ suite "python3WithModulesSource recipe":
       check not assembled.targetCalled
       check not assembled.staleRemoved
       check assembled.stampPreserved
+
+    test "copies a module root only from its command's own installed tree":
+      for kind in [srEmpty, srSlash, srOtherTree, srFails, srRelative,
+                   srTreeLinkedToSlash]:
+        let bad = kind
+        let assembled = assembleFixture("single", stub =
+          proc (dep: string): StubRoot =
+            if dep == "python-jinja2": bad else: srOwnTree)
+        checkpoint $bad
+        check assembled.code != 0
+        check "python3-with-modules: python-jinja2 printed no module root" in
+          assembled.diagnostic
+        check not assembled.refused
+        check not assembled.correctModules
+        # The roots before python-jinja2's were copied; nothing after it,
+        # and nothing from elsewhere.
+        check "markupsafe/__init__.py" in assembled.copied
+        check "packaging/__init__.py" in assembled.copied
+        check assembled.copied.allIt(not it.startsWith("jinja2") and
+          not it.startsWith("markdown") and "stray" notin it)
