@@ -1,9 +1,12 @@
-"""Check source recipe layout and the catalog's existing identity policy."""
+"""Check source recipe layout, the catalog's identity policy, and copies
+from module roots (see module_root_copies.py)."""
 
 import argparse
 from pathlib import Path
 import re
 import sys
+
+from module_root_copies import check_module_roots
 
 
 PACKAGE = re.compile(r"^package\s+([A-Za-z0-9_`-]+):", re.MULTILINE)
@@ -44,6 +47,8 @@ def check_catalog(root: Path) -> tuple[int, list[str]]:
                 f"{recipe.name}: private recipe package identity must end in Source, "
                 f"got {package_name}"
             )
+    if recipes:
+        failures.extend(check_module_roots(root))
     return len(recipes), failures
 
 

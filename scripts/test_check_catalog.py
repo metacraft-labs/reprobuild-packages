@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 from check_catalog import check_catalog
+from module_root_copies import check_module_roots, nim_strings
 
 
 class CatalogTests(unittest.TestCase):
@@ -69,6 +70,285 @@ class CatalogTests(unittest.TestCase):
         passed = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual(passed.returncode, 0, passed.stderr)
         self.assertIn("Validated 1 source recipes", passed.stdout)
+
+
+# A module-root recipe, as the catalog writes them: its command prints the
+# tree, so `python-foo` and `python-bar` are dependency root printers.
+PRINTER = """import repro_project_dsl
+import ../python_module_root
+
+package pythonFooSource:
+  executable `python-foo`:
+    build:
+      for command in pythonModuleRootCommands("python-foo"):
+        shell command
+"""
+BAR_PRINTER = PRINTER.replace("Foo", "Bar").replace("foo", "bar")
+
+# The check the guard helper emits, spelled out in a recipe (as an
+# unshared recipe may write it), for the loop variable `dep`.
+GUARD = (
+    'cmd=$(command -v \\"$dep\\") && real=$(readlink -f -- \\"$cmd\\") && '
+    'prefix=${real%/*/*} && [ -n \\"$prefix\\" ] && '
+    'root=$(\\"$dep\\") && [ -n \\"$root\\" ] && [ \\"$root\\" != / ] && '
+    '[ -d \\"$root\\" ] && '
+    'physical=$(CDPATH= cd -P -- \\"$root\\" && pwd -P) && '
+    '[ \\"$physical\\" = \\"$prefix/share/python-modules\\" ] || '
+    "{ printf '%s\\\\n' \\\"x: $dep printed no module root\\\" >&2; exit 1; }"
+)
+
+
+class ModuleRootCopyTests(unittest.TestCase):
+    """The lint finds a copy from a printed module root in every spelling,
+    and passes it only behind the complete guard."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="module roots ")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        for name, source in (("python-foo", PRINTER),
+                             ("python-bar", BAR_PRINTER)):
+            (self.root / name).mkdir()
+            (self.root / name / "repro.nim").write_text(source)
+
+    def consumer(self, body, prelude=""):
+        """Findings for a recipe whose build runs `body` (Nim lines)."""
+        directory = self.root / "consumer"
+        directory.mkdir(exist_ok=True)
+        lines = "\n".join("      " + line for line in body.splitlines())
+        (directory / "repro.nim").write_text(
+            "import repro_project_dsl\n" + prelude +
+            "\npackage consumerSource:\n  executable consumer:\n"
+            "    build:\n" + lines + "\n")
+        return [f for f in check_module_roots(self.root)
+                if f.startswith("consumer/")]
+
+    def assertCaught(self, body, form=None, prelude=""):
+        findings = self.consumer(body, prelude)
+        self.assertTrue(findings, f"not caught: {body}")
+        for finding in findings:
+            self.assertIn("(SEC-755)", finding)
+        if form:
+            self.assertTrue(any(form in f for f in findings), findings)
+        return findings
+
+    def assertPasses(self, body, prelude=""):
+        self.assertEqual(self.consumer(body, prelude), [])
+
+    # ---- every spelling of the copy is caught
+
+    def test_loop_over_dependencies_as_searxng_wrote_it(self):
+        findings = self.assertCaught(
+            'shell "for dep in python-foo python-bar; do " &\n'
+            '  "root=$($dep); cp -a \\"$root\\"/. $out/" & SitePackages & '
+            '"/; done"',
+            "`cp` from a module root held in a variable",
+            prelude='const SitePackages = "lib/python3.13/site-packages"\n')
+        # Reported on the line of the copy.
+        self.assertTrue(findings[0].startswith("consumer/repro.nim:8:"),
+                        findings)
+
+    def test_variants(self):
+        variants = {
+            "inline substitution in cp":
+                'shell "cp -a \\"$(python-foo)\\"/. $out/lib/"',
+            "another variable name, cp -R of a subdirectory":
+                'shell "MOD=$(python-foo); cp -R \\"$MOD/foo\\" \\"$out/\\""',
+            "cp -r":
+                'shell "src=$(python-foo)\\ncp -r $src/. $out"',
+            "cp -t target first":
+                'shell "cp -t \\"$out\\" -a \\"$(python-foo)/pkg\\""',
+            "rsync":
+                'shell "src=$(python-foo); rsync -a \\"$src\\"/ \\"$out/\\""',
+            "tar pipe from a subshell cd":
+                'shell "(cd \\"$(python-foo)\\" && tar cf - .) | '
+                '(cd \\"$out\\" && tar xf -)"',
+            "tar -C":
+                'shell "tar -C \\"$(python-foo)\\" -cf - . | '
+                'tar -xf - -C \\"$out\\""',
+            "tar --directory= from a variable":
+                'shell "r=$(python-foo); tar --directory=\\"$r\\" -c . | '
+                'tar -x -C $out"',
+            "cd then cp of .":
+                'shell "cd \\"$(python-foo)\\" && cp -a . \\"$out/\\""',
+            "cd into a variable, then cp of a relative path":
+                'shell "r=$(python-foo); cd \\"$r\\"; cp -a foo \\"$out/\\""',
+            "loop with backquotes":
+                'shell "for d in python-foo python-bar; do r=`$d`; '
+                'cp -a \\"$r/.\\" \\"$out\\"; done"',
+            "loop with a quoted command word":
+                'shell "for dep in python-foo; do root=$(\\"$dep\\"); '
+                'cp -a \\"$root\\"/. \\"$out\\"; done"',
+            "for over substitutions":
+                'shell "for r in $(python-foo) $(python-bar); do '
+                'cp -a \\"$r\\"/. \\"$out\\"; done"',
+            "read from a pipe":
+                'shell "python-foo | read -r root; cp -a \\"$root\\"/. $out"',
+            "read from a here-string":
+                'shell "read -r root <<< \\"$(python-foo)\\"; '
+                'cp -a \\"$root\\"/. $out"',
+            "find piped to cpio":
+                'shell "cd \\"$(python-foo)\\" && find . | cpio -pdm \\"$out\\""',
+            "find -exec cp":
+                'shell "find \\"$(python-foo)\\" -name \'*.py\' '
+                '-exec cp {} \\"$out\\" \\\\;"',
+            "xargs cp":
+                'shell "python-foo | xargs -I{} cp -a {}/. \\"$out\\""',
+            "python shutil":
+                'shell "python3 -c \'import shutil, sys; '
+                'shutil.copytree(sys.argv[1], sys.argv[2])\' '
+                '\\"$(python-foo)\\" \\"$out/x\\""',
+            "nested sh -c":
+                'shell "sh -c \'cp -a \\"$(python-foo)\\"/. \\"$out\\"\'"',
+            "derived variable":
+                'shell "root=$(python-foo); src=\\"$root/pkg\\"; '
+                'cp -a \\"$src\\" \\"$out/\\""',
+            "export and install":
+                'shell "export ROOT=$(python-foo); '
+                'install -m 644 \\"$ROOT/x.py\\" \\"$out/\\""',
+            "ln -s":
+                'shell "ln -s \\"$(python-foo)\\" \\"$out/foo\\""',
+            "mv":
+                'shell "r=$(python-foo); mv \\"$r\\"/* \\"$out/\\""',
+            "ditto":
+                'shell "ditto \\"$(python-foo)\\" \\"$out\\""',
+            "command prefix":
+                'shell "r=$(command python-foo); cp -a \\"$r\\"/. $out"',
+            "triple-quoted string":
+                'shell """r=$(python-foo); cp -a "$r"/. $out"""',
+            "raw string":
+                'shell r"r=$(python-foo); cp -a ""$r""/. $out"',
+            "assignment split from the copy across lines":
+                'shell "root=$(python-foo); " &\n'
+                '  "mkdir -p $out; " &\n'
+                '  "cp -a \\"$root\\"/. $out"',
+        }
+        for label, body in variants.items():
+            with self.subTest(label):
+                self.assertCaught(body)
+
+    def test_a_root_held_in_a_nim_constant(self):
+        self.assertCaught(
+            'shell Fetch & "cp -a \\"$root\\"/. $out/"',
+            prelude='const Fetch = "root=$(python-foo); "\n')
+
+    def test_a_copy_in_a_helper_proc(self):
+        self.assertCaught(
+            'discard',
+            prelude='proc copyRoots(): string =\n'
+                    '  "for dep in " & Deps & "; do root=$($dep); '
+                    'cp -a \\"$root\\"/. \\"$out\\"; done"\n')
+
+    # ---- the guard
+
+    def test_the_complete_guard_passes(self):
+        self.assertPasses(
+            'shell "for dep in " & Deps.join(" ") & "; do " &\n'
+            '  "' + GUARD + '; " &\n'
+            '  "cp -a \\"$root\\"/. \\"$out/tree/\\" || exit 1; done"')
+        # The physical path may be the one copied from.
+        self.assertPasses(
+            'shell "for dep in a; do ' + GUARD +
+            '; cp -a \\"$physical\\"/. \\"$out\\"; done"')
+        # A literal command name works as well as a loop variable.
+        self.assertPasses(
+            'shell "' + GUARD.replace('\\"$dep\\"', "python-foo")
+            .replace("$dep", "python-foo") +
+            '; cp -a \\"$root/foo\\" \\"$out/\\""')
+
+    def test_the_guard_helper_passes(self):
+        self.assertPasses(
+            'shell "for dep in a b; do " &\n'
+            '  pythonModuleRootGuard("\\"$dep\\"", "root", "x") & "; " &\n'
+            '  "cp -a \\"$root\\"/. \\"$out/\\"; done"')
+
+    def test_incomplete_guards_are_caught(self):
+        def copy(guard):
+            return ('shell "for dep in a; do ' + guard +
+                    '; cp -a \\"$root\\"/. \\"$out\\"; done"')
+        controls = {
+            "no check against /":
+                GUARD.replace('[ \\"$root\\" != / ] && ', ""),
+            "no check for an empty root":
+                GUARD.replace('[ -n \\"$root\\" ] && ', ""),
+            "no check against the command's own prefix":
+                GUARD.replace(
+                    '[ \\"$physical\\" = \\"$prefix/share/python-modules\\" ]',
+                    '[ -d \\"$physical\\" ]'),
+            "compared with another directory of the prefix":
+                GUARD.replace("share/python-modules", "share"),
+            "the prefix of another command":
+                GUARD.replace('command -v \\"$dep\\"', "command -v python-bar"),
+            "not physical":
+                GUARD.replace("cd -P", "cd").replace("pwd -P", "pwd"),
+            "a failed check does not stop the step":
+                GUARD.replace("exit 1", "true"),
+            "the checks are not one and-list":
+                GUARD.replace("&& [ -n \\\"$root\\\" ]", "; [ -n \\\"$root\\\" ]"),
+        }
+        for label, guard in controls.items():
+            with self.subTest(label):
+                self.assertNotEqual(guard, GUARD)
+                self.assertCaught(copy(guard))
+
+    def test_a_root_reassigned_after_the_guard_is_caught(self):
+        self.assertCaught(
+            'shell "for dep in a; do ' + GUARD +
+            '; root=$(python-foo); cp -a \\"$root\\"/. \\"$out\\"; done"')
+
+    def test_another_unguarded_root_is_caught(self):
+        self.assertCaught(
+            'shell "for dep in a; do ' + GUARD +
+            '; other=$(python-bar); cp -a \\"$other\\"/. \\"$out\\"; done"')
+
+    # ---- copies that do not come from a printed root pass
+
+    def test_unrelated_copies_pass(self):
+        for body in (
+                'shell "cp -a $extracted/src/foo $out/share/python-modules/"',
+                'shell "cp -a \\"$(pwd)/x\\" $out"',
+                'shell "cd $out && cp -a $extracted/. ."',
+                'shell "tar -C \\"$out\\" -xf x.tar"',
+                'shell "cp -a \\"$(dirname \\"$0\\")/x\\" $out"',
+                'shell "r=$(git rev-parse --show-toplevel); cp -a \\"$r\\"/. $out"',
+                'shell "r=$(python-foo); printf \'%s\\\\n\' \\"$r\\""',
+                'shell "PYTHONPATH=$extracted python3 -c \'import shutil\' x"',
+        ):
+            with self.subTest(body):
+                self.assertPasses(body)
+
+    # ---- module-root commands
+
+    def test_a_hand_written_module_root_command_is_caught(self):
+        findings = self.consumer(
+            'shell "printf \'#!/bin/sh\\\\nMODULE_ROOT=$(CDPATH= cd -- '
+            '\\"$(dirname -- \\"$0\\")/../share/python-modules\\" && pwd)'
+            '\\\\necho \\"$MODULE_ROOT\\"\\\\n\' > $out/bin/python-baz"')
+        self.assertEqual(len(findings), 1, findings)
+        self.assertIn("module-root command `python-baz` written by hand",
+                      findings[0])
+
+    def test_the_shared_module_root_command_passes(self):
+        self.assertEqual(check_module_roots(self.root), [])
+
+    def test_the_catalog_passes(self):
+        catalog = Path(__file__).resolve().parents[1] / "packages" / "source"
+        self.assertEqual(check_module_roots(catalog), [])
+
+    def test_check_catalog_reports_module_root_findings(self):
+        (self.root / "python-foo" / "repro.nim").write_text(
+            PRINTER.replace("package", "package").replace(
+                "pythonFooSource", "pythonFooSource"))
+        self.consumer('shell "cp -a \\"$(python-foo)\\"/. $out"')
+        count, failures = check_catalog(self.root)
+        self.assertEqual(count, 3)
+        self.assertTrue(any("consumer/repro.nim" in f for f in failures))
+
+    def test_nim_strings_join_concatenations(self):
+        fragments = nim_strings(
+            'const A = "x"\nlet b = "p" & A & "q" &\n  "r" & foo(1) & "s"\n')
+        texts = [f.text for f in fragments]
+        self.assertIn("pxqr\x00s", texts)
 
 
 if __name__ == "__main__":

@@ -94,14 +94,15 @@ package reprobuildPackages:
     let catalog = buildAction(
       id = "packages.check-catalog",
       call = inlineExecCall(["python3", "scripts/check_catalog.py"]),
-      inputs = ["scripts/check_catalog.py"],
+      inputs = ["scripts/check_catalog.py", "scripts/module_root_copies.py"],
       toolIdentityRefs = ["python3"],
       dependencyPolicy = automaticMonitorPolicy(),
       cacheable = false)
     let catalogTests = buildAction(
       id = "packages.test-catalog",
       call = inlineExecCall(["python3", "scripts/test_check_catalog.py"]),
-      inputs = ["scripts/check_catalog.py", "scripts/test_check_catalog.py"],
+      inputs = ["scripts/check_catalog.py", "scripts/module_root_copies.py",
+                "scripts/test_check_catalog.py"],
       toolIdentityRefs = ["python3"],
       dependencyPolicy = automaticMonitorPolicy(),
       cacheable = false)
