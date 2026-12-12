@@ -1,0 +1,1181 @@
+GATE LOG 4 -- metacraft-labs/reprobuild-packages, integrator for lander cloud-land-5
+================================================================================
+
+RESULT: GATE-INVALID. Neither gate build could run its build in this container,
+so this is not a pass and not a verdict on the recipes. Both
+`repro build ... --tool-provisioning=from-source` runs stop in tool provisioning,
+before any Qt6/KF6 package is built. The from-source recursion breaks bootstrap
+tool cycles (zlib <-> curl/tar/xz/...) by routing those tools through stdlib
+provisioning. On this host that means Nix evaluating the pinned nixpkgs
+(github:NixOS/nixpkgs/addf7cf5f383...), and the sandbox refuses that GitHub
+archive download (HTTP 403). Even with that unblocked, the closure (64
+from-source library recipes plus the from-source toolchain) would, by estimate,
+not have fit in this session's 3-hour, 4-vCPU budget: each recipe evaluation
+alone took about 1-3 minutes, one at a time.
+
+Gate steps the lander defined: 4 (S1 tree, S2 build kdnssd, S3 build
+libkmahjongg, S4 version probe).
+Steps that ran to a verdict: 4. S1 MATCH; S2 exit 1; S3 exit 1; S4 exit 1
+(all ABSENT).
+Steps that exercised what the gate is for, building the closure from source: 0 of 2.
+S2 and S3 were blocked by the sandbox (named below), which is why this is
+GATE-INVALID.
+
+Tested tree: 553d78ba514c9307ee95ad647c6c9260e805f6b6. It equals the expected
+553d78ba514c and the input's own tree, and is recorded before this log commit.
+
+Base comparison (convention b): neither recipe exists at base (B1), so under (b)
+S2 and S3 count as caused by the merge. The failure itself is PRE-EXISTING:
+`repro build packages/source/extra-cmake-modules` fails identically at base and
+at the merge (B2), with the same zlib/nixpkgs 403 that stops S2 and S3.
+Known catalog defects (ncurses, gmp, glibc): none was reached, so no failure
+here comes from them.
+
+INPUT AND MERGE
+---------------
+Landing branch: agents @ b418f04d5ee0ece044c53920705bc20ed45a75bf, used exactly
+  (origin/agents had moved to 2b87d19c87337150e4a30e68293ee0ab03ee799b).
+Input 1: cloud-land-5/rbcat-F136-qt @ 6079f090481333f887c02db762cd726e9b0dfbb4
+  (the lander's Qt-part branch). This is the commit merged, not the branch tip
+  (the tip equals it).
+  git merge-base --is-ancestor 6079f090 origin/cloud-land-5/rbcat-F136-qt -> exit 0
+Review record:
+  review-rbcat-F136 = REWORK at the author head 4259065b (the only review on record).
+  An independent review of 6079f090 is queued as 1-review-rbcat-F136-qt-lander.
+  This run is build evidence only.
+Commands:
+  git fetch origin agents cloud-land-5/rbcat-F136-qt                          exit 0
+  git fetch --unshallow origin                                                exit 0
+  git checkout -B claude/land-reprobuild-packages-4 b418f04d5ee0             exit 0
+  git rev-parse HEAD -> b418f04d5ee0ece044c53920705bc20ed45a75bf
+  git merge --no-ff --no-edit 6079f090481333f887c02db762cd726e9b0dfbb4      exit 0, no conflicts
+Merge list:
+  cloud-land-5/rbcat-F136-qt@6079f090481333f887c02db762cd726e9b0dfbb4
+    -> 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d
+  (parents b418f04d5ee0 6079f090; b418f04d5ee0 is an ancestor of 6079f090,
+  so the merge tree is the input's tree.)
+Merge diff against base (6 files, +414):
+  packages/interfaces/libkmahjongg/repro.nim                    +13
+  packages/source/kdnssd/repro.nim                              +99
+  packages/source/kdnssd/test_kdnssd_source.nim                 +67
+  packages/source/libkmahjongg/repro.nim                        +148
+  packages/source/libkmahjongg/test_libkmahjongg_source.nim     +85
+  source_tests.nim                                              +2
+HEAD at gate start: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d
+  tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+  `git status --short` empty: build state is under gitignored .repro/.
+No other change: no fix, no format, no lockfile refresh, no regenerated file.
+
+ENVIRONMENT (every gate step ran as the unprivileged user `gate`, uid 30033, never root)
+-----------------------------------------------------------------------------------------
+Host: Linux 6.18.44 x86_64, 4 vCPU, 15 GiB RAM, no swap (cloud integrator container).
+Container user is root, so convention (a) applies: `useradd -m gate`, the checkout and
+  siblings chowned to it, every step run as
+  `runuser -u gate -- bash -lc '. /home/gate/gate-env.sh; cd <checkout>; run-step.sh ...'`.
+  That is a login shell: /etc/profile.d enters the dev shell, and a missing tool fails loudly.
+  No test or step skipped because of root or non-root.
+Dev shell: devshell-bundles reprobuild bundle, closure a200957dcaae9451
+  (reprobuild-slim:default, Nix store only). Restored with the bundle's
+  claude-env-setup.sh from `latest` (contents API, metacraft-labs/devshell-bundles
+  attached read-only), closure only: sources were not restored. 64 s.
+  Supplies gcc 15.2.0 (gcc-wrapper), Nim 2.3.1 (codetracer fork), just 1.50.0,
+  clingo 5.8.0, Nix 2.34.6 client.
+Siblings: config.nims reads them. Cloned (public, plain git) at the revisions repro.lock pins,
+  exported as the variables config.nims reads:
+  REPROBUILD_SRC=/home/user/reprobuild                         @ 053c9e1a27d2b9d4027a05d0efde9f9cdaa1007b
+  SHM_GSET_SRC=/home/user/nim-shm-gset                         @ aa97ef6bcbecfd5d43120d99debe5dd009b1bd87
+  STACKABLE_HOOKS_SRC=/home/user/nim-stackable-hooks           @ 5f6e278841e4426ee6391ed09d178d3aaf5a9ec0
+  REPRO_TEST_ADAPTERS_SRC=/home/user/reprobuild-test-adapters  @ 104298306a9af57da48db0495f043d9a9d92c3d0
+  CLI_SPEC_SRC=/home/user/nim-cli-spec                         @ f84589d39e613ad168cd466cf2638ff01b9da733
+  CONFUTILS_SRC=/home/user/nim-confutils                       @ 7ac80e942f9d63fd58097c356ef5c64fa2987109
+Engine: the fleet pin, metacraft-github-actions@dev pins/reprobuild.json
+  (reprobuild rev 7925def1228c7e617739424128fcfb6afc125a5f, version 0.2.38).
+  Built from a checkout of that rev with `just bootstrap` (REPRO_BUILD_JOBS=4,
+  run as gate): exit 0, real 34m59.9s,
+  "build_apps: OK -- every entrypoint in apps/entrypoints.txt, the DSL runtime library,
+  and the monitor shim were rebuilt by this run". repro = /home/user/rb-engine/build/bin/repro
+  (repro 0.2.38), first on PATH.
+  The dev shell also carries a prebuilt repro 0.2.38. It is reprobuild agents@0d583ff988df
+  (identical source tree, 0 files differ), not the fleet pin (51 files differ), so it was not used.
+Sandbox-imposed settings. Each is the engine's own named remedy, needed because this
+  sandbox refuses GitHub archive downloads (github:NixOS/nixpkgs/<rev> -> HTTP 403):
+  REPRO_BOOTSTRAP_CC=/nix/store/qd70v8g0561vm8m33kmnp79z00cgyi5n-gcc-wrapper-15.2.0/bin/gcc
+    (the recipe C compiler; the engine's default is nixpkgs#gcc at addf7cf5f383)
+  REPRO_NIM_COMPILER=/nix/store/hw7mdnxy63apry2iks3y0r3bpsgydvkr-nim-fork-2.3.1-codetracer/bin/nim
+    (the recipe Nim; the engine's default is nixpkgs#nim 2.2.10 at eec3e392d186. The dev
+    shell's Nim 2.3.1 is the compiler that built the engine.)
+    This is a deviation: the engine's remedy asks for "the Nim 2.2 compiler", and the
+    recipes declare nim 2.2.10. No Nim 2.2 exists here without that nixpkgs. Every recipe
+    interface in S2 and S3 compiled with 2.3.1 ("selected tool identities N/N").
+  RUNQUOTAD_BIN=/nix/store/mnqnbq4ghdhibixkq1ypjbh5m46fh8ab-runquota-0.1.3/bin/runquotad
+    (from the bundle closure; the build refuses to run without the RunQuota daemon, and
+    RunQuota was not bypassed: report runQuota.bypassed=false, authority=runquota)
+  nix-daemon started as root so the unprivileged user can use the multi-user store
+    (NIX_REMOTE=daemon).
+  The proxy CA bundle was copied world-readable to /etc/ssl/ccr-ca-bundle.crt, because
+    /root is 0700 (SSL_CERT_FILE, CURL_CA_BUNDLE, NIX_SSL_CERT_FILE, GIT_SSL_CAINFO,
+    REQUESTS_CA_BUNDLE).
+  /run/runquota created 0700 for gate.
+Installed outside the dev shell: nothing (no apt-get, no nix-shell -p, no npx).
+
+PRE-GATE PROBES (before S1-S4; they chose the gate's mode and environment; full logs in the appendix)
+-----------------------------------------------------------------------------------------------------
+P1  timeout 1200 repro build packages/source/kdnssd --dry-run --daemon=off --progress=lines --log=summary
+    2026-12-12T09:48:43Z, exit 1, 1s:
+    "repro build: error: could not provision the C compiler that compiles the recipe
+     route: the pinned nixpkgs gcc (nixpkgs#gcc at addf7cf5f383...) ... HTTP error 403"
+    -> REPRO_BOOTSTRAP_CC set (the remedy the error names).
+P1b timeout 1800 repro build packages/source/kdnssd --tool-provisioning=path --dry-run --daemon=off --progress=lines --log=summary
+    2026-12-12T09:49:45Z, exit 1, 1s:
+    "repro build: error: could not provision the Nim compiler that compiles the recipe
+     package: nim 2.2.10 route: ... (nixpkgs#nim at eec3e392d186...) ... HTTP error 403"
+    -> REPRO_NIM_COMPILER set. P2 reran the same command and overwrote this step's log;
+    the appendix copy is recovered from the session's own tool output.
+P2  the same command as P1b, rerun
+    2026-12-12T09:50:45Z, exit 1, 190s:
+    "repro build: error: tool-resolution failed: extra-cmake-modules requested by uses
+     "extra-cmake-modules >=6.10" was not found in PATH while --tool-provisioning=path is
+     active ... Its package declares no nix or tarball realization for this host"
+    -> path mode cannot build the closure. Switched to --tool-provisioning=from-source,
+    which is also the lander's ask.
+P3  timeout 1800 repro build packages/source/kdnssd --tool-provisioning=from-source --dry-run --daemon=off --progress=lines --log=summary --write-report=...
+    2026-12-12T09:54:25Z. Stopped by me after about 6 minutes (no exit line in its log),
+    while it validated the recursion one recipe at a time (extra-cmake-modules, cmake,
+    curl, openssl). The real build S2 does the same validation, so P3 was stopped so S2 could
+    start. Only one build ran at a time. No verdict.
+S2a and S2b: two starts of S2 (the same command) that the environment stopped. Each one's
+    log was overwritten by the next start; the text below is from the session's own tool output.
+    S2a 2026-12-12T10:01:00Z, exit 1, 8s: "repro build: error: runquota daemon unreachable and
+        bypass is disabled. Underlying error: No such file or directory. Searched for runquotad
+        binary on PATH, $RUNQUOTAD_BIN, and ../runquota/build/bin/ relative to repro.exe"
+        -> RUNQUOTAD_BIN set; /run/runquota created for gate
+    S2b 2026-12-12T10:01:36Z, exit 1, 0s: "repro build: error: runquota endpoint directory
+        /run/runquota: refusing mode 0755, required 0700; the mode was not verified as created
+        and MUST NOT be assumed"
+        -> chmod 700 /run/runquota, then S2 as recorded (10:02:04Z). RunQuota stayed
+        enforced, and nothing was bypassed.
+
+GATE STEPS (lander: "BUILDS ONLY -- contract tests and pre-commit lint are already green")
+------------------------------------------------------------------------------------------
+Each step: user gate, cwd /home/user/reprobuild-packages, HEAD 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d,
+tree 553d78ba514c9307ee95ad647c6c9260e805f6b6, repro = fleet pin 7925def1 (0.2.38).
+
+S1 tree check: git rev-parse 'HEAD^{tree}', compared with the expected 553d78ba514c
+   -> 553d78ba514c9307ee95ad647c6c9260e805f6b6, `git status --short` empty    MATCH   exit 0   1s
+   Every step header (S2, S3, S4) also records "HEAD 144421ae... tree 553d78ba..." at its start.
+   The step log `tree-check` (appendix) is the same check, captured at 2026-12-12T10:41:43Z.
+S2 timeout 4200 repro build packages/source/kdnssd --tool-provisioning=from-source --daemon=off
+     --progress=lines --log=summary --write-report=<gate-logs>/build-kdnssd-report.json
+   start 2026-12-12T10:02:04Z, end 10:31:26Z                        FAIL    exit 1   1762s
+   first error line:
+     repro build: error: tool-resolution failed: nix evaluation of the selector
+     github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib
+     ... unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+     ("GitHub access to this repository is not enabled for this session")
+   where: in the from-source sub-build of zstd, resolving its tool `zlib`. zlib had been routed
+     "through stdlib provisioning to break cycle extra-cmake-modules -> cmake -> curl -> openssl ->
+     zlib -> tar -> xz -> gettext -> libiconv -> gzip -> find -> sed -> grep -> patchelf -> bzip2 -> zlib".
+S3 timeout 3000 repro build packages/source/libkmahjongg --tool-provisioning=from-source --daemon=off
+     --progress=lines --log=summary --write-report=<gate-logs>/build-libkmahjongg-report.json
+   start 2026-12-12T10:32:16Z, end 10:36:10Z                        FAIL    exit 1   234s
+   first error line: identical to S2 (same selector, same 403), at the same point
+     (zstd sub-build resolving zlib); the shared recursion came from cache.
+S4 timeout 300 version-probe.sh   (find libKF6DNSSD.so*, libKMahjongg6.so*, KF6DNSSDConfigVersion.cmake,
+     KMahjongglib6ConfigVersion.cmake under the checkout and ~gate/.cache/repro; print PACKAGE_VERSION)
+   start/end 2026-12-12T10:37:00Z                                   FAIL    exit 1   0s
+     ABSENT libKF6DNSSD.so* / ABSENT libKMahjongg6.so* / ABSENT KF6DNSSDConfigVersion.cmake /
+     ABSENT KMahjongglib6ConfigVersion.cmake  (no KF6DNSSD or KMahjongglib6 version to print)
+
+Why "--tool-provisioning=from-source": the lander asked for the Qt6/KF6 closure built FROM SOURCE.
+The closure's packages declare only source realizations. Under the pre-commit hook's
+`--tool-provisioning=path`, the same command refuses in tool resolution, before any build (probe P2 above):
+"extra-cmake-modules requested by uses "extra-cmake-modules >=6.10" was not found in PATH while
+--tool-provisioning=path is active ... Its package declares no nix or tarball realization for this host".
+`--tool-provisioning=nix` (CI's REPRO_TOOL_PROVISIONING on Linux) cannot even compile the recipe here
+(probe P1: nixpkgs#gcc, GitHub archive 403), and it has no realization for the closure either.
+
+CLOSURE, PACKAGE BY PACKAGE (from-source)
+------------------------------------------
+Recipes that evaluated under the fleet engine: interface loaded, "selected tool identities N/N".
+  kdnssd 6.10.0 (33/33)
+  libkmahjongg 26.12.0 (41/41)
+  The recursion: extra-cmake-modules 6.10.0, cmake 3.31.2, curl 8.14.1, openssl 3.5.9,
+  zlib 1.3.1, tar 1.35, xz 5.6.3, gettext 1.0, libiconv 1.19, gzip 1.14, find 4.10.0,
+  sed 4.9, grep 3.11, patchelf 0.15.2, bzip2 1.0.8, ca-certificates 2026-07-16,
+  zstd 1.5.7.
+BUILT:
+  ca-certificates 2026-07-16. Actions install-bundle and install-alias succeeded;
+  etc/ssl/certs/ca-certificates.crt is in its install tree.
+FAILED (tool resolution, sandbox 403, not a compile error):
+  zstd 1.5.7. Its sub-build could not resolve `zlib` (nixpkgs archive 403; first error line under S2).
+  Then, by propagation, every recipe on the recursion stack above it:
+  bzip2, patchelf, grep, sed, find, gzip, libiconv, gettext, xz, tar, zlib, openssl,
+  curl, cmake, extra-cmake-modules, and the targets kdnssd (S2) and libkmahjongg (S3).
+  None of them ran a configure or compile action.
+NOT REACHED (never entered: no build, no verdict). These are the from-source library
+  closure of the two targets, from their buildDeps:
+  kdnssd: qt6-base 6.8.1
+  qt6-base buildDeps: glib2 2.82.5, pcre2 10.46, libffi 3.4.6, libxml2 2.13.5,
+    libxkbcommon 1.13.2, wayland 1.25.0, expat 2.7.0, icu 76.1, libxcb 1.17.0,
+    libxau 1.0.12, xorgproto 2024.1, libxdmcp 1.1.5, xcb-proto 1.17.0, freetype 2.13.3,
+    fontconfig 2.16.0, harfbuzz 10.1.0, gobject-introspection 1.86.0, glibc 2.42,
+    linux-headers 6.6.142, glib2-introspection 2.82.5, dbus 1.16.0, systemd 257,
+    libcap 2.71, util-linux 2.40.4, libacl 2.3.2, libattr 2.5.2, kmod 33,
+    libseccomp 2.6.0, pam 1.6.1, libxcrypt 4.5.2, sqlite 3.47.1, mesa 24.0.9,
+    libdrm 2.4.133, libx11 1.8.12, xtrans 1.6.0, xcb-util-keysyms 0.4.1,
+    xcb-util-wm 0.4.2, xcb-util-renderutil 0.3.10, xcb-util-image 0.4.1, xcb-util 0.4.1,
+    xcb-util-cursor 0.1.5, libxext 1.3.6, libxfixes 6.0.1, libxrender 0.9.12
+    (with gettext, libiconv, zlib and openssl from the recursion above)
+  libkmahjongg adds: qt6-svg 6.8.1, qt6-tools 6.8.1, qt6-declarative 6.8.1,
+    qt6-shadertools 6.8.1, kconfig 6.10.0, kcoreaddons 6.10.0, kconfigwidgets 6.10.0,
+    kcodecs 6.10.0, kguiaddons 6.10.0, ki18n 6.10.0, kwidgetsaddons 6.10.0,
+    kcolorscheme 6.10.0
+  Named in buildDeps with no source recipe in this catalog: wayland-protocols (libxkbcommon),
+    libxslt and libpthread-stubs (libxcb), libcrypt (systemd).
+  (The list is read statically from each recipe's buildDeps; the engine never planned past zstd.)
+  The from-source toolchain (gcc, binutils, make, perl, python3, meson, ninja, pkg-config,
+  bison, flex, gperf, llvm for mesa, ...) was not reached either. Bootstrap cycles route
+  those through stdlib provisioning, which here is the same nixpkgs that cannot be fetched.
+
+KNOWN CATALOG TOOLCHAIN DEFECTS (flag, not fix)
+  ncurses with GCC>=15 (1-rbcat-ncurses-gcc15): NOT REACHED. ncurses was never entered.
+  gmp with GCC>=15 (1-rbcat-gmp-gcc15):         NOT REACHED. gmp was never entered.
+  glibc missing gzip (1-rbcat-glibc-gzip-build-tool): NOT REACHED. glibc (via
+    gobject-introspection) was never entered.
+  path mode needs autoconf, automake and libtool on PATH: not exercised (from-source run).
+    Noted: this PATH has autoconf and automake (/usr/bin) but no libtool, meson, flex,
+    gperf, rsync or zig.
+  So no failure here comes from those defects. The only failure, identical in S2 and S3,
+  comes from this sandbox: the pinned nixpkgs is a GitHub archive, refused with HTTP 403.
+
+CI MATRIX (F1): .github/workflows/ci.yml
+------------------------------------------
+Triggers: push and pull_request on dev and stable, and workflow_dispatch. Nothing
+triggers on `agents` (AGENTS.md: "No workflow runs on `agents`"). No CI run exists for
+144421ae, and none was started from here (no PR, no dispatch).
+  lint (linux-x64)      repro lint --daemon=off   REPRO_TOOL_PROVISIONING=nix              NOT RUN
+  test (linux-x64)      repro test --daemon=off   REPRO_TOOL_PROVISIONING=nix              NOT RUN
+  test (linux-arm64)    repro test --daemon=off   REPRO_TOOL_PROVISIONING=nix              NOT RUN
+  test (macos-arm64)    repro test --daemon=off   REPRO_TOOL_PROVISIONING=nix              NOT RUN
+  test (windows-x64)    repro test --daemon=off   REPRO_TOOL_PROVISIONING=tarball          NOT RUN
+  test (windows-arm64)  repro test --daemon=off   REPRO_TOOL_PROVISIONING=tarball (x64)    NOT RUN
+Reasons, for every leg:
+  - The lander scoped this gate to the two builds: "BUILDS ONLY (contract tests and
+    pre-commit lint are already green)". For lint and test, the evidence is the lander's
+    claim, not this run.
+  - CI runs only on PRs into dev and stable, and this integrator may neither open a PR
+    nor push to dev or stable.
+  - This container is linux-x64 only. The arm64, macOS and Windows legs need their
+    self-hosted runners.
+  - The linux legs use REPRO_TOOL_PROVISIONING=nix, and here every nix route fails: the
+    pinned nixpkgs is a GitHub archive that returns HTTP 403 (pre-gate probe P1).
+
+ADDED FILES (F2)
+----------------
+This gate has no pre-commit hook run in it: it is builds only, and the lander reports
+pre-commit lint green. The builds ran on the committed merge with a clean index and
+worktree (`git status --short` empty). `repro build <path>` reads the checkout, not the
+index, so nothing ran on an empty index.
+  - packages/source/kdnssd/repro.nim was compiled and loaded by S2 ("selected tool
+    identities: 33/33"), and packages/source/libkmahjongg/repro.nim by S3 (41/41).
+  - packages/interfaces/libkmahjongg/repro.nim: no evidence that either build read it.
+    The source recipe does not import it. It is part of the catalog graph that
+    `repro lint` checks.
+  - Neither build compiled test_kdnssd_source.nim, test_libkmahjongg_source.nim or
+    source_tests.nim. source_tests.nim lists the two test files, and they run under
+    `repro test`, which is not part of this gate.
+This clone has no git hooks installed (.git/hooks holds only *.sample files), so the
+gate-log commit ran no hook. Nothing was bypassed: no --no-verify was used.
+`repro lint` (the hook's command) was not run here either: see GATES NOT RUN.
+
+BASE COMPARISON (convention b)
+------------------------------
+Base: agents @ b418f04d5ee0ece044c53920705bc20ed45a75bf, tree 7fea93b9690a03efb146111b0f63dba5569dd20d.
+It was checked out as the detached worktree /home/user/base-wt, with the same user (gate),
+engine, siblings and environment as the gate.
+B1. The gate checks themselves, at base:
+  timeout 900 repro build packages/source/kdnssd --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+    exit 1, 0s, start 2026-12-12T10:37:06Z
+    repro build: error: path selector 'packages/source/kdnssd' names no file or directory (/home/user/base-wt/packages/source/kdnssd); no project is read for it, and the current directory's lock is not read in its place
+  timeout 900 repro build packages/source/libkmahjongg --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+    exit 1, 0s, start 2026-12-12T10:37:06Z
+    repro build: error: path selector 'packages/source/libkmahjongg' names no file or directory (/home/user/base-wt/packages/source/libkmahjongg); no project is read for it, and the current directory's lock is not read in its place
+  At the merge, S2 and S3 fail with "tool-resolution failed: nix evaluation of the selector
+  github:NixOS/nixpkgs/addf7cf5...#zlib ... HTTP error 403".
+  Under (b) the outputs differ, because both recipes are new in this merge. S2 and S3
+  therefore count as red caused by the merge. They are NOT pre-existing.
+B2. Supplementary, like for like, on the first package of the shared recursion. The merge
+  does not change extra-cmake-modules or anything it builds with, so this shows where the
+  red comes from:
+  B2a at base (b418f04d5ee0, /home/user/base-wt):
+    timeout 1800 repro build packages/source/extra-cmake-modules --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+      2026-12-12T10:37:19Z, exit 124 (timeout), 1800s, no verdict. This checkout's recipe
+      cache was cold: the run validated cmake through patchelf, then hit the 30-minute cap
+      inside bzip2.
+    The same command, rerun with timeout 1200 on the now-warm cache:
+      2026-12-12T11:07:35Z, exit 1, 295s. ca-certificates built (2/2), then:
+      repro build: error: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib (from /home/user/base-wt) failed (exit 1): error:
+        ... unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+  B2b at the merge (144421ae, /home/user/reprobuild-packages), the same command with timeout 1200:
+      2026-12-12T11:12:43Z, exit 1, 55s. ca-certificates was already up to date from S2. Then:
+      repro build: error: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib (from /home/user/reprobuild-packages) failed (exit 1): error:
+        ... unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+  Compared with the checkout path normalized, B2a and B2b have identical first error lines.
+  Their recursions are identical too (cmake, curl, openssl, zlib, tar, xz, gettext,
+  libiconv, gzip, find, sed, grep, patchelf, bzip2, ca-certificates, zstd), with the same
+  12 cycle breaks. S2's and S3's first error line is identical to these, again path aside.
+  Verdict for B2: PRE-EXISTING. It is the same check with the same failure at base, and the
+  failure comes from the environment, not from the merge. S2 and S3 stop on this same
+  failure inside their extra-cmake-modules sub-build, before they reach anything the merge adds.
+  Under (b), S2 and S3 themselves still count as caused by the merge (B1). B2 is the
+  evidence that their red does not come from the merged recipes.
+
+GATES NOT RUN, BY NAME
+----------------------
+  - The from-source closure builds. S2 and S3 ran but stopped in tool provisioning, so
+    neither target and none of the Qt6/KF6 closure libraries were built. The one
+    exception is ca-certificates, a leaf of the bootstrap tools.
+    Blocked by: the sandbox refuses the GitHub archive download of
+    github:NixOS/nixpkgs/addf7cf5f383 (HTTP 403). The engine uses that nixpkgs for the
+    bootstrap tools whose from-source cycles it breaks.
+    Also out of reach: the session budget. A from-source Qt6/KF6 closure with its
+    toolchain does not fit in 3 hours of wall clock on 4 vCPUs. Here each recipe
+    interface took 1-3 minutes to compile, one at a time, before any build ran.
+  - The version probe, in substance. S4 ran and found all four files ABSENT, because
+    nothing was built. No KF6DNSSD or KMahjongglib6 CMake config version exists to print.
+  - `repro lint` (the pre-commit hook and the CI lint leg): not part of this gate; the
+    lander reports it green.
+    It was not run here either: the remaining budget went to the base comparison, one run at a time.
+  - `repro test` (the contract tests, the five CI test legs): not part of this gate; the
+    lander reports them green.
+  - All six CI legs (F1): NOT RUN.
+  - Path mode (--tool-provisioning=path, the hook's mode) for these builds: refused in tool resolution,
+    because extra-cmake-modules is not on PATH (probe P2). It cannot build the closure.
+
+OPEN QUESTIONS FOR THE OWNER
+----------------------------
+  1. Build evidence for F136-qt needs a host that can fetch the pinned nixpkgs
+     (addf7cf5f383 for the bootstrap tools; eec3e392d186 for the recipe Nim), or a
+     binary cache with it. It also needs more than 3 hours on 4 vCPUs, or a warm repro
+     cache. Where should that run? This session did not request NixOS/nixpkgs access:
+     the prompt did not ask for it.
+  2. Under (b), S2 and S3 count as caused by the merge, because the recipes do not exist at
+     base (B1). B2 shows the same red on an unchanged package at base and at the merge.
+     Is B2 enough to call the red environmental, or does the lander need a host where S2
+     and S3 get past provisioning?
+  3. The dev shell's prebuilt repro 0.2.38 is reprobuild agents@0d583ff988df, not the fleet
+     pin 7925def1 (51 files differ). This run built and used the fleet pin. Which engine
+     should integrator gates use?
+  4. The only review on record (review-rbcat-F136) is REWORK at the author head 4259065b.
+     This run is build evidence only, and the independent review of 6079f090
+     (1-review-rbcat-F136-qt-lander) is still queued.
+
+APPENDIX: COMPLETE STEP LOGS
+============================
+Each log is run-step.sh's capture: user, cwd, HEAD and tree, repro, command, start, the
+full output (stdout and stderr), exit status and duration. Order: the gate steps, the base
+comparison, then the pre-gate probes. Left out: the engine's --write-report JSON files
+(3.1 MB and 2.3 MB), which stay in the container with all build state. No build
+output, binary or archive is committed.
+
+----- tree-check.log ------------------------------------------------------------
+### STEP tree-check
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: t=$(git rev-parse "HEAD^{tree}"); echo "HEAD $(git rev-parse HEAD)"; echo "HEAD^{tree} $t"; echo "git status --short: [$(git status --short)]"; case $t in 553d78ba514c*) echo "MATCH: equals the expected 553d78ba514c";; *) echo "MISMATCH: expected 553d78ba514c"; exit 1;; esac
+### start: 2026-12-12T10:41:43Z
+HEAD 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d
+HEAD^{tree} 553d78ba514c9307ee95ad647c6c9260e805f6b6
+git status --short: []
+MATCH: equals the expected 553d78ba514c
+### exit: 0
+### end: 2026-12-12T10:41:43Z  duration: 1s
+
+----- build-kdnssd.log ------------------------------------------------------------
+### STEP build-kdnssd
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 4200 repro build packages/source/kdnssd --tool-provisioning=from-source --daemon=off --progress=lines --log=summary --write-report=/home/gate/gate-logs/build-kdnssd-report.json
+### start: 2026-12-12T10:02:04Z
+repro: preparing build
+repro: loading project interface
+selected tool identities: 33/33
+from-source auto-recurse: validating "extra-cmake-modules" at /home/user/reprobuild-packages/packages/source/extra-cmake-modules
+repro: preparing build
+repro: loading project interface
+selected tool identities: 27/27
+from-source auto-recurse: validating "cmake" at /home/user/reprobuild-packages/packages/source/cmake
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "curl" at /home/user/reprobuild-packages/packages/source/curl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "openssl" at /home/user/reprobuild-packages/packages/source/openssl
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+selected tool identities: 31/31
+from-source auto-recurse: validating "zlib" at /home/user/reprobuild-packages/packages/source/zlib
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 29/29
+from-source cycle break: routing "curl" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/curl
+from-source auto-recurse: validating "tar" at /home/user/reprobuild-packages/packages/source/tar
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 35/35
+repro: still loading project interface (2m00s in this step)
+from-source cycle break: routing "tar" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/tar
+from-source auto-recurse: validating "xz" at /home/user/reprobuild-packages/packages/source/xz
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 35/35
+repro: still loading project interface (2m00s in this step)
+from-source auto-recurse: validating "gettext" at /home/user/reprobuild-packages/packages/source/gettext
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 37/37
+from-source auto-recurse: validating "libiconv" at /home/user/reprobuild-packages/packages/source/libiconv
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 30/30
+from-source auto-recurse: validating "gzip" at /home/user/reprobuild-packages/packages/source/gzip
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 30/30
+repro: still loading project interface (2m00s in this step)
+from-source cycle break: routing "xz" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/xz
+from-source auto-recurse: validating "find" at /home/user/reprobuild-packages/packages/source/find
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 30/30
+from-source cycle break: routing "find" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/find
+from-source auto-recurse: validating "sed" at /home/user/reprobuild-packages/packages/source/sed
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 33/33
+repro: still loading project interface (2m00s in this step)
+from-source cycle break: routing "sed" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/sed
+from-source auto-recurse: validating "grep" at /home/user/reprobuild-packages/packages/source/grep
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 31/31
+from-source cycle break: routing "grep" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/grep
+from-source auto-recurse: validating "patchelf" at /home/user/reprobuild-packages/packages/source/patchelf
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 28/28
+from-source auto-recurse: validating "bzip2" at /home/user/reprobuild-packages/packages/source/bzip2
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 28/28
+from-source cycle break: routing "gzip" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/gzip
+from-source cycle break: routing "patchelf" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/patchelf
+repro: still loading project interface (2m00s in this step)
+from-source auto-recurse: validating "ca-certificates" at /home/user/reprobuild-packages/packages/source/ca-certificates
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: tool provisioning active (tool-provisioning=from-source)
+project: caCertificatesSource
+interface: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/project-interface.rbsz
+toolIdentity: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.rbtp
+inspection: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.inspect.json
+cachePortability: local-only
+runQuotaSocket: /tmp/runquota-30033/runquotad.sock
+providerCompile: started
+repro: checking provider compile
+repro: running provider compile
+providerBinary: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider/project-provider
+providerCompileArtifact: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider-compile.rbsz
+providerArtifact: c02774eaf49b3f33d1f9701fc5211d168037590b4bb5ca7d3ca202a5a1d456fa
+repro: checking project provider graph snapshot
+repro: refreshing project provider graph
+providerGraphSnapshot: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider-graph/provider-fragments.rbsz
+providerInvocations: 1
+defaultTarget: ca-certificates.install-alias
+repro: reading lowered graph cache
+repro: lowering project graph
+selectedTarget: ca-certificates.install-alias
+scheduler: actions=2 parallelism=8 (default)
+repro: checking graph actions=2
+checked=1/2 settled=1/2 running=0 executed bakCopyFile ca-certificates.instal...
+checked=2/2 built=2/2 running=0 executed bakCopyFile ca-certificates.install-...
+runQuota: active (lease authority)
+runQuota enforcement: Reprobuild's actions are bounded by admission only for CPU (not placed for CPU); their memory cap: off (it follows placement, which is off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup)); for RunQuota's launchers here, enforcement below admission (linux): priority=admission-only reclaimed=degraded width-cap=none memory-cap=admission-only; not enforced: priority: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); reclaimed: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); width-cap: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); memory-cap: memory cap not enforced: no cgroup root (off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup))
+env: no process actions in this graph
+buildReport: /home/gate/gate-logs/build-kdnssd-report.json
+from-source cycle break: routing "openssl" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/openssl
+from-source cycle break: routing "zlib" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/zlib
+from-source cycle break: routing "bzip2" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/bzip2
+from-source auto-recurse: validating "zstd" at /home/user/reprobuild-packages/packages/source/zstd
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+selected tool identities: 31/31
+from-source cycle break: routing "zstd" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/zstd -> /home/user/reprobuild-packages/packages/source/zstd
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib (from /home/user/reprobuild-packages) failed (exit 1): error:
+       … while fetching the input 'github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r%2Bik4gTMyj60cQWO%2BhAYP8%3D'
+
+       error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+
+              response body:
+
+              {"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"})
+### exit: 1
+### end: 2026-12-12T10:31:26Z  duration: 1762s
+
+----- build-libkmahjongg.log ------------------------------------------------------------
+### STEP build-libkmahjongg
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 3000 repro build packages/source/libkmahjongg --tool-provisioning=from-source --daemon=off --progress=lines --log=summary --write-report=/home/gate/gate-logs/build-libkmahjongg-report.json
+### start: 2026-12-12T10:32:16Z
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+selected tool identities: 41/41
+from-source auto-recurse: validating "extra-cmake-modules" at /home/user/reprobuild-packages/packages/source/extra-cmake-modules
+repro: preparing build
+repro: loading project interface
+selected tool identities: 27/27
+from-source auto-recurse: validating "cmake" at /home/user/reprobuild-packages/packages/source/cmake
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "curl" at /home/user/reprobuild-packages/packages/source/curl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "openssl" at /home/user/reprobuild-packages/packages/source/openssl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source auto-recurse: validating "zlib" at /home/user/reprobuild-packages/packages/source/zlib
+repro: preparing build
+repro: loading project interface
+selected tool identities: 29/29
+from-source cycle break: routing "curl" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/curl
+from-source auto-recurse: validating "tar" at /home/user/reprobuild-packages/packages/source/tar
+repro: preparing build
+repro: loading project interface
+selected tool identities: 35/35
+from-source cycle break: routing "tar" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/tar
+from-source auto-recurse: validating "xz" at /home/user/reprobuild-packages/packages/source/xz
+repro: preparing build
+repro: loading project interface
+selected tool identities: 35/35
+from-source auto-recurse: validating "gettext" at /home/user/reprobuild-packages/packages/source/gettext
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "libiconv" at /home/user/reprobuild-packages/packages/source/libiconv
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source auto-recurse: validating "gzip" at /home/user/reprobuild-packages/packages/source/gzip
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source cycle break: routing "xz" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/xz
+from-source auto-recurse: validating "find" at /home/user/reprobuild-packages/packages/source/find
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source cycle break: routing "find" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/find
+from-source auto-recurse: validating "sed" at /home/user/reprobuild-packages/packages/source/sed
+repro: preparing build
+repro: loading project interface
+selected tool identities: 33/33
+from-source cycle break: routing "sed" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/sed
+from-source auto-recurse: validating "grep" at /home/user/reprobuild-packages/packages/source/grep
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source cycle break: routing "grep" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/grep
+from-source auto-recurse: validating "patchelf" at /home/user/reprobuild-packages/packages/source/patchelf
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "bzip2" at /home/user/reprobuild-packages/packages/source/bzip2
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source cycle break: routing "gzip" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/gzip
+from-source cycle break: routing "patchelf" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/patchelf
+from-source auto-recurse: validating "ca-certificates" at /home/user/reprobuild-packages/packages/source/ca-certificates
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: tool provisioning active (tool-provisioning=from-source)
+project: caCertificatesSource
+interface: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/project-interface.rbsz
+toolIdentity: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.rbtp
+inspection: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.inspect.json
+cachePortability: local-only
+runQuotaSocket: /tmp/runquota-30033/runquotad.sock
+providerCompile: started
+repro: checking provider compile
+repro: running provider compile
+providerBinary: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider/project-provider
+providerCompileArtifact: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider-compile.rbsz
+providerArtifact: c02774eaf49b3f33d1f9701fc5211d168037590b4bb5ca7d3ca202a5a1d456fa
+repro: checking project provider graph snapshot
+providerGraphSnapshot: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider-graph/provider-fragments.rbsz
+providerInvocations: 0
+defaultTarget: ca-certificates.install-alias
+repro: reading lowered graph cache
+loweredGraphCache: hit
+selectedTarget: ca-certificates.install-alias
+scheduler: actions=2 parallelism=8 (default)
+repro: checking graph actions=2
+checked=1/2 running=0 up-to-date ca-certificates.install-bundle
+checked=2/2 running=0 up-to-date ca-certificates.install-alias
+runQuota: active (lease authority)
+runQuota enforcement: Reprobuild's actions are bounded by admission only for CPU (not placed for CPU); their memory cap: off (it follows placement, which is off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup)); for RunQuota's launchers here, enforcement below admission (linux): priority=admission-only reclaimed=degraded width-cap=none memory-cap=admission-only; not enforced: priority: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); reclaimed: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); width-cap: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); memory-cap: memory cap not enforced: no cgroup root (off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup))
+env: no process actions in this graph
+buildReport: /home/gate/gate-logs/build-libkmahjongg-report.json
+from-source cycle break: routing "openssl" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/openssl
+from-source cycle break: routing "zlib" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/zlib
+from-source cycle break: routing "bzip2" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/bzip2
+from-source auto-recurse: validating "zstd" at /home/user/reprobuild-packages/packages/source/zstd
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source cycle break: routing "zstd" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/extra-cmake-modules -> /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/zstd -> /home/user/reprobuild-packages/packages/source/zstd
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib (from /home/user/reprobuild-packages) failed (exit 1): error:
+       … while fetching the input 'github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r%2Bik4gTMyj60cQWO%2BhAYP8%3D'
+
+       error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+
+              response body:
+
+              {"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"})
+### exit: 1
+### end: 2026-12-12T10:36:10Z  duration: 234s
+
+----- version-probe.log ------------------------------------------------------------
+### STEP version-probe
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 300 /home/gate/version-probe.sh
+### start: 2026-12-12T10:37:00Z
+ABSENT  libKF6DNSSD.so*
+ABSENT  libKMahjongg6.so*
+ABSENT  KF6DNSSDConfigVersion.cmake
+ABSENT  KMahjongglib6ConfigVersion.cmake
+### exit: 1
+### end: 2026-12-12T10:37:00Z  duration: 0s
+
+----- base-build-kdnssd.log ------------------------------------------------------------
+### STEP base-build-kdnssd
+### user: gate (uid 30033)
+### cwd: /home/user/base-wt
+### HEAD: b418f04d5ee0ece044c53920705bc20ed45a75bf tree 7fea93b9690a03efb146111b0f63dba5569dd20d
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 900 repro build packages/source/kdnssd --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T10:37:06Z
+repro build: error: path selector 'packages/source/kdnssd' names no file or directory (/home/user/base-wt/packages/source/kdnssd); no project is read for it, and the current directory's lock is not read in its place
+### exit: 1
+### end: 2026-12-12T10:37:06Z  duration: 0s
+
+----- base-build-libkmahjongg.log ------------------------------------------------------------
+### STEP base-build-libkmahjongg
+### user: gate (uid 30033)
+### cwd: /home/user/base-wt
+### HEAD: b418f04d5ee0ece044c53920705bc20ed45a75bf tree 7fea93b9690a03efb146111b0f63dba5569dd20d
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 900 repro build packages/source/libkmahjongg --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T10:37:06Z
+repro build: error: path selector 'packages/source/libkmahjongg' names no file or directory (/home/user/base-wt/packages/source/libkmahjongg); no project is read for it, and the current directory's lock is not read in its place
+### exit: 1
+### end: 2026-12-12T10:37:06Z  duration: 0s
+
+----- base-build-extra-cmake-modules.log ------------------------------------------------------------
+### STEP base-build-extra-cmake-modules
+### user: gate (uid 30033)
+### cwd: /home/user/base-wt
+### HEAD: b418f04d5ee0ece044c53920705bc20ed45a75bf tree 7fea93b9690a03efb146111b0f63dba5569dd20d
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1800 repro build packages/source/extra-cmake-modules --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T10:37:19Z
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 27/27
+from-source auto-recurse: validating "cmake" at /home/user/base-wt/packages/source/cmake
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 28/28
+repro: still loading project interface (2m00s in this step)
+from-source auto-recurse: validating "curl" at /home/user/base-wt/packages/source/curl
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+selected tool identities: 37/37
+from-source auto-recurse: validating "openssl" at /home/user/base-wt/packages/source/openssl
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 31/31
+from-source auto-recurse: validating "zlib" at /home/user/base-wt/packages/source/zlib
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 29/29
+from-source cycle break: routing "curl" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/curl
+from-source auto-recurse: validating "tar" at /home/user/base-wt/packages/source/tar
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 35/35
+repro: still loading project interface (2m00s in this step)
+from-source cycle break: routing "tar" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/tar
+from-source auto-recurse: validating "xz" at /home/user/base-wt/packages/source/xz
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 35/35
+repro: still loading project interface (2m00s in this step)
+from-source auto-recurse: validating "gettext" at /home/user/base-wt/packages/source/gettext
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 37/37
+from-source auto-recurse: validating "libiconv" at /home/user/base-wt/packages/source/libiconv
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 30/30
+from-source auto-recurse: validating "gzip" at /home/user/base-wt/packages/source/gzip
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 30/30
+from-source cycle break: routing "xz" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/xz
+from-source auto-recurse: validating "find" at /home/user/base-wt/packages/source/find
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 30/30
+from-source cycle break: routing "find" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/find
+from-source auto-recurse: validating "sed" at /home/user/base-wt/packages/source/sed
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 33/33
+repro: still loading project interface (2m00s in this step)
+from-source cycle break: routing "sed" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/sed
+from-source auto-recurse: validating "grep" at /home/user/base-wt/packages/source/grep
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 31/31
+from-source cycle break: routing "grep" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/grep
+from-source auto-recurse: validating "patchelf" at /home/user/base-wt/packages/source/patchelf
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 28/28
+from-source auto-recurse: validating "bzip2" at /home/user/base-wt/packages/source/bzip2
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+### exit: 124
+### end: 2026-12-12T11:07:19Z  duration: 1800s
+
+----- base-build-extra-cmake-modules-2.log ------------------------------------------------------------
+### STEP base-build-extra-cmake-modules-2
+### user: gate (uid 30033)
+### cwd: /home/user/base-wt
+### HEAD: b418f04d5ee0ece044c53920705bc20ed45a75bf tree 7fea93b9690a03efb146111b0f63dba5569dd20d
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1200 repro build packages/source/extra-cmake-modules --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T11:07:35Z
+repro: preparing build
+repro: loading project interface
+selected tool identities: 27/27
+from-source auto-recurse: validating "cmake" at /home/user/base-wt/packages/source/cmake
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "curl" at /home/user/base-wt/packages/source/curl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "openssl" at /home/user/base-wt/packages/source/openssl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source auto-recurse: validating "zlib" at /home/user/base-wt/packages/source/zlib
+repro: preparing build
+repro: loading project interface
+selected tool identities: 29/29
+from-source cycle break: routing "curl" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/curl
+from-source auto-recurse: validating "tar" at /home/user/base-wt/packages/source/tar
+repro: preparing build
+repro: loading project interface
+selected tool identities: 35/35
+from-source cycle break: routing "tar" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/tar
+from-source auto-recurse: validating "xz" at /home/user/base-wt/packages/source/xz
+repro: preparing build
+repro: loading project interface
+selected tool identities: 35/35
+from-source auto-recurse: validating "gettext" at /home/user/base-wt/packages/source/gettext
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "libiconv" at /home/user/base-wt/packages/source/libiconv
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source auto-recurse: validating "gzip" at /home/user/base-wt/packages/source/gzip
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source cycle break: routing "xz" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/xz
+from-source auto-recurse: validating "find" at /home/user/base-wt/packages/source/find
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source cycle break: routing "find" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/find
+from-source auto-recurse: validating "sed" at /home/user/base-wt/packages/source/sed
+repro: preparing build
+repro: loading project interface
+selected tool identities: 33/33
+from-source cycle break: routing "sed" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/sed
+from-source auto-recurse: validating "grep" at /home/user/base-wt/packages/source/grep
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source cycle break: routing "grep" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/grep
+from-source auto-recurse: validating "patchelf" at /home/user/base-wt/packages/source/patchelf
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "bzip2" at /home/user/base-wt/packages/source/bzip2
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source cycle break: routing "gzip" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/patchelf -> /home/user/base-wt/packages/source/bzip2 -> /home/user/base-wt/packages/source/gzip
+from-source cycle break: routing "patchelf" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/patchelf -> /home/user/base-wt/packages/source/bzip2 -> /home/user/base-wt/packages/source/patchelf
+repro: still loading project interface (1m00s in this step)
+from-source auto-recurse: validating "ca-certificates" at /home/user/base-wt/packages/source/ca-certificates
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: tool provisioning active (tool-provisioning=from-source)
+project: caCertificatesSource
+interface: /home/user/base-wt/packages/source/ca-certificates/.repro/build/repro/project-interface.rbsz
+toolIdentity: /home/user/base-wt/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.rbtp
+inspection: /home/user/base-wt/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.inspect.json
+cachePortability: local-only
+runQuotaSocket: /tmp/runquota-30033/runquotad.sock
+providerCompile: started
+repro: checking provider compile
+repro: running provider compile
+providerBinary: /home/user/base-wt/packages/source/ca-certificates/.repro/build/repro/provider/project-provider
+providerCompileArtifact: /home/user/base-wt/packages/source/ca-certificates/.repro/build/repro/provider-compile.rbsz
+providerArtifact: 090b01cd4cdb3e2a569d5e589da8c222000134f4a723d1d1bf20e41369bee727
+repro: checking project provider graph snapshot
+repro: refreshing project provider graph
+providerGraphSnapshot: /home/user/base-wt/packages/source/ca-certificates/.repro/build/repro/provider-graph/provider-fragments.rbsz
+providerInvocations: 1
+defaultTarget: ca-certificates.install-alias
+repro: reading lowered graph cache
+repro: lowering project graph
+selectedTarget: ca-certificates.install-alias
+scheduler: actions=2 parallelism=8 (default)
+repro: checking graph actions=2
+checked=1/2 settled=1/2 running=0 executed bakCopyFile ca-certificates.instal...
+checked=2/2 built=2/2 running=0 executed bakCopyFile ca-certificates.install-...
+runQuota: active (lease authority)
+runQuota enforcement: Reprobuild's actions are bounded by admission only for CPU (not placed for CPU); their memory cap: off (it follows placement, which is off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup)); for RunQuota's launchers here, enforcement below admission (linux): priority=admission-only reclaimed=degraded width-cap=none memory-cap=admission-only; not enforced: priority: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); reclaimed: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); width-cap: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); memory-cap: memory cap not enforced: no cgroup root (off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup))
+env: no process actions in this graph
+from-source cycle break: routing "openssl" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/patchelf -> /home/user/base-wt/packages/source/bzip2 -> /home/user/base-wt/packages/source/openssl
+from-source cycle break: routing "zlib" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/patchelf -> /home/user/base-wt/packages/source/bzip2 -> /home/user/base-wt/packages/source/zlib
+from-source cycle break: routing "bzip2" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/patchelf -> /home/user/base-wt/packages/source/bzip2 -> /home/user/base-wt/packages/source/bzip2
+from-source auto-recurse: validating "zstd" at /home/user/base-wt/packages/source/zstd
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 31/31
+repro: still loading project interface (2m00s in this step)
+from-source cycle break: routing "zstd" through stdlib provisioning to break cycle /home/user/base-wt/packages/source/cmake -> /home/user/base-wt/packages/source/curl -> /home/user/base-wt/packages/source/openssl -> /home/user/base-wt/packages/source/zlib -> /home/user/base-wt/packages/source/tar -> /home/user/base-wt/packages/source/xz -> /home/user/base-wt/packages/source/gettext -> /home/user/base-wt/packages/source/libiconv -> /home/user/base-wt/packages/source/gzip -> /home/user/base-wt/packages/source/find -> /home/user/base-wt/packages/source/sed -> /home/user/base-wt/packages/source/grep -> /home/user/base-wt/packages/source/patchelf -> /home/user/base-wt/packages/source/bzip2 -> /home/user/base-wt/packages/source/zstd -> /home/user/base-wt/packages/source/zstd
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib (from /home/user/base-wt) failed (exit 1): error:
+       … while fetching the input 'github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r%2Bik4gTMyj60cQWO%2BhAYP8%3D'
+
+       error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+
+              response body:
+
+              {"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"})
+### exit: 1
+### end: 2026-12-12T11:12:30Z  duration: 295s
+
+----- merge-build-extra-cmake-modules.log ------------------------------------------------------------
+### STEP merge-build-extra-cmake-modules
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1200 repro build packages/source/extra-cmake-modules --tool-provisioning=from-source --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T11:12:43Z
+repro: preparing build
+repro: loading project interface
+selected tool identities: 27/27
+from-source auto-recurse: validating "cmake" at /home/user/reprobuild-packages/packages/source/cmake
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "curl" at /home/user/reprobuild-packages/packages/source/curl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "openssl" at /home/user/reprobuild-packages/packages/source/openssl
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source auto-recurse: validating "zlib" at /home/user/reprobuild-packages/packages/source/zlib
+repro: preparing build
+repro: loading project interface
+selected tool identities: 29/29
+from-source cycle break: routing "curl" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/curl
+from-source auto-recurse: validating "tar" at /home/user/reprobuild-packages/packages/source/tar
+repro: preparing build
+repro: loading project interface
+selected tool identities: 35/35
+from-source cycle break: routing "tar" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/tar
+from-source auto-recurse: validating "xz" at /home/user/reprobuild-packages/packages/source/xz
+repro: preparing build
+repro: loading project interface
+selected tool identities: 35/35
+from-source auto-recurse: validating "gettext" at /home/user/reprobuild-packages/packages/source/gettext
+repro: preparing build
+repro: loading project interface
+selected tool identities: 37/37
+from-source auto-recurse: validating "libiconv" at /home/user/reprobuild-packages/packages/source/libiconv
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source auto-recurse: validating "gzip" at /home/user/reprobuild-packages/packages/source/gzip
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source cycle break: routing "xz" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/xz
+from-source auto-recurse: validating "find" at /home/user/reprobuild-packages/packages/source/find
+repro: preparing build
+repro: loading project interface
+selected tool identities: 30/30
+from-source cycle break: routing "find" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/find
+from-source auto-recurse: validating "sed" at /home/user/reprobuild-packages/packages/source/sed
+repro: preparing build
+repro: loading project interface
+selected tool identities: 33/33
+from-source cycle break: routing "sed" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/sed
+from-source auto-recurse: validating "grep" at /home/user/reprobuild-packages/packages/source/grep
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source cycle break: routing "grep" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/grep
+from-source auto-recurse: validating "patchelf" at /home/user/reprobuild-packages/packages/source/patchelf
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source auto-recurse: validating "bzip2" at /home/user/reprobuild-packages/packages/source/bzip2
+repro: preparing build
+repro: loading project interface
+selected tool identities: 28/28
+from-source cycle break: routing "gzip" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/gzip
+from-source cycle break: routing "patchelf" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/patchelf
+from-source auto-recurse: validating "ca-certificates" at /home/user/reprobuild-packages/packages/source/ca-certificates
+repro: preparing build
+repro: loading project interface
+repro: provisioning tools
+repro: resolving tool identities
+repro build: tool provisioning active (tool-provisioning=from-source)
+project: caCertificatesSource
+interface: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/project-interface.rbsz
+toolIdentity: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.rbtp
+inspection: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/from-source-tool-identities.inspect.json
+cachePortability: local-only
+runQuotaSocket: /tmp/runquota-30033/runquotad.sock
+providerCompile: started
+repro: checking provider compile
+repro: running provider compile
+providerBinary: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider/project-provider
+providerCompileArtifact: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider-compile.rbsz
+providerArtifact: c02774eaf49b3f33d1f9701fc5211d168037590b4bb5ca7d3ca202a5a1d456fa
+repro: checking project provider graph snapshot
+providerGraphSnapshot: /home/user/reprobuild-packages/packages/source/ca-certificates/.repro/build/repro/provider-graph/provider-fragments.rbsz
+providerInvocations: 0
+defaultTarget: ca-certificates.install-alias
+repro: reading lowered graph cache
+loweredGraphCache: hit
+selectedTarget: ca-certificates.install-alias
+scheduler: actions=2 parallelism=8 (default)
+repro: checking graph actions=2
+checked=1/2 running=0 up-to-date ca-certificates.install-bundle
+checked=2/2 running=0 up-to-date ca-certificates.install-alias
+runQuota: active (lease authority)
+runQuota enforcement: Reprobuild's actions are bounded by admission only for CPU (not placed for CPU); their memory cap: off (it follows placement, which is off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup)); for RunQuota's launchers here, enforcement below admission (linux): priority=admission-only reclaimed=degraded width-cap=none memory-cap=admission-only; not enforced: priority: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); reclaimed: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); width-cap: cgroup placement off: off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup); memory-cap: memory cap not enforced: no cgroup root (off: on by default only where this host can place trees under runquota.slice, and here it cannot (this process (cgroup /) is not inside user@30033.service, the subtree systemd delegates to the user; set RUNQUOTA_CGROUP_ROOT to a delegated cgroup))
+env: no process actions in this graph
+from-source cycle break: routing "openssl" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/openssl
+from-source cycle break: routing "zlib" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/zlib
+from-source cycle break: routing "bzip2" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/bzip2
+from-source auto-recurse: validating "zstd" at /home/user/reprobuild-packages/packages/source/zstd
+repro: preparing build
+repro: loading project interface
+selected tool identities: 31/31
+from-source cycle break: routing "zstd" through stdlib provisioning to break cycle /home/user/reprobuild-packages/packages/source/cmake -> /home/user/reprobuild-packages/packages/source/curl -> /home/user/reprobuild-packages/packages/source/openssl -> /home/user/reprobuild-packages/packages/source/zlib -> /home/user/reprobuild-packages/packages/source/tar -> /home/user/reprobuild-packages/packages/source/xz -> /home/user/reprobuild-packages/packages/source/gettext -> /home/user/reprobuild-packages/packages/source/libiconv -> /home/user/reprobuild-packages/packages/source/gzip -> /home/user/reprobuild-packages/packages/source/find -> /home/user/reprobuild-packages/packages/source/sed -> /home/user/reprobuild-packages/packages/source/grep -> /home/user/reprobuild-packages/packages/source/patchelf -> /home/user/reprobuild-packages/packages/source/bzip2 -> /home/user/reprobuild-packages/packages/source/zstd -> /home/user/reprobuild-packages/packages/source/zstd
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#zlib (from /home/user/reprobuild-packages) failed (exit 1): error:
+       … while fetching the input 'github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r%2Bik4gTMyj60cQWO%2BhAYP8%3D'
+
+       error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+
+              response body:
+
+              {"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"})
+### exit: 1
+### end: 2026-12-12T11:13:38Z  duration: 55s
+
+----- plan-kdnssd-dryrun.log ------------------------------------------------------------
+### STEP plan-kdnssd-dryrun
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1200 repro build packages/source/kdnssd --dry-run --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T09:48:43Z
+repro: preparing build
+repro: loading project interface
+repro build: error: could not provision the C compiler that compiles the recipe
+  route: the pinned nixpkgs gcc (nixpkgs#gcc at addf7cf5f383a3101ecfba091b98d0a1263dc9b8), because this host has Nix
+  tool store: /home/gate/.cache/repro/store/tool-store
+  failure: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r+ik4gTMyj60cQWO+hAYP8=#gcc (from /home/user/reprobuild-packages) failed (exit 1): error:
+           … while fetching the input 'github:NixOS/nixpkgs/addf7cf5f383a3101ecfba091b98d0a1263dc9b8?narHash=sha256-hM20uyap1a0M9d344I692r%2Bik4gTMyj60cQWO%2BhAYP8%3D'
+    
+           error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/NixOS/nixpkgs/archive/addf7cf5f383a3101ecfba091b98d0a1263dc9b8.tar.gz': HTTP error 403
+    
+                  response body:
+    
+                  {"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then retry. If add_repo answers that read access is already available and you need GitHub API or write access, call add_repo again with access:\"push\" to attach the repository with credentials. If this session has no add_repo tool, it cannot add a repository itself: use another way your instructions give to reach the repository if there is one, and otherwise say so in your answer and go on with whatever does not need it.","documentation_url":"https://docs.anthropic.com/en/docs/claude-code/github-actions"})
+  remedy: Set REPRO_BOOTSTRAP_CC to the absolute path of a working C compiler for this host (under Nix, a wrapped `clang-wrapper-*` or `gcc-wrapper-*` store path, not an unwrapped `clang-*` or `gcc-*` binary), or unset it to use the pinned bootstrap compiler reprobuild provisions into its tool store.
+### exit: 1
+### end: 2026-12-12T09:48:44Z  duration: 1s
+
+----- plan-kdnssd-dryrun-path.log ------------------------------------------------------------
+### STEP plan-kdnssd-dryrun-path
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1800 repro build packages/source/kdnssd --tool-provisioning=path --dry-run --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T09:50:45Z
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+repro: still loading project interface (2m00s in this step)
+repro: still loading project interface (3m00s in this step)
+selected tool identities: 33/33
+repro: provisioning tools
+repro: resolving tool identities
+repro build: error: tool-resolution failed: extra-cmake-modules requested by uses "extra-cmake-modules >=6.10" was not found in PATH while --tool-provisioning=path is active. --tool-provisioning=path takes tools from PATH only and does not fall back to an archive, Nix or a source recipe. Its package declares no nix or tarball realization for this host, so --tool-provisioning=nix|tarball needs one added first, or give `extra-cmake-modules` a per-tool provisioning override where the workspace declares one.
+### exit: 1
+### end: 2026-12-12T09:53:55Z  duration: 190s
+
+----- plan-kdnssd-dryrun-fromsource.log ------------------------------------------------------------
+### STEP plan-kdnssd-dryrun-fromsource
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1800 repro build packages/source/kdnssd --tool-provisioning=from-source --dry-run --daemon=off --progress=lines --log=summary --write-report=/home/gate/gate-logs/plan-kdnssd-fromsource-report.json
+### start: 2026-12-12T09:54:25Z
+repro: preparing build
+repro: loading project interface
+selected tool identities: 33/33
+from-source auto-recurse: validating "extra-cmake-modules" at /home/user/reprobuild-packages/packages/source/extra-cmake-modules
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 27/27
+from-source auto-recurse: validating "cmake" at /home/user/reprobuild-packages/packages/source/cmake
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 28/28
+repro: still loading project interface (2m00s in this step)
+from-source auto-recurse: validating "curl" at /home/user/reprobuild-packages/packages/source/curl
+repro: preparing build
+repro: loading project interface
+repro: still loading project interface (1m00s in this step)
+selected tool identities: 37/37
+from-source auto-recurse: validating "openssl" at /home/user/reprobuild-packages/packages/source/openssl
+repro: preparing build
+repro: loading project interface
+### (no exit line: stopped by the operator at about 10:00Z so that S2 could start; see P3)
+
+----- P1b: the first plan-kdnssd-dryrun-path run, overwritten by P2 (from the session's tool output; long lines may be cut) -----
+### STEP plan-kdnssd-dryrun-path
+### user: gate (uid 30033)
+### cwd: /home/user/reprobuild-packages
+### HEAD: 144421aecf00b4c2c7c067ab8ed1f27b4dcf288d tree 553d78ba514c9307ee95ad647c6c9260e805f6b6
+### repro: /home/user/rb-engine/build/bin/repro (repro 0.2.38)
+### command: timeout 1800 repro build packages/source/kdnssd --tool-provisioning=path --dry-run --daemon=off --progress=lines --log=summary
+### start: 2026-12-12T09:49:45Z
+repro: preparing build
+repro: loading project interface
+repro build: error: could not provision the Nim compiler that compiles the recipe
+  package: nim 2.2.10
+  route: the declared Nim 2.2.10 (nixpkgs#nim at eec3e392d1862d49969beb75dd07a729002b6800), because this host has Nix
+  tool store: /home/gate/.cache/repro/store/tool-store
+  failure: tool-resolution failed: nix evaluation of the selector github:NixOS/nixpkgs/eec3e392d1862d49969beb75dd07a729002b6800?narHash=sha256-Wp5g3mKC+QIjiO39yuiXkSMxzvH4PO4TAuEjCvyWvcI=#nim (from /home/user/reprobuild-packages) failed (exit 1): err
+           … while fetching the input 'github:NixOS/nixpkgs/eec3e392d1862d49969beb75dd07a729002b6800?narHash=sha256-Wp5g3mKC%2BQIjiO39yuiXkSMxzvH4PO4TAuEjCvyWvcI%3D'
+    
+           error: Failed to open archive (Source threw exception: error: unable to download 'https://github.com/NixOS/nixpkgs/archive/eec3e392d1862d49969beb75dd07a729002b6800.tar.gz': HTTP error 403
+    
+                  response body:
+    
+                  {"message":"GitHub access to this repository is not enabled for this session. If this session has an add_repo tool (it may be a deferred tool that has to be loaded first), use it to request access to the repository you need, then re
+  remedy: Set REPRO_NIM_COMPILER to the Nim 2.2 compiler to use instead (an absolute path, or a bare `nim` to use the one on PATH on purpose). reprobuild does not fall back to PATH by itself: without a lock pin, the compiler that compiles a recipe is
+### exit: 1
+### end: 2026-12-12T09:49:45Z  duration: 1s
+----- end of log -----
