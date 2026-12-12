@@ -90,8 +90,51 @@ cmd_programs += executable(
     install_dir: lxclibexec)
 """
 
-proc srcPatchScript(): string =
-  "set -e; " & LxcSrcPatches.join("; ")
+proc srcPatchScript(lines: seq[string] = @LxcSrcPatches): string =
+  ## The source-patch step's script: by default every line the build runs.
+  "set -e; " & lines.join("; ")
+
+const LxcContainerC = "src/src/lxc/lxccontainer.c"
+
+proc recipeFile(rel: string): string =
+  currentSourcePath.parentDir / rel
+
+proc hunkImages(patch: string): tuple[before, after: string] =
+  ## The text a vendored diff's hunks expect and the text they leave, each
+  ## hunk after a line of its own, so `git apply` finds every hunk by its
+  ## context.
+  var inHunk = false
+  for line in readFile(recipeFile(patch)).splitLines():
+    if line.startsWith("diff --git "):
+      inHunk = false
+    elif line.startsWith("@@ "):
+      inHunk = true
+      result.before.add("/* ... */\n")
+      result.after.add("/* ... */\n")
+    elif inHunk and line.len > 0:
+      let text = line[1 .. ^1] & "\n"
+      case line[0]
+      of ' ':
+        result.before.add(text)
+        result.after.add(text)
+      of '-':
+        result.before.add(text)
+      of '+':
+        result.after.add(text)
+      else:
+        discard
+
+proc fixFixture(lxccontainer: string): string =
+  ## A recipe root with the vendored diffs and an unpacked "release" that
+  ## holds `lxccontainer.c` and lxc-user-nic's `meson.build`. The root is a
+  ## git checkout, as the recipe's own directory is.
+  result = createTempDir("lxc-src-fixes-", "")
+  createDir(result / "patches")
+  for patch in LxcUpstreamPatches:
+    copyFile(recipeFile(patch), result / patch)
+  writeMesonFile(result, "src/src/lxc/cmd/meson.build", UpstreamUserNicBlock)
+  writeMesonFile(result, LxcContainerC, lxccontainer)
+  doAssert runSh("git init -q", result) == 0
 
 const ConfigKeys = [
   LxcSeccompConfigKey,
@@ -200,7 +243,7 @@ suite "lxcSource source recipe":
     writeMesonFile(tree, "src/src/lxc/cmd/meson.build", UpstreamUserNicBlock)
     writeMesonFile(tree, "src/src/lxc/pam/meson.build",
       "install_mode: 'rw-r--r--', # 644\n")
-    check runSh(srcPatchScript(), tree) == 0
+    check runSh(srcPatchScript(@LxcSetuidSrcPatches), tree) == 0
     let patched = readFile(tree / "src/src/lxc/cmd/meson.build")
     check "install_mode" notin patched
     check "'lxc-user-nic'" in patched
@@ -216,6 +259,70 @@ suite "lxcSource source recipe":
       writeMesonFile(tree, "src/src/lxc/cmd/meson.build", "")
       writeMesonFile(tree, "src/src/lxc/other/meson.build",
         "    install_mode: " & mode & ",\n")
+      check runSh(srcPatchScript(@LxcSetuidSrcPatches), tree) != 0
+
+  test "applies upstream's two lxc-copy hostname fixes first":
+    check LxcUpstreamPatches.len == 2
+    check LxcUpstreamPatchCommits.len == LxcUpstreamPatches.len
+    check LxcSrcPatches.len ==
+      LxcUpstreamPatches.len + 1 + LxcSetuidSrcPatches.len
+    for i, patch in LxcUpstreamPatches:
+      check LxcSrcPatches[i] == lxcGitApplyCommand(patch)
+      # Each diff is the upstream commit it names, and changes only
+      # `lxccontainer.c`.
+      let text = readFile(recipeFile(patch))
+      check text.startsWith("From " & LxcUpstreamPatchCommits[i] & " ")
+      var files = 0
+      for line in text.splitLines():
+        if line.startsWith("diff --git "):
+          inc files
+          check line ==
+            "diff --git a/src/lxc/lxccontainer.c b/src/lxc/lxccontainer.c"
+      check files == 1
+    check LxcSrcPatches[LxcUpstreamPatches.len] == LxcHostnameFixGuard
+    check LxcSrcPatches[LxcUpstreamPatches.len + 1 .. ^1] ==
+      @LxcSetuidSrcPatches
+
+  test "the patch step fixes lxc-copy's hostname write in a git checkout":
+    let release = hunkImages(LxcUpstreamPatches[0]).before
+    check "fopen(path, \"we\")" in release
+    let tree = fixFixture(release)
+    defer: removeDir(tree)
+    check runSh(srcPatchScript(), tree) == 0
+    let fixed = readFile(tree / LxcContainerC)
+    check "fopen(path, \"we\")" notin fixed
+    check "hfd = openat2(dir, \"/etc/hostname\", &how, sizeof(how));" in fixed
+    check ".flags = O_RDWR | O_TRUNC," in fixed
+    check ".resolve = RESOLVE_IN_ROOT" in fixed
+    # The setuid lines ran after the fixes.
+    check "install_mode" notin readFile(tree / "src/src/lxc/cmd/meson.build")
+
+  test "the patch step fails rather than keep the release's hostname write":
+    let release = hunkImages(LxcUpstreamPatches[0]).before
+    block:
+      # The second diff changes a line the first adds.
+      let tree = fixFixture(release)
+      defer: removeDir(tree)
+      check runSh(srcPatchScript(@[LxcSrcPatches[1], LxcSrcPatches[0]]),
+        tree) != 0
+    block:
+      # The guard refuses the release's code, and the first fix alone.
+      let tree = fixFixture(release)
+      defer: removeDir(tree)
+      check runSh(srcPatchScript(@[LxcHostnameFixGuard]), tree) != 0
+      check runSh(srcPatchScript(@[LxcSrcPatches[0], LxcHostnameFixGuard]),
+        tree) != 0
+    block:
+      # A tree that already has the fixes, as a later release would, takes
+      # neither diff again.
+      let tree = fixFixture(release)
+      defer: removeDir(tree)
+      check runSh(srcPatchScript(), tree) == 0
+      check runSh(srcPatchScript(), tree) != 0
+    block:
+      let tree = fixFixture(release)
+      defer: removeDir(tree)
+      removeFile(tree / LxcContainerC)
       check runSh(srcPatchScript(), tree) != 0
 
   test "fails the build when an installed file is setuid or setgid":

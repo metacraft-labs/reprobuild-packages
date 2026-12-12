@@ -81,14 +81,39 @@
 ## ...) are bash scripts (`#!/bin/bash`); `bash` is not declared at run
 ## time, so a system that uses them provides it.
 ##
-## ## Not included
+## ## Fixes from upstream's main branch
 ##
-## LXC's `main` branch has two fixes to `lxc-copy`'s rewrite of a cloned
-## container's `/etc/hostname` (commits 6424a91a and fa12709a, July 2026:
-## open it with `openat2(RESOLVE_IN_ROOT)` so a symlinked `/etc/hostname`
-## cannot redirect the write outside the container). Neither is in 6.0.6 or
-## on `stable-6.0` yet; Nixpkgs applies both on top of 7.0.0. They apply
-## cleanly to 6.0.6, but are not applied here.
+## Two commits on LXC's `main` branch, which no release carries as of
+## December 2026 (neither 6.0.6 nor 7.0.0, the newest, has them, nor
+## `stable-6.0`), are applied before the build is configured. They change
+## how `lxc-copy` (liblxc's `clone`) writes the new container's name into
+## the clone's `/etc/hostname`. The release opens that path with
+## `fopen()`, so a symbolic link at `etc` or `etc/hostname` in the cloned
+## root filesystem is followed, and the name is written wherever the link
+## points, outside the clone included.
+##
+##   * 6424a91a (`patches/0001-lxc-copy-open-hostname-in-a-safer-way.patch`)
+##     opens the file with `openat2()` and `RESOLVE_IN_ROOT`, relative to
+##     the clone's root, so every link resolves inside the clone.
+##   * fa12709a
+##     (`patches/0002-lxc-copy-fix-hostname-truncation-during-clone.patch`)
+##     adds `O_TRUNC`, which the replaced `fopen(..., "w")` implied, so a
+##     shorter name leaves no stale bytes behind.
+##
+## The diffs are upstream's, unchanged; both apply to 6.0.6 one line
+## further down. Nixpkgs applies the same two commits to its 7.0.0. The
+## source-patch step applies each with `git apply` (all of its hunks or
+## none) and then fails unless `src/lxc/lxccontainer.c` holds the code the
+## two add, so a diff that stops applying, or one skipped without an
+## error, fails the build instead of building the release's code. A
+## release that contains the fixes no longer takes the diffs: drop them
+## when moving to it.
+##
+## On a kernel without `openat2()` (before Linux 5.6), the fixed code
+## leaves the clone's `/etc/hostname` as it was copied, with the source
+## container's name.
+##
+## ## Not included
 ##
 ## `lxc-net` calls `dnsmasq` and `iptables` (or `nft`) when it starts. They
 ## are not declared as runtime dependencies here, as Nixpkgs does not:
@@ -140,12 +165,32 @@ const
     "sed",
     "grep",
     "find",
+    "git",
   ]
+  LxcUpstreamPatches* = [
+    "patches/0001-lxc-copy-open-hostname-in-a-safer-way.patch",
+    "patches/0002-lxc-copy-fix-hostname-truncation-during-clone.patch",
+  ]
+    ## Upstream's two `lxc-copy` hostname fixes, as recipe-relative diffs
+    ## in the order they apply: the second changes a line the first adds.
+  LxcUpstreamPatchCommits* = [
+    "6424a91a55efc54edc25ca46e9165bd9f35b50b7",
+    "fa12709a79c2b63b3918297d7505108fcc840eb6",
+  ]
+    ## The commit on upstream's `main` that each diff is taken from.
+  LxcHostnameFixGuard* =
+    "for m in 'RESOLVE_IN_ROOT' 'O_RDWR | O_TRUNC'; do " &
+    "if ! grep -qF -e \"$m\" src/src/lxc/lxccontainer.c; then " &
+    "echo \"lxccontainer.c lacks the lxc-copy hostname fix: no '$m'\" >&2; " &
+    "exit 1; fi; done"
+    ## The source-patch line that fails unless `lxccontainer.c` holds what
+    ## the two diffs add (the release has neither text), however a diff
+    ## failed to take effect.
   LxcSetuidInstallModePattern* = "install_mode: *\\[?'[^']*[sS]"
     ## An extended regular expression for a Meson `install_mode` whose
     ## permission string carries a setuid or setgid bit (`rwsr-xr-x`,
     ## `rwxr-sr-x`, ...).
-  LxcSrcPatches* = [
+  LxcSetuidSrcPatches* = [
     # Install `lxc-user-nic` with Meson's default mode instead of 4755.
     "sed -i \"/install_mode: 'rwsr-xr-x'/d\" src/src/lxc/cmd/meson.build",
     # Fail if any `meson.build` still installs a setuid or setgid file.
@@ -156,10 +201,9 @@ const
       "exit 1; elif [ $? -ne 1 ]; then " &
       "echo 'could not search the meson.build files' >&2; exit 1; fi",
   ]
-    ## Each entry runs in the recipe's root, where `src/` is the unpacked
-    ## release (Meson's build tree is `build/`). The guard is an `if`, not
-    ## `! grep`: the patch script runs under `set -e`, which ignores a
-    ## negated command's status.
+    ## The source-patch lines that keep setuid and setgid modes out of the
+    ## install. The guard is an `if`, not `! grep`: the patch script runs
+    ## under `set -e`, which ignores a negated command's status.
   LxcNoSetidActionId* = "lxcSource.no_setuid_setgid"
   LxcBuildDeps* = [
     "libseccomp >=2.5",
@@ -174,6 +218,34 @@ const
     "openssl >=3",
     "dbus >=1.8",
   ]
+
+func lxcGitApplyCommand*(patch: string): string =
+  ## The source-patch line that applies the recipe-relative diff `patch` to
+  ## the unpacked release. `git apply` applies all of a diff's hunks or
+  ## none, and fails when one does not apply. Inside a git checkout,
+  ## though, it reads the diff's paths from the checkout's top, skips those
+  ## outside the current directory and still exits 0, and the recipe builds
+  ## inside this repository's checkout. So it runs in `src/`, resolved
+  ## physically, with that directory's parent as the ceiling git does not
+  ## search above, and without system or global configuration, as
+  ## `cabal_package` applies its patches. The fetch step unpacks a fresh
+  ## tree on every build, so a diff is never applied twice.
+  "(root=$PWD; cd -P src && GIT_CEILING_DIRECTORIES=\"${PWD%/*}\" " &
+    "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null " &
+    "git apply -p1 --whitespace=nowarn \"$root/" & patch & "\")"
+
+const
+  LxcSrcPatches* = [
+    lxcGitApplyCommand(LxcUpstreamPatches[0]),
+    lxcGitApplyCommand(LxcUpstreamPatches[1]),
+    LxcHostnameFixGuard,
+    LxcSetuidSrcPatches[0],
+    LxcSetuidSrcPatches[1],
+  ]
+    ## Every line of the source-patch step, in order: upstream's fixes and
+    ## their guard, then the setuid lines. They run as one `sh -c` script
+    ## under `set -e`, in the recipe's root, where `src/` is the unpacked
+    ## release (Meson's build tree is `build/`).
 
 proc lxcShellQuote(value: string): string =
   "'" & value.replace("'", "'\\''") & "'"
@@ -238,6 +310,8 @@ package lxcSource:
     "sed"
     "grep"
     "find"
+    ## `git apply` applies upstream's `lxc-copy` fixes to the release.
+    "git"
 
   buildDeps:
     "libseccomp >=2.5"
