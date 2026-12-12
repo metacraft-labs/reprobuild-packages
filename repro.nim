@@ -85,6 +85,11 @@ package reprobuildPackages:
     task("refresh-source-tests",
       "python3 scripts/source_test_catalog.py --write",
       description = "Refresh the source recipe test inventory")
+    task("check-package-output",
+      "python3 scripts/check_package_output.py",
+      description = "Check built package outputs (this checkout's " &
+        ".repro/build/from-source-custom/* and .repro/output) for files " &
+        "outside their tree")
     task("audit-consumers",
       "python3 scripts/audit_catalog_consumers.py",
       description = "List the workspace repositories whose recipes use this " &
@@ -103,6 +108,14 @@ package reprobuildPackages:
       call = inlineExecCall(["python3", "scripts/test_check_catalog.py"]),
       inputs = ["scripts/check_catalog.py", "scripts/module_root_copies.py",
                 "scripts/test_check_catalog.py"],
+      toolIdentityRefs = ["python3"],
+      dependencyPolicy = automaticMonitorPolicy(),
+      cacheable = false)
+    let packageOutputTests = buildAction(
+      id = "packages.test-package-output-check",
+      call = inlineExecCall(["python3", "scripts/test_check_package_output.py"]),
+      inputs = ["scripts/check_package_output.py",
+                "scripts/test_check_package_output.py"],
       toolIdentityRefs = ["python3"],
       dependencyPolicy = automaticMonitorPolicy(),
       cacheable = false)
@@ -431,6 +444,7 @@ package reprobuildPackages:
     discard target("check-catalog", catalog)
     discard target("test-catalog", catalogTests)
     discard target("test-consumer-audit", consumerAuditTests)
+    discard target("test-package-output-check", packageOutputTests)
     discard target("test-ci-workflow", ciWorkflowTests)
     discard target("check-source-tests", inventory)
     discard target("test-source-inventory", inventoryTests)
@@ -447,7 +461,8 @@ package reprobuildPackages:
     discard collect("test-source-recipes", actions = sourceTests)
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
-      @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
+      @[catalogTests, packageOutputTests, ciWorkflowTests, inventoryTests,
+        graphTestRun, tierTestRun,
         coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
         transferInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,

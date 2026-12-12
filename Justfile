@@ -11,6 +11,12 @@ audit-consumers *args:
 fingerprints:
   nim c -r --nimcache:build/nimcache-interface-fingerprints tools/package_interface_fingerprints.nim
 
+# Check built package outputs for files outside their tree
+# (default: this checkout's .repro/build/from-source-custom/* and
+# .repro/output).
+check-package-output *outputs:
+  python3 scripts/check_package_output.py {{outputs}}
+
 check-package selector:
   nim check "packages/source/{{selector}}/repro.nim"
 
