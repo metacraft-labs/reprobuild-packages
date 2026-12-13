@@ -22,6 +22,16 @@
 ## withheld the compile must fail, and without SDL3 the program must fail to
 ## start.
 ##
+## Built: `repro build packages/source/sdl2-compat` with Nix-provisioned
+## tools (`--tool-provisioning=nix`) and every catalog dependency from its
+## own source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
+## Linux, 2026-12-13, exit 0. sdl2-compat 2.32.74 against that SDL3.
+## Output under `.repro/output/install/usr`: `lib/libSDL2-2.0.so.0.3200.74`
+## (SONAME `libSDL2-2.0.so.0`, plus `libSDL2.so`), `libSDL2main.a`,
+## `libSDL2_test.a`, `sdl2.pc`, `sdl2-compat.pc`, `bin/sdl2-config`,
+## `include/SDL2`.
+## DT_NEEDED: libdl and libc only; SDL3 is loaded at run time.
+##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## libraries. SDL3 is needed at build time for its headers only (the
 ## library is dlopen()ed); `CMAKE_REQUIRE_FIND_PACKAGE_SDL3` makes a missing

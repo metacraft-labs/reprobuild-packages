@@ -18,6 +18,16 @@
 ## and a JPEG through a built copy and checks that an LBM image with an
 ## invalid HAM plane count is rejected.
 ##
+## Built: `repro build packages/source/sdl2-image` with Nix-provisioned tools
+## (`--tool-provisioning=nix`) and every catalog dependency from its own
+## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
+## Linux, 2026-12-13, exit 0. SDL2_image 2.8.12 against sdl2-compat and the
+## catalog's libpng, libjpeg and zlib, with both source edits applied.
+## Output under `.repro/output/install/usr`:
+## `lib/libSDL2_image-2.0.so.0.800.12` (SONAME `libSDL2_image-2.0.so.0`),
+## `SDL2_image.pc`, `include/SDL2/SDL_image.h`.
+## DT_NEEDED: libSDL2-2.0, libjpeg, libpng16, libz.
+##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library, shared only, without samples or tests. PNG and JPEG are decoded
 ## by the catalog's libpng (with zlib) and libjpeg, linked rather than

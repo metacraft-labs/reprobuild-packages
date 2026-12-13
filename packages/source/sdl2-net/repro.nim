@@ -16,6 +16,14 @@
 ## `packages/source/sdl2-compat/tests` sends a UDP datagram to itself through
 ## a built copy.
 ##
+## Built: `repro build packages/source/sdl2-net` with Nix-provisioned tools
+## (`--tool-provisioning=nix`) and every catalog dependency from its own
+## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
+## Linux, 2026-12-13, exit 0. SDL2_net 2.4.0 against sdl2-compat.
+## Output under `.repro/output/install/usr`: `lib/libSDL2_net-2.0.so.0.400.0`
+## (SONAME `libSDL2_net-2.0.so.0`), `SDL2_net.pc`, `include/SDL2/SDL_net.h`.
+## DT_NEEDED: libSDL2-2.0.
+##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library, shared only, without the sample programs.
 ## `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` makes a missing SDL2 fail configure, and

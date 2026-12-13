@@ -19,6 +19,22 @@
 ## the dummy video driver, plays audio on the dummy audio driver and must load
 ## `libSDL3.so.0` from this recipe's install.
 ##
+## Built: `repro build packages/source/sdl3` with Nix-provisioned tools
+## (`--tool-provisioning=nix`) and every catalog dependency from its own
+## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
+## Linux, 2026-12-13, exit 0. SDL 3.4.22 against the catalog's wayland
+## 1.25.0, libxkbcommon, mesa 24.0.9 (EGL/GLES), alsa-lib,
+## libX11/Xext/Xrandr/Xrender, eudev and libusb; configure passed the
+## required-feature check (WAYLAND, OPENGL_EGL, OPENGL, OPENGLES, X11 with
+## its extensions, ALSA, LIBUDEV, HIDAPI_LIBUSB, VULKAN, SDL_TRAY), and
+## HAVE_OPENGL_GLX is unset.
+## Output under `.repro/output/install/usr`: `lib/libSDL3.so.0.4.22` (SONAME
+## `libSDL3.so.0`), `lib/libSDL3_test.a`, `lib/pkgconfig/sdl3.pc`,
+## `lib/cmake/SDL3`, `include/SDL3`.
+## DT_NEEDED: libasound, libX11, libXext, libXrandr, libXrender, libusb-1.0,
+## libwayland-egl, libwayland-client, libwayland-cursor, libEGL,
+## libxkbcommon.
+##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## libraries, the shared library plus the `SDL3_test` archive (as Nixpkgs).
 ## Dependencies are linked rather than loaded by soname at run time

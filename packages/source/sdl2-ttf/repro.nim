@@ -17,6 +17,16 @@
 ## `packages/source/sdl2-compat/tests` initialises a built copy and checks the
 ## FreeType it reports.
 ##
+## Built: `repro build packages/source/sdl2-ttf` with Nix-provisioned tools
+## (`--tool-provisioning=nix`) and every catalog dependency from its own
+## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
+## Linux, 2026-12-13, exit 0. SDL2_ttf 2.24.0 against sdl2-compat and the
+## catalog's freetype.
+## Output under `.repro/output/install/usr`:
+## `lib/libSDL2_ttf-2.0.so.0.2400.0` (SONAME `libSDL2_ttf-2.0.so.0`),
+## `SDL2_ttf.pc`, `include/SDL2/SDL_ttf.h`.
+## DT_NEEDED: libSDL2-2.0, libfreetype.
+##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library, shared only, without the sample programs. FreeType comes from
 ## the catalog (`SDL2TTF_VENDORED=OFF`), never from the copy in the archive.
