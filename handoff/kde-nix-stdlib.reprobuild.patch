@@ -1,0 +1,608 @@
+From c9432c8723192adb3b71fe0531ac7477432845a3 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 13 Dec 2026 13:13:53 +0000
+Subject: [PATCH] fix(stdlib): make the KDE frameworks and qt6-tools resolve in
+ nix mode
+
+nixpkgs' KDE builder moves a framework's CMake package and headers to
+its `dev` output and keeps the libraries in `out`, its only default
+output. The stdlib's KDE Frameworks 6 packages selected
+`kdePackages.<name>` alone and were anchored on the shared library, so a
+nix-mode realization put the library on a consumer's search paths but
+not the CMake package its `find_package(KF6<Name>)` reads. They now
+select `^out,dev` and are anchored on the CMake package's config file:
+karchive, kbookmarks, kcodecs, kcolorscheme, kcompletion,
+kconfigwidgets, kcrash, kdbusaddons, kguiaddons, kiconthemes,
+kitemviews, kjobwidgets, knotifyconfig, kparts, kprison (nixpkgs'
+prison), kstatusnotifieritem, ktexteditor, ktextwidgets,
+kunitconversion, kwallet, kwindowsystem and sonnet.
+
+qt6-tools was anchored on bin/qmake, which is qtbase's. No output of
+nixpkgs' qttools carries it, so every realization of the package was
+refused. It is now anchored on bin/lrelease, which qttools ships and
+`find_package(Qt6LinguistTools)` runs.
+
+Each new anchor was checked against the pinned nixpkgs' builds.
+---
+ .../src/repro_dsl_stdlib/packages/karchive.nim           | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kbookmarks.nim         | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kcodecs.nim            | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kcolorscheme.nim       | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kcompletion.nim        | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kconfigwidgets.nim     | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kcrash.nim             | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kdbusaddons.nim        | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kguiaddons.nim         | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kiconthemes.nim        | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kitemviews.nim         | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kjobwidgets.nim        | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/knotifyconfig.nim      | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kparts.nim             | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kprison.nim            | 8 +++++++-
+ .../repro_dsl_stdlib/packages/kstatusnotifieritem.nim    | 9 ++++++++-
+ .../src/repro_dsl_stdlib/packages/ktexteditor.nim        | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/ktextwidgets.nim       | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kunitconversion.nim    | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kwallet.nim            | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/kwindowsystem.nim      | 8 +++++++-
+ .../src/repro_dsl_stdlib/packages/qt6_tools.nim          | 7 ++++++-
+ .../src/repro_dsl_stdlib/packages/sonnet.nim             | 8 +++++++-
+ 23 files changed, 161 insertions(+), 23 deletions(-)
+
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/karchive.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/karchive.nim
+index cc8a738a..2a60b382 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/karchive.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/karchive.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Archive)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `karchive`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.karchive", executablePath = "lib/libKF6Archive.so",
++    nixPackage "nixpkgs#kdePackages.karchive^out,dev",
++      executablePath = "lib/cmake/KF6Archive/KF6ArchiveConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kbookmarks.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kbookmarks.nim
+index 25b1b212..7206d4c9 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kbookmarks.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kbookmarks.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Bookmarks)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kbookmarks`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kbookmarks", executablePath = "lib/libKF6Bookmarks.so",
++    nixPackage "nixpkgs#kdePackages.kbookmarks^out,dev",
++      executablePath = "lib/cmake/KF6Bookmarks/KF6BookmarksConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcodecs.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcodecs.nim
+index ac9c7c58..22671577 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcodecs.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcodecs.nim
+@@ -6,12 +6,18 @@
+ ## for text-encoding helpers). The stub registers the canonical name + a
+ ## Nix provisioning channel so the resolver can find a usable adapter
+ ## under ``--tool-provisioning=from-source`` / ``--tool-provisioning=nix``.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Codecs)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kcodecs`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kcodecs", executablePath = "lib/libKF6Codecs.so",
++    nixPackage "nixpkgs#kdePackages.kcodecs^out,dev",
++      executablePath = "lib/cmake/KF6Codecs/KF6CodecsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcolorscheme.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcolorscheme.nim
+index 034d9b04..86f5c3e9 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcolorscheme.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcolorscheme.nim
+@@ -3,12 +3,18 @@
+ ## Lifted to support the kconfigwidgets / kxmlgui cascade; the package
+ ## surfaces as a ``buildDeps:`` entry on kconfigwidgets which kxmlgui
+ ## consumes transitively.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6ColorScheme)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kcolorscheme`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kcolorscheme", executablePath = "lib/libKF6ColorScheme.so",
++    nixPackage "nixpkgs#kdePackages.kcolorscheme^out,dev",
++      executablePath = "lib/cmake/KF6ColorScheme/KF6ColorSchemeConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcompletion.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcompletion.nim
+index ca6b0e9a..6757e4f0 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcompletion.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcompletion.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Completion)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kcompletion`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kcompletion", executablePath = "lib/libKF6Completion.so",
++    nixPackage "nixpkgs#kdePackages.kcompletion^out,dev",
++      executablePath = "lib/cmake/KF6Completion/KF6CompletionConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kconfigwidgets.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kconfigwidgets.nim
+index 76bdc1f3..370a98b0 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kconfigwidgets.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kconfigwidgets.nim
+@@ -2,12 +2,18 @@
+ ##
+ ## Lifted to support the kxmlgui cascade; the package surfaces as a
+ ## ``buildDeps:`` entry on kxmlgui.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6ConfigWidgets)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kconfigwidgets`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kconfigwidgets", executablePath = "lib/libKF6ConfigWidgets.so",
++    nixPackage "nixpkgs#kdePackages.kconfigwidgets^out,dev",
++      executablePath = "lib/cmake/KF6ConfigWidgets/KF6ConfigWidgetsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcrash.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcrash.nim
+index 13ebf5c4..df62b246 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcrash.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kcrash.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Crash)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kcrash`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kcrash", executablePath = "lib/libKF6Crash.so",
++    nixPackage "nixpkgs#kdePackages.kcrash^out,dev",
++      executablePath = "lib/cmake/KF6Crash/KF6CrashConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kdbusaddons.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kdbusaddons.nim
+index a70e7062..d1474266 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kdbusaddons.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kdbusaddons.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6DBusAddons)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kdbusaddons`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kdbusaddons", executablePath = "lib/libKF6DBusAddons.so",
++    nixPackage "nixpkgs#kdePackages.kdbusaddons^out,dev",
++      executablePath = "lib/cmake/KF6DBusAddons/KF6DBusAddonsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kguiaddons.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kguiaddons.nim
+index 71475db7..1029a76a 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kguiaddons.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kguiaddons.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6GuiAddons)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kguiaddons`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kguiaddons", executablePath = "lib/libKF6GuiAddons.so",
++    nixPackage "nixpkgs#kdePackages.kguiaddons^out,dev",
++      executablePath = "lib/cmake/KF6GuiAddons/KF6GuiAddonsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kiconthemes.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kiconthemes.nim
+index bddfd9df..50f10cb9 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kiconthemes.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kiconthemes.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6IconThemes)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kiconthemes`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kiconthemes", executablePath = "lib/libKF6IconThemes.so",
++    nixPackage "nixpkgs#kdePackages.kiconthemes^out,dev",
++      executablePath = "lib/cmake/KF6IconThemes/KF6IconThemesConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kitemviews.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kitemviews.nim
+index aa014bae..2316c04e 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kitemviews.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kitemviews.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6ItemViews)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kitemviews`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kitemviews", executablePath = "lib/libKF6ItemViews.so",
++    nixPackage "nixpkgs#kdePackages.kitemviews^out,dev",
++      executablePath = "lib/cmake/KF6ItemViews/KF6ItemViewsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kjobwidgets.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kjobwidgets.nim
+index a6fde314..55e0a1ff 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kjobwidgets.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kjobwidgets.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6JobWidgets)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kjobwidgets`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kjobwidgets", executablePath = "lib/libKF6JobWidgets.so",
++    nixPackage "nixpkgs#kdePackages.kjobwidgets^out,dev",
++      executablePath = "lib/cmake/KF6JobWidgets/KF6JobWidgetsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/knotifyconfig.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/knotifyconfig.nim
+index bdbf0cda..b6c1b773 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/knotifyconfig.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/knotifyconfig.nim
+@@ -6,12 +6,18 @@
+ ## ``find_package(KF6NotifyConfig REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.knotifyconfig
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6NotifyConfig)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `knotifyconfig`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.knotifyconfig", executablePath = "lib/libKF6NotifyConfig.so",
++    nixPackage "nixpkgs#kdePackages.knotifyconfig^out,dev",
++      executablePath = "lib/cmake/KF6NotifyConfig/KF6NotifyConfigConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kparts.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kparts.nim
+index 6865b1a5..b32d81aa 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kparts.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kparts.nim
+@@ -6,12 +6,18 @@
+ ## ``find_package(KF6Parts REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.kparts
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Parts)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kparts`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kparts", executablePath = "lib/libKF6Parts.so",
++    nixPackage "nixpkgs#kdePackages.kparts^out,dev",
++      executablePath = "lib/cmake/KF6Parts/KF6PartsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kprison.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kprison.nim
+index 2bb32006..dbab46c8 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kprison.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kprison.nim
+@@ -6,12 +6,18 @@
+ ## plasma-workspace's ``find_package(KF6Prison REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.prison
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Prison)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kprison`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.prison", executablePath = "lib/libKF6Prison.so",
++    nixPackage "nixpkgs#kdePackages.prison^out,dev",
++      executablePath = "lib/cmake/KF6Prison/KF6PrisonConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kstatusnotifieritem.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kstatusnotifieritem.nim
+index a6cb566c..4080c837 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kstatusnotifieritem.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kstatusnotifieritem.nim
+@@ -7,12 +7,19 @@
+ ## REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.kstatusnotifieritem
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6StatusNotifierItem)`
++## reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kstatusnotifieritem`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kstatusnotifieritem", executablePath = "lib/libKF6StatusNotifierItem.so",
++    nixPackage "nixpkgs#kdePackages.kstatusnotifieritem^out,dev",
++      executablePath = "lib/cmake/KF6StatusNotifierItem/KF6StatusNotifierItemConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktexteditor.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktexteditor.nim
+index c95d8679..072b1f10 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktexteditor.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktexteditor.nim
+@@ -6,12 +6,18 @@
+ ## ``find_package(KF6 ... COMPONENTS TextEditor REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.ktexteditor
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6TextEditor)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `ktexteditor`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.ktexteditor", executablePath = "lib/libKF6TextEditor.so",
++    nixPackage "nixpkgs#kdePackages.ktexteditor^out,dev",
++      executablePath = "lib/cmake/KF6TextEditor/KF6TextEditorConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktextwidgets.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktextwidgets.nim
+index c9010767..d7bf89f8 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktextwidgets.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/ktextwidgets.nim
+@@ -6,12 +6,18 @@
+ ## ``find_package(KF6TextWidgets REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.ktextwidgets
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6TextWidgets)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `ktextwidgets`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.ktextwidgets", executablePath = "lib/libKF6TextWidgets.so",
++    nixPackage "nixpkgs#kdePackages.ktextwidgets^out,dev",
++      executablePath = "lib/cmake/KF6TextWidgets/KF6TextWidgetsConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kunitconversion.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kunitconversion.nim
+index 6aac8c28..d8136234 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kunitconversion.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kunitconversion.nim
+@@ -6,12 +6,18 @@
+ ## ``find_package(KF6 ... COMPONENTS UnitConversion REQUIRED)`` probe.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.kunitconversion
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6UnitConversion)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kunitconversion`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kunitconversion", executablePath = "lib/libKF6UnitConversion.so",
++    nixPackage "nixpkgs#kdePackages.kunitconversion^out,dev",
++      executablePath = "lib/cmake/KF6UnitConversion/KF6UnitConversionConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwallet.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwallet.nim
+index 85171dee..3d672f48 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwallet.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwallet.nim
+@@ -6,12 +6,18 @@
+ ## leader integrates kwallet's unlock-on-login flow.
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.kwallet
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Wallet)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kwallet`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kwallet", executablePath = "lib/libKF6Wallet.so",
++    nixPackage "nixpkgs#kdePackages.kwallet^out,dev",
++      executablePath = "lib/cmake/KF6Wallet/KF6WalletConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwindowsystem.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwindowsystem.nim
+index e8f2852c..2d05a0b2 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwindowsystem.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/kwindowsystem.nim
+@@ -12,12 +12,18 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6WindowSystem)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `kwindowsystem`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.kwindowsystem", executablePath = "lib/libKF6WindowSystem.so",
++    nixPackage "nixpkgs#kdePackages.kwindowsystem^out,dev",
++      executablePath = "lib/cmake/KF6WindowSystem/KF6WindowSystemConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/qt6_tools.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/qt6_tools.nim
+index ad582f29..1d14bda3 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/qt6_tools.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/qt6_tools.nim
+@@ -12,12 +12,17 @@
+ ## by registering the name + a single nix channel; richer provisioning
+ ## arrives when the recipe actually needs to build on the corresponding
+ ## host.
++##
++## The anchor is Linguist's `lrelease`, which `qttools` ships and
++## `find_package(Qt6LinguistTools)` runs. It was `bin/qmake`, which is
++## `qtbase`'s: no output of `qttools` carries it, so every realization was
++## refused.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `qt6-tools`:
+   provisioning:
+-    nixPackage "nixpkgs#qt6.qttools", executablePath = "bin/qmake",
++    nixPackage "nixpkgs#qt6.qttools", executablePath = "bin/lrelease",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+diff --git a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/sonnet.nim b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/sonnet.nim
+index 30bab6cb..4b573877 100644
+--- a/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/sonnet.nim
++++ b/libs/repro_dsl_stdlib/src/repro_dsl_stdlib/packages/sonnet.nim
+@@ -6,12 +6,18 @@
+ ## ``KF6Sonnet`` at configure time).
+ ##
+ ## ## Provisioning channel — nixpkgs#kdePackages.sonnet
++##
++## nixpkgs' KDE builder moves a framework's CMake package and headers to its
++## `dev` output and keeps the libraries in `out`, its only default output.
++## The selector therefore takes both, and the anchor is the CMake package's
++## config file, which a consumer's `find_package(KF6Sonnet)` reads.
+ 
+ import repro_project_dsl
+ import repro_dsl_stdlib/nixpkgs_pin
+ 
+ package `sonnet`:
+   provisioning:
+-    nixPackage "nixpkgs#kdePackages.sonnet", executablePath = "lib/libKF6SonnetCore.so",
++    nixPackage "nixpkgs#kdePackages.sonnet^out,dev",
++      executablePath = "lib/cmake/KF6Sonnet/KF6SonnetConfig.cmake",
+       nixpkgsRev = CanonicalNixpkgsRev,
+       nixpkgsNarHash = CanonicalNixpkgsNarHash
+
+base-commit: 01478b3fd67999c9dc3012b25ee19901c3a7b23e
+-- 
+2.43.0
+
