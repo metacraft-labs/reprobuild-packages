@@ -8,6 +8,11 @@
 ## copies rather than running `Makefile.PL`. 0.150 is upstream's newest
 ## release. Upstream licenses it under Apache-2.0.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/perl-path-tiny` (PATH tool profile) published
+## the tree that `perl-path-tiny` prints, and the `perl-with-modules` assembled
+## from it loads Path::Tiny 0.150 from its own library.
+##
 ## Digest: the SHA-256 is the one the author's `CHECKSUMS` file on CPAN
 ## (`authors/id/D/DA/DAGOLDEN/CHECKSUMS`) and metacpan's release record
 ## give. The bytes downloaded from `cpan.metacpan.org` hash to it. The PGP

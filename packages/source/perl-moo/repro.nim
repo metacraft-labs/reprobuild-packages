@@ -7,6 +7,12 @@
 ## header says why it copies rather than running `Makefile.PL`;
 ## `perl-with-modules` copies the tree into its interpreter's library.
 ##
+## Built in the cloud sandbox (V2): `repro build packages/source/perl-moo`
+## (PATH tool profile; Class-Method-Modifiers, Role-Tiny and Sub-Quote from
+## their catalog source recipes) published the tree that `perl-moo` prints, and
+## the `perl-with-modules` assembled from it loads Moo 2.005005 from its own
+## library.
+##
 ## Digest: the SHA-256 is the one the author's `CHECKSUMS` file on CPAN
 ## (`authors/id/H/HA/HAARG/CHECKSUMS`) and metacpan's release record give,
 ## and Nixpkgs and Spack pin the same. The bytes downloaded from

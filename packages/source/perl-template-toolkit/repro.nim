@@ -7,6 +7,13 @@
 ## says why it copies rather than running `Makefile.PL`. 3.106 is
 ## upstream's newest release.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/perl-template-toolkit` (PATH tool profile;
+## AppConfig from its catalog source recipe) published the tree that
+## `perl-template-toolkit` prints, in which `Template/Config.pm` sets `$STASH`
+## to `Template::Stash`. The `perl-with-modules` assembled from it loads
+## Template 3.106 from its own library and renders a template with that stash.
+##
 ## Digest: the SHA-256 is the one the author's `CHECKSUMS` file on CPAN
 ## (`authors/id/T/TO/TODDR/CHECKSUMS`) and metacpan's release record give,
 ## and Nixpkgs pins the same. The bytes downloaded from `cpan.metacpan.org`

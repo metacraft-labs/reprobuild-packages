@@ -9,6 +9,11 @@
 ## for 1.71 (its newest is `v1.69`), so the revision names the CPAN
 ## release.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/perl-appconfig` (PATH tool profile) published
+## the tree that `perl-appconfig` prints, and the `perl-with-modules` assembled
+## from it loads AppConfig 1.71 from its own library.
+##
 ## Digest: the SHA-256 is the one the author's `CHECKSUMS` file on CPAN
 ## (`authors/id/N/NE/NEILB/CHECKSUMS`) and metacpan's release record give,
 ## and Nixpkgs and Spack pin the same. The bytes downloaded from

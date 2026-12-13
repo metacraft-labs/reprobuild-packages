@@ -7,6 +7,11 @@
 ## rather than running `Makefile.PL`. 2.006009 is upstream's newest
 ## release; Moo needs 2.006006 or later.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/perl-sub-quote` (PATH tool profile) published
+## the tree that `perl-sub-quote` prints, and the `perl-with-modules` assembled
+## from it loads Sub::Quote and Sub::Defer 2.006009 from its own library.
+##
 ## Digest: the SHA-256 is the one the author's `CHECKSUMS` file on CPAN
 ## (`authors/id/H/HA/HAARG/CHECKSUMS`) and metacpan's release record give.
 ## The bytes downloaded from `cpan.metacpan.org` hash to it. The PGP

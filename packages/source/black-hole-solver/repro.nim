@@ -4,6 +4,15 @@
 ## It provides `libblack_hole_solver`, which KPatience links for its Golf and
 ## Black Hole hints and winnable deals, and the `black-hole-solve` command.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/black-hole-solver` (PATH tool profile, with the
+## build host's GCC 13.3; rinutils and `perl-with-modules` from their catalog
+## source recipes) produced a `black-hole-solve` reporting
+## `black-hole-solver version 1.14.0` and `Library version 1.14.0`, and
+## `pkg-config --modversion libblack-hole-solver` answers `1.14.0`. Its
+## solution of upstream's test deal 26464608654870335080 matches upstream's
+## expected output byte for byte.
+##
 ## Digest: upstream publishes no checksum, so the SHA-256 was computed over
 ## the bytes downloaded from fc-solve.shlomifish.org. It matches the hash
 ## Nixpkgs pins, and the file's SHA-512 matches the one in Fedora's package

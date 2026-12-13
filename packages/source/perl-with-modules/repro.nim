@@ -8,6 +8,16 @@
 ## counterpart of `python3-with-modules`, and of Nixpkgs'
 ## `perl.withPackages`.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/perl-with-modules` (PATH tool profile; `perl`
+## and the seven distributions below from their catalog source recipes)
+## produced a `perl-with-modules` reporting `v5.40.0`. Run from a clean
+## environment with no `PERL5LIB`, it loads Moo 2.005005, Path::Tiny 0.150 and
+## Template 3.106 from its own library, builds a Moo class with an `around`
+## modifier, round-trips UTF-8 text through Path::Tiny and renders a template
+## with `Template::Stash`. The build host's Perl 5.38 and its `pod2man` run
+## beneath it, and black-hole-solver and freecell-solver build with it.
+##
 ## ## Assembly
 ##
 ## The recipe copies the completed install mirror of the catalog's `perl`

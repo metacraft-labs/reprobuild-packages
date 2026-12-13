@@ -6,6 +6,19 @@
 ## Simple Simon and similar hints and winnable deals, and the `fc-solve`
 ## command with its range and DBM solvers.
 ##
+## Built in the cloud sandbox (V2):
+## `repro build packages/source/freecell-solver` (PATH tool profile, with the
+## build host's GCC 13.3; rinutils, gmp and `perl-with-modules` from their
+## catalog source recipes) produced an `fc-solve` reporting
+## `libfreecell-solver version 6.16.0`,
+## `pkg-config --modversion libfreecell-solver` answers `6.16.0`, and
+## `fc-solve` solves Microsoft deal 1. The gmp recipe, with its GCC 15
+## configure fix, was built by the same GCC 13.3, and no program links gmp on
+## x86_64 (see the DBM solvers below). Built by hand from the same sources with
+## `FCS_AVOID_INT128=ON`, `dbm-fc-solver` and `depth-dbm-fc-solver` link that
+## gmp, and `depth-dbm-fc-solver` explores the same 70882 positions of deal 1
+## as the `__int128` build.
+##
 ## Digest: upstream publishes no SHA-256, so it was computed over the bytes
 ## downloaded from fc-solve.shlomifish.org (served from SourceForge). The
 ## MD5 that SourceForge publishes for the file matches, the SHA-256 matches
@@ -61,7 +74,11 @@
 ## - `FCS_AVOID_TCMALLOC=ON`, so that an installed gperftools on the build
 ##   machine cannot change the link. Nixpkgs has no gperftools input either.
 ## - The DBM solvers stay on (`FCS_ENABLE_DBM_SOLVER`, upstream's default),
-##   so gmp is a build and run-time dependency, as in Nixpkgs.
+##   so gmp is a build and run-time dependency, as in Nixpkgs. They use gmp
+##   only where the compiler has no `__int128`, or with `FCS_AVOID_INT128`.
+##   GCC and Clang have it on 64-bit targets, where upstream's CMakeLists
+##   does not look for gmp and nothing links it. It stays declared for the
+##   targets that need it.
 ## - Documentation stays on (`FCS_BUILD_DOCS`, upstream's default). It
 ##   installs the man page and the AsciiDoc files shipped in the tarball.
 
@@ -164,7 +181,8 @@ package freecellSolverSource:
   buildDeps:
     ## `find_package(Rinutils)`; without it, CMake tries a `git clone`.
     "rinutils >=0.10"
-    ## The DBM solvers (`FCS_ENABLE_DBM_SOLVER`, on by default).
+    ## The DBM solvers (`FCS_ENABLE_DBM_SOLVER`, on by default), where the
+    ## compiler has no `__int128` (see the header).
     "gmp >=6.0"
 
   config:
@@ -192,5 +210,6 @@ package freecellSolverSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    ## `dbm-fc-solver` and `depth-dbm-fc-solver` link libgmp.
+    ## `dbm-fc-solver` and `depth-dbm-fc-solver` link libgmp where they use
+    ## it (see the header).
     "gmp >=6.0"
