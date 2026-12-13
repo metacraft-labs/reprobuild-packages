@@ -15,7 +15,7 @@ package sdl3:
     "3.4.22":
       sourceRepository = "https://github.com/libsdl-org/SDL"
 
-  library sdl3:
+  library libSDL3:
     ## `libSDL3.so.0` and the static `libSDL3_test.a`, with the `SDL3/`
     ## headers, `sdl3.pc` and the `SDL3` CMake package.
     kind both

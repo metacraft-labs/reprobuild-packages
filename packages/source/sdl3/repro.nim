@@ -27,14 +27,50 @@
 ## explicitly ON or OFF; none is left to auto-detection. Upstream silently
 ## drops a backend whose dependency is missing, so the build appends a check
 ## (`cmake/repro_required_features.cmake`) that fails configure when a
-## backend this recipe asks for did not configure. `CMAKE_IGNORE_PREFIX_PATH`
-## keeps CMake's `find_*` probes out of the host's `/usr`, so a host copy of
-## a library can never stand in for the catalog's.
+## backend this recipe asks for did not configure. A second source edit
+## lets SDL 3.4.22 build against the catalog's libwayland 1.25: its two
+## `wl_fixes.ack_global_remove` calls (protocol version 2, libwayland 1.26)
+## are compiled only when the protocol header in use declares that request.
+## Without it the build fails, because the installed `wayland-client.h`
+## pulls in libwayland's own protocol header ahead of the copy SDL
+## generates.
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` and `find_package`
+## searches out of the host's `/usr`. It does not cover the compiler's own
+## default include and library paths, which SDL's header probes
+## (`check_c_source_compiles`) and the link step still see, so a build with
+## a host compiler (path mode) can still pick up a host header; the
+## required-feature check and the family check's cache scan narrow that
+## down but do not rule it out.
 ##
-## Backends ON (all have catalog recipes): X11 (with the XDBE, XShape, XSync
-## and XRandR extensions), ALSA, libudev (eudev), HIDAPI over libusb, OpenGL
-## and OpenGL ES (libglvnd), Vulkan (no build dependency) and the system
-## tray (no build dependency).
+## Video: Wayland is the primary video driver, as the catalog's desktop is
+## a Wayland session. SDL generates its Wayland protocol code with
+## `wayland-scanner` from the XML files it bundles (`wayland-protocols/` in
+## the archive); `wayland-protocols`, which the stdlib provides, is declared
+## as for the catalog's other Wayland clients but not read. It links
+## `wayland-client`, `wayland-egl`, `wayland-cursor`, `xkbcommon` and `egl`.
+## libdecor is off (no recipe), so windows get decorations only from
+## compositors that draw them server-side (xdg-decoration). X11 stays on for
+## XWayland and X servers.
+##
+## GL: EGL, OpenGL ES 2 and the desktop OpenGL headers come from the
+## catalog's mesa (`platforms=wayland`, `egl=enabled`, `gles2=enabled`,
+## `glx=disabled`, no libglvnd). On Wayland SDL creates GLES contexts
+## through mesa's `libEGL`/`libGLESv2`. Desktop OpenGL contexts need
+## `libGL.so.1` or `libOpenGL.so.0` at run time, which that mesa does not
+## build, and GLX is not available on X11 for the same reason; SDL
+## programs that need desktop GL get it once mesa builds libGL (GLX or
+## libglvnd). Vulkan has no build dependency.
+##
+## Decision (owner ruling on the review of this recipe): SDL3 is built
+## with the Wayland backend and EGL/GLES from the catalog's mesa; X11 stays
+## optional; GLX is not enabled in mesa in this change. Reason: the
+## catalog's mesa is Wayland-only with GLX disabled, so an X11/GLX-only
+## SDL3 would have no working GL, and any X11 path relies on XWayland plus
+## EGL. The README's "Graphics stack" section records the same choice.
+##
+## Backends ON: Wayland, X11 (with the XDBE, XShape, XSync and XRandR
+## extensions), ALSA, libudev (eudev), HIDAPI over libusb, EGL, OpenGL and
+## OpenGL ES headers (mesa), Vulkan and the system tray.
 ##
 ## Backends OFF, where Nixpkgs turns them on:
 ##
@@ -42,23 +78,24 @@
 ##   clients; native backends would add the `pulseaudio` closure (glib2,
 ##   gettext, libsndfile, ...) and the `pipewire` closure (systemd). Open for
 ##   the catalog's owners.
-## * Wayland and KMSDRM: the catalog's libxkbcommon and mesa (gbm) need
-##   wayland-protocols, which has no source recipe yet.
+## * KMSDRM (fullscreen on a text console, without a compositor): not needed
+##   on the Wayland desktop; libdrm and mesa's gbm could serve it later.
+## * libdecor (client-side decorations): the catalog has no recipe.
 ## * D-Bus (screensaver inhibition, fcitx, portals): the catalog's dbus
 ##   needs systemd.
-## * JACK, IBus and libdecor: the catalog has no recipes for them.
+## * JACK and IBus: the catalog has no recipes for them.
 ## * The XCursor, XInput2, XFixes, XScrnSaver and XTest extensions: the
 ##   catalog has no libXcursor, libXi, libXScrnSaver or libXtst. Without
-##   them SDL uses core X11 cursors and core input.
+##   them SDL uses core X11 cursors and core input under X11.
 ##
 ## OFF as in Nixpkgs or upstream: sndio, OSS, liburing, fribidi, libthai,
 ## OpenVR, the Raspberry Pi, Rockchip and Vivante video drivers, the tests,
 ## the examples and the docs. libunwind is not probed for `SDL3_test`.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/sdl3/package.nix` (3.4.20). Spack has
-## no SDL3 package. Options mirrored from Nixpkgs, with its defaults: `x11`,
-## `alsa`, `libudev`, `libusb`, `opengl`, `vulkan` and `tray`. Nixpkgs'
-## `pulseaudio`, `pipewire`, `wayland`, `drm`, `dbus`, `jack`, `ibus`,
+## no SDL3 package. Options mirrored from Nixpkgs, with its defaults:
+## `wayland`, `x11`, `alsa`, `libudev`, `libusb`, `opengl`, `vulkan` and
+## `tray`. Nixpkgs' `pulseaudio`, `pipewire`, `drm`, `dbus`, `jack`, `ibus`,
 ## `libdecor` and `sndio` are not mirrored: their dependencies are not
 ## declared here (see above), so they stay OFF. Not taken from Nixpkgs: its
 ## patches that hard-code store paths for dlopen()ed libraries (libGL,
@@ -78,7 +115,7 @@ const
   Sdl3SourceHash* =
     "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427"
   Sdl3SourceRepository* = "https://github.com/libsdl-org/SDL"
-  ## CMake probes never look in the host's system prefixes.
+  ## CMake's find_* searches skip the host's system prefixes.
   SdlHostIsolation* = "CMAKE_IGNORE_PREFIX_PATH=/;/usr;/usr/local;/opt"
   Sdl3CmakeOptions* = [
     "CMAKE_BUILD_TYPE=Release",
@@ -100,7 +137,6 @@ const
     "SDL_JACK=OFF",
     "SDL_SNDIO=OFF",
     "SDL_OSS=OFF",
-    "SDL_WAYLAND=OFF",
     "SDL_WAYLAND_LIBDECOR=OFF",
     "SDL_KMSDRM=OFF",
     "SDL_DBUS=OFF",
@@ -122,6 +158,8 @@ const
     "PC_LIBUNWIND_HAS_WORKING_LIBUNWIND=OFF",
   ]
   Sdl3RequiredFeaturesFile* = "cmake/repro_required_features.cmake"
+  Sdl3WaylandVideoFile* = "src/src/video/wayland/SDL_waylandvideo.c"
+  Sdl3WlFixesGuard* = "WL_FIXES_ACK_GLOBAL_REMOVE_SINCE_VERSION"
   Sdl3SrcPatches* = [
     # Fail configure when a backend asked for did not configure: upstream
     # drops it silently when its dependency is missing.
@@ -134,6 +172,17 @@ const
     "grep -q repro_required_features src/CMakeLists.txt || " &
       "printf '%s\\n' 'include(" & Sdl3RequiredFeaturesFile & ")' " &
       ">> src/CMakeLists.txt",
+    # Build against libwayland older than 1.26: call
+    # wl_fixes.ack_global_remove only where the protocol header in use
+    # declares it. The two call sites are rewritten once; the step fails
+    # unless both are guarded afterwards.
+    "grep -q '^#ifdef " & Sdl3WlFixesGuard & "' " & Sdl3WaylandVideoFile &
+      " || { sed -i '/^    if (d->wl_fixes && " &
+      "wl_fixes_get_version(d->wl_fixes) >= " & Sdl3WlFixesGuard &
+      ") {$/{N;N;s/^/#ifdef " & Sdl3WlFixesGuard & "\\n/;" &
+      "s/$/\\n#else\\n    (void)registry;\\n    (void)id;\\n#endif/}' " &
+      Sdl3WaylandVideoFile & " && test \"$(grep -c '^#ifdef " &
+      Sdl3WlFixesGuard & "' " & Sdl3WaylandVideoFile & ")\" -eq 2; }",
   ]
   Sdl3NativeBuildDeps* = [
     "cmake >=3.23",
@@ -141,8 +190,14 @@ const
     "gcc >=11",
     "pkg-config",
     "grep",
+    "sed",
+    "wayland-scanner",
   ]
   Sdl3BuildDeps* = [
+    "wayland >=1.18",
+    "wayland-protocols",
+    "libxkbcommon >=0.5",
+    "mesa",
     "alsa-lib",
     "libx11",
     "libxext",
@@ -151,9 +206,11 @@ const
     "xorgproto",
     "eudev",
     "libusb",
-    "libglvnd",
   ]
   Sdl3RuntimeDeps* = [
+    "wayland >=1.18",
+    "libxkbcommon >=0.5",
+    "mesa",
     "alsa-lib",
     "libx11",
     "libxext",
@@ -161,17 +218,19 @@ const
     "libxrender",
     "eudev",
     "libusb",
-    "libglvnd",
   ]
 
 proc onOff(enabled: bool): string =
   if enabled: "ON" else: "OFF"
 
-proc sdl3FeatureOptions*(x11, alsa, libudev, libusb, opengl, vulkan,
-                         tray: bool): seq[string] =
+proc sdl3FeatureOptions*(wayland, x11, alsa, libudev, libusb, opengl,
+                         vulkan, tray: bool): seq[string] =
   ## The cache entries for the mirrored options, plus the list of features
   ## the configure check requires.
   var required: seq[string] = @[]
+  result.add("SDL_WAYLAND=" & onOff(wayland))
+  if wayland:
+    required.add("WAYLAND")
   result.add("SDL_X11=" & onOff(x11))
   for ext in ["XDBE", "XSHAPE", "XSYNC", "XRANDR"]:
     result.add("SDL_X11_" & ext & "=" & onOff(x11))
@@ -190,9 +249,8 @@ proc sdl3FeatureOptions*(x11, alsa, libudev, libusb, opengl, vulkan,
   result.add("SDL_OPENGL=" & onOff(opengl))
   result.add("SDL_OPENGLES=" & onOff(opengl))
   if opengl:
-    required.add(["OPENGL", "OPENGLES"])
-    if x11:
-      required.add("OPENGL_GLX")
+    # EGL, the GL and GLES headers: mesa's. No GLX: that mesa has none.
+    required.add(["OPENGL_EGL", "OPENGL", "OPENGLES"])
   result.add("SDL_VULKAN=" & onOff(vulkan))
   result.add("SDL_RENDER_VULKAN=" & onOff(vulkan))
   if vulkan:
@@ -219,10 +277,23 @@ package sdl3Source:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
-    ## Adds the configure check for requested backends.
+    ## Add the configure check for requested backends and guard the
+    ## wl_fixes call sites.
     "grep"
+    "sed"
+    ## Generates the Wayland protocol code from SDL's bundled XML files.
+    "wayland-scanner"
 
   buildDeps:
+    ## wayland-client, wayland-egl and wayland-cursor.
+    "wayland >=1.18"
+    ## The protocol XML set (the stdlib's adapter). SDL 3.4.22 generates its
+    ## protocol code from the copies it bundles, so this pins the set the
+    ## rest of the catalog's Wayland stack builds against.
+    "wayland-protocols"
+    "libxkbcommon >=0.5"
+    ## EGL, OpenGL ES 2 and the OpenGL headers.
+    "mesa"
     "alsa-lib"
     "libx11"
     "libxext"
@@ -231,9 +302,10 @@ package sdl3Source:
     "xorgproto"
     "eudev"
     "libusb"
-    "libglvnd"
 
   config:
+    ## Nixpkgs `waylandSupport`: the Wayland video driver.
+    wayland: bool = true
     ## Nixpkgs `x11Support`: the X11 video driver.
     x11: bool = true
     ## Nixpkgs `alsaSupport`: the ALSA audio backend.
@@ -242,14 +314,14 @@ package sdl3Source:
     libudev: bool = true
     ## Nixpkgs `libusbSupport`: HIDAPI controller drivers over libusb.
     libusb: bool = true
-    ## Nixpkgs `openglSupport`: OpenGL and OpenGL ES contexts.
+    ## Nixpkgs `openglSupport`: EGL, OpenGL and OpenGL ES contexts.
     opengl: bool = true
     ## Nixpkgs `vulkanSupport`: Vulkan surfaces and the Vulkan renderer.
     vulkan: bool = true
     ## Nixpkgs `traySupport`: the system tray API.
     tray: bool = true
 
-  library sdl3:
+  library libSDL3:
     ## `libSDL3.so.0` and `libSDL3_test.a`, with the `SDL3/` headers,
     ## `sdl3.pc` and the `SDL3` CMake package.
     discard
@@ -258,6 +330,7 @@ package sdl3Source:
     setCurrentOwningPackageOverride("sdl3Source")
     try:
       let options = @Sdl3CmakeOptions & sdl3FeatureOptions(
+        wayland = readConfigurable[bool]("package.sdl3Source.wayland"),
         x11 = readConfigurable[bool]("package.sdl3Source.x11"),
         alsa = readConfigurable[bool]("package.sdl3Source.alsa"),
         libudev = readConfigurable[bool]("package.sdl3Source.libudev"),
@@ -271,11 +344,16 @@ package sdl3Source:
         cacheVars = options,
         allowSourceWrites = true,
         srcPatches = @Sdl3SrcPatches)
-      discard pkg.library("sdl3")
+      discard pkg.library("libSDL3")
     finally:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
+    "wayland >=1.18"
+    "libxkbcommon >=0.5"
+    ## libEGL is linked (through the wayland-egl/egl link set); libGLESv2
+    ## is loaded at run time.
+    "mesa"
     "alsa-lib"
     "libx11"
     "libxext"
@@ -283,5 +361,3 @@ package sdl3Source:
     "libxrender"
     "eudev"
     "libusb"
-    ## libGL, libEGL and libGLES are loaded at run time.
-    "libglvnd"
