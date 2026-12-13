@@ -7,11 +7,15 @@
 ## txt2tags 3.9 is a single pure Python module, `txt2tags.py`, that needs
 ## only the standard library. The build copies it into `share/python-modules`
 ## and writes a launcher for the `txt2tags` console script
-## (`txt2tags:exec_command_line`, upstream's `setup.py`). The launcher puts
-## the module root first on `PYTHONPATH` and runs the entry point with the
-## `python3` on `PATH`, the arrangement of the catalog's `meson` recipe; it
-## also drops the empty (working directory) entry from `sys.path`, so a
-## `txt2tags.py` where the tool runs cannot shadow the module.
+## (`txt2tags:exec_command_line`, upstream's `setup.py`). The launcher
+## resolves its own path with `readlink -f`, through any symbolic links, and
+## finds the module root in the tree it is installed in; it exits with
+## status 127 when it was started by a name without a `/`, or that root is
+## missing or holds a `:`. It puts the root first on `PYTHONPATH`, drops the
+## caller's empty entries (which name the working directory), and runs the
+## entry point with `python3 -P` from `PATH`, so a `txt2tags.py` where the
+## tool runs cannot shadow the module: the arrangement of the catalog's
+## `meson` recipe. `-P` needs Python 3.11; upstream supports 3.7.
 ##
 ## Prior art: nixpkgs (`pkgs/by-name/tx/txt2tags`) builds the GitHub tag
 ## with setuptools through pip and runs upstream's test suite, which the
@@ -24,6 +28,8 @@
 ## bytes downloaded from files.pythonhosted.org on 2026-12-10 hash to it.
 ## Status: built in the cloud sandbox (V2).
 
+import std/[sequtils, strutils]
+
 import repro_project_dsl
 
 const
@@ -35,18 +41,38 @@ const
   Txt2tagsSourceRepository* = "https://github.com/txt2tags/txt2tags"
   Txt2tagsModuleRoot* = "share/python-modules"
 
+proc txt2tagsLauncherLines*(command, module, entry: string): seq[string] =
+  ## The lines of `bin/<command>`: it resolves its own path, checks the
+  ## module root beside it and runs `<module>:<entry>` the way a console
+  ## script would, with `<command>` as `sys.argv[0]`. None holds a single
+  ## quote, as the install action quotes each with them.
+  @[
+    "#!/bin/sh",
+    "case $0 in */*) ;; *) exit 127 ;; esac",
+    "TXT2TAGS_SELF=$(readlink -f -- \"$0\") || exit 127",
+    "[ -f \"$TXT2TAGS_SELF\" ] || exit 127",
+    "case $TXT2TAGS_SELF in */bin/" & command & ") ;; *) exit 127 ;; esac",
+    "TXT2TAGS_ROOT=${TXT2TAGS_SELF%/bin/" & command & "}/" &
+      Txt2tagsModuleRoot,
+    "case $TXT2TAGS_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+    "[ -f \"$TXT2TAGS_ROOT/txt2tags.py\" ] || exit 127",
+    "[ \"$TXT2TAGS_ROOT/../../bin/" & command & "\" -ef " &
+      "\"$TXT2TAGS_SELF\" ] || exit 127",
+    "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+    "TXT2TAGS_PYTHONPATH=$TXT2TAGS_ROOT$CALLER_PYTHONPATH",
+    "case $TXT2TAGS_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+    "PYTHONPATH=\"$TXT2TAGS_PYTHONPATH\" exec python3 -P -c " &
+      "\"import sys; del sys.argv[0]; from " & module & " import " & entry &
+      " as main; sys.exit(main())\" " & command & " \"$@\"",
+  ]
+
 proc txt2tagsLauncher*(command, module, entry: string): string =
-  ## The shell action that writes `$out/bin/<command>`: a POSIX `sh`
-  ## launcher that runs `<module>:<entry>` the way a console script would,
-  ## with `<command>` as `sys.argv[0]`.
-  "printf '%s\\n' '#!/bin/sh' " &
-    "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
-    Txt2tagsModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -c " &
-    "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
-    "del sys.argv[0]; from " & module & " import " & entry &
-    " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &
-    command & " && chmod +x $out/bin/" & command
+  ## The shell action that writes `$out/bin/<command>`, one `printf`
+  ## argument per line of `txt2tagsLauncherLines`.
+  let lines = txt2tagsLauncherLines(command, module, entry)
+  "printf '%s\\n' " & lines.mapIt("'" & it & "'").join(" ") &
+    " > $out/bin/" & command & " && chmod +x $out/bin/" & command
 
 package txt2tagsSource:
   versions:
@@ -75,5 +101,7 @@ package txt2tagsSource:
       shell txt2tagsLauncher("txt2tags", "txt2tags", "exec_command_line")
 
   runtimeDeps:
-    ## `python_requires=">=3.7"` in upstream's setup.py.
-    "python3 >=3.7"
+    ## The launcher runs `python3 -P`, which needs 3.11 (upstream's setup.py
+    ## has `python_requires=">=3.7"`), and `readlink`.
+    "python3 >=3.11"
+    "readlink"

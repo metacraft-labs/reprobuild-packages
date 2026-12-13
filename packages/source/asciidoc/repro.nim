@@ -12,11 +12,15 @@
 ## build copies the sdist's `asciidoc` package, which carries its
 ## configuration, filters and stylesheets under `asciidoc/resources`, into
 ## `share/python-modules`, and writes a launcher for the `asciidoc` console
-## script (`asciidoc.asciidoc:cli`, upstream's `setup.py`). The launcher puts
-## the module root first on `PYTHONPATH` and runs the entry point with the
-## `python3` on `PATH`, the arrangement of the catalog's `meson` recipe; it
-## also drops the empty (working directory) entry from `sys.path`, so an
-## `asciidoc` directory where the tool runs cannot shadow the package.
+## script (`asciidoc.asciidoc:cli`, upstream's `setup.py`). The launcher
+## resolves its own path with `readlink -f`, through any symbolic links, and
+## finds the module root in the tree it is installed in; it exits with
+## status 127 when it was started by a name without a `/`, or that root is
+## missing or holds a `:`. It puts the root first on `PYTHONPATH`, drops the
+## caller's empty entries (which name the working directory), and runs the
+## entry point with `python3 -P` from `PATH`, so an `asciidoc` directory
+## where the tool runs cannot shadow the package: the arrangement of the
+## catalog's `meson` recipe. `-P` needs Python 3.11; upstream supports 3.5.
 ##
 ## Upstream's other console script, `a2x`, is not published: it drives the
 ## DocBook toolchain (xsltproc and the DocBook XSL stylesheets, then dblatex,
@@ -47,6 +51,8 @@
 ## bytes downloaded from files.pythonhosted.org on 2026-12-10 hash to it.
 ## Status: built in the cloud sandbox (V2).
 
+import std/[sequtils, strutils]
+
 import repro_project_dsl
 
 const
@@ -58,18 +64,38 @@ const
   AsciidocSourceRepository* = "https://github.com/asciidoc-py/asciidoc-py"
   AsciidocModuleRoot* = "share/python-modules"
 
+proc asciidocLauncherLines*(command, module, entry: string): seq[string] =
+  ## The lines of `bin/<command>`: it resolves its own path, checks the
+  ## module root beside it and runs `<module>:<entry>` the way a console
+  ## script would, with `<command>` as `sys.argv[0]`. None holds a single
+  ## quote, as the install action quotes each with them.
+  @[
+    "#!/bin/sh",
+    "case $0 in */*) ;; *) exit 127 ;; esac",
+    "ASCIIDOC_SELF=$(readlink -f -- \"$0\") || exit 127",
+    "[ -f \"$ASCIIDOC_SELF\" ] || exit 127",
+    "case $ASCIIDOC_SELF in */bin/" & command & ") ;; *) exit 127 ;; esac",
+    "ASCIIDOC_ROOT=${ASCIIDOC_SELF%/bin/" & command & "}/" &
+      AsciidocModuleRoot,
+    "case $ASCIIDOC_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+    "[ -d \"$ASCIIDOC_ROOT/asciidoc\" ] || exit 127",
+    "[ \"$ASCIIDOC_ROOT/../../bin/" & command & "\" -ef " &
+      "\"$ASCIIDOC_SELF\" ] || exit 127",
+    "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+    "ASCIIDOC_PYTHONPATH=$ASCIIDOC_ROOT$CALLER_PYTHONPATH",
+    "case $ASCIIDOC_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+    "PYTHONPATH=\"$ASCIIDOC_PYTHONPATH\" exec python3 -P -c " &
+      "\"import sys; del sys.argv[0]; from " & module & " import " & entry &
+      " as main; sys.exit(main())\" " & command & " \"$@\"",
+  ]
+
 proc asciidocLauncher*(command, module, entry: string): string =
-  ## The shell action that writes `$out/bin/<command>`: a POSIX `sh`
-  ## launcher that runs `<module>:<entry>` the way a console script would,
-  ## with `<command>` as `sys.argv[0]`.
-  "printf '%s\\n' '#!/bin/sh' " &
-    "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
-    AsciidocModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -c " &
-    "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
-    "del sys.argv[0]; from " & module & " import " & entry &
-    " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &
-    command & " && chmod +x $out/bin/" & command
+  ## The shell action that writes `$out/bin/<command>`, one `printf`
+  ## argument per line of `asciidocLauncherLines`.
+  let lines = asciidocLauncherLines(command, module, entry)
+  "printf '%s\\n' " & lines.mapIt("'" & it & "'").join(" ") &
+    " > $out/bin/" & command & " && chmod +x $out/bin/" & command
 
 package asciidocSource:
   versions:
@@ -98,5 +124,7 @@ package asciidocSource:
       shell asciidocLauncher("asciidoc", "asciidoc.asciidoc", "cli")
 
   runtimeDeps:
-    ## `python_requires='>=3.5.0'` in upstream's setup.py.
-    "python3 >=3.5"
+    ## The launcher runs `python3 -P`, which needs 3.11 (upstream's setup.py
+    ## has `python_requires='>=3.5.0'`), and `readlink`.
+    "python3 >=3.11"
+    "readlink"

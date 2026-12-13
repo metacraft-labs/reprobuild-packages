@@ -10,13 +10,17 @@
 ## highlighting). The build copies the sdist's `docutils` package into
 ## `share/python-modules` and writes one launcher per console script that
 ## upstream's `pyproject.toml` declares (`[project.scripts]`): `docutils` and
-## the ten `rst2*` front ends. A launcher puts the module root first on
-## `PYTHONPATH` and runs its entry point with the `python3` on `PATH`, the
-## arrangement of the catalog's `meson` recipe; it also drops the empty
-## (working directory) entry from `sys.path`, so a `docutils` directory
-## where the tool runs cannot shadow the package. `python-docutils` prints
-## the module root, like the catalog's other pure Python modules, for
-## recipes that assemble an interpreter with Docutils in it.
+## the ten `rst2*` front ends. A launcher resolves its own path with
+## `readlink -f`, through any symbolic links, and finds the module root in
+## the tree it is installed in; it exits with status 127 when it was
+## started by a name without a `/`, or that root is missing or holds a `:`.
+## It puts the root first on `PYTHONPATH`, drops the caller's empty entries
+## (which name the working directory), and runs its entry point with
+## `python3 -P` from `PATH`, so a `docutils` directory where the tool runs
+## cannot shadow the package: the arrangement of the catalog's `meson`
+## recipe. `-P` needs Python 3.11; upstream supports 3.9. `python-docutils`
+## prints the module root, like the catalog's other pure Python modules,
+## for recipes that assemble an interpreter with Docutils in it.
 ##
 ## Prior art: nixpkgs (`pkgs/development/python-modules/docutils`) and Spack
 ## (`py-docutils`) build a wheel with flit-core and install it with pip. This
@@ -30,6 +34,8 @@
 ## Digest: the SHA-256 that PyPI publishes for `docutils-0.23.1.tar.gz`; the
 ## bytes downloaded from files.pythonhosted.org on 2026-12-10 hash to it.
 ## Status: built in the cloud sandbox (V2).
+
+import std/[sequtils, strutils]
 
 import repro_project_dsl
 
@@ -57,18 +63,38 @@ const
     ("rst2xml", "docutils.core", "rst2xml"),
   ]
 
+proc docutilsLauncherLines*(command, module, entry: string): seq[string] =
+  ## The lines of `bin/<command>`: it resolves its own path, checks the
+  ## module root beside it and runs `<module>:<entry>` the way a console
+  ## script would, with `<command>` as `sys.argv[0]`. None holds a single
+  ## quote, as the install action quotes each with them.
+  @[
+    "#!/bin/sh",
+    "case $0 in */*) ;; *) exit 127 ;; esac",
+    "DOCUTILS_SELF=$(readlink -f -- \"$0\") || exit 127",
+    "[ -f \"$DOCUTILS_SELF\" ] || exit 127",
+    "case $DOCUTILS_SELF in */bin/" & command & ") ;; *) exit 127 ;; esac",
+    "DOCUTILS_ROOT=${DOCUTILS_SELF%/bin/" & command & "}/" &
+      DocutilsModuleRoot,
+    "case $DOCUTILS_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+    "[ -d \"$DOCUTILS_ROOT/docutils\" ] || exit 127",
+    "[ \"$DOCUTILS_ROOT/../../bin/" & command & "\" -ef " &
+      "\"$DOCUTILS_SELF\" ] || exit 127",
+    "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+    "DOCUTILS_PYTHONPATH=$DOCUTILS_ROOT$CALLER_PYTHONPATH",
+    "case $DOCUTILS_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+    "PYTHONPATH=\"$DOCUTILS_PYTHONPATH\" exec python3 -P -c " &
+      "\"import sys; del sys.argv[0]; from " & module & " import " & entry &
+      " as main; sys.exit(main())\" " & command & " \"$@\"",
+  ]
+
 proc docutilsLauncher*(command, module, entry: string): string =
-  ## The shell action that writes `$out/bin/<command>`: a POSIX `sh`
-  ## launcher that runs `<module>:<entry>` the way a console script would,
-  ## with `<command>` as `sys.argv[0]`.
-  "printf '%s\\n' '#!/bin/sh' " &
-    "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../" &
-    DocutilsModuleRoot & "\" && pwd)' " &
-    "'PYTHONPATH=\"$MODULE_ROOT${PYTHONPATH:+:$PYTHONPATH}\" exec python3 -c " &
-    "\"import sys; sys.path[:] = [p for p in sys.path if p]; " &
-    "del sys.argv[0]; from " & module & " import " & entry &
-    " as main; sys.exit(main())\" " & command & " \"$@\"' > $out/bin/" &
-    command & " && chmod +x $out/bin/" & command
+  ## The shell action that writes `$out/bin/<command>`, one `printf`
+  ## argument per line of `docutilsLauncherLines`.
+  let lines = docutilsLauncherLines(command, module, entry)
+  "printf '%s\\n' " & lines.mapIt("'" & it & "'").join(" ") &
+    " > $out/bin/" & command & " && chmod +x $out/bin/" & command
 
 package pythonDocutilsSource:
   versions:
@@ -145,5 +171,7 @@ package pythonDocutilsSource:
     discard
 
   runtimeDeps:
-    ## `requires-python = ">=3.9"` in the sdist's pyproject.toml.
-    "python3 >=3.9"
+    ## The launchers run `python3 -P`, which needs 3.11 (the sdist's
+    ## pyproject.toml has `requires-python = ">=3.9"`), and `readlink`.
+    "python3 >=3.11"
+    "readlink"
