@@ -12,13 +12,19 @@
 ## the hash Nixpkgs pins, and the SHA-512 matches the one in Fedora's package
 ## sources.
 ##
-## Build-time generators. CMake stops unless the `perl` it finds on the PATH
-## can load the CPAN module Moo, and the C code generators in `scripts/`
-## also load Path::Tiny and Template (Template Toolkit). The recipe builds
-## with `perl-with-modules`, the catalog's Perl with those distributions in
-## its library, so that `perl` is the one CMake finds. The man pages are
-## written by that Perl's `pod2man`. The generators that write `param.c` and
-## the command-line tables need only Python's standard library and `gperf`.
+## Build-time generators. CMake stops unless its Perl can load the CPAN
+## module Moo, and the C code generators in `scripts/` also load Path::Tiny
+## and Template (Template Toolkit). The recipe builds with
+## `perl-with-modules`, the catalog's Perl with those distributions in its
+## library, and CMake's `find_package(Perl)` finds that Perl first: the
+## build puts its dependencies' prefixes on `CMAKE_PREFIX_PATH`, which CMake
+## searches before the `PATH`. Upstream runs every generator through the
+## `PERL_EXECUTABLE` it found, except the rule that writes `fc-solve.txt`,
+## which runs `perl` from the `PATH`. In path mode that is the build host's
+## Perl, because the `/usr/bin` that holds `cmake` comes first, and it need
+## not have the modules, so `FreecellSolverSrcPatches` points that rule at
+## `PERL_EXECUTABLE` too. The generators that write `param.c` and the
+## command-line tables need only Python's standard library and `gperf`.
 ##
 ## Python modules. When `python3` is on the PATH, upstream's CMakeLists
 ## insists that the six and pysol_cards modules import, although only the
@@ -36,7 +42,7 @@
 ## fetched sources untouched. `FreecellSolverSrcPatches` writes both to the
 ## build tree instead. Neither is installed: the man page `fc-solve.6`
 ## ships in the tarball, and `fc-solve.txt` is installed only when AsciiDoc
-## is found. The last patch gives the configure-time call of
+## is found. Another patch gives the configure-time call of
 ## `gen-cmd-line-radix-tree.pl` the build tree as its working directory, as
 ## its build-time rule already has. Without it, `cmd_line.gperf`,
 ## `cmd_line_enum.h` and `cmd_line_inc.h` land in the directory CMake was
@@ -122,6 +128,12 @@ const
       r"RESULT_VARIABLE _retcode)$|EXECUTE_PROCESS(COMMAND ${_cmd} " &
       r"RESULT_VARIABLE _retcode WORKING_DIRECTORY " &
       "\"${CMAKE_CURRENT_BINARY_DIR}\")|' src/CMakeLists.txt",
+    # Run the generator of `fc-solve.txt` with the Perl CMake found, as
+    # upstream runs every other generator (see the header). The pattern
+    # matches that rule's line alone: the test suite's and the benchmark's
+    # rules also start `perl`, but name their script on the same line.
+    "sed -i 's/^\\( *\\)COMMAND \"perl\"$/" &
+      "\\1COMMAND \"${PERL_EXECUTABLE}\"/' src/CMakeLists.txt",
   ]
 
 package freecellSolverSource:

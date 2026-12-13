@@ -11,11 +11,16 @@
 ##
 ## Build-time generators. `scripts/gen-c-lookup-files.pl` needs the CPAN
 ## module Path::Tiny, and `scripts/source_filter.py` needs only the Python
-## standard library. CMake runs the generator with the `perl` it finds on
-## the PATH, so the recipe builds with `perl-with-modules`, the catalog's
-## Perl with Path::Tiny in its library, as Nixpkgs builds with
-## `perl.withPackages (ps: [ ps.PathTiny ])`. The man page is written by
-## that Perl's `pod2man`.
+## standard library. CMake runs the generator with the Perl that
+## `find_package(Perl)` finds, so the recipe builds with
+## `perl-with-modules`, the catalog's Perl with Path::Tiny in its library,
+## as Nixpkgs builds with `perl.withPackages (ps: [ ps.PathTiny ])`. CMake
+## finds that Perl first: the build puts its dependencies' prefixes on
+## `CMAKE_PREFIX_PATH`, which CMake searches before the `PATH`. The man page
+## is written by `cmake/pod2man-wrapper.pl`, which runs `pod2man` from the
+## `PATH`. In path mode that is the build host's, because the `/usr/bin`
+## that holds `cmake` comes first, and it runs under the host's Perl, which
+## perl-with-modules keeps its library away from.
 ##
 ## Source tree. Upstream's CMakeLists configures the RPM spec file
 ## `black-hole-solver.spec` beside the sources, but a build here must leave

@@ -8,6 +8,28 @@ import repro_project_dsl
 
 import ./repro
 
+when defined(reproProviderMode) and defined(linux):
+  import std/os
+  import repro_core/ambient_execution
+
+  proc applyPatch(patch: string; lines: openArray[string]):
+      tuple[code: int, lines: seq[string]] =
+    ## Runs `patch` the way the build does, from the directory above `src`,
+    ## on a `src/CMakeLists.txt` holding `lines`.
+    let root = getTempDir() / ("repro-freecell-patch-" &
+      $getCurrentProcessId())
+    doAssert not dirExists(root)
+    createDir(root / "src")
+    defer: removeDir(root)
+    writeFile(root / "src/CMakeLists.txt", lines.join("\n") & "\n")
+    let shellPath = uncontrolledFindExe("sh")
+    doAssert shellPath.len > 0
+    let run = uncontrolledExecCmdEx(quoteShellCommand(
+      @[shellPath, "-ec", patch]), workingDir = root)
+    result.code = run.exitCode
+    result.lines = readFile(root / "src/CMakeLists.txt").strip(
+      leading = false, chars = {'\n'}).split('\n')
+
 proc argByName(action: BuildActionDef; name: string): PublicCliArg =
   for arg in action.call.arguments:
     if arg.name == name:
@@ -71,7 +93,7 @@ suite "freecellSolverSource source recipe":
     check "CMAKE_INSTALL_LIBDIR=lib" in cacheVars
 
   test "asks for the test boards' Python modules only with the test suite":
-    check FreecellSolverSrcPatches.len == 4
+    check FreecellSolverSrcPatches.len == 5
     let patch = FreecellSolverSrcPatches[0]
     check patch.startsWith("sed -i 's/^")
     check patch.endsWith("/' src/CMakeLists.txt")
@@ -101,6 +123,29 @@ suite "freecellSolverSource source recipe":
     check patch.endsWith("|' src/CMakeLists.txt")
     check "RESULT_VARIABLE _retcode WORKING_DIRECTORY " &
       "\"${CMAKE_CURRENT_BINARY_DIR}\")|" in patch
+
+  when defined(reproProviderMode) and defined(linux):
+    test "runs the fc-solve.txt generator with the Perl CMake found":
+      # Every line of upstream's 6.16.0 CMakeLists.txt that starts `perl`
+      # by name: the `fc-solve.txt` rule, the test suite's two rules and
+      # the benchmark's. Then a generator that already runs the Perl CMake
+      # found.
+      let lines = [
+        "ADD_CUSTOM_COMMAND(",
+        "    OUTPUT \"${CMAKE_CURRENT_SOURCE_DIR}/${_fc_solve_txt}\"",
+        "    COMMAND \"perl\"",
+        "    ARGS \"${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen-man-page.pl\"",
+        "        COMMAND \"perl\" \"${CMAKE_CURRENT_SOURCE_DIR}/run-tests.pl\"",
+        "        \"perl\" \"${CMAKE_CURRENT_SOURCE_DIR}/run-tests.pl\"",
+        "    COMMAND perl \"${CMAKE_CURRENT_SOURCE_DIR}/../scripts/" &
+          "time-fcs.pl\" \"DUMPS-*/*\"",
+        "    COMMAND \"${PERL_EXECUTABLE}\" \"${MOVE_FUNCS_GEN}\"",
+      ]
+      let patched = applyPatch(FreecellSolverSrcPatches[4], lines)
+      check patched.code == 0
+      var expected = @lines
+      expected[2] = "    COMMAND \"${PERL_EXECUTABLE}\""
+      check patched.lines == expected
 
   test "publishes the shared library and fc-solve":
     let artifacts = registeredArtifacts("freecellSolverSource")

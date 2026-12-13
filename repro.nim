@@ -173,6 +173,9 @@ package reprobuildPackages:
         # distribution commands, then the written `bin/perl` under `env`.
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "sed", "ln", "env"])
+      elif name == "test-freecell-solver-source":
+        # Runs a source patch against upstream's lines.
+        appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed"])
       elif name == "test-perl-module-tree":
         # Publishes fixture distributions with the shared steps.
         appendRegisteredActionToolIdentityRefs(executed.id,
