@@ -168,6 +168,19 @@ package reprobuildPackages:
       elif name == "test-python3-with-modules-source":
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
+      elif name == "test-perl-with-modules-source":
+        # Runs the assembly against a fixture Perl prefix and fixture
+        # distribution commands.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "mkdir", "find", "rm", "cp", "chmod", "sed", "ln"])
+      elif name == "test-perl-module-tree":
+        # Publishes fixture distributions with the shared steps.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "find", "rm", "mkdir", "cp", "chmod"])
+      elif name == "test-perl-template-toolkit-source":
+        # Runs the stash rewrite against fixture `Config.pm` files.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "grep", "sed"])
       elif name == "test-gmp-source":
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,
