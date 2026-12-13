@@ -6,8 +6,11 @@
 ## 4.15.4, the newest release (2026-10-21). Its SHA-256 is the one NLnet Labs
 ## publishes beside the tarball (`nsd-4.15.4.tar.gz.sha256`); the bytes
 ## downloaded here hash to the same value, as do Homebrew's and Nixpkgs'
-## pins of the same file. Every security advisory published for NSD so far
-## is fixed in 4.15.3 or earlier.
+## pins of the same file. NLnet Labs also signs the tarball: on 2026-12-13
+## `nsd-4.15.4.tar.gz.asc` verified, over the same bytes, as a good
+## signature by "NLnet Labs releases signing key G2" (fingerprint
+## 2310 1869 0C4D 903E F419 146A A144 323D EAAC DF45). Every security
+## advisory published for NSD so far is fixed in 4.15.3 or earlier.
 ##
 ## ## How it builds
 ##
@@ -23,13 +26,14 @@
 ##   whatever it finds there.
 ## * `--with-ssl`: configure looks for `include/openssl/ssl.h` under fixed
 ##   directories, not through the compiler's search path, so it is given
-##   the declared `openssl`'s prefix: the first that holds the header of
-##   `DEP_OPENSSL_PREFIX` (an environment arm's, or the target mirror's),
-##   the `usr/` of the from-source openssl recipe's install tree
-##   (`DEP_OPENSSL_ROOT`), and `/usr`. The engine names the second whenever
-##   that recipe exists, built or not, so a build whose OpenSSL comes from
-##   elsewhere (a path-mode build) still reaches `/usr`, for which nsd adds
-##   no flags and the compiler's own search path decides.
+##   one prefix: the `usr/` of the from-source openssl recipe's install
+##   tree (`sourcePackageInstallRoot("openssl")`, the same directory the
+##   engine exports as `DEP_OPENSSL_ROOT`), as the lftp recipe does. The
+##   path is fixed when the graph is built, not probed at configure time,
+##   so configure compiles against that tree whatever the build host has
+##   in `/usr`, and stops ("Cannot find the SSL libraries") if the tree
+##   does not hold OpenSSL rather than falling back to the host's. NSD's
+##   configure adds `-I` and `-L` for the prefix and no rpath.
 ## * In the source tree (`buildDir = "src"`), as Nixpkgs builds it: the
 ##   Makefile names `srcdir` but sets no `VPATH`, so from a separate build
 ##   directory make cannot see the lexer and parser sources the tarball
@@ -47,15 +51,36 @@
 ## `nsd.conf` is installed. Nixpkgs edits the sample's install line out
 ## instead, because it installs without a staging root.
 ##
+## ## What a deployment has to provide
+##
+## The recipe installs no system user, tmpfiles entry or service unit.
+##
+## * The user `nsd`: configure's default `--with-user`, compiled in as the
+##   account NSD drops privileges to after binding its sockets. When that
+##   account does not exist, `nsd` stops at start-up ("user 'nsd' does not
+##   exist") unless the configuration sets `username:` to an existing user
+##   (or to `""`, which keeps the starting user).
+## * No chroot is compiled in (configure is not given `--with-chroot`).
+##   The installed `nsd.conf.sample` carries `chroot: "/etc/nsd"` commented
+##   out; a deployment that enables it must place the zone files, the
+##   database and the pid file under `/etc/nsd`.
+## * `/var/lib/nsd` and `/run/nsd` writable by that user: the install
+##   mirror does not carry the runtime directories `make install` creates.
+## * An `nsd.conf`: none is installed, so nothing listens until one is
+##   written. NSD is authoritative only and `remote-control` is off by
+##   default.
+
 ## ## Options mirrored from Nixpkgs
 ##
 ## `pkgs/by-name/ns/nsd/package.nix` exposes its configure switches as
-## options. `NsdOptions` carries the same names, `NsdDefaultOptions`
-## Nixpkgs' defaults, and `nsdConfigureOptions` turns each into its switch.
-## Two defaults differ, and both would add dependencies outside this
-## recipe's scope: Nixpkgs builds with dnstap (fstrm and protobuf-c, which
-## the catalog does not carry) and with systemd notification on Linux
-## (libsystemd). Its
+## options. This recipe declares the same names as configurables of
+## `nsdSource` (`bind8Stats`, `checking`, `ipv6`, `minimalResponses`,
+## `mmap`, `nsec3`, `ratelimit`, `recvmmsg`, `zoneStats` and `configFile`)
+## with Nixpkgs' defaults; the build reads them (`nsdRequestedOptions`) and
+## `nsdConfigureOptions` turns each into its switch. Nixpkgs' `withDnstap`
+## and `withSystemd` are not offered: dnstap needs fstrm and protobuf-c,
+## which the catalog does not carry, and systemd notification needs
+## libsystemd, so both stay disabled (Nixpkgs turns both on). Its
 ## `rootServer` and `rrtypes` options are not mirrored: in 4.15.4 the first
 ## switch does nothing and the second does not exist. Spack has no NSD
 ## package.
@@ -71,6 +96,8 @@
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
+
+import ../source_recipe_paths
 
 const
   NsdVersion* = "4.15.4"
@@ -94,14 +121,15 @@ const
 
 type
   NsdOptions* = object
-    ## The options of Nixpkgs' `nsd`, under the same names.
+    ## The options of Nixpkgs' `nsd` this recipe can honour, under the same
+    ## names. Each is a configurable of `nsdSource` (`config:` below).
     bind8Stats*, checking*, ipv6*, minimalResponses*, mmap*, nsec3*,
-      ratelimit*, recvmmsg*, zoneStats*, withDnstap*, withSystemd*: bool
+      ratelimit*, recvmmsg*, zoneStats*: bool
     configFile*: string
 
 const
   NsdDefaultOptions* = NsdOptions(
-    # Nixpkgs' defaults.
+    # Nixpkgs' defaults, which are also the configurables' defaults.
     bind8Stats: false,
     checking: false,
     ipv6: true,
@@ -111,15 +139,30 @@ const
     ratelimit: false,
     recvmmsg: false,
     zoneStats: false,
-    configFile: "/etc/nsd/nsd.conf",
-    # Nixpkgs turns both on (see the header).
-    withDnstap: false,
-    withSystemd: false)
+    configFile: "/etc/nsd/nsd.conf")
+
+  NsdConfigKeyPrefix = "package.nsdSource."
+  NsdBind8StatsKey* = NsdConfigKeyPrefix & "bind8Stats"
+  NsdCheckingKey* = NsdConfigKeyPrefix & "checking"
+  NsdIpv6Key* = NsdConfigKeyPrefix & "ipv6"
+  NsdMinimalResponsesKey* = NsdConfigKeyPrefix & "minimalResponses"
+  NsdMmapKey* = NsdConfigKeyPrefix & "mmap"
+  NsdNsec3Key* = NsdConfigKeyPrefix & "nsec3"
+  NsdRatelimitKey* = NsdConfigKeyPrefix & "ratelimit"
+  NsdRecvmmsgKey* = NsdConfigKeyPrefix & "recvmmsg"
+  NsdZoneStatsKey* = NsdConfigKeyPrefix & "zoneStats"
+  NsdConfigFileKey* = NsdConfigKeyPrefix & "configFile"
 
 proc switch(enabled: bool; feature: string): string =
   (if enabled: "--enable-" else: "--disable-") & feature
 
-proc nsdConfigureOptions*(options = NsdDefaultOptions): seq[string] =
+proc nsdOpensslPrefix*(): string =
+  ## The OpenSSL prefix configure is given: the `usr/` of the from-source
+  ## openssl recipe's install tree.
+  sourcePackageInstallRoot("openssl") & "/usr"
+
+proc nsdConfigureOptions*(options = NsdDefaultOptions;
+                          opensslPrefix = nsdOpensslPrefix()): seq[string] =
   ## The configure switches, in addition to the constructor's
   ## `--prefix=/usr`.
   @[
@@ -130,13 +173,8 @@ proc nsdConfigureOptions*(options = NsdDefaultOptions): seq[string] =
     "--with-zonesdir=/etc/nsd",
     "--with-dbdir=/var/lib/nsd",
     "--with-pidfile=/run/nsd/nsd.pid",
-    # Expanded by the shell that runs configure: the first prefix holding
-    # OpenSSL's headers, from the environment arm (`DEP_OPENSSL_PREFIX`), the
-    # from-source openssl recipe's install tree (`DEP_OPENSSL_ROOT`, set
-    # whenever that recipe exists, built or not), then `/usr`.
-    "--with-ssl=$(for d in \"${DEP_OPENSSL_PREFIX:-}\" " &
-      "\"${DEP_OPENSSL_ROOT:-}/usr\" /usr; do " &
-      "test -f \"$d/include/openssl/ssl.h\" && break; done; echo \"$d\")",
+    # The from-source openssl recipe's install tree (see the header).
+    "--with-ssl=" & opensslPrefix,
     "--without-libevent",
     switch(options.bind8Stats, "bind8-stats"),
     switch(options.checking, "checking"),
@@ -147,9 +185,25 @@ proc nsdConfigureOptions*(options = NsdDefaultOptions): seq[string] =
     switch(options.ratelimit, "ratelimit"),
     switch(options.recvmmsg, "recvmmsg"),
     switch(options.zoneStats, "zone-stats"),
-    switch(options.withDnstap, "dnstap"),
-    switch(options.withSystemd, "systemd"),
+    # Off whatever is configured: both need libraries this recipe does
+    # not declare (see the header).
+    "--disable-dnstap",
+    "--disable-systemd",
   ]
+
+proc nsdRequestedOptions*(): NsdOptions =
+  ## The options as the package's configurables are currently set.
+  NsdOptions(
+    bind8Stats: readConfigurable[bool](NsdBind8StatsKey),
+    checking: readConfigurable[bool](NsdCheckingKey),
+    ipv6: readConfigurable[bool](NsdIpv6Key),
+    minimalResponses: readConfigurable[bool](NsdMinimalResponsesKey),
+    mmap: readConfigurable[bool](NsdMmapKey),
+    nsec3: readConfigurable[bool](NsdNsec3Key),
+    ratelimit: readConfigurable[bool](NsdRatelimitKey),
+    recvmmsg: readConfigurable[bool](NsdRecvmmsgKey),
+    zoneStats: readConfigurable[bool](NsdZoneStatsKey),
+    configFile: readConfigurable[string](NsdConfigFileKey))
 
 package nsdSource:
   versions:
@@ -179,7 +233,28 @@ package nsdSource:
     "openssl"
 
   config:
-    discard
+    ## Each mirrors the Nixpkgs option of the same name; the defaults are
+    ## Nixpkgs' (`NsdDefaultOptions`).
+    ## BIND 8 style statistics (`--enable-bind8-stats`).
+    bind8Stats: bool = false
+    ## Internal consistency checks (`--enable-checking`).
+    checking: bool = false
+    ## IPv6 sockets (`--enable-ipv6`).
+    ipv6: bool = true
+    ## Truncate responses to the minimum (`--enable-minimal-responses`).
+    minimalResponses: bool = true
+    ## Back the zone database with mmap (`--enable-mmap`).
+    mmap: bool = false
+    ## NSEC3 support (`--enable-nsec3`).
+    nsec3: bool = true
+    ## Response rate limiting (`--enable-ratelimit`).
+    ratelimit: bool = false
+    ## Batch receives with recvmmsg (`--enable-recvmmsg`).
+    recvmmsg: bool = false
+    ## Per-zone statistics (`--enable-zone-stats`).
+    zoneStats: bool = false
+    ## The configuration file compiled in as the default.
+    configFile: string = "/etc/nsd/nsd.conf"
 
   executable nsd:
     discard
@@ -199,7 +274,7 @@ package nsdSource:
       let pkg = autotools_package(
         srcDir = "./src",
         buildDir = "src",
-        configureOptions = nsdConfigureOptions())
+        configureOptions = nsdConfigureOptions(nsdRequestedOptions()))
       discard pkg.executable("nsd")
       discard pkg.executable("nsd-checkconf")
       discard pkg.executable("nsd-checkzone")

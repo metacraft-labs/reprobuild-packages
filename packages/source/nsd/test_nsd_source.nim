@@ -1,10 +1,28 @@
 ## Interface and configure-switch tests for the NSD source recipe.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
+import ../source_recipe_paths
 import ./repro
+
+const RecipeRootEnv = "REPROBUILD_RECIPE_ROOT"
+
+template withRecipeRootEnv(body: untyped) =
+  ## Outside provider mode the engine roots `DEP_<name>_ROOT` at this
+  ## checkout, while `sourceRecipeRoot()` falls back to the installed
+  ## catalog. Pin the recipe root to this checkout, as a provider run does.
+  let oldSet = existsEnv(RecipeRootEnv)
+  let oldValue = getEnv(RecipeRootEnv)
+  putEnv(RecipeRootEnv, currentSourcePath.parentDir.parentDir)
+  try:
+    body
+  finally:
+    if oldSet:
+      putEnv(RecipeRootEnv, oldValue)
+    else:
+      delEnv(RecipeRootEnv)
 
 proc configureScript(): string =
   ## The shell text of the configure action, which carries the switches.
@@ -40,15 +58,11 @@ suite "nsdSource source recipe":
     let options = nsdConfigureOptions()
     check "--without-libevent" in options
     check options.filterIt(it.contains("libevent")) == @["--without-libevent"]
-    # The environment arm's prefix, then the from-source openssl recipe's
-    # install tree, then /usr: the first that holds OpenSSL's headers.
+    # One prefix, the from-source openssl recipe's install tree, fixed when
+    # the graph is built: no configure-time probe and no host fallback.
     let ssl = options.filterIt(it.startsWith("--with-ssl="))
-    check ssl.len == 1
-    let prefixAt = ssl[0].find("\"${DEP_OPENSSL_PREFIX:-}\"")
-    let rootAt = ssl[0].find("\"${DEP_OPENSSL_ROOT:-}/usr\"")
-    check prefixAt >= 0
-    check rootAt > prefixAt
-    check "include/openssl/ssl.h" in ssl[0]
+    check ssl == @["--with-ssl=" & sourcePackageInstallRoot("openssl") & "/usr"]
+    check ssl == @["--with-ssl=" & nsdOpensslPrefix()]
     # dnstap and systemd would need libraries this recipe does not declare.
     check "--disable-dnstap" in options
     check "--disable-systemd" in options
@@ -70,6 +84,36 @@ suite "nsdSource source recipe":
     check "--enable-bind8-stats" in changed
     check "--disable-ratelimit" notin changed
 
+  test "the options are configurables with Nixpkgs' defaults":
+    let keys = registeredConfigKeys()
+    for key in [NsdBind8StatsKey, NsdCheckingKey, NsdIpv6Key,
+                NsdMinimalResponsesKey, NsdMmapKey, NsdNsec3Key,
+                NsdRatelimitKey, NsdRecvmmsgKey, NsdZoneStatsKey,
+                NsdConfigFileKey]:
+      check key in keys
+    check nsdRequestedOptions() == NsdDefaultOptions
+
+  test "setting a configurable reaches configure":
+    setConfigurable[bool](NsdRatelimitKey, true)
+    setConfigurable[bool](NsdIpv6Key, false)
+    setConfigurable[string](NsdConfigFileKey, "/srv/nsd/nsd.conf")
+    try:
+      resetBuildActionRegistry()
+      buildNsdSourcePackage()
+      let script = configureScript()
+      checkpoint script
+      check "--enable-ratelimit" in script
+      check "--disable-ratelimit" notin script
+      check "--disable-ipv6" in script
+      check "--with-nsd_conf_file=/srv/nsd/nsd.conf" in script
+    finally:
+      resetConfigurable(NsdRatelimitKey)
+      resetConfigurable(NsdIpv6Key)
+      resetConfigurable(NsdConfigFileKey)
+    resetBuildActionRegistry()
+    buildNsdSourcePackage()
+    check "--disable-ratelimit" in configureScript()
+
   test "names the pid file instead of probing the build host":
     check "--with-pidfile=/run/nsd/nsd.pid" in nsdConfigureOptions()
 
@@ -81,15 +125,35 @@ suite "nsdSource source recipe":
     for option in nsdConfigureOptions():
       check option in script
 
-  test "configure sees the from-source openssl recipe's install tree":
+  test "configure is handed the from-source openssl recipe's install tree":
     resetBuildActionRegistry()
     buildNsdSourcePackage()
-    var names: seq[string]
-    for action in registeredBuildActions():
-      for arg in action.call.arguments:
-        if "--without-libevent" in arg.encodedValue:
-          names = action.env.mapIt(it[0])
-    check "DEP_OPENSSL_ROOT" in names
+    let script = configureScript()
+    checkpoint script
+    check ("--with-ssl=" & sourcePackageInstallRoot("openssl") & "/usr") in
+      script
+    # Nothing in the configure line chooses among prefixes at run time.
+    check "DEP_OPENSSL_PREFIX" notin script
+    check "include/openssl/ssl.h" notin script
+    check "--with-ssl=$(" notin script
+
+  test "the same tree the engine exports as DEP_OPENSSL_ROOT":
+    withRecipeRootEnv:
+      resetBuildActionRegistry()
+      buildNsdSourcePackage()
+      var env: seq[(string, string)]
+      for action in registeredBuildActions():
+        for arg in action.call.arguments:
+          if "--without-libevent" in arg.encodedValue:
+            env = action.env
+      var root = ""
+      for (name, value) in env:
+        if name == "DEP_OPENSSL_ROOT":
+          root = value
+      checkpoint $env.mapIt(it[0])
+      check root.len > 0
+      check root & "/usr" == nsdOpensslPrefix()
+      check ("--with-ssl=" & root & "/usr") in configureScript()
 
   test "configures and builds in the source tree":
     # The Makefile sets no VPATH: from a separate build directory make cannot
