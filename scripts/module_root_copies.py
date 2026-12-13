@@ -17,6 +17,11 @@ command substitution that produced it to the command that copies from it
 (`cp`, `rsync`, `install`, `mv`, `ln`, `ditto`, `tar`, `cpio`, `pax`, `find
 -exec`, `xargs`, a Python `shutil` call, or a nested `sh -c` script).
 
+A third rule (SEC-763) follows a directory a script computes from its own
+path (`$0`): it fails where the script uses one without stopping when the
+computation comes back empty (`launcher_root.nim` emits the checked form),
+and where a search path such as `PYTHONPATH` can get an empty element.
+
 A second rule keeps every module-root command on the shared helper
 (`pythonModuleRootCommands` in `packages/source/python_module_root.nim`)
 instead of a hand-written script that prints its tree.
@@ -74,6 +79,7 @@ class Fragment:
     text: str = ""
     pieces: list[tuple[int, int]] = field(default_factory=list)
     name: str = ""
+    group: int = 0   # the `[...]` literal it is an element of, if any
 
     def add(self, value: str, line: int) -> None:
         self.pieces.append((len(self.text), line))
@@ -218,7 +224,8 @@ def nim_fragments(source: str, constants: dict[str, str] | None = None
     after: dict[int, bool] = {}
     depth = 0
     history: list[tuple[str, str]] = []
-    pending_name = ""
+    group_at: dict[int, int] = {}
+    groups = 0
 
     def close(d: int) -> None:
         frag = open_.pop(d, None)
@@ -234,7 +241,7 @@ def nim_fragments(source: str, constants: dict[str, str] | None = None
                 open_[depth].add(value, line)
             else:
                 close(depth)
-                frag = Fragment()
+                frag = Fragment(group=group_at.get(depth, 0))
                 frag.add(value, line)
                 # `Name* = "..."` or `Name = "..."`: remember the name.
                 sig = [h for h in history[-3:]]
@@ -252,7 +259,7 @@ def nim_fragments(source: str, constants: dict[str, str] | None = None
                 # `Name & "..."`: the concatenation starts with an operand.
                 if history and history[-1][0] == "IDENT" and \
                         (len(history) < 2 or history[-2] != ("OP", ".")):
-                    frag = Fragment()
+                    frag = Fragment(group=group_at.get(depth, 0))
                     frag.add(constants.get(history[-1][1], PLACEHOLDER),
                              line)
                     open_[depth] = frag
@@ -269,8 +276,14 @@ def nim_fragments(source: str, constants: dict[str, str] | None = None
             pass  # part of an operand chain such as `Deps.join`
         elif kind == "PUNCT" and value in "([{":
             depth += 1
+            if value == "[":
+                groups += 1
+                group_at[depth] = groups
+            else:
+                group_at[depth] = 0
         elif kind == "PUNCT" and value in ")]}":
             close(depth)
+            group_at.pop(depth, None)
             depth = max(depth - 1, 0)
             after[depth] = depth in open_
         elif kind == "OP" and value == ".":
@@ -295,6 +308,34 @@ def nim_constants(source: str) -> dict[str, str]:
 
 def nim_strings(source: str) -> list[Fragment]:
     return nim_fragments(source, nim_constants(source))
+
+
+def joined_arrays(fragments: list[Fragment]) -> list[Fragment]:
+    """Each `[...]` literal of two or more strings, its elements joined with
+    newlines: the script a recipe writes from an array of lines (with
+    `.join("\n")`, `mapIt(...).join` or a `printf '%s\n'` of each). A
+    script assembled at run time from arrays and procs together, such as
+    `@["#!/bin/sh"] & launcherRootLines(...) & @[...]`, is only seen one
+    array at a time; launcher_root.nim's lines are checked by its users'
+    recipe tests instead."""
+    groups: dict[int, list[Fragment]] = {}
+    for fragment in fragments:
+        if fragment.group:
+            groups.setdefault(fragment.group, []).append(fragment)
+    joined = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        script = Fragment()
+        for member in members:
+            if script.text:
+                script.text += "\n"
+            base = len(script.text)
+            for start, line in member.pieces:
+                script.pieces.append((base + start, line))
+            script.text += member.text
+        joined.append(script)
+    return joined
 
 
 # --------------------------------------------------------------------------
@@ -1024,6 +1065,205 @@ class Analyzer:
 
 
 # --------------------------------------------------------------------------
+# Roots computed at run time (SEC-763): a launcher or step that derives a
+# directory from its own path (`$0`) must stop when that comes back empty
+# instead of using it, and a search path must never get an empty element,
+# which Python, Perl and the dynamic loader read as the working directory.
+
+SEARCH_PATHS = frozenset(
+    "PYTHONPATH PERL5LIB PERLLIB RUBYLIB NODE_PATH LD_LIBRARY_PATH "
+    "GEM_PATH".split())
+FROM_ZERO = re.compile(r"\$(?:0(?![0-9])|\{0[}%#:])")
+ROOT_COMPUTATION = re.compile(r"\bcd\b|readlink|realpath")
+# (`dirname` and `${0%/*}` always produce something; `cd` and link
+# resolution can fail and leave the root empty.)
+
+
+@dataclass
+class RootState:
+    computed: dict[str, bool] = field(default_factory=dict)  # var: checked
+    errexit: bool = False
+
+
+class RootUseAnalyzer:
+    """Follows roots computed from `$0` to their uses."""
+
+    def from_zero(self, word: str, state: RootState) -> bool:
+        return bool(FROM_ZERO.search(word)) or any(
+            name in state.computed for name in var_refs(word))
+
+    def unchecked(self, word: str, state: RootState) -> bool:
+        """Whether `word` uses a root computed from `$0` that may be empty."""
+        if any(FROM_ZERO.search(inner) and ROOT_COMPUTATION.search(inner)
+               for inner in substitutions(word)):
+            return True
+        return any(not state.computed.get(name, True)
+                   for name in var_refs(word))
+
+    @staticmethod
+    def chain_exits(commands: list[Command], index: int) -> bool:
+        """Whether a failure of command `index` reaches an `exit`."""
+        while index < len(commands):
+            op = commands[index].op
+            if op == "||":
+                return Analyzer.exits(commands, index + 1)
+            if op != "&&":
+                return False
+            index += 1
+        return False
+
+    def run(self, text: str) -> list[Finding]:
+        state = RootState()
+        findings: list[Finding] = []
+        commands = shell_commands(text)
+        for index, command in enumerate(commands):
+            offset = command.offset
+            words = strip_reserved(command.words)
+            if not words:
+                continue
+            if words[0] == "set" and any(
+                    w.startswith("-") and "e" in w for w in words[1:]):
+                state.errexit = True
+                continue
+            fails_closed = self.chain_exits(commands, index) or (
+                state.errexit and command.starts_list and
+                command.op not in ("&&", "||"))
+            if words[0] in ("export", "local", "readonly"):
+                words = words[1:]
+            while words and ASSIGNMENT.match(words[0]):
+                match = ASSIGNMENT.match(words[0])
+                self.assign(match[1], match[2], command, fails_closed, state,
+                            findings, offset)
+                words = words[1:]
+            if not words:
+                continue
+            head = unquote(words[0])
+            if head in ("[", "test"):
+                body = words[1:-1] if head == "[" else words[1:]
+                if len(body) == 2 and body[0] in ("-n", "-d", "-e") and \
+                        self.chain_exits(commands, index):
+                    for name in var_refs(body[1]):
+                        if name in state.computed:
+                            state.computed[name] = True
+                continue
+            if head == "case":
+                continue
+            for word in words:
+                if self.unchecked(word, state):
+                    findings.append(Finding(
+                        offset, "uses a root computed from $0 without "
+                        "stopping when it is empty"))
+                    break
+        return findings
+
+    def assign(self, name: str, value: str, command: Command,
+               fails_closed: bool, state: RootState,
+               findings: list[Finding], offset: int) -> None:
+        if name in SEARCH_PATHS and value.replace('"', "") != "":
+            # (An empty value is no search path at all.)
+            form = self.empty_element(name, value, state)
+            if form is None and self.unchecked(value, state):
+                form = (f"{name} from a root computed from $0 without "
+                        "stopping when it is empty")
+            if form:
+                findings.append(Finding(offset, form))
+        if self.from_zero(value, state):
+            if substitutions(value) or FROM_ZERO.search(value):
+                # A fresh computation: checked only when its failure stops
+                # the script.
+                checked = fails_closed or not any(
+                    ROOT_COMPUTATION.search(inner)
+                    for inner in substitutions(value))
+            else:
+                checked = all(state.computed.get(ref, True)
+                              for ref in var_refs(value))
+            if command.starts_list or name not in state.computed:
+                state.computed[name] = checked
+            else:
+                # A conditional assignment leaves the other branch's value.
+                state.computed[name] = state.computed[name] and checked
+        elif command.starts_list:
+            state.computed.pop(name, None)
+
+    def empty_element(self, name: str, value: str, state: RootState
+                      ) -> str | None:
+        """How a search-path value can get an empty element, if it can."""
+        for element in _split_top(value, ":"):
+            bare = element.replace('"', "")
+            # Set `${X:+...}` alternatives aside: they add nothing when X is
+            # empty.
+            core = re.sub(r"\$\{\w+:\+[^}]*\}", "", bare)
+            if bare == "" or (core == "" and bare == element.replace('"', "")
+                              and not re.search(r"\$\{\w+:\+", bare)):
+                return f"{name} with an empty element"
+            if core == "":
+                continue
+            if re.fullmatch(r"\$\{?" + name + r"\}?", core):
+                return (f"{name} with a bare ${name}, empty when it is "
+                        f"unset (append it as ${{{name}:+:${name}}})")
+            literal = re.sub(r"\$\([^)]*\)|\$\{[^}]*\}|\$\w+|`[^`]*`", "",
+                             core)
+            if literal:
+                continue
+            if substitutions(core):
+                return (f"{name} element from a command's output, empty "
+                        "when it prints nothing")
+            if any(not state.computed.get(ref, True)
+                   for ref in var_refs(core)):
+                return (f"{name} element from a root computed from $0 "
+                        "that may be empty")
+        return None
+
+
+def _split_top(value: str, separator: str) -> list[str]:
+    """`value` split at `separator` outside `$(...)`, `${...}` and single
+    quotes."""
+    parts, current, depth, i, single = [], [], 0, 0, False
+    while i < len(value):
+        c = value[i]
+        if c == "'" and not depth:
+            single = not single
+        elif value.startswith("$(", i) or value.startswith("${", i):
+            depth += 1
+            current.append(value[i:i + 2])
+            i += 2
+            continue
+        elif c in ")}" and depth:
+            depth -= 1
+        elif c == separator and not depth and not single:
+            parts.append("".join(current))
+            current = []
+            i += 1
+            continue
+        current.append(c)
+        i += 1
+    parts.append("".join(current))
+    return parts
+
+
+def written_scripts(text: str) -> list[tuple[int, str]]:
+    """Scripts a step writes with `printf ... > file`: (offset, text)."""
+    scripts = []
+    for command in shell_commands(text):
+        words = strip_reserved(command.words)
+        if not words or unquote(words[0]) != "printf" or ">" not in words:
+            continue
+        args = words[1:words.index(">")]
+        if not args:
+            continue
+        form = unquote(args[0])
+        values = [unquote(arg) for arg in args[1:]]
+        if form == "%s\\n":
+            body = "\n".join(values)
+        else:
+            body = form.replace("\\n", "\n").replace("\\t", "\t") \
+                .replace("%%", "%").replace("\\\\", "\\")
+        if body.startswith("#!") or FROM_ZERO.search(body):
+            scripts.append((command.offset, body))
+    return scripts
+
+
+# --------------------------------------------------------------------------
 # The catalog.
 
 HAND_ROOT_COMMAND = re.compile(
@@ -1060,7 +1300,8 @@ def check_module_roots(root: Path) -> list[str]:
         relative = path.relative_to(root).as_posix()
         analyzer = Analyzer(printers)
         seen = set()
-        for fragment in nim_strings(source):
+        fragments = nim_strings(source)
+        for fragment in fragments + joined_arrays(fragments):
             for finding in analyzer.run(fragment.text):
                 line = fragment.line_at(finding.offset)
                 key = (line, finding.form)
@@ -1070,6 +1311,18 @@ def check_module_roots(root: Path) -> list[str]:
                 failures.append(
                     f"{relative}:{line}: {finding.form}; copy it behind "
                     f"{GUARD_HELPER} (SEC-755)")
+            roots = RootUseAnalyzer()
+            units = [(0, fragment.text)] + written_scripts(fragment.text)
+            for base, unit in units:
+                for finding in roots.run(unit):
+                    line = fragment.line_at(base + (
+                        finding.offset if base == 0 else 0))
+                    key = (line, finding.form)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    failures.append(
+                        f"{relative}:{line}: {finding.form} (SEC-763)")
             if MODULE_TREE in fragment.text and "pwd" in fragment.text:
                 for match in HAND_ROOT_COMMAND.finditer(fragment.text):
                     line = fragment.line_at(match.start())

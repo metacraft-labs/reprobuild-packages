@@ -324,9 +324,12 @@ class ModuleRootCopyTests(unittest.TestCase):
             'shell "printf \'#!/bin/sh\\\\nMODULE_ROOT=$(CDPATH= cd -- '
             '\\"$(dirname -- \\"$0\\")/../share/python-modules\\" && pwd)'
             '\\\\necho \\"$MODULE_ROOT\\"\\\\n\' > $out/bin/python-baz"')
-        self.assertEqual(len(findings), 1, findings)
+        # The hand-written command is reported, and so is its unchecked
+        # use of the directory it computes from `$0`.
+        self.assertEqual(len(findings), 2, findings)
         self.assertIn("module-root command `python-baz` written by hand",
-                      findings[0])
+                      findings[1])
+        self.assertIn("uses a root computed from $0", findings[0])
 
     def test_the_shared_module_root_command_passes(self):
         self.assertEqual(check_module_roots(self.root), [])
@@ -349,6 +352,180 @@ class ModuleRootCopyTests(unittest.TestCase):
             'const A = "x"\nlet b = "p" & A & "q" &\n  "r" & foo(1) & "s"\n')
         texts = [f.text for f in fragments]
         self.assertIn("pxqr\x00s", texts)
+
+
+def launcher(*lines):
+    """Nim for a step that writes a launcher with `printf`."""
+    return ('shell """mkdir -p $out/bin; printf \'#!/bin/sh\\n' +
+            "\\n".join(lines) + '\\n\' > $out/bin/tool; '
+            'chmod +x $out/bin/tool"""')
+
+
+# The checked form launcher_root.nim emits.
+CHECKED = (
+    'launcher_self=$(readlink -f -- "$0") && [ -n "$launcher_self" ] && '
+    'ROOT=$(CDPATH= cd -P -- "${launcher_self%/*}/.." 2>/dev/null && '
+    'pwd -P) && [ -n "$ROOT" ] && [ "$ROOT" != / ] && '
+    '[ -e "$ROOT/share/tool" ] || { printf "%s\\n" '
+    '"tool: no installed tree beside $0" >&2; exit 127; }')
+
+
+class ComputedRootTests(ModuleRootCopyTests):
+    """SEC-763: roots computed from `$0`, and search paths that can get an
+    empty element."""
+
+    def assertCaught763(self, body, form=None):
+        findings = [f for f in self.consumer(body) if "(SEC-763)" in f]
+        self.assertTrue(findings, f"not caught: {body}")
+        if form:
+            self.assertTrue(any(form in f for f in findings), findings)
+
+    def assertPasses763(self, body):
+        self.assertEqual(
+            [f for f in self.consumer(body) if "(SEC-763)" in f], [])
+
+    def test_launcher_variants(self):
+        variants = {
+            "bin dir from ${0%/*}, root appended to PYTHONPATH": launcher(
+                'BIN=${0%%/*}',
+                '[ "$BIN" = "$0" ] && BIN=.',
+                'ROOT=$(CDPATH= cd -- "$BIN/../share/tool" && pwd)',
+                'PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" '
+                'exec python3 -m tool "$@"'),
+            "prefix from dirname, as a PYTHONPATH directory": launcher(
+                'PREFIX=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)',
+                'PYTHONPATH="$PREFIX/lib/site-packages" exec python3 -m x'),
+            "ROOT:X": launcher(
+                'ROOT=$(cd "$(dirname "$0")/../share" && pwd)',
+                'PYTHONPATH="$ROOT:$HOME/x" exec python3 -m x'),
+            "exported library paths, then exec of the root": launcher(
+                'prefix=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)',
+                'export PERL5LIB="$prefix/lib/perl5${PERL5LIB:+:$PERL5LIB}"',
+                'exec "$prefix/bin/perl.real" "$@"'),
+            "a wrapper naming a sysroot": launcher(
+                'self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)',
+                'sysroot=$(CDPATH= cd -- "$self_dir/../.." && pwd)',
+                'exec gcc --sysroot="$sysroot" "$@"'),
+            "printing the computed directory": launcher(
+                'echo "$(CDPATH= cd -- "$(dirname -- "$0")/../include" '
+                '&& pwd)"'),
+            "readlink -f of $0 without a check": launcher(
+                'self=$(readlink -f "$0")',
+                'root=${self%%/*}/..',
+                'exec "$root/bin/tool.real" "$@"'),
+            "NODE_PATH": launcher(
+                'R=$(cd "${0%%/*}/.." && pwd)',
+                'NODE_PATH="$R/lib/node_modules" exec node "$R/lib/x.js"'),
+            "a check that does not stop": launcher(
+                'ROOT=$(cd "$(dirname "$0")/.." && pwd)',
+                '[ -n "$ROOT" ] || echo warning >&2',
+                'PYTHONPATH="$ROOT/lib" exec python3 -m x'),
+            "a check of another variable": launcher(
+                'ROOT=$(cd "$(dirname "$0")/.." && pwd)',
+                '[ -n "$OTHER" ] || exit 127',
+                'PYTHONPATH="$ROOT/lib" exec python3 -m x'),
+        }
+        for label, body in variants.items():
+            with self.subTest(label):
+                self.assertCaught763(body)
+
+    def test_search_paths_with_an_empty_element(self):
+        variants = {
+            "a bare inherited PYTHONPATH":
+                ('shell "PYTHONPATH=\\"$out/lib:$PYTHONPATH\\" python3 x"',
+                 "bare $PYTHONPATH"),
+            "commands' output":
+                ('shell "PYTHONPATH=\\"$(python-foo):$(python-bar)\\" '
+                 'python3 setup.py build"', "command's output"),
+            "a leading colon":
+                ('shell "export PYTHONPATH=\\":$out/lib\\""', "empty element"),
+            "a doubled colon":
+                ('shell "LD_LIBRARY_PATH=\\"$out/lib::/usr/lib\\" x"',
+                 "empty element"),
+            "a trailing colon":
+                ('shell "PERL5LIB=\\"$out/lib:\\" perl x"', "empty element"),
+        }
+        for label, (body, form) in variants.items():
+            with self.subTest(label):
+                self.assertCaught763(body, form)
+
+    def test_checked_forms_pass(self):
+        passing = {
+            "the launcher_root.nim form": launcher(
+                CHECKED.replace("%", "%%"),
+                'PYTHONPATH="$ROOT/share/tool${PYTHONPATH:+:$PYTHONPATH}" '
+                'exec python3 -m tool "$@"'),
+            "set -e": launcher(
+                'set -eu',
+                'ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)',
+                'PYTHONPATH="$ROOT/lib" exec python3 -m x'),
+            "|| exit on the computation": launcher(
+                'ROOT=$(cd "$(dirname "$0")/.." && pwd) || exit 127',
+                'exec "$ROOT/bin/x.real"'),
+            "a non-empty check that exits": launcher(
+                'ROOT=$(cd "$(dirname "$0")/.." && pwd)',
+                '[ -n "$ROOT" ] || exit 127',
+                'export LD_LIBRARY_PATH="$ROOT/lib${LD_LIBRARY_PATH:+:'
+                '$LD_LIBRARY_PATH}"',
+                'exec "$ROOT/bin/x.real"'),
+            "a search path cleared":
+                'shell "LD_LIBRARY_PATH=; export LD_LIBRARY_PATH; make"',
+            "a search path of literal parts and an alternative":
+                'shell "PYTHONPATH=\\"$out/lib${PYTHONPATH:+:$PYTHONPATH}\\" '
+                'python3 x"',
+        }
+        for label, body in passing.items():
+            with self.subTest(label):
+                self.assertPasses763(body)
+
+    def lines_recipe(self, *lines):
+        """A recipe that writes `bin/tool` from a const array of lines."""
+        nim = ", ".join('"' + l.replace("\\", "\\\\").replace('"', '\\"') + '"'
+                        for l in lines)
+        return self.consumer(
+            'shell "printf \'%s\\\\n\' " & ToolLines.mapIt("\'" & it & "\'")'
+            '.join(" ") & " > \\"$out/bin/tool\\""',
+            prelude="import std/[sequtils, strutils]\n"
+                    "const ToolLines = [" + nim + "]\n")
+
+    def test_a_launcher_split_across_array_elements(self):
+        # The root is computed on one element and used on another.
+        findings = [f for f in self.lines_recipe(
+            "#!/bin/sh",
+            'ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)',
+            'export PYTHONPATH="$ROOT/lib"',
+            'exec python3 -m tool "$@"') if "(SEC-763)" in f]
+        self.assertTrue(findings)
+        self.assertTrue(all(f.startswith("consumer/repro.nim:3:")
+                            for f in findings), findings)
+        findings = [f for f in self.lines_recipe(
+            "#!/bin/sh",
+            'BIN=${0%/*}',
+            'ROOT=$(cd "$BIN/../share/tool" && pwd)',
+            'PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m t')
+            if "(SEC-763)" in f]
+        self.assertTrue(findings)
+
+    def test_a_checked_launcher_split_across_array_elements_passes(self):
+        self.assertEqual([f for f in self.lines_recipe(
+            "#!/bin/sh",
+            'SELF=$(readlink -f -- "$0") || exit 127',
+            'ROOT=$(CDPATH= cd -P -- "${SELF%/*}/.." && pwd -P) || exit 127',
+            '[ -d "$ROOT/lib/tool" ] || exit 127',
+            'PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}" '
+            'exec python3 -P -m tool "$@"') if "(SEC-763)" in f], [])
+
+    # The SEC-755 cases are inherited; run them once, in the parent class.
+    test_variants = test_loop_over_dependencies_as_searxng_wrote_it = None
+    test_a_root_held_in_a_nim_constant = test_a_copy_in_a_helper_proc = None
+    test_the_complete_guard_passes = test_the_guard_helper_passes = None
+    test_incomplete_guards_are_caught = None
+    test_a_root_reassigned_after_the_guard_is_caught = None
+    test_another_unguarded_root_is_caught = test_unrelated_copies_pass = None
+    test_a_hand_written_module_root_command_is_caught = None
+    test_the_shared_module_root_command_passes = test_the_catalog_passes = None
+    test_check_catalog_reports_module_root_findings = None
+    test_nim_strings_join_concatenations = None
 
 
 if __name__ == "__main__":
