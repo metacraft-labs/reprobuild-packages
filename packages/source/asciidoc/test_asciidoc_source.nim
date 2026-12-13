@@ -8,27 +8,31 @@ import repro_project_dsl
 import ./repro
 
 when defined(posix):
-  import ../python_launcher_checks
+  import ../python_launcher_links
 
 const
-  ## Enough of the sdist for the recipe's actions: the entry point imports
-  ## two standard-library modules a launcher's working directory could
-  ## shadow.
+  ## Enough of the sdist for the recipe's actions.
   AsciidocStub = {
     "asciidoc/__init__.py": "",
-    "asciidoc/asciidoc.py": "import random, tempfile\n" &
+    "asciidoc/asciidoc.py": "import sys\n" &
       "def cli():\n" &
-      "    print('stub asciidoc')\n" &
+      "    print('stub asciidoc', *sys.argv[1:])\n" &
       "    return 0\n",
   }
 
 when defined(posix):
-  proc runLauncher(planted: openArray[string];
-                   pythonPath = none(string)): PlantedRun =
+  proc runAsciidoc(pythonPath = none(string); via = lvLinkChain;
+               rewrite: proc (launcher: string): string = nil;
+               modules: openArray[string] = ["sitecustomize.py"];
+               installCopy = "";
+               buildTreeModules: openArray[string] = [];
+               besideModules: openArray[string] = []): LauncherRun =
     resetDslPortShellStateForPackage("asciidocSource")
     buildAsciidocSourcePackage()
-    runPlanted("asciidocSource", "asciidoc", AsciidocStub, planted,
-      ["--version"], pythonPath = pythonPath)
+    runLauncher("asciidocSource", "asciidoc", AsciidocStub, modules, ["--version"],
+      pythonPath = pythonPath, rewrite = rewrite, via = via,
+      installCopy = installCopy, buildTreeModules = buildTreeModules,
+      besideModules = besideModules)
 
 suite "asciidoc source recipe":
   test "pins the PyPI sdist":
@@ -69,60 +73,145 @@ suite "asciidoc source recipe":
     resetDslPortShellStateForPackage("asciidocSource")
     buildAsciidocSourcePackage()
     let launcher = registeredShellActions("asciidocSource")[2].command
-    check launcher ==
-      "printf '%s\\n' '#!/bin/sh' " &
-      "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)' " &
-      "'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
-      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)' " &
-      "'PYTHONPATH=\"$MODULE_ROOT$CALLER_PYTHONPATH\" exec python3 -P -c " &
-      "\"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; " &
-      "from asciidoc.asciidoc import cli as main; sys.exit(main())\" asciidoc \"$@\"' " &
-      "> $out/bin/asciidoc && chmod +x $out/bin/asciidoc"
-    check "from asciidoc.asciidoc import cli as main" in launcher
-    # -P keeps the working directory off sys.path.
-    check "exec python3 -P -c" in launcher
-    check "sys.path[:] = [p for p in sys.path if p]" in launcher
-    check launcher.endsWith(
-      "> $out/bin/asciidoc && chmod +x $out/bin/asciidoc")
+    let expected = @[
+      "#!/bin/sh",
+      "case $0 in */*) ;; *) exit 127 ;; esac",
+      "LAUNCHER_SELF=$(readlink -f -- \"$0\") || exit 127",
+      "[ -f \"$LAUNCHER_SELF\" ] || exit 127",
+      "case $LAUNCHER_SELF in */bin/asciidoc) ;; *) exit 127 ;; esac",
+      "MODULE_ROOT=${LAUNCHER_SELF%/bin/asciidoc}/share/python-modules",
+      "case $MODULE_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+      "[ -d \"$MODULE_ROOT/asciidoc\" ] || exit 127",
+      "[ \"$MODULE_ROOT/../../bin/asciidoc\" -ef \"$LAUNCHER_SELF\" ] || exit 127",
+      "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+      "LAUNCHER_PYTHONPATH=$MODULE_ROOT$CALLER_PYTHONPATH",
+      "case $LAUNCHER_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+      "PYTHONPATH=\"$LAUNCHER_PYTHONPATH\" exec python3 -P -c \"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; from asciidoc.asciidoc import cli as main; sys.exit(main())\" asciidoc \"$@\"",
+    ]
+    check launcher == "printf '%s\\n' " & expected.mapIt("'" & it & "'").join(" ") &
+      " > $out/bin/asciidoc && chmod +x $out/bin/asciidoc"
+    check "dirname" notin launcher
+    check "${PYTHONPATH:+" notin launcher
 
-  test "needs only an interpreter, the first with -P, at run time":
-    check registeredRuntimeDeps("asciidocSource") == @["python3 >=3.11"]
-
-  test "the launcher drops the caller's empty PYTHONPATH entries":
-    resetDslPortShellStateForPackage("asciidocSource")
-    buildAsciidocSourcePackage()
-    let launcher = registeredShellActions("asciidocSource").mapIt(it.command)
-    check "${PYTHONPATH:+" notin launcher.join("\n")
+  test "needs python3 3.11 or newer and readlink at run time":
+    check registeredRuntimeDeps("asciidocSource") ==
+      @["python3 >=3.11", "readlink"]
 
   when defined(posix):
-    test "the launcher imports nothing planted where it is started":
-      let run = runLauncher(["random.py", "tempfile.py", "asciidoc/__init__.py", "asciidoc/asciidoc.py"])
+    test "through a profile-style link, the launcher runs with its own root":
+      for callerPath in [none(string), some("/nonexistent"),
+                         some(":/nonexistent"), some("/nonexistent:"),
+                         some("::")]:
+        checkpoint "PYTHONPATH=" & $callerPath
+        let run = runAsciidoc(pythonPath = callerPath)
+        check run.built
+        check run.code == 0
+        check "stub asciidoc --version" in run.output
+        check run.imported.len == 0
+        if run.code != 0 or run.imported.len > 0:
+          echo run.output
+
+    test "started directly, the launcher runs with its own root":
+      let run = runAsciidoc(pythonPath = some(":/nonexistent"), via = lvDirect)
       check run.built
       check run.code == 0
-      check "stub asciidoc" in run.output
+      check "stub asciidoc --version" in run.output
+      check run.imported.len == 0
+
+    test "started by name from a bin directory holding only a link to it":
+      let run = runAsciidoc(pythonPath = some("/nonexistent"),
+        via = lvPathLookup)
+      check run.built
+      check run.code == 0
+      check "stub asciidoc --version" in run.output
       check run.imported.len == 0
       if run.code != 0 or run.imported.len > 0:
         echo run.output
 
-    test "an empty entry in the caller's PYTHONPATH imports nothing planted":
-      # A leading, trailing or doubled `:` stands for the working directory,
-      # ahead of the standard library; the launcher drops such entries.
-      for callerPath in [":", "::", ":/nonexistent", "/nonexistent:",
-                         "/nonexistent::/nonexistent"]:
-        checkpoint "PYTHONPATH=" & callerPath
-        let run = runLauncher(["random.py", "tempfile.py"],
-          pythonPath = some(callerPath))
+    test "started as bash <link>":
+      let run = runAsciidoc(pythonPath = some("/nonexistent"), via = lvBashLink)
+      check run.built
+      check run.code == 0
+      check "stub asciidoc --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by name with no dirname on PATH":
+      let run = runAsciidoc(pythonPath = some("/nonexistent"),
+        via = lvPathNoDirname)
+      check run.built
+      check run.code == 0
+      check "stub asciidoc --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "a stale or mutable build tree next to an installed launcher is not used":
+      # The built tree is copied elsewhere, as the install mirror is; the
+      # original stays where it was built, with its modules replaced. The
+      # copy, started through a profile link, runs its own root.
+      let run = runAsciidoc(pythonPath = some("/nonexistent"),
+        installCopy = "mirror/usr",
+        buildTreeModules = ["share/python-modules/asciidoc/__init__.py", "share/python-modules/asciidoc/asciidoc.py"])
+      check run.built
+      check run.code == 0
+      check "stub asciidoc --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by a bare name, the launcher exits":
+      # `sh <name>` and `bash <name>` from the directory holding it give no
+      # path to resolve; a tree beside that directory is not used.
+      for via in [lvShByName, lvBashByName]:
+        checkpoint "via=" & $via
+        let run = runAsciidoc(pythonPath = some("/nonexistent"), via = via,
+          besideModules = ["share/python-modules/asciidoc/__init__.py", "share/python-modules/asciidoc/asciidoc.py"])
+        check run.built
+        check run.code == 127
+        check run.imported.len == 0
+        if run.code != 127 or run.imported.len > 0:
+          echo run.output
+
+    test "a root whose path holds a colon is refused":
+      let run = runAsciidoc(pythonPath = some("/nonexistent"),
+        installCopy = "co:lon/usr")
+      check run.built
+      check run.code == 127
+      check run.imported.len == 0
+      if run.code != 127 or run.imported.len > 0:
+        echo run.output
+
+    test "the launcher exits when its root holds no package":
+      let run = runAsciidoc(pythonPath = some("/nonexistent"),
+        rewrite = proc (launcher: string): string =
+          doAssert "-d \"$MODULE_ROOT/asciidoc\"" in launcher
+          launcher.replace("-d \"$MODULE_ROOT/asciidoc\"", "-d \"$MODULE_ROOT/missing\""))
+      check run.built
+      check run.code == 127
+      check run.imported.len == 0
+      if run.code != 127 or run.imported.len > 0:
+        echo run.output
+
+    test "an asciidoc package in the working directory is not imported":
+      # The launcher's `-P` keeps the working directory off sys.path.
+      for via in [lvDirect, lvLinkChain, lvPathLookup]:
+        checkpoint "via=" & $via
+        let run = runAsciidoc(pythonPath = some("/nonexistent"), via = via,
+          modules = ["asciidoc/__init__.py", "asciidoc/asciidoc.py", "sitecustomize.py"])
         check run.built
         check run.code == 0
+        check "stub asciidoc --version" in run.output
         check run.imported.len == 0
         if run.code != 0 or run.imported.len > 0:
           echo run.output
 
     test "the caller's other PYTHONPATH entries still reach Python":
       # The control: the working directory, named outright, stays on the
-      # path, so its plants are imported, and the test above can fail.
-      let run = runLauncher(["random.py", "tempfile.py"],
-        pythonPath = some("/nonexistent::{work}"))
+      # path, so the supplied module is imported, and the tests above can
+      # fail.
+      let run = runAsciidoc(pythonPath = some("/nonexistent:{work}"))
       check run.built
       check run.code == 0
-      check run.imported == @["random.py", "tempfile.py"]
+      check run.imported == @["work:sitecustomize.py"]

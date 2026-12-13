@@ -8,27 +8,31 @@ import repro_project_dsl
 import ./repro
 
 when defined(posix):
-  import ../python_launcher_checks
+  import ../python_launcher_links
 
 const
-  ## Enough of the sdist for the recipe's actions: the entry point imports
-  ## two standard-library modules a launcher's working directory could
-  ## shadow.
+  ## Enough of the sdist for the recipe's actions.
   DocutilsStub = {
     "docutils/__init__.py": "",
-    "docutils/core.py": "import random, tempfile\n" &
+    "docutils/core.py": "import sys\n" &
       "def rst2man():\n" &
-      "    print('stub rst2man')\n" &
+      "    print('stub rst2man', *sys.argv[1:])\n" &
       "    return 0\n",
   }
 
 when defined(posix):
-  proc runLauncher(planted: openArray[string];
-                   pythonPath = none(string)): PlantedRun =
+  proc runRst2man(pythonPath = none(string); via = lvLinkChain;
+               rewrite: proc (launcher: string): string = nil;
+               modules: openArray[string] = ["sitecustomize.py"];
+               installCopy = "";
+               buildTreeModules: openArray[string] = [];
+               besideModules: openArray[string] = []): LauncherRun =
     resetDslPortShellStateForPackage("pythonDocutilsSource")
     buildPythonDocutilsSourcePackage()
-    runPlanted("pythonDocutilsSource", "rst2man", DocutilsStub, planted,
-      ["--version"], pythonPath = pythonPath)
+    runLauncher("pythonDocutilsSource", "rst2man", DocutilsStub, modules, ["--version"],
+      pythonPath = pythonPath, rewrite = rewrite, via = via,
+      installCopy = installCopy, buildTreeModules = buildTreeModules,
+      besideModules = besideModules)
 
 suite "python-docutils source recipe":
   test "pins the PyPI sdist":
@@ -76,61 +80,171 @@ suite "python-docutils source recipe":
       let launcher = docutilsLauncher(command, module, entry)
       check launcher in commands
       check ("from " & module & " import " & entry & " as main") in launcher
+      check ("case $LAUNCHER_SELF in */bin/" & command &
+        ") ;; *) exit 127 ;; esac") in launcher
       check launcher.endsWith("> $out/bin/" & command &
         " && chmod +x $out/bin/" & command)
-      # -P keeps the working directory off sys.path.
       check "exec python3 -P -c" in launcher
-      # A `docutils` directory in the working directory must not shadow
-      # the installed package.
-      check "sys.path[:] = [p for p in sys.path if p]" in launcher
+      check "dirname" notin launcher
+      check "${PYTHONPATH:+" notin launcher
+    let expected = @[
+      "#!/bin/sh",
+      "case $0 in */*) ;; *) exit 127 ;; esac",
+      "LAUNCHER_SELF=$(readlink -f -- \"$0\") || exit 127",
+      "[ -f \"$LAUNCHER_SELF\" ] || exit 127",
+      "case $LAUNCHER_SELF in */bin/rst2man) ;; *) exit 127 ;; esac",
+      "MODULE_ROOT=${LAUNCHER_SELF%/bin/rst2man}/share/python-modules",
+      "case $MODULE_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+      "[ -d \"$MODULE_ROOT/docutils\" ] || exit 127",
+      "[ \"$MODULE_ROOT/../../bin/rst2man\" -ef \"$LAUNCHER_SELF\" ] || exit 127",
+      "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+      "LAUNCHER_PYTHONPATH=$MODULE_ROOT$CALLER_PYTHONPATH",
+      "case $LAUNCHER_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+      "PYTHONPATH=\"$LAUNCHER_PYTHONPATH\" exec python3 -P -c \"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; from docutils.core import rst2man as main; sys.exit(main())\" rst2man \"$@\"",
+    ]
     check docutilsLauncher("rst2man", "docutils.core", "rst2man") ==
-      "printf '%s\\n' '#!/bin/sh' " &
-      "'MODULE_ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")/../share/python-modules\" && pwd)' " &
-      "'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
-      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)' " &
-      "'PYTHONPATH=\"$MODULE_ROOT$CALLER_PYTHONPATH\" exec python3 -P -c " &
-      "\"import sys; sys.path[:] = [p for p in sys.path if p]; del sys.argv[0]; " &
-      "from docutils.core import rst2man as main; sys.exit(main())\" rst2man \"$@\"' " &
-      "> $out/bin/rst2man && chmod +x $out/bin/rst2man"
+      "printf '%s\\n' " & expected.mapIt("'" & it & "'").join(" ") &
+      " > $out/bin/rst2man && chmod +x $out/bin/rst2man"
 
-  test "needs the first interpreter with -P at run time":
-    check registeredRuntimeDeps("pythonDocutilsSource") == @["python3 >=3.11"]
-
-  test "the launcher drops the caller's empty PYTHONPATH entries":
+  test "python-docutils prints the module root it resolves":
     resetDslPortShellStateForPackage("pythonDocutilsSource")
     buildPythonDocutilsSourcePackage()
-    let launcher = registeredShellActions("pythonDocutilsSource").mapIt(it.command)
-    check "${PYTHONPATH:+" notin launcher.join("\n")
+    let commands =
+      registeredShellActions("pythonDocutilsSource").mapIt(it.command)
+    let expected = @[
+      "#!/bin/sh",
+      "case $0 in */*) ;; *) exit 127 ;; esac",
+      "LAUNCHER_SELF=$(readlink -f -- \"$0\") || exit 127",
+      "[ -f \"$LAUNCHER_SELF\" ] || exit 127",
+      "case $LAUNCHER_SELF in */bin/python-docutils) ;; *) exit 127 ;; esac",
+      "MODULE_ROOT=${LAUNCHER_SELF%/bin/python-docutils}/share/python-modules",
+      "case $MODULE_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+      "[ -d \"$MODULE_ROOT/docutils\" ] || exit 127",
+      "[ \"$MODULE_ROOT/../../bin/python-docutils\" -ef \"$LAUNCHER_SELF\" ] || exit 127",
+      "echo \"$MODULE_ROOT\"",
+    ]
+    check ("printf '%s\\n' " & expected.mapIt("'" & it & "'").join(" ") &
+      " > $out/bin/python-docutils && chmod +x $out/bin/python-docutils") in commands
+
+  test "needs python3 3.11 or newer and readlink at run time":
+    check registeredRuntimeDeps("pythonDocutilsSource") ==
+      @["python3 >=3.11", "readlink"]
 
   when defined(posix):
-    test "the launcher imports nothing planted where it is started":
-      let run = runLauncher(["random.py", "tempfile.py", "docutils/__init__.py", "docutils/core.py"])
+    test "through a profile-style link, the launcher runs with its own root":
+      for callerPath in [none(string), some("/nonexistent"),
+                         some(":/nonexistent"), some("/nonexistent:"),
+                         some("::")]:
+        checkpoint "PYTHONPATH=" & $callerPath
+        let run = runRst2man(pythonPath = callerPath)
+        check run.built
+        check run.code == 0
+        check "stub rst2man --version" in run.output
+        check run.imported.len == 0
+        if run.code != 0 or run.imported.len > 0:
+          echo run.output
+
+    test "started directly, the launcher runs with its own root":
+      let run = runRst2man(pythonPath = some(":/nonexistent"), via = lvDirect)
       check run.built
       check run.code == 0
-      check "stub rst2man" in run.output
+      check "stub rst2man --version" in run.output
+      check run.imported.len == 0
+
+    test "started by name from a bin directory holding only a link to it":
+      let run = runRst2man(pythonPath = some("/nonexistent"),
+        via = lvPathLookup)
+      check run.built
+      check run.code == 0
+      check "stub rst2man --version" in run.output
       check run.imported.len == 0
       if run.code != 0 or run.imported.len > 0:
         echo run.output
 
-    test "an empty entry in the caller's PYTHONPATH imports nothing planted":
-      # A leading, trailing or doubled `:` stands for the working directory,
-      # ahead of the standard library; the launcher drops such entries.
-      for callerPath in [":", "::", ":/nonexistent", "/nonexistent:",
-                         "/nonexistent::/nonexistent"]:
-        checkpoint "PYTHONPATH=" & callerPath
-        let run = runLauncher(["random.py", "tempfile.py"],
-          pythonPath = some(callerPath))
+    test "started as bash <link>":
+      let run = runRst2man(pythonPath = some("/nonexistent"), via = lvBashLink)
+      check run.built
+      check run.code == 0
+      check "stub rst2man --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by name with no dirname on PATH":
+      let run = runRst2man(pythonPath = some("/nonexistent"),
+        via = lvPathNoDirname)
+      check run.built
+      check run.code == 0
+      check "stub rst2man --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "a stale or mutable build tree next to an installed launcher is not used":
+      # The built tree is copied elsewhere, as the install mirror is; the
+      # original stays where it was built, with its modules replaced. The
+      # copy, started through a profile link, runs its own root.
+      let run = runRst2man(pythonPath = some("/nonexistent"),
+        installCopy = "mirror/usr",
+        buildTreeModules = ["share/python-modules/docutils/__init__.py", "share/python-modules/docutils/core.py"])
+      check run.built
+      check run.code == 0
+      check "stub rst2man --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by a bare name, the launcher exits":
+      # `sh <name>` and `bash <name>` from the directory holding it give no
+      # path to resolve; a tree beside that directory is not used.
+      for via in [lvShByName, lvBashByName]:
+        checkpoint "via=" & $via
+        let run = runRst2man(pythonPath = some("/nonexistent"), via = via,
+          besideModules = ["share/python-modules/docutils/__init__.py", "share/python-modules/docutils/core.py"])
+        check run.built
+        check run.code == 127
+        check run.imported.len == 0
+        if run.code != 127 or run.imported.len > 0:
+          echo run.output
+
+    test "a root whose path holds a colon is refused":
+      let run = runRst2man(pythonPath = some("/nonexistent"),
+        installCopy = "co:lon/usr")
+      check run.built
+      check run.code == 127
+      check run.imported.len == 0
+      if run.code != 127 or run.imported.len > 0:
+        echo run.output
+
+    test "the launcher exits when its root holds no package":
+      let run = runRst2man(pythonPath = some("/nonexistent"),
+        rewrite = proc (launcher: string): string =
+          doAssert "-d \"$MODULE_ROOT/docutils\"" in launcher
+          launcher.replace("-d \"$MODULE_ROOT/docutils\"", "-d \"$MODULE_ROOT/missing\""))
+      check run.built
+      check run.code == 127
+      check run.imported.len == 0
+      if run.code != 127 or run.imported.len > 0:
+        echo run.output
+
+    test "a docutils package in the working directory is not imported":
+      # The launcher's `-P` keeps the working directory off sys.path.
+      for via in [lvDirect, lvLinkChain, lvPathLookup]:
+        checkpoint "via=" & $via
+        let run = runRst2man(pythonPath = some("/nonexistent"), via = via,
+          modules = ["docutils/__init__.py", "docutils/core.py", "sitecustomize.py"])
         check run.built
         check run.code == 0
+        check "stub rst2man --version" in run.output
         check run.imported.len == 0
         if run.code != 0 or run.imported.len > 0:
           echo run.output
 
     test "the caller's other PYTHONPATH entries still reach Python":
       # The control: the working directory, named outright, stays on the
-      # path, so its plants are imported, and the test above can fail.
-      let run = runLauncher(["random.py", "tempfile.py"],
-        pythonPath = some("/nonexistent::{work}"))
+      # path, so the supplied module is imported, and the tests above can
+      # fail.
+      let run = runRst2man(pythonPath = some("/nonexistent:{work}"))
       check run.built
       check run.code == 0
-      check run.imported == @["random.py", "tempfile.py"]
+      check run.imported == @["work:sitecustomize.py"]
