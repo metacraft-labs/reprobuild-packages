@@ -1,4 +1,4 @@
-import std/[options, strutils, unittest]
+import std/[options, sequtils, strutils, unittest]
 
 import repro_project_dsl
 import ./repro
@@ -17,6 +17,18 @@ const
     "https://github.com/mesonbuild/meson/releases/download/1.6.1/meson-1.6.1.tar.gz"
   ExpectedHash =
     "1eca49eb6c26d58bbee67fd3337d8ef557c0804e30a6d16bfdf269db997464de"
+
+when defined(posix):
+  proc runMeson(pythonPath = none(string); via = lvLinkChain;
+                rewrite: proc (launcher: string): string = nil;
+                modules: openArray[string] = ["sitecustomize.py"];
+                installCopy = "";
+                buildTreeModules: openArray[string] = [];
+                besideModules: openArray[string] = []): LauncherRun =
+    runLauncher("mesonSource", "meson", MesonStub, modules, ["--version"],
+      pythonPath = pythonPath, rewrite = rewrite, via = via,
+      installCopy = installCopy, buildTreeModules = buildTreeModules,
+      besideModules = besideModules)
 
 suite "mesonSource recipe":
   test "source metadata is pinned":
@@ -43,7 +55,7 @@ suite "mesonSource recipe":
       "tar", "gzip", "cp", "chmod", "patchelf",
     ]:
       check tool in nativeDeps
-    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.11"]
+    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.11", "readlink"]
 
   test "the package exports one Meson executable":
     let artifacts = registeredArtifacts("mesonSource")
@@ -64,32 +76,42 @@ suite "mesonSource recipe":
     check rows[1].command ==
       "cp -r $extracted/mesonbuild $out/share/meson/"
     # One printf argument per launcher line.
-    check rows[2].command.startsWith("printf '%s\\n' '#!/bin/sh' ")
-    check rows[2].command.contains("'MESON_ROOT=$out/share/meson'")
-    check rows[2].command.contains(
-      "'[ -n \"$MESON_ROOT\" ] && [ -d \"$MESON_ROOT/mesonbuild\" ] || exit 127'")
-    check rows[2].command.contains("'CALLER_PYTHONPATH=$(IFS=:; set -f; " &
-      "for e in ${PYTHONPATH-}; do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)'")
-    check rows[2].command.contains(
-      "'case $MESON_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac'")
-    check rows[2].command.contains("'PYTHONPATH=\"$MESON_PYTHONPATH\" " &
-      "exec python3 -P -m mesonbuild.mesonmain \"$@\"'")
-    check not rows[2].command.contains("${PYTHONPATH:+")
-    check not rows[2].command.contains("dirname")
-    check rows[2].command.endsWith("> $out/bin/meson")
+    check rows[2].command == "printf '%s\\n' " &
+      MesonLauncherLines.mapIt("'" & it & "'").join(" ") & " > $out/bin/meson"
     check rows[3].command == "chmod +x $out/bin/meson"
+
+  test "the launcher resolves its own path and checks the root":
+    let lines = @MesonLauncherLines
+    check lines[0] == "#!/bin/sh"
+    for line in [
+        "case $0 in */*) ;; *) exit 127 ;; esac",
+        "MESON_SELF=$(readlink -f -- \"$0\") || exit 127",
+        "[ -f \"$MESON_SELF\" ] || exit 127",
+        "case $MESON_SELF in */bin/meson) ;; *) exit 127 ;; esac",
+        "MESON_ROOT=${MESON_SELF%/bin/meson}/share/meson",
+        "case $MESON_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+        "[ -d \"$MESON_ROOT/mesonbuild\" ] || exit 127",
+        "[ \"$MESON_ROOT/../../bin/meson\" -ef \"$MESON_SELF\" ] || exit 127",
+        "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+          "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+        "MESON_PYTHONPATH=$MESON_ROOT$CALLER_PYTHONPATH",
+        "case $MESON_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+        "PYTHONPATH=\"$MESON_PYTHONPATH\" exec python3 -P -m " &
+          "mesonbuild.mesonmain \"$@\""]:
+      check line in lines
+    let text = lines.join("\n")
+    check "$out" notin text
+    check "dirname" notin text
+    check "${PYTHONPATH:+" notin text
+    check "'" notin text
 
   when defined(posix):
     test "through a profile-style link, the launcher runs with its own root":
-      # A profile or a path-mode PATH entry reaches the launcher through
-      # links in other directories. Empty entries in the caller's
-      # PYTHONPATH stand for the working directory and are dropped.
       for callerPath in [none(string), some("/nonexistent"),
                          some(":/nonexistent"), some("/nonexistent:"),
                          some("::")]:
         checkpoint "PYTHONPATH=" & $callerPath
-        let run = runLauncher("mesonSource", "meson", MesonStub,
-          ["sitecustomize.py"], ["--version"], pythonPath = callerPath)
+        let run = runMeson(pythonPath = callerPath)
         check run.built
         check run.code == 0
         check "stub meson --version" in run.output
@@ -98,55 +120,15 @@ suite "mesonSource recipe":
           echo run.output
 
     test "started directly, the launcher runs with its own root":
-      let run = runLauncher("mesonSource", "meson", MesonStub,
-        ["sitecustomize.py"], ["--version"],
-        pythonPath = some(":/nonexistent"), via = lvDirect)
+      let run = runMeson(pythonPath = some(":/nonexistent"), via = lvDirect)
       check run.built
       check run.code == 0
       check "stub meson --version" in run.output
       check run.imported.len == 0
-
-    test "when the installed root is gone, the root beside its bin is used":
-      let run = runLauncher("mesonSource", "meson", MesonStub,
-        ["sitecustomize.py"], ["--version"],
-        pythonPath = some("/nonexistent"),
-        rewrite = proc (launcher: string): string =
-          launcher.withRootLine("MESON_ROOT", "/nonexistent/share/meson"))
-      check run.built
-      check run.code == 0
-      check "stub meson --version" in run.output
-      check run.imported.len == 0
-
-    test "the launcher exits when no root holds mesonbuild":
-      for root in ["", "/nonexistent/share/meson"]:
-        checkpoint "MESON_ROOT=" & root
-        let run = runLauncher("mesonSource", "meson", MesonStub,
-          ["sitecustomize.py"], ["--version"],
-          pythonPath = some("/nonexistent"),
-          rewrite = proc (launcher: string): string =
-            launcher.withRootLine("MESON_ROOT", root).replace(
-              "}/share/meson ;;", "}/share/missing ;;"))
-        check run.built
-        check run.code == 127
-        check run.imported.len == 0
-        if run.code != 127 or run.imported.len > 0:
-          echo run.output
-
-    test "the caller's other PYTHONPATH entries still reach Python":
-      # The control: the working directory, named outright, stays on the
-      # path, so the supplied module is imported, and the tests above can
-      # fail.
-      let run = runLauncher("mesonSource", "meson", MesonStub,
-        ["sitecustomize.py"], ["--version"],
-        pythonPath = some("/nonexistent:{work}"))
-      check run.built
-      check run.code == 0
-      check run.imported == @["sitecustomize.py"]
 
     test "started by name from a bin directory holding only a link to it":
-      let run = runLauncher("mesonSource", "meson", MesonStub,
-        ["sitecustomize.py"], ["--version"],
-        pythonPath = some("/nonexistent"), via = lvPathLookup)
+      let run = runMeson(pythonPath = some("/nonexistent"),
+        via = lvPathLookup)
       check run.built
       check run.code == 0
       check "stub meson --version" in run.output
@@ -155,9 +137,7 @@ suite "mesonSource recipe":
         echo run.output
 
     test "started as bash <link>":
-      let run = runLauncher("mesonSource", "meson", MesonStub,
-        ["sitecustomize.py"], ["--version"],
-        pythonPath = some("/nonexistent"), via = lvBashLink)
+      let run = runMeson(pythonPath = some("/nonexistent"), via = lvBashLink)
       check run.built
       check run.code == 0
       check "stub meson --version" in run.output
@@ -166,9 +146,8 @@ suite "mesonSource recipe":
         echo run.output
 
     test "started by name with no dirname on PATH":
-      let run = runLauncher("mesonSource", "meson", MesonStub,
-        ["sitecustomize.py"], ["--version"],
-        pythonPath = some("/nonexistent"), via = lvPathNoDirname)
+      let run = runMeson(pythonPath = some("/nonexistent"),
+        via = lvPathNoDirname)
       check run.built
       check run.code == 0
       check "stub meson --version" in run.output
@@ -176,15 +155,73 @@ suite "mesonSource recipe":
       if run.code != 0 or run.imported.len > 0:
         echo run.output
 
+    test "a stale or mutable build tree next to an installed launcher is not used":
+      # The built tree is copied elsewhere, as the install mirror is; the
+      # original stays where it was built, with its modules replaced. The
+      # copy, started through a profile link, runs its own root.
+      let run = runMeson(pythonPath = some("/nonexistent"),
+        installCopy = "mirror/usr", buildTreeModules = [
+            "share/meson/mesonbuild/__init__.py",
+            "share/meson/mesonbuild/mesonmain.py"])
+      check run.built
+      check run.code == 0
+      check "stub meson --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by a bare name, the launcher exits":
+      # `sh meson` and `bash meson` from the directory holding it give no
+      # path to resolve; a tree beside that directory is not used.
+      for via in [lvShByName, lvBashByName]:
+        checkpoint "via=" & $via
+        let run = runMeson(pythonPath = some("/nonexistent"), via = via,
+          besideModules = [
+            "share/meson/mesonbuild/__init__.py",
+            "share/meson/mesonbuild/mesonmain.py"])
+        check run.built
+        check run.code == 127
+        check run.imported.len == 0
+        if run.code != 127 or run.imported.len > 0:
+          echo run.output
+
+    test "a root whose path holds a colon is refused":
+      let run = runMeson(pythonPath = some("/nonexistent"),
+        installCopy = "co:lon/usr")
+      check run.built
+      check run.code == 127
+      check run.imported.len == 0
+      if run.code != 127 or run.imported.len > 0:
+        echo run.output
+
+    test "the launcher exits when its root holds no package":
+      let run = runMeson(pythonPath = some("/nonexistent"),
+        rewrite = proc (launcher: string): string =
+          doAssert "}/share/meson" in launcher
+          launcher.replace("}/share/meson", "}/share/missing"))
+      check run.built
+      check run.code == 127
+      check run.imported.len == 0
+      if run.code != 127 or run.imported.len > 0:
+        echo run.output
+
+    test "the caller's other PYTHONPATH entries still reach Python":
+      # The control: the working directory, named outright, stays on the
+      # path, so the supplied module is imported, and the tests above can
+      # fail.
+      let run = runMeson(pythonPath = some("/nonexistent:{work}"))
+      check run.built
+      check run.code == 0
+      check run.imported == @["work:sitecustomize.py"]
+
     test "a mesonbuild package in the working directory is not imported":
-      # Meson configures from inside a source tree; the launcher's
-      # `-P` keeps that directory off sys.path.
+      # Meson configures from inside a source tree; the launcher's `-P`
+      # keeps that directory off sys.path.
       for via in [lvDirect, lvLinkChain, lvPathLookup]:
         checkpoint "via=" & $via
-        let run = runLauncher("mesonSource", "meson", MesonStub,
-          ["mesonbuild/__init__.py", "mesonbuild/mesonmain.py",
-           "sitecustomize.py"], ["--version"],
-          pythonPath = some("/nonexistent"), via = via)
+        let run = runMeson(pythonPath = some("/nonexistent"), via = via,
+          modules = ["mesonbuild/__init__.py", "mesonbuild/mesonmain.py",
+                     "sitecustomize.py"])
         check run.built
         check run.code == 0
         check "stub meson --version" in run.output

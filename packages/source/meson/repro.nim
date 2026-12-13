@@ -1,19 +1,18 @@
 ## Meson 1.6.1 built from its upstream source tarball.
 ##
 ## Meson is a pure-Python build tool. Installation copies the upstream
-## ``mesonbuild`` package into the output and writes a launcher; no native
-## compiler or Python packaging frontend is required.
+## ``mesonbuild`` package into the output and writes a relocatable launcher;
+## no native compiler or Python packaging frontend is required.
 ##
-## The launcher names Meson's root by the absolute path the build installs it
-## to. When that directory is gone (the output was moved), it resolves its
-## own path with ``readlink -f`` and uses the ``share/meson`` beside the
-## ``bin`` directory it is installed in, so it also works when reached
-## through symbolic links from another directory. It exits with status 127
-## when neither holds ``mesonbuild``. ``PYTHONPATH`` is Meson's root followed
-## by the caller's non-empty entries; an empty entry (a leading, trailing or
-## doubled ``:``) would stand for the working directory. The launcher runs
-## ``python3 -P -m``, which keeps the working directory (a source tree, when
-## Meson configures one) off ``sys.path``; ``-P`` needs Python 3.11.
+## The launcher resolves its own path with ``readlink -f``, through any
+## symbolic links, and runs the ``mesonbuild`` in the ``share/meson`` beside
+## the ``bin`` directory it is installed in. It exits with status 127 when
+## it was started by a name without a ``/``, when it does not resolve to a
+## file named ``bin/meson``, when that root is not an absolute path free of
+## ``:``, or when it holds no ``mesonbuild``. ``PYTHONPATH`` is that root
+## followed by the caller's non-empty entries. The launcher runs
+## ``python3 -P -m``, so it requires Python 3.11 or newer; an older
+## interpreter rejects ``-P`` and the launcher exits non-zero.
 
 import std/[sequtils, strutils]
 
@@ -22,18 +21,17 @@ import repro_dsl_stdlib/types
 import repro_dsl_stdlib/packages/system_tools
 
 const MesonLauncherLines* = [
-  ## The lines of ``bin/meson``. ``$out`` is the install path the build
-  ## substitutes; the lines hold no single quote, as the install action
-  ## quotes each with them.
+  ## The lines of ``bin/meson``; none holds a single quote, as the install
+  ## action quotes each with them.
   "#!/bin/sh",
-  "MESON_ROOT=$out/share/meson",
-  "if [ ! -d \"$MESON_ROOT/mesonbuild\" ]; then",
-  "  MESON_ROOT=",
-  "  MESON_SELF=$(readlink -f -- \"$0\" 2>/dev/null) || MESON_SELF=",
-  "  case $MESON_SELF in */bin/meson) " &
-    "MESON_ROOT=${MESON_SELF%/bin/meson}/share/meson ;; esac",
-  "fi",
-  "[ -n \"$MESON_ROOT\" ] && [ -d \"$MESON_ROOT/mesonbuild\" ] || exit 127",
+  "case $0 in */*) ;; *) exit 127 ;; esac",
+  "MESON_SELF=$(readlink -f -- \"$0\") || exit 127",
+  "[ -f \"$MESON_SELF\" ] || exit 127",
+  "case $MESON_SELF in */bin/meson) ;; *) exit 127 ;; esac",
+  "MESON_ROOT=${MESON_SELF%/bin/meson}/share/meson",
+  "case $MESON_ROOT in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+  "[ -d \"$MESON_ROOT/mesonbuild\" ] || exit 127",
+  "[ \"$MESON_ROOT/../../bin/meson\" -ef \"$MESON_SELF\" ] || exit 127",
   "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
     "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
   "MESON_PYTHONPATH=$MESON_ROOT$CALLER_PYTHONPATH",
@@ -76,4 +74,6 @@ package mesonSource:
       shell "chmod +x $out/bin/meson"
 
   runtimeDeps:
+    ## The launcher runs ``python3 -P`` (3.11 or newer) and ``readlink``.
     "python3 >=3.11"
+    "readlink"
