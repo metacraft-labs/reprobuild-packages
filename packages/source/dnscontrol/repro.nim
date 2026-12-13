@@ -23,6 +23,42 @@
 ## The `stringer` outputs and embedded files are committed upstream, so
 ## nothing is generated before the build.
 ##
+## ## Toolchain and published advisories
+##
+## Built with the catalog's `go` identity, which on Linux resolves to Go
+## 1.26.10. OSV lists, for that standard library, GO-2026-6859 (fixed in
+## Go 1.26.11) and GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051
+## and GO-2026-7052 (fixed in Go 1.26.12). The range on `go` moves to the
+## first patched release once the catalog carries it.
+##
+## OSV (queried 2026-12-13) lists these for the module versions 4.46.0's
+## `go.mod` selects:
+##
+## * `golang.org/x/net` v0.57.0: GO-2026-6603, GO-2026-6610, GO-2026-6611,
+##   GO-2026-6612, GO-2026-6617 (fixed in 0.60.0), GO-2026-6860,
+##   GO-2026-6866 (0.62.0), GO-2026-7051 and GO-2026-7052 (0.64.0).
+## * `golang.org/x/crypto` v0.54.0: GO-2026-6303 (0.55.0), GO-2026-6354
+##   and GO-2026-6355 (0.56.0), and GO-2026-5932 (the unmaintained `openpgp`
+##   package).
+## * `google.golang.org/grpc` v1.83.0: GO-2026-6348, GO-2026-6441 (fixed in
+##   1.83.1) and GO-2026-6443 (1.83.2).
+## * `go.opentelemetry.io/otel` and `otel/trace` v1.44.0: GO-2026-6975 and
+##   GO-2026-6974 (1.47.0).
+## * `golang.org/x/mod` v0.38.0: GO-2026-6179 and GO-2026-6180 (0.40.0).
+## * `golang.org/x/text` v0.40.0: GO-2026-6629 (0.41.0).
+##
+## Every one of these has a fix in a semver-compatible module release, but
+## `go_package` builds the module graph the archive's own `go.sum` pins
+## and has no way to override a module version, and no newer upstream
+## release exists that the catalog's Go can build. They remain until one
+## of those changes. Whether the affected code is reachable from this
+## binary was not checked (`govulncheck` is not in the catalog).
+##
+## The `go` identity's macOS arms (1.23.4), its Windows arms (1.25.11 on
+## x86_64, 1.23.4 on aarch64) and its Nix arm (1.25.4) are below this
+## recipe's floor, so it resolves on Linux in tarball or path mode only,
+## and it has been built on Linux x86_64 only.
+##
 ## ## Prior art
 ##
 ## Nixpkgs (`pkgs/by-name/dn/dnscontrol/package.nix`, at 5.11.0) builds the

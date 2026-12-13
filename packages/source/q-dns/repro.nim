@@ -19,6 +19,44 @@
 ## every recipe on the Go shape (see `packages/source/shfmt`). `go.mod` asks
 ## for Go 1.25.5, hence the range on `go`.
 ##
+## ## Toolchain and published advisories
+##
+## Built with the catalog's `go` identity, which on Linux resolves to Go
+## 1.26.10. OSV lists, for that standard library, GO-2026-6859 (fixed in
+## Go 1.26.11) and GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051
+## and GO-2026-7052 (fixed in Go 1.26.12). The range on `go` moves to the
+## first patched release once the catalog carries it.
+##
+## OSV (queried 2026-12-13) lists these for the module versions 0.19.12's
+## `go.mod` selects:
+##
+## * `github.com/quic-go/quic-go` v0.59.0: GO-2026-5676 (fixed in 0.59.1).
+## * `golang.org/x/net` v0.51.0: GO-2026-4918, GO-2026-5025 to GO-2026-5030,
+##   GO-2026-5942, GO-2026-6603, GO-2026-6610, GO-2026-6611, GO-2026-6612,
+##   GO-2026-6617, GO-2026-6860, GO-2026-6866, GO-2026-7051 and
+##   GO-2026-7052 (all fixed by 0.64.0).
+## * `golang.org/x/crypto` v0.48.0: GO-2026-5005, GO-2026-5006,
+##   GO-2026-5013 to GO-2026-5021, GO-2026-5023, GO-2026-5033 (fixed in
+##   0.52.0), GO-2026-6303 (0.55.0), GO-2026-6354 and GO-2026-6355 (0.56.0),
+##   and GO-2026-5932 (the unmaintained `openpgp` package).
+## * `golang.org/x/mod` v0.33.0: GO-2026-6179 and GO-2026-6180 (0.40.0).
+## * `golang.org/x/sys` v0.41.0: GO-2026-5024 (0.44.0; Windows only).
+## * `golang.org/x/text` v0.34.0: GO-2026-5970 (0.39.0) and GO-2026-6629
+##   (0.41.0).
+##
+## Every one of these has a fix in a semver-compatible module release, but
+## `go_package` builds the module graph the archive's own `go.sum` pins
+## and has no way to override a module version, and no newer upstream
+## release exists that the catalog's Go can build. They remain until one
+## of those changes. Whether the affected code is reachable from this
+## binary was not checked (`govulncheck` is not in the catalog).
+##
+## The `go` identity's macOS arms (1.23.4) and its Nix arm (1.25.4) are
+## below this recipe's floor, so it does not resolve on macOS or in Nix
+## provisioning mode. Its Windows x86_64 arm (1.25.11) meets the floor but
+## has not been tried; its Windows aarch64 arm (1.23.4) is below the floor.
+## The recipe has been built on Linux x86_64 only.
+##
 ## ## Prior art
 ##
 ## Nixpkgs (`pkgs/by-name/q/q/package.nix`) builds the module root with
