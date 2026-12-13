@@ -7,6 +7,18 @@
 import repro_project_dsl
 import repro_dsl_stdlib/types
 
+import ../launcher_root
+
+const PerlLauncher* = @["#!/bin/sh"] &
+  launcherRootLines("perl", "PERL_ROOT", "..", "bin/perl.real") &
+  searchPathLines("LD_LIBRARY_PATH", "$PERL_ROOT/lib") &
+  searchPathLines("PERL5LIB", "$PERL_ROOT/lib/perl5/5.40.0:" &
+    "$PERL_ROOT/lib/perl5/5.40.0/x86_64-linux") &
+  @["exec \"$PERL_ROOT/bin/perl.real\" \"$@\""]
+  ## `bin/perl`: finds the package tree from its own resolved path, refuses
+  ## to run without the real interpreter there, and passes the caller's
+  ## `LD_LIBRARY_PATH` and `PERL5LIB` on without their empty entries.
+
 package perlSource:
   versions:
     "5.40.0":
@@ -22,6 +34,8 @@ package perlSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
+    # The launcher, run by the build's check, resolves its own path.
+    "readlink"
 
   buildDeps:
     "linux-headers >=4.19"
@@ -34,11 +48,14 @@ package perlSource:
       shell "./Configure -des -Dcc=gcc -Dprefix=/usr -Dvendorprefix=/usr -Dsiteprefix=/usr -Duseshrplib -Dman1dir=none -Dman3dir=none"
       shell "echo \"d_perl_lc_all_uses_name_value_pairs='define'\" >> config.sh && sh config_h.SH"
       shell "make -j8"
-      shell "rm -rf $out/stage && make DESTDIR=$out/stage install"
-      shell "cp -a $out/stage/usr/. $out/ && rm -rf $out/stage"
-      shell "ln -sf perl5/5.40.0/x86_64-linux/CORE/libperl.so $out/lib/libperl.so"
-      shell "mv $out/bin/perl $out/bin/perl.real && printf '%s\\n' '#!/bin/sh' 'prefix=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)' 'export LD_LIBRARY_PATH=\"$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"' 'export PERL5LIB=\"$prefix/lib/perl5/5.40.0:$prefix/lib/perl5/5.40.0/x86_64-linux${PERL5LIB:+:$PERL5LIB}\"' 'exec \"$prefix/bin/perl.real\" \"$@\"' > $out/bin/perl && chmod 0755 $out/bin/perl"
-      shell "$out/bin/perl -Mstrict -e 'print qq(source-perl-ok\\n)'"
+      shell "rm -rf \"$out/stage\" && make DESTDIR=\"$out/stage\" install"
+      shell "cp -a \"$out/stage/usr/.\" \"$out/\" && rm -rf \"$out/stage\""
+      shell "ln -sf perl5/5.40.0/x86_64-linux/CORE/libperl.so \"$out/lib/libperl.so\""
+      shell "mv \"$out/bin/perl\" \"$out/bin/perl.real\" && " &
+        writeScriptCommand(PerlLauncher, "\"$out/bin/perl\"") &
+        " && chmod 0755 \"$out/bin/perl\""
+      shell "\"$out/bin/perl\" -Mstrict -e 'print qq(source-perl-ok\\n)'"
 
   runtimeDeps:
-    discard
+    ## The launcher resolves its own path with `readlink`.
+    "readlink"

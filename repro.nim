@@ -198,6 +198,11 @@ package reprobuildPackages:
         # Runs the module-root copy against fixture dependencies.
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "cp", "chmod", "readlink"])
+      elif name in ["test-gyp-source", "test-perl-source",
+                    "test-musl-source"]:
+        # Runs the recipe's launcher steps and the launcher itself.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "mkdir", "cp", "mv", "chmod", "env", "readlink", "python3"])
       elif name == "test-gmp-source":
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,
