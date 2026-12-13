@@ -39,11 +39,11 @@ suite "mesonSource recipe":
   test "Python and shell helpers are available while building Meson":
     let nativeDeps = registeredNativeBuildDeps("mesonSource")
     for tool in [
-      "python3 >=3.8", "sh", "rm", "mkdir", "curl", "mv", "sha256sum",
+      "python3 >=3.11", "sh", "rm", "mkdir", "curl", "mv", "sha256sum",
       "tar", "gzip", "cp", "chmod", "patchelf",
     ]:
       check tool in nativeDeps
-    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.8"]
+    check registeredRuntimeDeps("mesonSource") == @["python3 >=3.11"]
 
   test "the package exports one Meson executable":
     let artifacts = registeredArtifacts("mesonSource")
@@ -73,7 +73,7 @@ suite "mesonSource recipe":
     check rows[2].command.contains(
       "'case $MESON_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac'")
     check rows[2].command.contains("'PYTHONPATH=\"$MESON_PYTHONPATH\" " &
-      "exec python3 -m mesonbuild.mesonmain \"$@\"'")
+      "exec python3 -P -m mesonbuild.mesonmain \"$@\"'")
     check not rows[2].command.contains("${PYTHONPATH:+")
     check not rows[2].command.contains("dirname")
     check rows[2].command.endsWith("> $out/bin/meson")
@@ -142,3 +142,18 @@ suite "mesonSource recipe":
       check run.built
       check run.code == 0
       check run.imported == @["sitecustomize.py"]
+
+    test "a mesonbuild package in the working directory is not imported":
+      # Meson configures from inside a source tree; the launcher's
+      # `-P` keeps that directory off sys.path.
+      for throughLinks in [true, false]:
+        checkpoint "throughLinks=" & $throughLinks
+        let run = runLauncher("mesonSource", "meson", MesonStub,
+          ["mesonbuild/__init__.py", "mesonbuild/mesonmain.py",
+           "sitecustomize.py"], ["--version"], throughLinks = throughLinks)
+        check run.built
+        check run.code == 0
+        check "stub meson --version" in run.output
+        check run.imported.len == 0
+        if run.code != 0 or run.imported.len > 0:
+          echo run.output

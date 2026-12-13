@@ -35,9 +35,10 @@ when defined(posix):
     launcher.replace("exec /usr/bin/python3 ", "exec python3 ")
 
   proc runSearxng(pythonPath = none(string); throughLinks = true;
-                  rewrite: proc (launcher: string): string = nil): LauncherRun =
+                  rewrite: proc (launcher: string): string = nil;
+                  modules: openArray[string] = ["sitecustomize.py"]): LauncherRun =
     runLauncher("searxngSource", "searxng", SearxngStub,
-      ["sitecustomize.py"], ["--version"], pythonPath = pythonPath,
+      modules, ["--version"], pythonPath = pythonPath,
       skipAction = skipHostSteps, throughLinks = throughLinks,
       rewrite = proc (launcher: string): string =
         let edited = if rewrite == nil: launcher else: rewrite(launcher)
@@ -81,7 +82,7 @@ suite "searxng source recipe":
       "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)'") in launcher
     check ("'case $SEARXNG_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac'") in
       launcher
-    check ("'PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -m " &
+    check ("'PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -P -m " &
       "searx.webapp \"$@\"'") in launcher
     check "${PYTHONPATH:+" notin launcher
     check "dirname" notin launcher
@@ -141,3 +142,17 @@ suite "searxng source recipe":
       check run.built
       check run.code == 0
       check run.imported == @["sitecustomize.py"]
+
+    test "a searx package in the working directory is not imported":
+      # The launcher's `-P` keeps the working directory off sys.path.
+      for throughLinks in [true, false]:
+        checkpoint "throughLinks=" & $throughLinks
+        let run = runSearxng(throughLinks = throughLinks,
+          modules = ["searx/__init__.py", "searx/webapp.py",
+                     "sitecustomize.py"])
+        check run.built
+        check run.code == 0
+        check "stub searxng --version" in run.output
+        check run.imported.len == 0
+        if run.code != 0 or run.imported.len > 0:
+          echo run.output

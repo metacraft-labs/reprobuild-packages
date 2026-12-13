@@ -11,7 +11,9 @@
 ## through symbolic links from another directory. It exits with status 127
 ## when neither holds ``mesonbuild``. ``PYTHONPATH`` is Meson's root followed
 ## by the caller's non-empty entries; an empty entry (a leading, trailing or
-## doubled ``:``) would stand for the working directory.
+## doubled ``:``) would stand for the working directory. The launcher runs
+## ``python3 -P -m``, which keeps the working directory (a source tree, when
+## Meson configures one) off ``sys.path``; ``-P`` needs Python 3.11.
 
 import std/[sequtils, strutils]
 
@@ -36,7 +38,7 @@ const MesonLauncherLines* = [
     "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
   "MESON_PYTHONPATH=$MESON_ROOT$CALLER_PYTHONPATH",
   "case $MESON_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
-  "PYTHONPATH=\"$MESON_PYTHONPATH\" exec python3 -m mesonbuild.mesonmain \"$@\"",
+  "PYTHONPATH=\"$MESON_PYTHONPATH\" exec python3 -P -m mesonbuild.mesonmain \"$@\"",
 ]
 
 package mesonSource:
@@ -52,7 +54,7 @@ package mesonSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    "python3 >=3.8"
+    "python3 >=3.11"
     "sh"
     "rm"
     "mkdir"
@@ -74,4 +76,4 @@ package mesonSource:
       shell "chmod +x $out/bin/meson"
 
   runtimeDeps:
-    "python3 >=3.8"
+    "python3 >=3.11"

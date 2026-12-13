@@ -56,7 +56,9 @@ const
     ## It exits with status 127 when neither holds `searx`. `PYTHONPATH` is
     ## the tree followed by the caller's non-empty entries; an empty entry
     ## (a leading, trailing or doubled `:`) would stand for the working
-    ## directory.
+    ## directory. `-P` keeps the working directory off `sys.path`, where `-m`
+    ## would otherwise put it first; it needs Python 3.11, and the add-on
+    ## host's interpreter is CPython 3.13 (see the header).
     "#!/bin/sh",
     "PREFIX=$out",
     "if [ ! -d \"$PREFIX/" & SitePackages & "/searx\" ]; then",
@@ -71,7 +73,7 @@ const
       "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
     "SEARXNG_PYTHONPATH=$PREFIX/" & SitePackages & "$CALLER_PYTHONPATH",
     "case $SEARXNG_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
-    "PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -m searx.webapp \"$@\"",
+    "PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -P -m searx.webapp \"$@\"",
   ]
 
 package searxngSource:
