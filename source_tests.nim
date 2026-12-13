@@ -262,6 +262,8 @@ const sourceTestFiles* = [
   "packages/source/rinutils/test_rinutils_source.nim",
   "packages/source/rsync/test_rsync_source.nim",
   "packages/source/sddm/test_sddm_source.nim",
+  "packages/source/sdl2-compat/test_sdl2_compat_source.nim",
+  "packages/source/sdl2-ttf/test_sdl2_ttf_source.nim",
   "packages/source/sdl3/test_sdl3_source.nim",
   "packages/source/searxng/test_searxng_source.nim",
   "packages/source/sed/test_sed_source.nim",
