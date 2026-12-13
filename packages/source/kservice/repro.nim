@@ -58,6 +58,10 @@
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
+# The public interface this recipe realizes. Importing it registers the
+# package's Nix realization for a recipe that reaches this one as a
+# workspace sibling; see the README, "KDE Frameworks 6 and Qt 6 in nix mode".
+import ../../interfaces/kservice/repro as kserviceInterface
 
 # ---------------------------------------------------------------------------
 # Package declaration

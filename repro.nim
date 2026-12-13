@@ -217,6 +217,24 @@ package reprobuildPackages:
       registerImplicitName = false,
       cacheable = false)
 
+    ## KDE Frameworks 6, Qt 6 and the graphics libraries a Qt consumer
+    ## gets: each source recipe brings in the public interface whose Nix
+    ## realization a nix-mode build of a KDE recipe resolves. The test
+    ## imports only the source recipes, so a recipe that stopped importing
+    ## its interface shows up as a missing package.
+    let kdeNixTest = buildNimUnittest.build(
+      source = "tests/test_kde_nix_realizations.nim",
+      binary = "build" / "test-bin" / ("build-test-kde-nix-realizations" & ExeExt),
+      actionId = "packages.build.kde-nix-realizations",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(kdeNixTest.action.id, ["gcc"])
+    let kdeNixTestRun = kdeNixTest.testBinary.run(
+      actionId = "packages.test-kde-nix-realizations",
+      after = @[kdeNixTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
     ## The platform coverage report's gate. It fails when a
     ## (package, platform) cell is realized by nothing and explained by
     ## nothing -- the state a new package or a new platform axis arrives in.
@@ -419,6 +437,7 @@ package reprobuildPackages:
     discard target("test-source-inventory", inventoryTests)
     discard target("test-source-graph", graphTestRun)
     discard target("test-tier-realizations", tierTestRun)
+    discard target("test-kde-nix-realizations", kdeNixTestRun)
     discard target("test-platform-coverage", coverageTestRun)
     discard target("test-everyday-coverage", everydayCoverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
@@ -431,7 +450,7 @@ package reprobuildPackages:
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
+        kdeNixTestRun, coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
         transferInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &

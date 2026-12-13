@@ -102,6 +102,57 @@ point it at the engine that will compile the recipes. Repositories outside the
 workspace are added with `--also <checkout>` (repeatable), for example
 `just audit-consumers --also ../../agent-harbor`.
 
+## KDE Frameworks 6 and Qt 6 in nix mode
+
+`extra-cmake-modules`, `qt6-base` and the KDE frameworks that have a recipe
+here and are not defined by reprobuild's stdlib (`kauth`, `kcmutils`,
+`kconfig`, `kcoreaddons`, `kdeclarative`, `kded`, `kglobalaccel`, `ki18n`,
+`kidletime`, `kio`, `kirigami`, `kitemmodels`, `knewstuff`, `knotifications`,
+`kpackage`, `kservice`, `ksolid`, `ksvg`, `kwidgetsaddons`, `kxmlgui`,
+`syntax-highlighting`) have an interface that realizes them from the pinned
+nixpkgs. A recipe that builds against them can then be built with
+`--tool-provisioning=nix` without first building Qt 6 and the frameworks from
+source. So do `libxkbcommon` and `mesa`, which the engine adds to the
+`buildDeps:` of every recipe that declares a `qt6-*` dependency. For example:
+
+```console
+repro build packages/source/attica --tool-provisioning=nix
+```
+
+- **Outputs and anchors.** nixpkgs' KDE builder moves a framework's CMake
+  package and headers to the `dev` output, and keeps the libraries, and the
+  tools the CMake targets name, in `out`. A framework's selector takes both
+  (`nixpkgs#kdePackages.kconfig^out,dev`) and is anchored on the CMake
+  package's config file (`lib/cmake/KF6Config/KF6ConfigConfig.cmake`), so a
+  realization that lacks it is refused before CMake runs. `dev` also lists
+  the framework's own dependencies in `nix-support/propagated-build-inputs`,
+  and the resolver puts those on the consumer's search paths as well. Qt
+  keeps its CMake packages in `out`.
+- **Each recipe imports its interface.** A recipe here that names `kconfig`
+  reaches the sibling recipe directory, `../kconfig`, before it looks in
+  `packages/interfaces/`. That directory's module defines the private
+  `kconfigSource`, so it imports `packages/interfaces/kconfig`, which makes
+  the public package and its Nix realization part of every compile that
+  reaches the recipe. `tests/test_kde_nix_realizations.nim` checks this for
+  every package listed above.
+- **Versions.** A Nix realization is what the pinned nixpkgs builds: KDE
+  Frameworks 6.20.0, Qt 6.10.1, libxkbcommon 1.11.0 and Mesa 25.3.1. The
+  recipes build Frameworks 6.10.0, Qt 6.8.1, libxkbcommon 1.13.2 and Mesa
+  24.0.9. Every range the catalog's recipes declare on these packages is a
+  lower bound that both satisfy.
+- **Not covered yet.** The frameworks reprobuild's stdlib defines
+  (`karchive`, `kcolorscheme`, `kconfigwidgets`, `kguiaddons`,
+  `kiconthemes`, `kwindowsystem` and others) keep the stdlib's realization,
+  which takes only the `out` output and so carries no CMake package, and
+  the stdlib's `qt6-tools` is anchored on `bin/qmake`, which nixpkgs'
+  `qttools` does not ship. Every framework recipe here except `attica` and
+  `kprison` depends on `qt6-tools`, so until reprobuild fixes it those two
+  are the only framework recipes in this catalog whose dependencies all
+  resolve in nix mode. `qt6-shadertools`, `qt6-wayland`, `wayland`, `eudev`
+  and `plasma-wayland-protocols` have no Nix realization at all yet;
+  `kdeclarative`, `kirigami`, `kidletime`, `ksolid` and `kwindowsystem`
+  depend on them.
+
 ## Platform coverage
 
 `just coverage` prints, for every package a cross-platform dev environment
