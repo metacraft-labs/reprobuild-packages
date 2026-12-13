@@ -68,6 +68,8 @@ suite "openalSoftSource source recipe":
     check cacheVars.anyIt(it.endsWith("ALSOFT_BACKEND_ALSA=ON"))
     # Linked, not dlopen()ed by soname at run time.
     check cacheVars.anyIt(it.endsWith("ALSOFT_DLOPEN=OFF"))
+    # The install prefix is the build tree's; it must not be baked in.
+    check cacheVars.anyIt(it.endsWith("ALSOFT_SEARCH_INSTALL_DATADIR=OFF"))
     check cacheVars.anyIt(it.endsWith(
       "CMAKE_IGNORE_PREFIX_PATH=/;/usr;/usr/local;/opt"))
     # Every other backend is named off rather than auto-detected.

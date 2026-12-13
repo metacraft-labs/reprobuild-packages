@@ -25,8 +25,10 @@
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library. Backends are linked rather than dlopen()ed by soname
 ## (`ALSOFT_DLOPEN=OFF`, as Nixpkgs), so each one is a DT_NEEDED entry that
-## resolves to the catalog's build, and the data directory is searched under
-## the install prefix (`ALSOFT_SEARCH_INSTALL_DATADIR=ON`, as Nixpkgs). Every
+## resolves to the catalog's build. The install prefix is not compiled into
+## the library (`ALSOFT_SEARCH_INSTALL_DATADIR=OFF`, upstream's default): here
+## it is the build tree's, so HRTF data is found through the XDG default
+## `/usr/share` of the composed system instead. Every
 ## backend is named ON or OFF, and each enabled one is also required
 ## (`ALSOFT_REQUIRE_*`), so configure fails instead of quietly dropping it.
 ## `CMAKE_IGNORE_PREFIX_PATH` keeps the bundled Find modules out of the
@@ -78,7 +80,7 @@ const
     "CMAKE_INSTALL_LIBDIR=lib",
     "CMAKE_IGNORE_PREFIX_PATH=/;/usr;/usr/local;/opt",
     "ALSOFT_DLOPEN=OFF",
-    "ALSOFT_SEARCH_INSTALL_DATADIR=ON",
+    "ALSOFT_SEARCH_INSTALL_DATADIR=OFF",
     "ALSOFT_BACKEND_WAVE=ON",
     "ALSOFT_BACKEND_PULSEAUDIO=OFF",
     "ALSOFT_BACKEND_PIPEWIRE=OFF",
