@@ -1,5 +1,6 @@
-import std/unittest
+import std/[os, sequtils, strutils, unittest]
 import repro_project_dsl
+import ../python_module_fixture
 import ./repro
 
 suite "Linux UAPI headers source recipe":
@@ -22,3 +23,40 @@ suite "Linux UAPI headers source recipe":
     check artifacts[0].packageName == "linuxHeadersSource"
     check artifacts[0].artifactName == "linux-headers"
     check artifacts[0].kind == dakExecutable
+
+when defined(linux):
+  suite "linux-headers command":
+    test "prints its own include tree, or nothing and fails":
+      let fixture = newFixtureDir("linux-headers-command")
+      defer: removeFixtureDir(fixture)
+      let outDir = fixture / "output prefix"
+      createDir(outDir / "include/linux")
+      let steps = registeredShellActions("linuxHeadersSource")
+        .mapIt(it.command).filterIt("bin/linux-headers" in it)
+      doAssert steps.len == 1
+      let run = runShellSteps(steps, fixture / "source", outDir)
+      doAssert run.code == 0, run.output
+      let expected = expandFilename(outDir / "include") & "\n"
+      # Directly, and through a profile symlink.
+      let profile = fixture / "profile" / "bin"
+      createDir(profile)
+      createSymlink(outDir / "bin/linux-headers", profile / "linux-headers")
+      # A planted tree beside the link must not be what it prints.
+      createDir(fixture / "profile" / "include/linux")
+      for command in [outDir / "bin/linux-headers", profile / "linux-headers"]:
+        let printed = runProgram([command], mergeStderr = false)
+        check printed.code == 0
+        check printed.output == expected
+      # A copy with no tree beside it prints nothing and fails.
+      let copied = fixture / "copied" / "bin"
+      createDir(copied)
+      copyFileWithPermissions(outDir / "bin/linux-headers",
+        copied / "linux-headers")
+      let missing = runProgram([copied / "linux-headers"],
+        mergeStderr = false)
+      check missing.code == 1
+      check missing.output == ""
+
+suite "linuxHeadersSource declarations":
+  test "declares what the command runs":
+    check registeredRuntimeDeps("linuxHeadersSource") == @["readlink"]

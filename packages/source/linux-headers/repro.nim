@@ -6,6 +6,14 @@
 
 import repro_project_dsl
 
+import ../launcher_root
+
+const LinuxHeadersCommand* = @["#!/bin/sh"] &
+  launcherRootLines("linux-headers", "root", "../include", "linux",
+    status = 1) & @["printf '%s\\n' \"$root\""]
+  ## `bin/linux-headers`: prints the include tree beside the directory its
+  ## resolved path is in, or prints nothing and fails when there is none.
+
 package linuxHeadersSource:
   versions:
     "6.6.142":
@@ -26,8 +34,11 @@ package linuxHeadersSource:
 
   executable `linux-headers`:
     build:
-      shell "make -C $extracted ARCH=x86_64 uapi-asm-generic && CPATH=\"$extracted/include/uapi:$extracted/arch/x86/include/uapi:$extracted/arch/x86/include/generated/uapi${CPATH:+:$CPATH}\" make -C $extracted ARCH=x86_64 headers_install INSTALL_HDR_PATH=$out"
-      shell "mkdir -p $out/bin; printf '#!/bin/sh\necho \"$(CDPATH= cd -- \"$(dirname -- \"$0\")/../include\" && pwd)\"\n' > $out/bin/linux-headers; chmod +x $out/bin/linux-headers"
+      shell "make -C \"$extracted\" ARCH=x86_64 uapi-asm-generic && CPATH=\"$extracted/include/uapi:$extracted/arch/x86/include/uapi:$extracted/arch/x86/include/generated/uapi${CPATH:+:$CPATH}\" make -C \"$extracted\" ARCH=x86_64 headers_install INSTALL_HDR_PATH=\"$out\""
+      shell "mkdir -p \"$out/bin\"; " &
+        writeScriptCommand(LinuxHeadersCommand, "\"$out/bin/linux-headers\"") &
+        "; chmod +x \"$out/bin/linux-headers\""
 
   runtimeDeps:
-    discard
+    ## The `linux-headers` command resolves its own path with `readlink`.
+    "readlink"

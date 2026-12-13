@@ -199,7 +199,7 @@ package reprobuildPackages:
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "cp", "chmod", "readlink"])
       elif name in ["test-gyp-source", "test-perl-source",
-                    "test-musl-source"]:
+                    "test-linux-headers-source", "test-musl-source"]:
         # Runs the recipe's launcher steps and the launcher itself.
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "cp", "mv", "chmod", "env", "readlink", "python3"])
