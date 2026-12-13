@@ -18,7 +18,8 @@ when defined(reproProviderMode) and defined(linux):
     interpreterRan: bool, modules: bool, staleRemoved: bool,
     stampPreserved: bool, aliasPresent: bool, coreKept: bool,
     programRelocated: bool, switchesKept: bool, othersUntouched: bool,
-    programRuns: string]
+    programRuns: string, outDir: string, scriptWritten: bool,
+    scriptRuns: string, aliasRuns: string]
 
   # The first lines of a program the `perl` recipe installs, verbatim from
   # Perl 5.40.0's `pod2man`, then a body.
@@ -56,10 +57,12 @@ when defined(reproProviderMode) and defined(linux):
       writeFile(prefix / "lib/perl5/5.38.2/strict.pm", "package strict; 1;\n")
     writeFile(outDir / "old-file", "stale\n")
     writeFile(outDir / ".stamps/keep", "keep\n")
-    writeFile(prefix / "bin/perl", "#!" & shellPath & "\n: > " &
-      quoteShell(ranMarker) & "\nexit 97\n")
-    setFilePermissions(prefix / "bin/perl",
-      {fpUserRead, fpUserWrite, fpUserExec})
+    # The interpreter, and the script the `perl` recipe runs it with.
+    for name in ["perl.real", "perl"]:
+      writeFile(prefix / "bin" / name, "#!" & shellPath & "\n: > " &
+        quoteShell(ranMarker) & "\nexit 97\n")
+      setFilePermissions(prefix / "bin" / name,
+        {fpUserRead, fpUserWrite, fpUserExec})
     # Programs installed beside the interpreter, and files the relocation
     # must leave alone.
     writeFile(prefix / "bin/pod2man", ShippedProgram)
@@ -71,7 +74,7 @@ when defined(reproProviderMode) and defined(linux):
       setFilePermissions(prefix / "bin" / program,
         {fpUserRead, fpUserWrite, fpUserExec})
     if layout == "missing-interpreter":
-      removeFile(prefix / "bin/perl")
+      removeFile(prefix / "bin/perl.real")
     # One tree per distribution, holding a file named after it and the
     # entry module it carries, if any.
     for distribution in PerlWithModulesDistributions:
@@ -110,7 +113,7 @@ when defined(reproProviderMode) and defined(linux):
     resetDslPortShellStateForPackage("perlWithModulesSource")
     buildPerlWithModulesSourcePackage()
     let actions = registeredShellActions("perlWithModulesSource")
-    doAssert actions.len == PerlWithModulesDistributions.len + 4
+    doAssert actions.len == PerlWithModulesDistributions.len + 5
     for action in actions:
       let command = dslPortSubstituteShellPlaceholders(
         action.command, "", root / "unused", outDir)
@@ -146,7 +149,25 @@ when defined(reproProviderMode) and defined(linux):
         readFile(outDir / "bin/other-interpreter") ==
           "#!/usr/bin/perl5.38\n1;\n" and
         readFile(outDir / "bin/shell-program") == "#!/bin/sh\nexit 0\n" and
-        readFile(outDir / "bin/perl") == readFile(prefix / "bin/perl")
+        readFile(outDir / "bin/perl.real") == readFile(prefix / "bin/perl.real")
+      result.outDir = outDir
+      result.scriptWritten = not symlinkExists(outDir / "bin/perl") and
+        readFile(outDir / "bin/perl") ==
+          PerlInterpreterScript.join("\n") & "\n" and
+        fpUserExec in getFilePermissions(outDir / "bin/perl")
+      # `bin/perl` runs the `perl.real` beside it: replace that with one that
+      # reports what it was given, and run `bin/perl` and its alias by path
+      # from an unrelated directory.
+      writeFile(outDir / "bin/perl.real", "#!" & shellPath &
+        "\nprintf '%s|' \"$PERL5LIB\" \"$LD_LIBRARY_PATH\" \"$@\"\n")
+      let script = uncontrolledExecCmdEx(quoteShellCommand(
+        @["env", "-u", "LD_LIBRARY_PATH", "PERL5LIB=/earlier lib",
+          outDir / "bin/perl", "first arg", "second"]), workingDir = trees)
+      result.scriptRuns = script.output.strip(leading = false, chars = {'\n'})
+      let alias = uncontrolledExecCmdEx(quoteShellCommand(
+        @["env", "-u", "PERL5LIB", "LD_LIBRARY_PATH=/earlier libs",
+          outDir / "bin/perl-with-modules", "-e", "1"]), workingDir = trees)
+      result.aliasRuns = alias.output.strip(leading = false, chars = {'\n'})
       # A relocated program runs the `perl` beside it: replace that with
       # one that reports its arguments, and run the program by its path
       # from an unrelated directory.
@@ -201,6 +222,22 @@ suite "perlWithModulesSource recipe":
       check assembled.staleRemoved
       check assembled.stampPreserved
       check assembled.aliasPresent
+
+    test "bin/perl puts lib/perl5 alone on PERL5LIB and runs perl.real":
+      # Perl adds `5.40.0` and `5.40.0/x86_64-linux` under that entry
+      # itself; a Perl of another version that a build starts below this
+      # one adds neither.
+      let assembled = assembleFixture("plain")
+      check assembled.code == 0
+      check assembled.scriptWritten
+      check not assembled.interpreterRan
+      let prefix = assembled.outDir
+      check assembled.scriptRuns == prefix & "/lib/perl5:/earlier lib|" &
+        prefix & "/lib|first arg|second|"
+      check assembled.aliasRuns == prefix & "/lib/perl5|" & prefix &
+        "/lib:/earlier libs|-e|1|"
+      check "5.40.0" notin assembled.scriptRuns
+      check "x86_64-linux" notin assembled.scriptRuns
 
     test "programs installed for /usr/bin/perl run the perl beside them":
       let assembled = assembleFixture("plain")

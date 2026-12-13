@@ -170,9 +170,9 @@ package reprobuildPackages:
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
       elif name == "test-perl-with-modules-source":
         # Runs the assembly against a fixture Perl prefix and fixture
-        # distribution commands.
+        # distribution commands, then the written `bin/perl` under `env`.
         appendRegisteredActionToolIdentityRefs(executed.id,
-          ["sh", "mkdir", "find", "rm", "cp", "chmod", "sed", "ln"])
+          ["sh", "mkdir", "find", "rm", "cp", "chmod", "sed", "ln", "env"])
       elif name == "test-perl-module-tree":
         # Publishes fixture distributions with the shared steps.
         appendRegisteredActionToolIdentityRefs(executed.id,

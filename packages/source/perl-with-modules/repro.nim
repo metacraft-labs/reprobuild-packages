@@ -15,31 +15,51 @@
 ## distribution recipes publish (`packages/source/perl-<distribution>`,
 ## built with `packages/source/perl_module_tree.nim`). Running a
 ## distribution's command (`perl-moo`) prints its tree. The trees go into
-## the interpreter's own library directory, `lib/perl5/<version>`, which the
-## copied `bin/perl` puts on `@INC` by itself. A consumer therefore runs
-## `perl` with no `PERL5LIB`, exactly as it runs the catalog's `perl`, and
-## `bin/perl-with-modules` is the same interpreter under the package's name.
-## A file that would replace one already in that directory (a core module,
-## or another distribution's file) stops the build.
+## the interpreter's own library directory, `lib/perl5/<version>`, which
+## `bin/perl` puts on `@INC` by itself (see "The interpreter"). A consumer
+## therefore runs `perl` with no `PERL5LIB`, exactly as it runs the
+## catalog's `perl`, and `bin/perl-with-modules` is the same interpreter
+## under the package's name. A file that would replace one already in that
+## directory (a core module, or another distribution's file) stops the
+## build.
 ##
 ## Nothing runs the assembled interpreter. As in `python3-with-modules`, the
 ## copied layout is inspected instead: the build checks that it holds
 ## exactly one core library directory and that the entry modules arrived.
 ## Neither a bootstrap `perl` nor the build host's `perl` takes part.
 ##
+## ## The interpreter
+##
+## The `perl` recipe installs the interpreter as `bin/perl.real`, beside a
+## `bin/perl` script that runs it. The interpreter's compiled-in `@INC`
+## names `/usr`, so that script exports a `PERL5LIB` naming
+## `lib/perl5/5.40.0` and its `x86_64-linux` directory, and every process
+## started below it inherits the variable. A Perl of another version started
+## there loads this library's `Config.pm` and stops with "Perl lib version
+## (5.40.0) doesn't match executable". The solvers' builds start one: they
+## run `pod2man` by name, and in path mode on a host that has Perl, the
+## `/usr/bin` that holds `cmake` comes first on the build's `PATH`, so that
+## is the host's `pod2man` under the host's Perl. The assembly therefore
+## replaces `bin/perl` with a script that exports `lib/perl5` alone. Perl
+## adds the `5.40.0/x86_64-linux` and `5.40.0` directories under a
+## `PERL5LIB` entry by itself, so this interpreter searches its library in
+## the same order as before, while a Perl of another version adds neither
+## and finds no module in `lib/perl5`. Nixpkgs' wrapper likewise puts an
+## unversioned directory, `lib/perl5/site_perl`, on `PERL5LIB`. The script
+## sets `LD_LIBRARY_PATH` for `lib/libperl.so` as the `perl` recipe's does,
+## and finds its prefix from `$0` without running `dirname`.
+##
 ## ## Programs
 ##
 ## The Perl programs that the `perl` recipe installs beside the interpreter
 ## (`pod2man`, `prove`, `perldoc`, ...) start with `#!/usr/bin/perl`, the
 ## interpreter its `Configure -Dprefix=/usr` names. Run from this prefix,
-## each would start whatever Perl the machine has at that path, and through
-## the `PERL5LIB` that `bin/perl` exports, a program started from a script
-## (the solvers' build runs `pod2man` that way) would hand that Perl this
-## library, compiled modules and all. The assembly therefore rewrites that
-## first line into a `/bin/sh` preamble that runs the `perl` in the same
-## directory with `-x`, which skips to the original line, now `#!perl`, and
-## keeps its switches. Nixpkgs gets the same result by rewriting the line
-## to its own Perl's store path, which a relocatable tree cannot name.
+## each would start whatever Perl the machine has at that path, or fail on a
+## machine with none. The assembly therefore rewrites that first line into a
+## `/bin/sh` preamble that runs the `perl` in the same directory with `-x`,
+## which skips to the original line, now `#!perl`, and keeps its switches.
+## Nixpkgs gets the same result by rewriting the line to its own Perl's
+## store path, which a relocatable tree cannot name.
 ##
 ## ## Modules
 ##
@@ -109,6 +129,17 @@ const
   PerlProgramInterpreterLine* = "#!/usr/bin/perl"
     ## The first line of the programs the `perl` recipe installs; see
     ## "Programs" in the header.
+  PerlInterpreterScript* = [
+    "#!/bin/sh",
+    "case $0 in */*) BIN_DIR=${0%/*} ;; *) BIN_DIR=. ;; esac",
+    "prefix=$(CDPATH= cd -- \"$BIN_DIR/..\" && pwd)",
+    "export LD_LIBRARY_PATH=" &
+      "\"$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"",
+    "export PERL5LIB=\"$prefix/lib/perl5${PERL5LIB:+:$PERL5LIB}\"",
+    "exec \"$prefix/bin/perl.real\" \"$@\"",
+  ]
+    ## The lines of the `bin/perl` the assembly writes; see "The
+    ## interpreter" in the header.
 
   CoreLibraryScript* =
     "set -- \"$out\"/lib/perl5/5.*/strict.pm; " &
@@ -122,14 +153,23 @@ const
 proc copyInterpreterCommand*(perlPrefix: string): string =
   ## Replaces everything in `$out` except the engine's `.stamps` with a
   ## copy of the source-built Perl prefix. Refuses before touching `$out`
-  ## when the prefix has no interpreter.
+  ## when the prefix has no interpreter, `bin/perl.real`.
   "PERL_PREFIX=" & quoteShell(perlPrefix) & "; " &
-    "test -x \"$PERL_PREFIX/bin/perl\" || { " &
+    "test -x \"$PERL_PREFIX/bin/perl.real\" || { " &
     "printf '%s\\n' 'source Perl interpreter missing' >&2; exit 1; }; " &
     "mkdir -p \"$out\"; " &
     "find \"$out\" -mindepth 1 -maxdepth 1 ! -name .stamps " &
     "-exec rm -rf -- {} +; " &
     "cp -a \"$PERL_PREFIX\"/. \"$out/\"; chmod -R u+w \"$out\""
+
+proc writeInterpreterCommand*(): string =
+  ## Replaces the copied `bin/perl` with `PerlInterpreterScript`. The old
+  ## file is removed first, so that a link is never written through.
+  var lines = ""
+  for line in PerlInterpreterScript:
+    lines.add(" " & quoteShell(line))
+  "rm -f \"$out/bin/perl\"; printf '%s\\n'" & lines &
+    " > \"$out/bin/perl\"; chmod 0755 \"$out/bin/perl\""
 
 proc relocateProgramsCommand*(): string =
   ## Rewrites the first line of each program in the copied `bin/` that
@@ -208,6 +248,7 @@ package perlWithModulesSource:
     ## The assembled interpreter. `bin/perl` beside it is the same program.
     build:
       shell copyInterpreterCommand(sourcePackageInstallPath("perl", "usr"))
+      shell writeInterpreterCommand()
       shell relocateProgramsCommand()
       for distribution in PerlWithModulesDistributions:
         shell addDistributionCommand(distribution)
