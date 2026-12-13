@@ -1,6 +1,5 @@
 ## source-highlight -- GNU Source-highlight, the source code colourizer
-## (`source-highlight`, `src-hilite-lesspipe.sh` and the
-## `libsource-highlight` C++ library).
+## (`source-highlight` and the `libsource-highlight` C++ library).
 ##
 ## The canonical identity of the package, so that profiles, data files and
 ## provisioning contributions name it the same way everywhere. Its source

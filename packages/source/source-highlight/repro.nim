@@ -3,10 +3,13 @@
 ##
 ## `source-highlight` renders source code as HTML, XHTML, LaTeX, ANSI
 ## terminal escapes and other formats, from language definitions for about
-## a hundred languages. AsciiDoc runs it for `[source]` blocks, and
-## `less` runs it through `src-hilite-lesspipe.sh` (set `LESSOPEN` to
-## `| src-hilite-lesspipe.sh %s`). The same engine is the C++ library
-## `libsource-highlight`, with its headers and `source-highlight.pc`.
+## a hundred languages; AsciiDoc runs it for `[source]` blocks. The same
+## engine is the C++ library `libsource-highlight`, with its headers and
+## `source-highlight.pc`. Upstream's shell scripts (`src-hilite-lesspipe.sh`
+## for `less`, `source-highlight-esc.sh`, `cpp2html` and `java2html`) are
+## installed but not published: configure writes the build's `bash` into
+## their `#!` lines, and the `less` script hands archives to Debian's
+## `lesspipe`, which the catalog's `less` does not provide.
 ##
 ## The build is upstream's Autotools one, against the catalog's Boost:
 ## Source-highlight compiles its language definitions to Boost.Regex
