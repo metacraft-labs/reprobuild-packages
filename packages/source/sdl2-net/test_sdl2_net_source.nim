@@ -68,4 +68,4 @@ suite "sdl2NetSource source recipe":
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2NetSource")
-    check artifacts.mapIt(it.artifactName) == @["sdl2Net"]
+    check artifacts.mapIt(it.artifactName) == @["libSDL2_net"]

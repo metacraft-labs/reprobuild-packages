@@ -16,7 +16,7 @@ package `sdl2-compat`:
     "2.32.74":
       sourceRepository = "https://github.com/libsdl-org/sdl2-compat"
 
-  library sdl2:
+  library libSDL2:
     ## `libSDL2-2.0.so.0`, the static `libSDL2main.a` and `libSDL2_test.a`,
     ## the `SDL2/` headers, `sdl2.pc` (also as `sdl2-compat.pc`),
     ## `sdl2-config` and the `SDL2` CMake package.

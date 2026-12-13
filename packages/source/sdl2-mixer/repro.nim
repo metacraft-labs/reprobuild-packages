@@ -10,8 +10,10 @@
 ## A776 3BE6 and RSA key 0900 1043 63B4 C9D4 223D E149 D913 FE7D 4B61 D39B).
 ## The SHA-256 below is that of the verified archive.
 ##
-## License: zlib; the bundled Timidity MIDI synthesizer is under the
-## Artistic License, and dr_flac and minimp3 are public domain.
+## License: zlib; the bundled Timidity MIDI synthesizer is offered under
+## the GPL, the LGPL or the Artistic License (`src/codecs/timidity/README`),
+## and this recipe takes it under the Artistic License; dr_flac and minimp3
+## are public domain.
 ## Verification: the contract tests check the fetch, the dependencies and the
 ## configure options. The SDL2 family check in
 ## `packages/source/sdl2-compat/tests` opens a built copy on SDL's dummy audio
@@ -25,7 +27,9 @@
 ## (dr_flac, minimp3, Timidity), which need no library. Upstream's
 ## `find_package(Vorbis REQUIRED)` fails configure when libvorbis is
 ## missing, `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
-## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's probes out of the host's `/usr`.
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
+## host's `/usr` (not the compiler's own default paths, nor pkg-config's;
+## see the sdl3 recipe).
 ## Upstream prefers CMake package configs; `CMAKE_FIND_PACKAGE_PREFER_CONFIG`
 ## is off so its own Find modules locate the catalog's autotools-built
 ## libvorbis and libogg.
@@ -117,7 +121,7 @@ package sdl2MixerSource:
   config:
     discard
 
-  library sdl2Mixer:
+  library libSDL2_mixer:
     ## `libSDL2_mixer-2.0.so.0`, with `SDL2/SDL_mixer.h`, `SDL2_mixer.pc`
     ## and the `SDL2_mixer` CMake package.
     discard
@@ -129,7 +133,7 @@ package sdl2MixerSource:
         srcDir = "./src",
         generator = "Ninja",
         cacheVars = @Sdl2MixerCmakeOptions)
-      discard pkg.library("sdl2Mixer")
+      discard pkg.library("libSDL2_mixer")
     finally:
       clearCurrentOwningPackageOverride()
 

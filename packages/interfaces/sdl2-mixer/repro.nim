@@ -14,7 +14,7 @@ package `sdl2-mixer`:
     "2.8.2":
       sourceRepository = "https://github.com/libsdl-org/SDL_mixer"
 
-  library sdl2Mixer:
+  library libSDL2_mixer:
     ## `libSDL2_mixer-2.0.so.0`, `SDL2/SDL_mixer.h`, `SDL2_mixer.pc` and the
     ## `SDL2_mixer` CMake package.
     kind shared

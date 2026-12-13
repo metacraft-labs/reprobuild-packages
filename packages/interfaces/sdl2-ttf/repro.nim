@@ -14,7 +14,7 @@ package `sdl2-ttf`:
     "2.24.0":
       sourceRepository = "https://github.com/libsdl-org/SDL_ttf"
 
-  library sdl2Ttf:
+  library libSDL2_ttf:
     ## `libSDL2_ttf-2.0.so.0`, `SDL2/SDL_ttf.h`, `SDL2_ttf.pc` and the
     ## `SDL2_ttf` CMake package.
     kind shared

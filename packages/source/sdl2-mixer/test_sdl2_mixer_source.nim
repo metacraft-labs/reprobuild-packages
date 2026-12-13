@@ -78,4 +78,4 @@ suite "sdl2MixerSource source recipe":
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2MixerSource")
-    check artifacts.mapIt(it.artifactName) == @["sdl2Mixer"]
+    check artifacts.mapIt(it.artifactName) == @["libSDL2_mixer"]

@@ -19,7 +19,9 @@
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library, shared only, without the sample programs.
 ## `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` makes a missing SDL2 fail configure, and
-## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's probes out of the host's `/usr`.
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
+## host's `/usr` (not the compiler's own default paths, nor pkg-config's;
+## see the sdl3 recipe).
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/SDL2_net/package.nix` (2.4.0,
 ## autotools, SDL2 only). Spack has no SDL2_net package. Neither exposes a
@@ -76,7 +78,7 @@ package sdl2NetSource:
   config:
     discard
 
-  library sdl2Net:
+  library libSDL2_net:
     ## `libSDL2_net-2.0.so.0`, with `SDL2/SDL_net.h`, `SDL2_net.pc` and the
     ## `SDL2_net` CMake package.
     discard
@@ -88,7 +90,7 @@ package sdl2NetSource:
         srcDir = "./src",
         generator = "Ninja",
         cacheVars = @Sdl2NetCmakeOptions)
-      discard pkg.library("sdl2Net")
+      discard pkg.library("libSDL2_net")
     finally:
       clearCurrentOwningPackageOverride()
 

@@ -21,8 +21,10 @@
 ## library, shared only, without the sample programs. FreeType comes from
 ## the catalog (`SDL2TTF_VENDORED=OFF`), never from the copy in the archive.
 ## `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` makes a missing SDL2 fail configure, and
-## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's probes out of the host's `/usr`,
-## where FindFreetype would otherwise find a host FreeType.
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
+## host's `/usr`, where FindFreetype would otherwise find a host FreeType
+## (it does not cover the compiler's own default paths; see the sdl3
+## recipe).
 ##
 ## HarfBuzz text shaping is off (`SDL2TTF_HARFBUZZ=OFF`), as upstream's
 ## default and Spack have it. Nixpkgs links HarfBuzz; the catalog's harfbuzz
@@ -93,7 +95,7 @@ package sdl2TtfSource:
   config:
     discard
 
-  library sdl2Ttf:
+  library libSDL2_ttf:
     ## `libSDL2_ttf-2.0.so.0`, with `SDL2/SDL_ttf.h`, `SDL2_ttf.pc` and the
     ## `SDL2_ttf` CMake package.
     discard
@@ -105,7 +107,7 @@ package sdl2TtfSource:
         srcDir = "./src",
         generator = "Ninja",
         cacheVars = @Sdl2TtfCmakeOptions)
-      discard pkg.library("sdl2Ttf")
+      discard pkg.library("libSDL2_ttf")
     finally:
       clearCurrentOwningPackageOverride()
 

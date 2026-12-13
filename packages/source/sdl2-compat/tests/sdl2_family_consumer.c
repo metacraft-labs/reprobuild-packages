@@ -7,8 +7,8 @@
  * linked, then exits 0 only if each check passed.
  *
  * Usage: sdl2_family_consumer [font.ttf]
- * With a font, SDL2_ttf also renders a line of text through FreeType and
- * HarfBuzz; without one it only checks the libraries' versions.
+ * With a font, SDL2_ttf also renders a line of text through FreeType;
+ * without one it only checks the libraries' versions.
  */
 #include <SDL.h>
 #include <SDL_image.h>
@@ -36,6 +36,8 @@ static void print_version(const char *name, const SDL_version *v) {
 }
 
 /* A 2x2 RGBA PNG (red, green, blue, white). */
+static unsigned char jpeg_buffer[16384];
+
 static const unsigned char png_2x2[] = {
     0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
     0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02,
@@ -53,6 +55,18 @@ static void check_core(void) {
   print_version("SDL2 API (linked)", &linked);
   printf("SDL revision %s\n", SDL_GetRevision());
   CHECK(linked.major == 2 && linked.minor >= 30, "SDL2 API is 2.30 or later");
+
+  /* The video drivers SDL3 was built with: the recipe asks for Wayland and
+   * X11 (and the dummy driver this program runs on). */
+  int have_wayland = 0, have_x11 = 0;
+  for (int i = 0; i < SDL_GetNumVideoDrivers(); i++) {
+    const char *name = SDL_GetVideoDriver(i);
+    printf("video driver available: %s\n", name);
+    if (strcmp(name, "wayland") == 0) have_wayland = 1;
+    if (strcmp(name, "x11") == 0) have_x11 = 1;
+  }
+  CHECK(have_wayland, "SDL3 has the Wayland video driver");
+  CHECK(have_x11, "SDL3 has the X11 video driver");
 
   SDL_Window *window = SDL_CreateWindow("consumer", SDL_WINDOWPOS_UNDEFINED,
                                         SDL_WINDOWPOS_UNDEFINED, 64, 32, 0);
@@ -82,7 +96,9 @@ static void check_ttf(const char *font_path) {
   CHECK(major == 2, "SDL2_ttf reports FreeType 2");
   TTF_GetHarfBuzzVersion(&major, &minor, &patch);
   printf("HarfBuzz %d.%d.%d\n", major, minor, patch);
-  CHECK(major > 0, "SDL2_ttf was built with HarfBuzz");
+  /* The recipe builds SDL2_ttf with SDL2TTF_HARFBUZZ=OFF. */
+  CHECK(major == 0 && minor == 0 && patch == 0,
+        "SDL2_ttf was built without HarfBuzz, as its recipe asks");
   if (font_path != NULL) {
     TTF_Font *font = TTF_OpenFont(font_path, 16);
     CHECK(font != NULL, "open the font");
@@ -95,6 +111,83 @@ static void check_ttf(const char *font_path) {
     }
   }
   TTF_Quit();
+}
+
+static unsigned char *put_be32(unsigned char *p, unsigned v) {
+  p[0] = v >> 24; p[1] = v >> 16; p[2] = v >> 8; p[3] = v;
+  return p + 4;
+}
+
+static unsigned char *put_be16(unsigned char *p, unsigned v) {
+  p[0] = v >> 8; p[1] = v;
+  return p + 2;
+}
+
+/* A 16x1 uncompressed ILBM image with `planes` bitplanes, all zero. With
+ * `ham`, its CAMG chunk sets the HAM view mode and it carries a 16-colour
+ * palette. Returns the file's length. */
+static size_t make_lbm(unsigned char *buf, unsigned planes, int ham) {
+  unsigned char *p = buf;
+  memcpy(p, "FORM", 4); p += 4;
+  unsigned char *form_size = p; p += 4;
+  memcpy(p, "ILBM", 4); p += 4;
+  memcpy(p, "BMHD", 4); p = put_be32(p + 4, 20);
+  p = put_be16(p, 16); p = put_be16(p, 1);          /* w, h */
+  p = put_be16(p, 0); p = put_be16(p, 0);           /* x, y */
+  *p++ = planes; *p++ = 0; *p++ = 0; *p++ = 0;      /* planes, mask, comp, pad */
+  p = put_be16(p, 0); *p++ = 1; *p++ = 1;           /* tcolor, aspect */
+  p = put_be16(p, 16); p = put_be16(p, 1);          /* page size */
+  memcpy(p, "CAMG", 4); p = put_be32(p + 4, 4);
+  p = put_be32(p, ham ? 0x0800 : 0);
+  if (ham) {
+    memcpy(p, "CMAP", 4); p = put_be32(p + 4, 48);
+    memset(p, 0x80, 48); p += 48;
+  }
+  memcpy(p, "BODY", 4); p = put_be32(p + 4, planes * 2);
+  memset(p, 0, planes * 2); p += planes * 2;
+  put_be32(form_size, (unsigned)(p - buf - 8));
+  return (size_t)(p - buf);
+}
+
+static int lbm_loads(unsigned planes, int ham) {
+  static unsigned char buf[512];
+  size_t len = make_lbm(buf, planes, ham);
+  SDL_RWops *rw = SDL_RWFromConstMem(buf, (int)len);
+  if (rw == NULL || !IMG_isLBM(rw)) {
+    if (rw != NULL) SDL_RWclose(rw);
+    return -1;
+  }
+  SDL_Surface *image = IMG_LoadTyped_RW(rw, 1, "LBM");
+  int ok = image != NULL && image->w == 16 && image->h == 1;
+  SDL_FreeSurface(image);
+  return ok;
+}
+
+static void check_lbm(void) {
+  CHECK(lbm_loads(6, 1) == 1, "load a HAM6 LBM image");
+  CHECK(lbm_loads(8, 1) == 1, "load a HAM8 LBM image");
+  CHECK(lbm_loads(24, 0) == 1, "load a 24-bitplane LBM image");
+  CHECK(lbm_loads(4, 0) == 1, "load a 4-bitplane LBM image");
+  /* HAM needs 6 or 8 bitplanes (upstream SDL_image 7c5ff89). */
+  CHECK(lbm_loads(24, 1) == 0, "reject a HAM LBM image with 24 bitplanes");
+  CHECK(lbm_loads(12, 1) == 0, "reject a HAM LBM image with 12 bitplanes");
+  CHECK(lbm_loads(12, 0) == 0, "reject an LBM image with 12 bitplanes");
+}
+
+/* Encode a surface as JPEG through libjpeg and decode it again. */
+static void check_jpeg(SDL_Surface *rgba) {
+  SDL_RWops *out = SDL_RWFromMem(jpeg_buffer, sizeof jpeg_buffer);
+  CHECK(out != NULL && IMG_SaveJPG_RW(rgba, out, 0, 90) == 0,
+        "encode a JPEG");
+  if (out == NULL) return;
+  Sint64 len = SDL_RWtell(out);
+  SDL_RWclose(out);
+  SDL_RWops *in = SDL_RWFromConstMem(jpeg_buffer, (int)len);
+  CHECK(in != NULL && IMG_isJPG(in), "recognise the JPEG");
+  SDL_Surface *back = IMG_Load_RW(in, 1);
+  CHECK(back != NULL && back->w == rgba->w && back->h == rgba->h,
+        "decode the JPEG");
+  SDL_FreeSurface(back);
 }
 
 static void check_image(void) {
@@ -113,10 +206,12 @@ static void check_image(void) {
       const unsigned char *px = rgba->pixels;
       CHECK(px[0] == 255 && px[1] == 0 && px[2] == 0 && px[3] == 255,
             "the first pixel is opaque red");
+      check_jpeg(rgba);
       SDL_FreeSurface(rgba);
     }
     SDL_FreeSurface(image);
   }
+  check_lbm();
 }
 
 static void check_mixer(void) {

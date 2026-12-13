@@ -12,7 +12,7 @@ package `sdl2-net`:
     "2.4.0":
       sourceRepository = "https://github.com/libsdl-org/SDL_net"
 
-  library sdl2Net:
+  library libSDL2_net:
     ## `libSDL2_net-2.0.so.0`, `SDL2/SDL_net.h`, `SDL2_net.pc` and the
     ## `SDL2_net` CMake package.
     kind shared

@@ -73,4 +73,4 @@ suite "sdl2TtfSource source recipe":
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2TtfSource")
-    check artifacts.mapIt(it.artifactName) == @["sdl2Ttf"]
+    check artifacts.mapIt(it.artifactName) == @["libSDL2_ttf"]

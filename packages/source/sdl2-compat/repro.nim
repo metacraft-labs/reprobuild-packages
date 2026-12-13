@@ -26,7 +26,9 @@
 ## libraries. SDL3 is needed at build time for its headers only (the
 ## library is dlopen()ed); `CMAKE_REQUIRE_FIND_PACKAGE_SDL3` makes a missing
 ## SDL3 fail configure instead of falling back to a header search, and
-## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's probes out of the host's `/usr`.
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
+## host's `/usr` (not the compiler's own default paths, nor pkg-config's;
+## see the sdl3 recipe).
 ## The X11 headers are needed for `SDL_syswm.h` (Nixpkgs' X11 support). The
 ## test programs are not built (they probe OpenGL), and no static
 ## `libSDL2.a` is built (upstream's default).
@@ -123,7 +125,7 @@ package sdl2CompatSource:
     ## Nixpkgs builds with X11 on Linux (upstream `SDL2COMPAT_X11`).
     x11: bool = true
 
-  library sdl2:
+  library libSDL2:
     ## `libSDL2-2.0.so.0`, `libSDL2main.a` and `libSDL2_test.a`, with the
     ## `SDL2/` headers, `sdl2.pc` and `sdl2-compat.pc`, `sdl2-config` and
     ## the `SDL2` CMake package.
@@ -139,7 +141,7 @@ package sdl2CompatSource:
           readConfigurable[bool]("package.sdl2CompatSource.x11")),
         allowSourceWrites = true,
         srcPatches = @Sdl2CompatSrcPatches)
-      discard pkg.library("sdl2")
+      discard pkg.library("libSDL2")
     finally:
       clearCurrentOwningPackageOverride()
 

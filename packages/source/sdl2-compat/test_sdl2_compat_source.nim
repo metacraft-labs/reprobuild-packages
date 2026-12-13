@@ -25,6 +25,8 @@ proc cmakeActions(subcommand: string): seq[BuildActionDef] =
         action.call.subcommand == subcommand:
       result.add(action)
 
+const RecipeSource = staticRead("repro.nim")
+
 suite "sdl2CompatSource source recipe":
   test "pins the signed upstream release archive":
     let spec = registeredFetchSpec("sdl2CompatSource")
@@ -75,7 +77,9 @@ suite "sdl2CompatSource source recipe":
     check Sdl2CompatSrcPatches[0].contains("sdl2-compat.pc")
     check Sdl2CompatSrcPatches[0].startsWith("grep -q ")
     check Sdl2CompatSrcPatches[0].endsWith(">> src/CMakeLists.txt")
+    # The build applies it (the unit-mode graph emits no patch action).
+    check "srcPatches = @Sdl2CompatSrcPatches" in RecipeSource
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2CompatSource")
-    check artifacts.mapIt(it.artifactName) == @["sdl2"]
+    check artifacts.mapIt(it.artifactName) == @["libSDL2"]
