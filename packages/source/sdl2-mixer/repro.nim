@@ -1,0 +1,139 @@
+## SDL2_mixer built from its upstream release.
+##
+## SDL2_mixer mixes sound effects and decodes music (WAVE, Ogg Vorbis, FLAC,
+## MP3, MIDI) for SDL 2 programs. Here it builds against `sdl2-compat`.
+##
+## Source: the release archive `SDL2_mixer-2.8.2.tar.gz` from libsdl.org
+## (the GitHub release asset is byte-identical). Upstream publishes no
+## checksum file; the archive carries detached OpenPGP signatures by Sam
+## Lantinga, and both verify (DSA key 1528 635D 8053 A57F 77D1 E086 30A5 9377
+## A776 3BE6 and RSA key 0900 1043 63B4 C9D4 223D E149 D913 FE7D 4B61 D39B).
+## The SHA-256 below is that of the verified archive.
+##
+## License: zlib; the bundled Timidity MIDI synthesizer is under the
+## Artistic License, and dr_flac and minimp3 are public domain.
+## Verification: the contract tests check the fetch, the dependencies and the
+## configure options. The SDL2 family check in
+## `packages/source/sdl2-compat/tests` opens a built copy on SDL's dummy audio
+## driver, initialises Ogg Vorbis and plays a WAVE sample.
+##
+## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
+## library, shared only, without the sample programs. Ogg Vorbis is decoded
+## by the catalog's libvorbis (`SDL2MIXER_VORBIS=VORBISFILE`, as Nixpkgs),
+## linked rather than loaded at run time (`SDL2MIXER_DEPS_SHARED=OFF`, as
+## Nixpkgs). FLAC, MP3 and MIDI use the decoders bundled with SDL2_mixer
+## (dr_flac, minimp3, Timidity), which need no library. Upstream's
+## `find_package(Vorbis REQUIRED)` fails configure when libvorbis is
+## missing, `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's probes out of the host's `/usr`.
+## Upstream prefers CMake package configs; `CMAKE_FIND_PACKAGE_PREFER_CONFIG`
+## is off so its own Find modules locate the catalog's autotools-built
+## libvorbis and libogg.
+##
+## Off where Nixpkgs links a library: Opus (opusfile), MOD (libxmp),
+## WavPack, Game Music Emu, FluidSynth, libFLAC and mpg123, none of which
+## the catalog builds yet. FLAC and MP3 still play through the bundled
+## decoders. Open for the catalog's owners.
+##
+## Prior art: Nixpkgs `pkgs/by-name/sd/SDL2_mixer/package.nix` (2.8.2,
+## autotools). Spack has no SDL2_mixer package. Nixpkgs exposes only the
+## autotools `sdltest` check, so this recipe declares no option.
+
+import repro_project_dsl
+import repro_dsl_stdlib/constructors
+import repro_dsl_stdlib/types/package_result
+
+const
+  Sdl2MixerVersion* = "2.8.2"
+  Sdl2MixerSourceUrl* =
+    "https://www.libsdl.org/projects/SDL_mixer/release/SDL2_mixer-" &
+      Sdl2MixerVersion & ".tar.gz"
+  Sdl2MixerSourceHash* =
+    "938dff531d00ace2296557a6599abe6f34599e2f34f0a4a08a397e2ccac8b8f7"
+  Sdl2MixerSourceRepository* = "https://github.com/libsdl-org/SDL_mixer"
+  Sdl2MixerCmakeOptions* = [
+    "CMAKE_BUILD_TYPE=Release",
+    "CMAKE_INSTALL_LIBDIR=lib",
+    "CMAKE_IGNORE_PREFIX_PATH=/;/usr;/usr/local;/opt",
+    "CMAKE_REQUIRE_FIND_PACKAGE_SDL2=ON",
+    "CMAKE_FIND_PACKAGE_PREFER_CONFIG=OFF",
+    "BUILD_SHARED_LIBS=ON",
+    "SDL2MIXER_INSTALL=ON",
+    "SDL2MIXER_VENDORED=OFF",
+    "SDL2MIXER_DEPS_SHARED=OFF",
+    "SDL2MIXER_SAMPLES=OFF",
+    "SDL2MIXER_CMD=ON",
+    "SDL2MIXER_WAVE=ON",
+    "SDL2MIXER_VORBIS=VORBISFILE",
+    "SDL2MIXER_VORBIS_VORBISFILE_SHARED=OFF",
+    "SDL2MIXER_FLAC=ON",
+    "SDL2MIXER_FLAC_DRFLAC=ON",
+    "SDL2MIXER_FLAC_LIBFLAC=OFF",
+    "SDL2MIXER_MP3=ON",
+    "SDL2MIXER_MP3_MINIMP3=ON",
+    "SDL2MIXER_MP3_MPG123=OFF",
+    "SDL2MIXER_MIDI=ON",
+    "SDL2MIXER_MIDI_TIMIDITY=ON",
+    "SDL2MIXER_MIDI_FLUIDSYNTH=OFF",
+    "SDL2MIXER_MOD=OFF",
+    "SDL2MIXER_OPUS=OFF",
+    "SDL2MIXER_WAVPACK=OFF",
+    "SDL2MIXER_GME=OFF",
+  ]
+  Sdl2MixerNativeBuildDeps* = [
+    "cmake >=3.23",
+    "ninja >=1.10",
+    "gcc >=11",
+  ]
+  Sdl2MixerBuildDeps* = [
+    "sdl2-compat >=2.30",
+    "libvorbis >=1.3",
+    "libogg >=1.3",
+  ]
+
+package sdl2MixerSource:
+  versions:
+    "2.8.2":
+      sourceRevision = "release-" & Sdl2MixerVersion
+      sourceUrl = Sdl2MixerSourceUrl
+      sourceRepository = Sdl2MixerSourceRepository
+
+  fetch:
+    url: Sdl2MixerSourceUrl
+    sha256: Sdl2MixerSourceHash
+    extractStrip: 1
+
+  nativeBuildDeps:
+    "cmake >=3.23"
+    "ninja >=1.10"
+    "gcc >=11"
+
+  buildDeps:
+    "sdl2-compat >=2.30"
+    "libvorbis >=1.3"
+    ## `vorbisfile.h` includes `ogg/ogg.h`.
+    "libogg >=1.3"
+
+  config:
+    discard
+
+  library sdl2Mixer:
+    ## `libSDL2_mixer-2.0.so.0`, with `SDL2/SDL_mixer.h`, `SDL2_mixer.pc`
+    ## and the `SDL2_mixer` CMake package.
+    discard
+
+  build:
+    setCurrentOwningPackageOverride("sdl2MixerSource")
+    try:
+      let pkg = cmake_package(
+        srcDir = "./src",
+        generator = "Ninja",
+        cacheVars = @Sdl2MixerCmakeOptions)
+      discard pkg.library("sdl2Mixer")
+    finally:
+      clearCurrentOwningPackageOverride()
+
+  runtimeDeps:
+    "sdl2-compat >=2.30"
+    "libvorbis >=1.3"
+    "libogg >=1.3"
