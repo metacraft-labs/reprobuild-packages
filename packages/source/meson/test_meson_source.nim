@@ -100,7 +100,7 @@ suite "mesonSource recipe":
     test "started directly, the launcher runs with its own root":
       let run = runLauncher("mesonSource", "meson", MesonStub,
         ["sitecustomize.py"], ["--version"],
-        pythonPath = some(":/nonexistent"), throughLinks = false)
+        pythonPath = some(":/nonexistent"), via = lvDirect)
       check run.built
       check run.code == 0
       check "stub meson --version" in run.output
@@ -143,14 +143,48 @@ suite "mesonSource recipe":
       check run.code == 0
       check run.imported == @["sitecustomize.py"]
 
+    test "started by name from a bin directory holding only a link to it":
+      let run = runLauncher("mesonSource", "meson", MesonStub,
+        ["sitecustomize.py"], ["--version"],
+        pythonPath = some("/nonexistent"), via = lvPathLookup)
+      check run.built
+      check run.code == 0
+      check "stub meson --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started as bash <link>":
+      let run = runLauncher("mesonSource", "meson", MesonStub,
+        ["sitecustomize.py"], ["--version"],
+        pythonPath = some("/nonexistent"), via = lvBashLink)
+      check run.built
+      check run.code == 0
+      check "stub meson --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by name with no dirname on PATH":
+      let run = runLauncher("mesonSource", "meson", MesonStub,
+        ["sitecustomize.py"], ["--version"],
+        pythonPath = some("/nonexistent"), via = lvPathNoDirname)
+      check run.built
+      check run.code == 0
+      check "stub meson --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
     test "a mesonbuild package in the working directory is not imported":
       # Meson configures from inside a source tree; the launcher's
       # `-P` keeps that directory off sys.path.
-      for throughLinks in [true, false]:
-        checkpoint "throughLinks=" & $throughLinks
+      for via in [lvDirect, lvLinkChain, lvPathLookup]:
+        checkpoint "via=" & $via
         let run = runLauncher("mesonSource", "meson", MesonStub,
           ["mesonbuild/__init__.py", "mesonbuild/mesonmain.py",
-           "sitecustomize.py"], ["--version"], throughLinks = throughLinks)
+           "sitecustomize.py"], ["--version"],
+          pythonPath = some("/nonexistent"), via = via)
         check run.built
         check run.code == 0
         check "stub meson --version" in run.output

@@ -16,6 +16,17 @@ import repro_core/ambient_execution
 import repro_project_dsl
 
 type
+  LaunchVia* = enum
+    ## How the test starts the launcher.
+    lvDirect          ## by its installed path
+    lvLinkChain       ## through an absolute link to a relative link in a
+                      ## profile-style `bin` directory
+    lvPathLookup      ## by name, from a `bin` directory first on PATH that
+                      ## holds only a relative link to it
+    lvBashLink        ## as `bash <that link>`
+    lvPathNoDirname   ## by name, with PATH holding only that `bin`
+                      ## directory and one with `python3` and `readlink`
+
   LauncherRun* = object
     built*: bool             ## every build action that ran succeeded
     code*: int               ## the launcher's exit status
@@ -31,16 +42,14 @@ proc runLauncher*(packageName, command: string;
                   pythonPath = none(string);
                   rewrite: proc (launcher: string): string = nil;
                   skipAction: proc (command: string): bool = nil;
-                  throughLinks = true): LauncherRun =
+                  via = lvLinkChain): LauncherRun =
   ## Builds `packageName`'s launcher `command` over `sourceTree` (relative
   ## path, content), skipping the actions `skipAction` names; places each
   ## module of `modules` (a path relative to the working directory, such as
   ## `random.py` or `sitecustomize.py`) in the working directory; and runs
   ## the launcher with `args`. `rewrite`, when given, edits the installed
-  ## launcher first. With `throughLinks`, the launcher is started through a
-  ## chain of two links: an absolute link in one directory to a relative
-  ## link in a profile-style `bin` directory, which names the installed
-  ## launcher. `pythonPath` may use `{work}` for the working directory.
+  ## launcher first. `via` says how the launcher is started.
+  ## `pythonPath` may use `{work}` for the working directory.
   inc launcherRuns
   # No spaces: build actions substitute `$extracted` and `$out` unquoted.
   let root = getTempDir() / ("repro-launcher-" & packageName & "-" &
@@ -54,7 +63,10 @@ proc runLauncher*(packageName, command: string;
   let markers = root / "imported"
   let profile = root / "profile" / "bin"
   let shortcuts = root / "shortcuts"
-  for path in [extracted, prefix, work, markers, profile, shortcuts]:
+  let lone = root / "lone" / "bin"
+  let tools = root / "tools"
+  for path in [extracted, prefix, work, markers, profile, shortcuts, lone,
+               tools]:
     createDir(path)
   for (relative, content) in sourceTree:
     createDir(parentDir(extracted / relative))
@@ -78,11 +90,23 @@ proc runLauncher*(packageName, command: string;
   let installed = prefix / "bin" / command
   if rewrite != nil:
     writeFile(installed, rewrite(readFile(installed)))
-  var started = installed
-  if throughLinks:
-    createSymlink(".." / ".." / "prefix" / "bin" / command, profile / command)
-    createSymlink(profile / command, shortcuts / command)
-    started = shortcuts / command
+  createSymlink(".." / ".." / "prefix" / "bin" / command, profile / command)
+  createSymlink(profile / command, shortcuts / command)
+  createSymlink(".." / ".." / "prefix" / "bin" / command, lone / command)
+  for tool in ["python3", "readlink"]:
+    let found = uncontrolledFindExe(tool)
+    doAssert found.len > 0, tool & " is not on PATH"
+    createSymlink(found, tools / tool)
+  let byName = @[shell, "-c", "exec " & command & " \"$@\"", "sh"]
+  var argv: seq[string]
+  case via
+  of lvDirect: argv = @[installed]
+  of lvLinkChain: argv = @[shortcuts / command]
+  of lvPathLookup, lvPathNoDirname: argv = byName
+  of lvBashLink:
+    let bash = uncontrolledFindExe("bash")
+    doAssert bash.len > 0, "bash is not on PATH"
+    argv = @[bash, lone / command]
   for module in modules:
     let marker = markers / module.replace('/', '_')
     createDir(parentDir(work / module))
@@ -95,7 +119,11 @@ proc runLauncher*(packageName, command: string;
       env[key] = value
   if pythonPath.isSome:
     env["PYTHONPATH"] = pythonPath.get.replace("{work}", work)
-  let execution = uncontrolledExecArgvEx(@[started] & @args, env = env,
+  case via
+  of lvPathLookup: env["PATH"] = lone & ":" & env.getOrDefault("PATH")
+  of lvPathNoDirname: env["PATH"] = lone & ":" & tools
+  else: discard
+  let execution = uncontrolledExecArgvEx(argv & @args, env = env,
     workingDir = work)
   result.code = execution.exitCode
   result.output = execution.output

@@ -34,12 +34,12 @@ when defined(posix):
     ## `/usr/bin/python3`.
     launcher.replace("exec /usr/bin/python3 ", "exec python3 ")
 
-  proc runSearxng(pythonPath = none(string); throughLinks = true;
+  proc runSearxng(pythonPath = none(string); via = lvLinkChain;
                   rewrite: proc (launcher: string): string = nil;
                   modules: openArray[string] = ["sitecustomize.py"]): LauncherRun =
     runLauncher("searxngSource", "searxng", SearxngStub,
       modules, ["--version"], pythonPath = pythonPath,
-      skipAction = skipHostSteps, throughLinks = throughLinks,
+      skipAction = skipHostSteps, via = via,
       rewrite = proc (launcher: string): string =
         let edited = if rewrite == nil: launcher else: rewrite(launcher)
         testInterpreter(edited))
@@ -105,7 +105,7 @@ suite "searxng source recipe":
 
     test "started directly, the launcher runs with its own prefix":
       let run = runSearxng(pythonPath = some(":/nonexistent"),
-        throughLinks = false)
+        via = lvDirect)
       check run.built
       check run.code == 0
       check "stub searxng --version" in run.output
@@ -143,11 +143,41 @@ suite "searxng source recipe":
       check run.code == 0
       check run.imported == @["sitecustomize.py"]
 
+    test "started by name from a bin directory holding only a link to it":
+      let run = runSearxng(pythonPath = some("/nonexistent"),
+        via = lvPathLookup)
+      check run.built
+      check run.code == 0
+      check "stub searxng --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started as bash <link>":
+      let run = runSearxng(pythonPath = some("/nonexistent"),
+        via = lvBashLink)
+      check run.built
+      check run.code == 0
+      check "stub searxng --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
+    test "started by name with no dirname on PATH":
+      let run = runSearxng(pythonPath = some("/nonexistent"),
+        via = lvPathNoDirname)
+      check run.built
+      check run.code == 0
+      check "stub searxng --version" in run.output
+      check run.imported.len == 0
+      if run.code != 0 or run.imported.len > 0:
+        echo run.output
+
     test "a searx package in the working directory is not imported":
       # The launcher's `-P` keeps the working directory off sys.path.
-      for throughLinks in [true, false]:
-        checkpoint "throughLinks=" & $throughLinks
-        let run = runSearxng(throughLinks = throughLinks,
+      for via in [lvDirect, lvLinkChain, lvPathLookup]:
+        checkpoint "via=" & $via
+        let run = runSearxng(pythonPath = some("/nonexistent"), via = via,
           modules = ["searx/__init__.py", "searx/webapp.py",
                      "sitecustomize.py"])
         check run.built
