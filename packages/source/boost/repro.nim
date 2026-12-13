@@ -75,13 +75,14 @@
 ## anchor artifact per the gcc multi-artifact precedent — sibling library
 ## artifacts share the same install-tree and ship empty build bodies):
 ##
-##   1. ``./bootstrap.sh --prefix=$out --with-libraries=...`` — runs the
-##      Boost.Build (``b2``) bootstrap; produces a ``./b2`` driver at the
-##      source root and a ``project-config.jam`` honouring the per-library
-##      filter list.
-##   2. ``./b2 install --prefix=$out link=shared threading=multi`` —
-##      drives the compile + install pass; emits all shipping shared
-##      libraries + headers under ``$out/lib`` + ``$out/include``.
+##   1. ``./bootstrap.sh --prefix=$out --with-libraries=... --without-icu``
+##      — runs the Boost.Build (``b2``) bootstrap; produces a ``./b2``
+##      driver at the source root and a ``project-config.jam`` honouring
+##      the per-library filter list.
+##   2. ``./b2 install --prefix=$out link=shared threading=multi
+##      --disable-icu`` — drives the compile + install pass; emits all
+##      shipping shared libraries + headers under ``$out/lib`` +
+##      ``$out/include``.
 ##   3. ``mkdir -p $out/install/usr && cp -a $out/lib $out/include
 ##      $out/install/usr/`` — moves the install tree under the canonical
 ##      ``install/usr`` prefix the stage-copy step expects.
@@ -162,11 +163,17 @@ package boostSource:
     "perl >=5.32"
 
   buildDeps:
-    ## v1 ships no external Boost build dependencies — the bootstrap +
-    ## b2 path is self-contained and shells out only to gcc + make +
-    ## python3 + perl all declared in ``nativeBuildDeps`` above. Future
-    ## variants that opt in to Boost.Iostreams (bzip2 + zlib + zstd) or
-    ## Boost.MPI (an MPI implementation) would extend this block.
+    ## No library dependencies. Boost.Regex can use ICU for Unicode
+    ## matching, and both build steps would take it from the build host:
+    ## ``bootstrap.sh`` looks for ICU headers under ``/usr``, ``/usr/local``
+    ## and ``/sw``, and the regex build links ICU whenever a probe compile
+    ## finds its headers. The bootstrap's ``--without-icu`` and b2's
+    ## ``--disable-icu`` (Spack's ``~icu``, its default) turn ICU off, so
+    ## ``libboost_regex`` links no host library. Otherwise the build is
+    ## self-contained and shells out only to gcc + make + python3 + perl,
+    ## the tools ``nativeBuildDeps`` declares above. Future variants that
+    ## opt in to ICU, Boost.Iostreams (bzip2 + zlib + zstd) or Boost.MPI
+    ## (an MPI implementation) would extend this block.
     discard
 
   library libBoostSystem:
@@ -182,8 +189,10 @@ package boostSource:
     build:
       # Bootstrap step — generates ``./b2`` and ``./project-config.jam``
       # honouring the per-library filter. ``--prefix=$out`` routes the
-      # install body under the per-package output dir.
-      shell "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,regex"
+      # install body under the per-package output dir. ``--without-icu``
+      # keeps the build host's ICU out of ``project-config.jam`` (see
+      # ``buildDeps:``).
+      shell "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,regex --without-icu"
       # Build + install pass — drives ``b2`` against the generated
       # ``project-config.jam``. ``link=shared`` emits .so files only
       # (we don't ship the static variant in v1 — would double the
@@ -191,8 +200,9 @@ package boostSource:
       # surface plasma-activities exercises. No ``-jN`` flag because
       # the cache-key would be coupled to the host's CPU count; M9.L's
       # convention layer can compute a host-job-count flag at action-
-      # emission time and override.
-      shell "./b2 install --prefix=$out link=shared threading=multi"
+      # emission time and override. ``--disable-icu`` stops Boost.Regex's
+      # build from probing for ICU on the compiler's own search path.
+      shell "./b2 install --prefix=$out link=shared threading=multi --disable-icu"
       # Stage-copy step — Boost's b2 install lands under ``$out/lib`` +
       # ``$out/include``; the convention layer's stage-copy step probes
       # under ``$out/install/usr/lib/<member>.so`` per library artifact,

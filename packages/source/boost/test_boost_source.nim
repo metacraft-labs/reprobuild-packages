@@ -26,7 +26,7 @@
 ##     verbatim commands recorded in declaration order under the
 ##     ``libBoostSystem`` anchor artifact.
 
-import std/[unittest]
+import std/[strutils, unittest]
 
 import repro_project_dsl
 
@@ -122,11 +122,25 @@ suite "boostSource — from-source recipe smoke test":
       check r.packageName == "boostSource"
       check r.artifactName == "libBoostSystem"
     check rows[0].command ==
-      "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,regex"
+      "./bootstrap.sh --prefix=$out --with-libraries=system,filesystem,thread,date_time,program_options,regex --without-icu"
     check rows[1].command ==
-      "./b2 install --prefix=$out link=shared threading=multi"
+      "./b2 install --prefix=$out link=shared threading=multi --disable-icu"
     check rows[2].command ==
       "mkdir -p $out/install/usr && cp -a $out/lib $out/include $out/install/usr/"
+
+  test "Boost.Regex is built without the build host's ICU":
+    # Left to itself, bootstrap.sh looks for ICU headers under /usr,
+    # /usr/local and /sw, and Boost.Regex's build links ICU whenever a
+    # probe compile finds its headers, so the build host's ICU would end up
+    # in libboost_regex's NEEDED entries. Both steps are told not to: the
+    # bootstrap with --without-icu, b2 with --disable-icu (Spack's ~icu).
+    let rows = registeredShellActions("boostSource")
+    check rows.len == 3
+    check "--without-icu" in rows[0].command.split(' ')
+    check "--disable-icu" in rows[1].command.split(' ')
+    for row in rows:
+      check "--with-icu" notin row.command
+      check "ICU_PATH" notin row.command
 
   test "shell() ids carry the per-artifact sequence number":
     # M9.N Batch C.1 — auto-generated ids follow the
