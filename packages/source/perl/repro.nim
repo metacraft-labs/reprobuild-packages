@@ -31,7 +31,16 @@ package perlSource:
     build:
       # Compile FHS paths into Perl, install through DESTDIR, then expose
       # the resulting tree at the custom convention's output root.
-      shell "./Configure -des -Dcc=gcc -Dprefix=/usr -Dvendorprefix=/usr -Dsiteprefix=/usr -Duseshrplib -Dman1dir=none -Dman3dir=none"
+      #
+      # Configure looks for libraries only where the build's compiler does.
+      # Perl's Linux hints otherwise ask /usr/bin/gcc whenever it exists,
+      # and Configure adds /usr/local and /usr/lib; on a host with libgdbm
+      # or libdb there, Configure links them into its test programs and
+      # stops ("I can't compile the test program"), or links the host's
+      # copies into Perl. The hints name -Dplibpth as the override for
+      # this; Nixpkgs drops the same system directories with its
+      # no-sys-dirs patch.
+      shell "libdirs=\"$(LANG=C LC_ALL=C gcc -print-search-dirs | sed -n 's/^libraries: =//p' | tr ':' '\\n' | grep -v gcc | sed 's:/$::' | tr '\\n' ' ')\" && ./Configure -des -Dcc=gcc -Dprefix=/usr -Dvendorprefix=/usr -Dsiteprefix=/usr -Duseshrplib -Dman1dir=none -Dman3dir=none -Dplibpth=\"$libdirs\" -Dlibpth=\"$libdirs\" -Dloclibpth= -Dlocincpth="
       shell "echo \"d_perl_lc_all_uses_name_value_pairs='define'\" >> config.sh && sh config_h.SH"
       shell "make -j8"
       shell "rm -rf $out/stage && make DESTDIR=$out/stage install"
