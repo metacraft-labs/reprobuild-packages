@@ -1,6 +1,6 @@
 ## Interface and graph-shape tests for the SDL2_image source recipe.
 
-import std/[os, sequtils, strutils, unittest]
+import std/[os, osproc, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
@@ -25,6 +25,8 @@ proc cmakeActions(subcommand: string): seq[BuildActionDef] =
         action.call.subcommand == subcommand:
       result.add(action)
 
+const RecipeSource = staticRead("repro.nim")
+
 suite "sdl2ImageSource source recipe":
   test "pins the signed upstream release archive":
     let spec = registeredFetchSpec("sdl2ImageSource")
@@ -46,8 +48,14 @@ suite "sdl2ImageSource source recipe":
   test "builds against sdl2-compat and the catalog's libraries":
     check registeredAuthoredNativeBuildDeps("sdl2ImageSource") ==
       @Sdl2ImageNativeBuildDeps
-    check registeredBuildDeps("sdl2ImageSource") == @["sdl2-compat >=2.30"]
-    check registeredRuntimeDeps("sdl2ImageSource") == @["sdl2-compat >=2.30"]
+    check registeredBuildDeps("sdl2ImageSource") == @Sdl2ImageBuildDeps
+    check registeredRuntimeDeps("sdl2ImageSource") == @Sdl2ImageBuildDeps
+    for dep in ["libpng >=1.6", "libjpeg", "zlib >=1.2.11"]:
+      check dep in registeredBuildDeps("sdl2ImageSource")
+    # Every tool the source edits run is declared; `patch` has no provider.
+    check "patch" notin registeredAuthoredNativeBuildDeps("sdl2ImageSource")
+    for tool in ["grep", "sed"]:
+      check tool in registeredAuthoredNativeBuildDeps("sdl2ImageSource")
 
   test "fails configure without SDL2 and never searches the host":
     resetBuildActionRegistry()
@@ -66,22 +74,48 @@ suite "sdl2ImageSource source recipe":
   test "fails configure for any enabled format whose library is missing":
     check "SDL2IMAGE_STRICT=ON" in Sdl2ImageCmakeOptions
     check "SDL2IMAGE_VENDORED=OFF" in Sdl2ImageCmakeOptions
-    check "SDL2IMAGE_BACKEND_STB=ON" in Sdl2ImageCmakeOptions
+    # PNG and JPEG through the catalog's libpng and libjpeg, not stb_image.
+    check "SDL2IMAGE_BACKEND_STB=OFF" in Sdl2ImageCmakeOptions
+    check "SDL2IMAGE_BACKEND_STB=ON" notin Sdl2ImageCmakeOptions
+    check "SDL2IMAGE_PNG=ON" in Sdl2ImageCmakeOptions
+    check "SDL2IMAGE_JPG=ON" in Sdl2ImageCmakeOptions
     for unavailable in ["SDL2IMAGE_TIF=OFF", "SDL2IMAGE_WEBP=OFF",
         "SDL2IMAGE_AVIF=OFF", "SDL2IMAGE_JXL=OFF"]:
       check unavailable in Sdl2ImageCmakeOptions
 
-  test "applies upstream's LBM loader fix once":
-    let patches = sdl2ImageSrcPatches()
-    check patches.len == Sdl2ImagePatches.len
-    for i, patchFile in Sdl2ImagePatches:
-      check fileExists(currentSourcePath().parentDir() / patchFile)
-      check patches[i].contains("patch -d src -p1 -R -s -f --dry-run < ./" &
-        patchFile)
-      check patches[i].endsWith("patch -d src -p1 -s -f < ./" & patchFile &
-        "; fi")
-    check "patch" in registeredAuthoredNativeBuildDeps("sdl2ImageSource")
+  test "the build applies the source edits":
+    check "srcPatches = sdl2ImageSrcPatches()" in RecipeSource
+    check not dirExists(currentSourcePath().parentDir() / "patches")
+
+  test "the LBM edit takes upstream 7c5ff89's bitplane condition":
+    # HAM: 6 or 8 planes only. Otherwise at most 8, or exactly 24.
+    check Sdl2ImageLbmNew ==
+      "if ( !pbm && (flagHAM ? (nbplanes != 6 && nbplanes != 8) : " &
+        "(nbplanes > 8 && nbplanes != 24)) ) {"
+    check Sdl2ImageXcfNew ==
+      "if ((Sint32)tmp > 0 && (Sint32)tmp <= remaining) {"
+
+  test "the source edits rewrite the 2.8.12 lines once and fail otherwise":
+    # Run the emitted commands on copies of the 2.8.12 lines.
+    let work = getTempDir() / "sdl2-image-srcpatches-" & $getCurrentProcessId()
+    createDir(work / "src" / "src")
+    defer: removeDir(work)
+    let lbm = work / Sdl2ImageLbmFile
+    let xcf = work / Sdl2ImageXcfFile
+    writeFile(lbm, "    " & Sdl2ImageLbmOld & "\n")
+    writeFile(xcf, "  " & Sdl2ImageXcfOld & "\n")
+    let commands = sdl2ImageSrcPatches()
+    check commands.len == 2
+    for round in 1 .. 2:
+      for command in commands:
+        let (output, code) = execCmdEx(command, workingDir = work)
+        check code == 0
+        if code != 0: echo output
+    check readFile(lbm) == "    " & Sdl2ImageLbmNew & "\n"
+    check readFile(xcf) == "  " & Sdl2ImageXcfNew & "\n"
+    writeFile(lbm, "unrelated\n")
+    check execCmdEx(commands[0], workingDir = work).exitCode != 0
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2ImageSource")
-    check artifacts.mapIt(it.artifactName) == @["sdl2Image"]
+    check artifacts.mapIt(it.artifactName) == @["libSDL2_image"]

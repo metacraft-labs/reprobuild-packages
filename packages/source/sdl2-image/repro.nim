@@ -10,37 +10,48 @@
 ## A776 3BE6 and RSA key 0900 1043 63B4 C9D4 223D E149 D913 FE7D 4B61 D39B).
 ## The SHA-256 below is that of the verified archive.
 ##
-## License: zlib (the bundled stb_image and nanosvg are public domain or
-## MIT, zlib-compatible).
-## Verification: the contract tests check the fetch, the dependencies and the
-## configure options. The SDL2 family check in
-## `packages/source/sdl2-compat/tests` decodes a PNG through a built copy.
+## License: zlib (the bundled nanosvg is zlib-licensed; stb_image is in the
+## archive but not built).
+## Verification: the contract tests check the fetch, the dependencies, the
+## configure options and that the source edits are wired into the build.
+## `packages/source/sdl2-compat/tests/verify_sdl2_family.py` decodes a PNG
+## and a JPEG through a built copy and checks that an LBM image with an
+## invalid HAM plane count is rejected.
 ##
 ## Build: upstream's CMake project, Ninja, a release build, `lib/` for the
 ## library, shared only, without samples or tests. PNG and JPEG are decoded
-## by the bundled stb_image (`SDL2IMAGE_BACKEND_STB`, Nixpkgs' default);
-## BMP, GIF, LBM, PCX, PNM, QOI, SVG, TGA, XCF, XPM and XV need no library.
-## `SDL2IMAGE_STRICT` makes any format whose library is missing fail
-## configure, `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
-## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's probes out of the host's `/usr`.
+## by the catalog's libpng (with zlib) and libjpeg, linked rather than
+## loaded at run time (`SDL2IMAGE_BACKEND_STB=OFF`,
+## `SDL2IMAGE_DEPS_SHARED=OFF`); the stb_image copy on the SDL2 branch lacks
+## hardening that upstream added to it later on `main`. BMP, GIF, LBM, PCX,
+## PNM, QOI, SVG, TGA, XCF, XPM and XV need no library. `SDL2IMAGE_STRICT`
+## makes any format whose library is missing fail configure,
+## `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
+## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
+## host's `/usr` (not the compiler's own default paths; see the sdl3
+## recipe).
 ##
 ## Formats off where Nixpkgs has them on: TIFF (the catalog's libtiff builds
 ## against a source-built glibc, which nothing else here needs) and WebP
 ## (the catalog has no libwebp). AVIF and JPEG XL are off as in Nixpkgs.
 ## Open for the catalog's owners.
 ##
-## Patches: upstream's fix for an out-of-bounds read in the LBM loader,
-## which came after 2.8.12: the net change of SDL2-branch commits d160d46
-## ("Fixed potential out of bounds read in the LBM loader") and b935816
-## ("fix build."), as one patch so that a rerun of the patch step can tell
-## it is already applied. Nixpkgs applies the same fix from the main branch
-## (5cfbe85); d160d46 is its SDL2-branch backport.
+## Source edits (upstream fixes after 2.8.12, each an in-place `sed` edit
+## that is skipped when already applied and fails the build when the line
+## it replaces is missing):
+##
+## * LBM: accept HAM images only with 6 or 8 bitplanes, and other planar
+##   images only with at most 8 or exactly 24, as upstream `main` 7c5ff89
+##   ("Improve LBM HAM image validation"). It supersedes the SDL2-branch
+##   fix d160d46 (5cfbe85 on `main`), whose check it tightens.
+## * XCF: reject a non-positive string size in `read_string`, as the
+##   SDL2-branch commit d23a437 (cdbe3bf on `main`).
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/SDL2_image/package.nix` (2.8.12,
 ## autotools, with `enableSTB` defaulting to true) and Spack
-## `repos/spack_repo/builtin/packages/sdl2_image/package.py` (SDL2 only).
-## Nixpkgs' `enableSTB` is not mirrored: turning it off needs libpng and
-## libjpeg, which this recipe does not declare.
+## `repos/spack_repo/builtin/packages/sdl2_image/package.py` (SDL2 only,
+## with libpng and libjpeg). Nixpkgs' `enableSTB` is not mirrored: this
+## recipe always uses libpng and libjpeg.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -64,7 +75,9 @@ const
     "SDL2IMAGE_STRICT=ON",
     "SDL2IMAGE_VENDORED=OFF",
     "SDL2IMAGE_DEPS_SHARED=OFF",
-    "SDL2IMAGE_BACKEND_STB=ON",
+    "SDL2IMAGE_BACKEND_STB=OFF",
+    "SDL2IMAGE_PNG=ON",
+    "SDL2IMAGE_JPG=ON",
     "SDL2IMAGE_TIF=OFF",
     "SDL2IMAGE_WEBP=OFF",
     "SDL2IMAGE_AVIF=OFF",
@@ -72,26 +85,52 @@ const
     "SDL2IMAGE_SAMPLES=OFF",
     "SDL2IMAGE_TESTS=OFF",
   ]
-  Sdl2ImagePatches* = [
-    "patches/lbm-out-of-bounds-read.patch",
-  ]
   Sdl2ImageNativeBuildDeps* = [
     "cmake >=3.23",
     "ninja >=1.10",
     "gcc >=11",
-    "patch",
+    "grep",
+    "sed",
   ]
+  Sdl2ImageBuildDeps* = [
+    "sdl2-compat >=2.30",
+    "libpng >=1.6",
+    "libjpeg",
+    "zlib >=1.2.11",
+  ]
+  Sdl2ImageLbmFile* = "src/src/IMG_lbm.c"
+  ## The 2.8.12 line and the condition of upstream 7c5ff89: HAM only with 6
+  ## or 8 planes; other planar images with at most 8, or exactly 24.
+  Sdl2ImageLbmOld* =
+    "if ( !pbm && nbplanes > 8 && nbplanes != 24 && flagHAM == 0 ) {"
+  Sdl2ImageLbmNew* =
+    "if ( !pbm && (flagHAM ? (nbplanes != 6 && nbplanes != 8) : " &
+      "(nbplanes > 8 && nbplanes != 24)) ) {"
+  Sdl2ImageXcfFile* = "src/src/IMG_xcf.c"
+  ## The 2.8.12 line and upstream d23a437's.
+  Sdl2ImageXcfOld* = "if ((Sint32)tmp <= remaining) {"
+  Sdl2ImageXcfNew* = "if ((Sint32)tmp > 0 && (Sint32)tmp <= remaining) {"
 
-proc applyPatchCommand*(patchFile: string): string =
-  ## Applies `patchFile` to the extracted source once: a rerun of the
-  ## patch step finds it already applied and leaves the tree alone.
-  "if patch -d src -p1 -R -s -f --dry-run < ./" & patchFile &
-    " >/dev/null 2>&1; then :; else patch -d src -p1 -s -f < ./" &
-    patchFile & "; fi"
+proc sedEscape(text: string; replacement: bool): string =
+  ## Escapes `text` for a `s/.../.../` expression in single quotes.
+  doAssert '\'' notin text and '\n' notin text
+  for c in text:
+    if c in {'\\', '/'} or (replacement and c == '&') or
+        (not replacement and c in {'.', '*', '[', ']', '^', '$'}):
+      result.add('\\')
+    result.add(c)
+
+proc replaceLineCommand*(file, oldLine, newLine: string): string =
+  ## Replaces `oldLine` with `newLine` in `file` once: a rerun finds
+  ## `newLine` and leaves the file alone, and the step fails when neither
+  ## line is there.
+  "grep -qF '" & newLine & "' " & file & " || { sed -i 's/" &
+    sedEscape(oldLine, false) & "/" & sedEscape(newLine, true) & "/' " &
+    file & " && grep -qF '" & newLine & "' " & file & "; }"
 
 proc sdl2ImageSrcPatches*(): seq[string] =
-  for patchFile in Sdl2ImagePatches:
-    result.add(applyPatchCommand(patchFile))
+  @[replaceLineCommand(Sdl2ImageLbmFile, Sdl2ImageLbmOld, Sdl2ImageLbmNew),
+    replaceLineCommand(Sdl2ImageXcfFile, Sdl2ImageXcfOld, Sdl2ImageXcfNew)]
 
 package sdl2ImageSource:
   versions:
@@ -109,16 +148,21 @@ package sdl2ImageSource:
     "cmake >=3.23"
     "ninja >=1.10"
     "gcc >=11"
-    ## Applies upstream's LBM loader fix.
-    "patch"
+    ## Apply the LBM and XCF source edits.
+    "grep"
+    "sed"
 
   buildDeps:
     "sdl2-compat >=2.30"
+    ## PNG and JPEG decoding (and PNG saving).
+    "libpng >=1.6"
+    "libjpeg"
+    "zlib >=1.2.11"
 
   config:
     discard
 
-  library sdl2Image:
+  library libSDL2_image:
     ## `libSDL2_image-2.0.so.0`, with `SDL2/SDL_image.h`, `SDL2_image.pc`
     ## and the `SDL2_image` CMake package.
     discard
@@ -132,9 +176,12 @@ package sdl2ImageSource:
         cacheVars = @Sdl2ImageCmakeOptions,
         allowSourceWrites = true,
         srcPatches = sdl2ImageSrcPatches())
-      discard pkg.library("sdl2Image")
+      discard pkg.library("libSDL2_image")
     finally:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
     "sdl2-compat >=2.30"
+    "libpng >=1.6"
+    "libjpeg"
+    "zlib >=1.2.11"
