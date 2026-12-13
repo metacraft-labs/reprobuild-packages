@@ -10,29 +10,28 @@
 ##
 ## The build is upstream's Autotools one, against the catalog's Boost:
 ## Source-highlight compiles its language definitions to Boost.Regex
-## expressions and links `libboost_regex`. Its configure finds Boost's
-## headers through the compiler's include path and, given
-## `--with-boost-regex=boost_regex`, links the library from the linker's
-## search path; without that option it looks for the library only below
-## `--with-boost`'s prefix, which a catalog build does not know.
+## expressions and links `libboost_regex`. Configure is given the catalog
+## Boost's install prefix (`--with-boost`): it takes Boost's headers from
+## its `include` and adds its `lib` to the link flags, so
+## `--with-boost-regex=boost_regex` links that directory's
+## `libboost_regex` ahead of any other Boost on the environment's library
+## path (a developer shell's, for one). Given a prefix, configure also skips
+## its search of `/usr`, `/usr/local`, `/opt` and `/opt/local`, so a Boost
+## installed on the build host is never used either.
 ##
-## Three adjustments:
+## Two adjustments:
 ##
 ## * Upstream commit 904949c9 ("Remove "throw" specifications", 2020)
 ##   drops the dynamic exception specification of `readFile`, which C++17,
 ##   the default of every GCC from 11 on, rejects. It is two lines, applied
 ##   with `sed` before configure. Nixpkgs and Spack fetch the same commit.
-## * Without `--with-boost`, configure looks for a Boost under `/usr`,
-##   `/usr/local`, `/opt` and `/opt/local` and puts the first it finds
-##   ahead of the compiler's search paths. A second `sed` empties that
-##   list, so a Boost on the build host never displaces the catalog's.
-##   Nixpkgs and Spack avoid the search by naming their Boost's prefix.
 ## * Bash completion goes to `share/bash-completion/completions`, Nixpkgs'
 ##   `--with-bash-completion` choice, not `etc/bash_completion.d`.
 ##
 ## Prior art: nixpkgs `pkgs/by-name/so/source-highlight` (boost,
 ## `--with-boost`, the patch above and two test-only ones, `make check`)
-## and Spack `source_highlight` (`boost+exception+regex`, the patch above).
+## and Spack `source_highlight` (`boost+exception+regex`, `--with-boost`,
+## the patch above).
 ## This recipe does not run `make check`, so it needs neither test-only
 ## patch (upstream's ab9fe5cb for GCC 12 and Clang 13, and Nixpkgs' rename
 ## for GCC 16). Neither exposes a build option to mirror; configure's
@@ -48,6 +47,8 @@ import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
+import ../source_recipe_paths
+
 const
   SourceHighlightVersion* = "3.1.9"
   SourceHighlightSourceUrl* =
@@ -60,12 +61,13 @@ const
     # Upstream commit 904949c9026cb772dc93fbe0947a252ef47127f4.
     "sed -i 's/ throw (IOException)//' " &
       "./src/lib/srchilite/fileutil.h ./src/lib/srchilite/fileutil.cc",
-    # No Boost from the build host: configure's two searches of these
-    # directories become empty loops.
-    "sed -i 's|in /usr /usr/local /opt /opt/local ;|in ;|' ./src/configure",
   ]
-  SourceHighlightConfigureOptions* = [
+
+proc sourceHighlightConfigureOptions*(boostPrefix: string): seq[string] =
+  ## The configure flags, given the install prefix of the catalog's Boost.
+  @[
     "--disable-static",
+    "--with-boost=" & boostPrefix,
     "--with-boost-regex=boost_regex",
     "--with-bash-completion=/usr/share/bash-completion/completions",
   ]
@@ -85,7 +87,7 @@ package sourceHighlightSource:
   nativeBuildDeps:
     "make"
     "gcc >=11"
-    ## The source adjustments edit three files in place.
+    ## The source adjustment edits two files in place.
     "sed"
     # Libtool's configure probes and config.status require these utilities.
     "awk"
@@ -117,7 +119,8 @@ package sourceHighlightSource:
     setCurrentOwningPackageOverride("sourceHighlightSource")
     try:
       let pkg = autotools_package(srcDir = "./src",
-        configureOptions = @SourceHighlightConfigureOptions,
+        configureOptions = sourceHighlightConfigureOptions(
+          sourcePackageInstallPath("boost", "usr")),
         srcPatches = @SourceHighlightPatches)
       discard pkg.library("libsourceHighlight")
       discard pkg.executable("source-highlight")

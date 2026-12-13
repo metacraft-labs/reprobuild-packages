@@ -1,9 +1,10 @@
 ## The `source-highlight` recipe: GNU Source-highlight 3.1.9 from the GNU
 ## release tarball, built with Autotools against the catalog's Boost.Regex.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
+import ../source_recipe_paths
 import ./repro
 
 proc argValues(action: BuildActionDef; name: string): seq[string] =
@@ -39,6 +40,11 @@ suite "source-highlight source recipe":
     resetBuildActionRegistry()
     buildSourceHighlightSourcePackage()
     let script = configureAction().argValues("argv")[2]
+    # Configure takes Boost's headers and library directory from the
+    # catalog Boost's install prefix and links -lboost_regex from there,
+    # so a Boost on the environment's library path is not linked instead.
+    check (" --with-boost=" & sourcePackageInstallPath("boost", "usr") &
+      " ") in script
     check "--with-boost-regex=boost_regex" in script
 
   test "removes the throw specification C++17 rejects before configure":
@@ -51,19 +57,23 @@ suite "source-highlight source recipe":
     check "sed" in configureAction().toolIdentityRefs
 
   test "keeps configure off a Boost installed on the build host":
+    # Configure searches /usr, /usr/local, /opt and /opt/local for a Boost
+    # only when it is given no prefix; it is given the catalog Boost's.
     resetBuildActionRegistry()
     buildSourceHighlightSourcePackage()
     let script = configureAction().argValues("argv")[2]
-    let edit =
-      "sed -i 's|in /usr /usr/local /opt /opt/local ;|in ;|' ./src/configure; "
-    check edit in script
-    check script.find(edit) < script.find("../src/configure ")
+    let prefix = sourcePackageInstallPath("boost", "usr")
+    check prefix.isAbsolute
+    check prefix.endsWith("/usr")
+    check script.count(" --with-boost=") == 1
+    check (" --with-boost=" & prefix & " ") in script
 
   test "keeps the configure flags":
     resetBuildActionRegistry()
     buildSourceHighlightSourcePackage()
     check configureAction().argValues("argv")[2].endsWith(
       "../src/configure --prefix=/usr --disable-static " &
+      "--with-boost=" & sourcePackageInstallPath("boost", "usr") & " " &
       "--with-boost-regex=boost_regex " &
       "--with-bash-completion=/usr/share/bash-completion/completions" &
       " && : > .repro-configure.stamp")
