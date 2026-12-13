@@ -17,8 +17,8 @@ It passes only if:
   host's /usr or /lib;
 * with sdl2-compat's `SDL.h` held back, the same compile fails instead of
   finding another SDL2 (no ambient fallback);
-* with the catalog's SDL3 directory left off the loader path, the program
-  fails instead of running on some other SDL3.
+* with the catalog's libSDL3 held back, the program fails instead of
+  running on some other SDL3.
 
 Only this control's own build directory is written; produced files that it
 holds back are renamed and always restored. Prints the receipt's path.
@@ -82,6 +82,37 @@ def host_paths(cache):
     return hits
 
 
+def catalog_library_dirs(source_root):
+    """Every library directory a catalog build installed: `lib`, `lib64`
+    (libjpeg installs there) and multiarch `lib/<triple>` directories, each
+    under some recipe's `.repro/output/install/usr`. Nothing outside those
+    trees counts as a catalog library."""
+    patterns = ("*/.repro/output/install/usr/lib",
+                "*/.repro/output/install/usr/lib64",
+                "*/.repro/output/install/usr/lib/*-linux-gnu*")
+    return sorted({str(path) for pattern in patterns
+                   for path in source_root.glob(pattern) if path.is_dir()})
+
+
+def self_test():
+    """`--self-test`: catalog_library_dirs takes lib, lib64 and multiarch
+    dirs of catalog installs and nothing else."""
+    root = pathlib.Path(tempfile.mkdtemp(prefix="sdl2-family-selftest-"))
+    try:
+        usr = root / "x/.repro/output/install/usr"
+        for d in ["lib", "lib64", "lib/x86_64-linux-gnu", "share"]:
+            (usr / d).mkdir(parents=True)
+        (root / "y/build/lib").mkdir(parents=True)
+        got = catalog_library_dirs(root)
+        want = sorted(str(usr / d) for d in
+                      ["lib", "lib64", "lib/x86_64-linux-gnu"])
+        assert got == want, f"catalog_library_dirs: {got} != {want}"
+    finally:
+        import shutil
+        shutil.rmtree(root)
+    print("self-test ok")
+
+
 def pinned_version(recipe_dir, constant):
     text = (recipe_dir / "repro.nim").read_text(encoding="utf-8")
     match = re.search(constant + r'\*\s*=\s*"([^"]+)"', text)
@@ -99,9 +130,7 @@ def main():
 
     # Every catalog library directory a dependency's build installed: the
     # only places the consumer may load a library from.
-    catalog_libdirs = sorted(
-        str(path) for path in source_root.glob("*/.repro/output/install/usr/lib")
-        if path.is_dir())
+    catalog_libdirs = catalog_library_dirs(source_root)
     cache = cmake_cache(source_root / "sdl2-compat")
     compiler = None
     for line in cache.read_text(encoding="utf-8").splitlines():
@@ -188,10 +217,18 @@ def main():
     finally:
         held.rename(sdl_header)
     assert binary.is_file()
-    no_sdl3 = dict(env)
-    no_sdl3.pop("LD_LIBRARY_PATH")
-    code, text = run([str(binary)], "missing-sdl3", no_sdl3)
-    assert code != 0, "without the catalog's SDL3 the program still ran"
+    # The build's RUNPATH (and LD_LIBRARY_PATH here) both lead to the
+    # catalog's SDL3, so hold that library itself back: with it gone the
+    # program must fail rather than run on some other SDL3.
+    sdl3_real = sdl3_lib.resolve()
+    held_sdl3 = sdl3_real.with_name(sdl3_real.name + ".control-held")
+    assert not held_sdl3.exists()
+    sdl3_real.rename(held_sdl3)
+    try:
+        code, text = run([str(binary)], "missing-sdl3", env)
+        assert code != 0, "with the catalog's SDL3 held back the program still ran"
+    finally:
+        held_sdl3.rename(sdl3_real)
 
     receipt = {
         "compiler": str(compiler), "compilerSha256": digest(compiler),
@@ -209,4 +246,6 @@ def main():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--self-test"]:
+        sys.exit(self_test())
     sys.exit(main())
