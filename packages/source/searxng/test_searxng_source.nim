@@ -2,10 +2,46 @@
 ## resolves for high-mem-server (measured, see the recipe header), assembled
 ## with the three requirements no distribution ships.
 
-import std/[strutils, unittest]
+import std/[options, strutils, unittest]
 
 import repro_project_dsl
 import ./repro
+
+when defined(posix):
+  import ../python_launcher_links
+
+const
+  ## Enough of the tree for the launcher: `searx.webapp` prints its
+  ## arguments.
+  SearxngStub = {
+    "searx/__init__.py": "",
+    "searx/webapp.py": "import sys\n" &
+      "print('stub searxng', *sys.argv[1:])\n",
+  }
+
+proc launcherAction(): string =
+  for row in registeredShellActions("searxngSource"):
+    if row.command.endsWith("> $out/bin/searxng"):
+      return row.command
+
+when defined(posix):
+  proc skipHostSteps(command: string): bool =
+    ## The steps that need the three catalog modules or an armv7l msgspec.
+    "for dep in " in command or command.startsWith("test -f ")
+
+  proc testInterpreter(launcher: string): string =
+    ## The test host's `python3` in place of the add-on host's
+    ## `/usr/bin/python3`.
+    launcher.replace("exec /usr/bin/python3 ", "exec python3 ")
+
+  proc runSearxng(pythonPath = none(string); throughLinks = true;
+                  rewrite: proc (launcher: string): string = nil): LauncherRun =
+    runLauncher("searxngSource", "searxng", SearxngStub,
+      ["sitecustomize.py"], ["--version"], pythonPath = pythonPath,
+      skipAction = skipHostSteps, throughLinks = throughLinks,
+      rewrite = proc (launcher: string): string =
+        let edited = if rewrite == nil: launcher else: rewrite(launcher)
+        testInterpreter(edited))
 
 suite "searxng source recipe":
   test "pins the commit infra resolves for high-mem-server":
@@ -34,3 +70,74 @@ suite "searxng source recipe":
     check artifacts.len == 1
     check artifacts[0].artifactName == "searxng"
     check artifacts[0].kind == dakExecutable
+
+  test "the launcher names its prefix and checks it":
+    let launcher = launcherAction()
+    check launcher.startsWith("printf '%s\\n' '#!/bin/sh' ")
+    check "'PREFIX=$out'" in launcher
+    check ("'[ -n \"$PREFIX\" ] && [ -d \"$PREFIX/lib/python3.13/" &
+      "site-packages/searx\" ] || exit 127'") in launcher
+    check ("'CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)'") in launcher
+    check ("'case $SEARXNG_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac'") in
+      launcher
+    check ("'PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -m " &
+      "searx.webapp \"$@\"'") in launcher
+    check "${PYTHONPATH:+" notin launcher
+    check "dirname" notin launcher
+
+  when defined(posix):
+    test "through a profile-style link, the launcher runs with its own prefix":
+      # Empty entries in the caller's PYTHONPATH stand for the working
+      # directory and are dropped.
+      for callerPath in [none(string), some("/nonexistent"),
+                         some(":/nonexistent"), some("/nonexistent:"),
+                         some("::")]:
+        checkpoint "PYTHONPATH=" & $callerPath
+        let run = runSearxng(pythonPath = callerPath)
+        check run.built
+        check run.code == 0
+        check "stub searxng --version" in run.output
+        check run.imported.len == 0
+        if run.code != 0 or run.imported.len > 0:
+          echo run.output
+
+    test "started directly, the launcher runs with its own prefix":
+      let run = runSearxng(pythonPath = some(":/nonexistent"),
+        throughLinks = false)
+      check run.built
+      check run.code == 0
+      check "stub searxng --version" in run.output
+      check run.imported.len == 0
+
+    test "when the installed prefix is gone, the one above its bin is used":
+      let run = runSearxng(pythonPath = some("/nonexistent"),
+        rewrite = proc (launcher: string): string =
+          launcher.withRootLine("PREFIX", "/nonexistent"))
+      check run.built
+      check run.code == 0
+      check "stub searxng --version" in run.output
+      check run.imported.len == 0
+
+    test "the launcher exits when no prefix holds searx":
+      for prefix in ["", "/nonexistent"]:
+        checkpoint "PREFIX=" & prefix
+        let run = runSearxng(pythonPath = some("/nonexistent"),
+          rewrite = proc (launcher: string): string =
+            launcher.withRootLine("PREFIX", prefix).replace(
+              "PREFIX=${SEARXNG_SELF%/bin/searxng}",
+              "PREFIX=${SEARXNG_SELF%/bin/searxng}/missing"))
+        check run.built
+        check run.code == 127
+        check run.imported.len == 0
+        if run.code != 127 or run.imported.len > 0:
+          echo run.output
+
+    test "the caller's other PYTHONPATH entries still reach Python":
+      # The control: the working directory, named outright, stays on the
+      # path, so the supplied module is imported, and the tests above can
+      # fail.
+      let run = runSearxng(pythonPath = some("/nonexistent:{work}"))
+      check run.built
+      check run.code == 0
+      check run.imported == @["sitecustomize.py"]

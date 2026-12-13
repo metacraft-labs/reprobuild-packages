@@ -34,6 +34,8 @@
 ## import time and this is a tarball. Bump the commit, the date and the
 ## tarball hash together.
 
+import std/[sequtils, strutils]
+
 import repro_project_dsl
 
 const
@@ -44,6 +46,33 @@ const
   SearxngSourceSha256 =
     "bdf08984b48d9e6fd7e3eecf8a272aad7bd4ba911cee34e39b677c0ea1595154"
   SitePackages = "lib/python3.13/site-packages"
+  SearxngLauncherLines* = [
+    ## The lines of `bin/searxng`. `$out` is the install path the build
+    ## substitutes; the lines hold no single quote, as the install action
+    ## quotes each with them. The prefix is that absolute path; when it is
+    ## gone (the output was moved), the launcher resolves its own path with
+    ## `readlink -f` and uses the prefix above the `bin` directory it is
+    ## installed in, so it also works when reached through symbolic links.
+    ## It exits with status 127 when neither holds `searx`. `PYTHONPATH` is
+    ## the tree followed by the caller's non-empty entries; an empty entry
+    ## (a leading, trailing or doubled `:`) would stand for the working
+    ## directory.
+    "#!/bin/sh",
+    "PREFIX=$out",
+    "if [ ! -d \"$PREFIX/" & SitePackages & "/searx\" ]; then",
+    "  PREFIX=",
+    "  SEARXNG_SELF=$(readlink -f -- \"$0\" 2>/dev/null) || SEARXNG_SELF=",
+    "  case $SEARXNG_SELF in */bin/searxng) " &
+      "PREFIX=${SEARXNG_SELF%/bin/searxng} ;; esac",
+    "fi",
+    "[ -n \"$PREFIX\" ] && [ -d \"$PREFIX/" & SitePackages &
+      "/searx\" ] || exit 127",
+    "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+    "SEARXNG_PYTHONPATH=$PREFIX/" & SitePackages & "$CALLER_PYTHONPATH",
+    "case $SEARXNG_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+    "PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -m searx.webapp \"$@\"",
+  ]
 
 package searxngSource:
   versions:
@@ -80,10 +109,11 @@ package searxngSource:
       shell "test -f $out/" & SitePackages & "/msgspec/_core.cpython-313-arm-linux-gnueabihf.so"
       # The launcher runs the host's interpreter (inside an add-on unit that
       # is the bound closure's /usr/bin/python3) with this tree first on the
-      # path. Arguments pass through to `searx.webapp`.
-      shell "printf '#!/bin/sh\\nPREFIX=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)\\n" &
-        "PYTHONPATH=\"$PREFIX/" & SitePackages & "${PYTHONPATH:+:$PYTHONPATH}\" " &
-        "exec /usr/bin/python3 -m searx.webapp \"$@\"\\n' > $out/bin/searxng"
+      # path. Arguments pass through to `searx.webapp`. See
+      # `SearxngLauncherLines` for how it finds the tree.
+      shell "printf '%s\\n' " &
+        SearxngLauncherLines.mapIt("'" & it & "'").join(" ") &
+        " > $out/bin/searxng"
       shell "chmod +x $out/bin/searxng"
 
   runtimeDeps:
