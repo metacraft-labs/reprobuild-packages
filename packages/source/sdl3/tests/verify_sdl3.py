@@ -17,10 +17,11 @@ then checks the install the way its consumers reach it:
   that step is recorded as skipped;
 * a CMake project that calls `find_package(SDL3 REQUIRED CONFIG)` with this
   install as its only prefix builds the same program, and it runs;
-* every library the program maps that a catalog recipe provides (libSDL3,
-  libX11 and its extensions, libxcb, libasound, libusb, libudev, libglvnd's
-  libraries) comes from a catalog install, never from the host's /usr or
-  /lib; libSDL3's own DT_NEEDED entries resolve the same way;
+* every library of SDL3 and its dependencies that the program maps
+  (libSDL3, libX11 and its extensions, libxcb, libasound, libusb, libudev,
+  libglvnd's libraries) comes from a catalog install, never from the host's
+  /usr or /lib; libSDL3's own DT_NEEDED entries resolve the same way. The
+  host's Mesa GL driver and what it maps beyond those are not checked;
 * SDL3's CMake cache records no header or library under the host's /usr or
   /lib, and its X11, ALSA, libusb, libudev and OpenGL-header probes settled
   on the catalog's builds;
@@ -55,8 +56,8 @@ HOST_PATH = re.compile(r"(?:^|[=;\s]|-[IL])(/usr(?:/local)?/(?:include|lib)\S*|/
 
 HOST_PREFIXES = "/;/usr;/usr/local;/opt"
 
-# Libraries a catalog recipe provides: wherever SDL maps one, it must be the
-# catalog's.
+# Libraries of SDL3 and its dependencies that catalog recipes build:
+# wherever SDL maps one, it must be the catalog's.
 CATALOG_LIBRARIES = ("libSDL3.", "libX11.", "libX11-xcb.", "libXext.",
                      "libXrandr.", "libXrender.", "libxcb.", "libXau.",
                      "libXdmcp.", "libasound.", "libusb-1.0.", "libudev.",

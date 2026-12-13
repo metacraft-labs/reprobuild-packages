@@ -22,13 +22,13 @@
 ## `find_package(SDL3)`. On SDL's dummy drivers it opened a window and a
 ## software renderer, read back the pixel it drew and queued a tone; under
 ## Xvfb it did the same on the X11 driver and loaded libGL through
-## libglvnd. libSDL3 and every library it linked or loaded that the catalog
-## builds came from the catalog's installs, libSDL3 links libX11, libXext,
-## libXrandr, libasound and libusb, the CMake cache names no host header or
-## library, and the compile, the start, pkg-config and `find_package(SDL3)`
-## fail with the header, the library or the prefix withheld. The contract
-## tests check the fetch, the dependencies, the options and the configure
-## check.
+## libglvnd, whose GL driver was the host's Mesa. libSDL3, the libraries it
+## links and the libglvnd libraries it loaded came from the catalog's
+## installs, libSDL3 links libX11, libXext, libXrandr, libasound and
+## libusb, the CMake cache names no host header or library, and the
+## compile, the start, pkg-config and `find_package(SDL3)` fail with the
+## header, the library or the prefix withheld. The contract tests check the
+## fetch, the dependencies, the options and the configure check.
 ##
 ## Build: upstream's CMake project, as the catalog's other CMake libraries
 ## are built (Ninja, a release build, `lib/` for the libraries): the shared
