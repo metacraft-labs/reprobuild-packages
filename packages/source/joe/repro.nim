@@ -24,6 +24,12 @@
 ## to its built-in termcap reader. There is no gettext: JOE reads its own
 ## `.po` files at run time.
 ##
+## `desktop/Makefile`'s install hook runs
+## `update-desktop-database $(desktopdir)` without `$(DESTDIR)`, so it
+## would refresh the host's desktop database instead of the staged one; the
+## recipe adds `$(DESTDIR)`. The leading `-` still lets the install go on
+## when the tool is missing.
+##
 ## The build runs inside the extracted source tree (`buildDir = "src"`, as
 ## the vim and procps recipes do). Configured from a separate build
 ## directory, JOE 4.8 fails even with a serial make:
@@ -58,6 +64,18 @@ const
   JoeSourceHash* =
     "6995b28ee20dcdbbcb5a45a4c110642dc96d67748aea27450c74cdb4dd07cc20"
   JoeSourceRepository* = "https://github.com/joe-editor/joe"
+  JoeDesktopDestdirPatch* =
+    "sed -i 's|update-desktop-database $(desktopdir)|" &
+      "update-desktop-database $(DESTDIR)$(desktopdir)|' " &
+      "src/desktop/Makefile.in"
+  JoeDesktopDestdirCheck* =
+    "grep -qF 'update-desktop-database $(DESTDIR)$(desktopdir)' " &
+      "src/desktop/Makefile.in"
+    ## Fails the configure step if the patch above stops matching.
+  JoeSrcPatches* = [
+    JoeDesktopDestdirPatch,
+    JoeDesktopDestdirCheck,
+  ]
   JoeConfigureOptions* = [
     "LIBS=-ltinfow",
   ]
@@ -114,7 +132,8 @@ package joeSource:
       let pkg = autotools_package(
         srcDir = "./src",
         buildDir = JoeBuildDir,
-        configureOptions = @JoeConfigureOptions)
+        configureOptions = @JoeConfigureOptions,
+        srcPatches = @JoeSrcPatches)
       discard pkg.executable("joe")
     finally:
       clearCurrentOwningPackageOverride()

@@ -69,6 +69,21 @@ suite "joeSource source recipe":
     check configure.declaredOutputs == @["src"]
     check configure.outputs == @["src/Makefile"]
 
+  test "stages the desktop database update under DESTDIR":
+    resetBuildActionRegistry()
+    buildJoeSourcePackage()
+    var script = ""
+    for action in registeredBuildActions():
+      if action.commandStatsId == "autotools_package.configure":
+        script = action.argByName("argv").encodedValue.split('\x1f')[2]
+    let pair = JoeDesktopDestdirPatch & "; " & JoeDesktopDestdirCheck & ";"
+    let at = script.find(pair)
+    check at >= 0
+    check at < script.find("mkdir -p src && cd src && ")
+    check script.startsWith("set -e; ")
+    check "update-desktop-database $(DESTDIR)$(desktopdir)" in
+      JoeDesktopDestdirPatch
+
   test "publishes the editor":
     let artifacts = registeredArtifacts("joeSource")
     check artifacts.mapIt(it.artifactName) == @["joe"]

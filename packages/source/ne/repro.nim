@@ -33,6 +33,12 @@
 ##   tputs); Debian links `-ltinfo` the same way. `-lm` is appended by the
 ##   makefile.
 ## * `STRIP=true` leaves stripping to the install mirror, as Debian does.
+## * `doc/makefile` compresses the info manual with `gzip -9`, which
+##   records the file's name and modification time; the recipe adds `-n`
+##   so `ne.info.gz` does not change from build to build.
+## * Each `sed` patch is followed by a `grep` for its result, so a patch
+##   that stops matching a future source fails the configure step instead
+##   of being skipped silently.
 ## * The archive ships `src/version.texinfo` as a symlink to
 ##   `../doc/version.texinfo`, a file `version.pl` writes during the build.
 ##   The dangling link would stop the copy into the build tree (`cp -aL`),
@@ -112,11 +118,28 @@ const
       "printf '\\n.NOTPARALLEL:\\n' >> src/src/makefile"
     ## GNU make runs a makefile that names `.NOTPARALLEL` serially at any
     ## `-j`, including the width the engine appends to the command line.
+  NeReproducibleInfoPatch* =
+    "sed -i 's/gzip -9 /gzip -9n /' src/doc/makefile"
+    ## `gzip -n` leaves the name and time stamp out of `ne.info.gz`.
+  NePatchChecks* = [
+    "grep -q 'perl version\\.pl ' src/makefile",
+    "grep -q 'SOURCE_DATE_EPOCH' src/version.pl",
+    "grep -qF '( cd src && ' src/makefile",
+    "grep -q 'gzip -9n ' src/doc/makefile",
+  ]
+    ## One check per `sed` patch in `NeSrcPatches`, placed right after it:
+    ## `set -e` then stops the configure step when a patch no longer
+    ## matches the source.
   NeSrcPatches* = [
     "sed -i 's|\\./version\\.pl |perl version.pl |' src/makefile",
+    NePatchChecks[0],
     "sed -i 's/localtime(time())/gmtime($ENV{SOURCE_DATE_EPOCH} || time)/g' " &
       "src/version.pl",
+    NePatchChecks[1],
     NeLoudBuildPatch,
+    NePatchChecks[2],
+    NeReproducibleInfoPatch,
+    NePatchChecks[3],
     NeSerialMakefilePatch,
     "rm -f " & NeVersionTexinfoLink,
   ]
@@ -128,6 +151,7 @@ const
     "perl",
     "texinfo",
     "sed",
+    "grep",
     "gzip",
     "uname",
   ]
@@ -157,6 +181,8 @@ package neSource:
     ## The doc makefile post-processes the manuals with sed and gzips the
     ## info file.
     "sed"
+    ## The patch checks and the `.NOTPARALLEL` guard.
+    "grep"
     "gzip"
     ## The top-level makefile reads the OS name with `uname -s`.
     "uname"

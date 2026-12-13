@@ -106,6 +106,33 @@ suite "neSource source recipe":
     check chaining < script.find("cp -aL src/. build/")
     check "s/; / \\&\\& /g" in NeLoudBuildPatch
 
+  test "compresses the info manual without a name or time stamp":
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    let script = registeredBuildActions().configureAction().inlineScript()
+    check (NeReproducibleInfoPatch & "; " & NePatchChecks[3] & ";") in script
+    check "s/gzip -9 /gzip -9n /" in NeReproducibleInfoPatch
+
+  test "checks the result of every sed patch":
+    resetBuildActionRegistry()
+    buildNeSourcePackage()
+    let script = registeredBuildActions().configureAction().inlineScript()
+    # Each check directly follows its sed, under set -e, before the copy.
+    let copy = script.find("cp -aL src/. build/")
+    var sedCount = 0
+    for i, patch in NeSrcPatches:
+      if patch.startsWith("sed "):
+        inc sedCount
+        check i + 1 < NeSrcPatches.len
+        if i + 1 < NeSrcPatches.len:
+          let pair = patch & "; " & NeSrcPatches[i + 1] & ";"
+          check NeSrcPatches[i + 1].startsWith("grep -q")
+          let at = script.find(pair)
+          check at >= 0
+          check at < copy
+    check sedCount == NePatchChecks.len
+    check script.startsWith("set -e; ")
+
   test "runs make serially":
     resetBuildActionRegistry()
     buildNeSourcePackage()

@@ -31,8 +31,12 @@
 ## untagged commit with ncurses and pkg-config; Spack (`mg`) builds ibara's
 ## 6.6 with ncurses. Neither exposes build options, so this recipe has none.
 ##
-## Built: not built. The cloud sandbox could not provision its ncurses
-## build dependency, so the first build of this recipe is the fleet's.
+## Built: no `repro build` of this recipe has succeeded yet, for two
+## reasons. ncurses: path provisioning has no realization of the ncurses
+## library, and the catalog's ncurses recipe failed to build its C++
+## binding with GCC 15.3. libbsd: tool resolution stops with "the
+## realizations of libbsd for this host name different programs
+## (libbsd.so, libbsd-overlay.pc)".
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
