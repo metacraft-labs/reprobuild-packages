@@ -19,6 +19,25 @@
 ## its search of `/usr`, `/usr/local`, `/opt` and `/opt/local`, so a Boost
 ## installed on the build host is never used either.
 ##
+## Configure's `--prefix=/usr` compiles `/usr/share/source-highlight` in as
+## the data directory (language definitions, output formats and styles),
+## and the catalog installs the tree elsewhere. Upstream falls back to the
+## `share/source-highlight` beside the executable only when the program was
+## started by a path, not by a name found on `PATH`. So after `make
+## install`, the two programs that read the data directory,
+## `source-highlight` and `source-highlight-settings`, move to `libexec/`,
+## and a `sh` wrapper takes each one's place in `bin/`. The wrapper resolves
+## its own path with `readlink -f`, through any symbolic links, exports
+## `SOURCE_HIGHLIGHT_DATADIR` as the `share/source-highlight` beside the
+## `bin` directory it is installed in, unless the caller set it, and runs
+## the program. It exits with status 127 when it was started by a name
+## without a `/` or does not resolve to `bin/<program>`. Source-highlight
+## reads the variable before the `datadir` of
+## `~/.source-highlight/source-highlight.conf`, so `--data-dir` or the
+## variable picks another data directory; `source-highlight-settings`
+## writes the wrapper's into a new configuration file, which programs that
+## link `libsource-highlight` read. `check-regexp` reads no data files.
+##
 ## Two adjustments:
 ##
 ## * Upstream commit 904949c9 ("Remove "throw" specifications", 2020)
@@ -31,8 +50,9 @@
 ## Prior art: nixpkgs `pkgs/by-name/so/source-highlight` (boost,
 ## `--with-boost`, the patch above and two test-only ones, `make check`)
 ## and Spack `source_highlight` (`boost+exception+regex`, `--with-boost`,
-## the patch above).
-## This recipe does not run `make check`, so it needs neither test-only
+## the patch above). Both install into the prefix they configure, so the
+## compiled-in data directory is where the files are and neither wraps a
+## program. This recipe does not run `make check`, so it needs neither test-only
 ## patch (upstream's ab9fe5cb for GCC 12 and Clang 13, and Nixpkgs' rename
 ## for GCC 16). Neither exposes a build option to mirror; configure's
 ## optional `--with-doxygen` API documentation stays off, its default.
@@ -42,6 +62,8 @@
 ## keyring (key E9FE8AE950CB07F5BEB2E805036A75309D33E5B5, Tom Tromey). GNU
 ## publishes no checksum file; the SHA-256 equals the one Nixpkgs and Spack
 ## record for this release. Status: built in the cloud sandbox (V2).
+
+import std/[sequtils, strutils]
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -62,6 +84,41 @@ const
     "sed -i 's/ throw (IOException)//' " &
       "./src/lib/srchilite/fileutil.h ./src/lib/srchilite/fileutil.cc",
   ]
+
+  SourceHighlightWrappedPrograms* = ["source-highlight",
+                                     "source-highlight-settings"]
+    ## The programs that read the data directory, each run by a wrapper.
+
+proc sourceHighlightWrapperLines*(program: string): seq[string] =
+  ## The lines of the `bin/<program>` wrapper; none holds a single quote,
+  ## as the post-install command quotes each with them.
+  @[
+    "#!/bin/sh",
+    "# Runs ../libexec/" & program & " with the data directory of its tree.",
+    "case $0 in */*) ;; *) exit 127 ;; esac",
+    "SOURCE_HIGHLIGHT_SELF=$(readlink -f -- \"$0\") || exit 127",
+    "[ -f \"$SOURCE_HIGHLIGHT_SELF\" ] || exit 127",
+    "case $SOURCE_HIGHLIGHT_SELF in */bin/" & program &
+      ") ;; *) exit 127 ;; esac",
+    "SOURCE_HIGHLIGHT_PREFIX=${SOURCE_HIGHLIGHT_SELF%/bin/" & program & "}",
+    "export SOURCE_HIGHLIGHT_DATADIR=\"${SOURCE_HIGHLIGHT_DATADIR:-" &
+      "$SOURCE_HIGHLIGHT_PREFIX/share/source-highlight}\"",
+    "exec \"$SOURCE_HIGHLIGHT_PREFIX/libexec/" & program & "\" \"$@\"",
+  ]
+
+proc sourceHighlightWrapperCommand*(program: string): string =
+  ## The post-install command that moves the installed `bin/<program>` to
+  ## `libexec/` and writes its wrapper in its place. Run again over a tree
+  ## it has wrapped, it finds the wrapper's first two lines in
+  ## `bin/<program>`, moves nothing and writes the wrapper again.
+  let lines = sourceHighlightWrapperLines(program)
+  let bin = "\"$REPRO_AUTOTOOLS_INSTALL_ROOT/usr/bin/" & program & "\""
+  let libexec = "\"$REPRO_AUTOTOOLS_INSTALL_ROOT/usr/libexec\""
+  "l1=; l2=; { IFS= read -r l1; IFS= read -r l2; } < " & bin & " || :; " &
+    "if [ \"$l1\" != '" & lines[0] & "' ] || " &
+    "[ \"$l2\" != '" & lines[1] & "' ]; then mkdir -p " & libexec & "; " &
+    "mv " & bin & " " & libexec & "/; fi; printf '%s\\n' " &
+    lines.mapIt("'" & it & "'").join(" ") & " > " & bin & "; chmod 755 " & bin
 
 proc sourceHighlightConfigureOptions*(boostPrefix: string): seq[string] =
   ## The configure flags, given the install prefix of the catalog's Boost.
@@ -92,6 +149,10 @@ package sourceHighlightSource:
     # Libtool's configure probes and config.status require these utilities.
     "awk"
     "diff"
+    ## The post-install step moves two programs and writes their wrappers.
+    "mkdir"
+    "mv"
+    "chmod"
 
   buildDeps:
     ## Boost.Regex: headers and `libboost_regex`.
@@ -121,7 +182,9 @@ package sourceHighlightSource:
       let pkg = autotools_package(srcDir = "./src",
         configureOptions = sourceHighlightConfigureOptions(
           sourcePackageInstallPath("boost", "usr")),
-        srcPatches = @SourceHighlightPatches)
+        srcPatches = @SourceHighlightPatches,
+        postInstallCommands = SourceHighlightWrappedPrograms.mapIt(
+          sourceHighlightWrapperCommand(it)))
       discard pkg.library("libsourceHighlight")
       discard pkg.executable("source-highlight")
       discard pkg.executable("source-highlight-settings")
@@ -133,3 +196,5 @@ package sourceHighlightSource:
     ## `libboost_regex`, and the C++ runtime of the compiler that built it.
     "boost >=1.33.1"
     "gcc >=11"
+    ## The wrappers resolve their own path.
+    "readlink"
