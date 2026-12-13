@@ -39,8 +39,9 @@ package perlSource:
       # stops ("I can't compile the test program"), or links the host's
       # copies into Perl. The hints name -Dplibpth as the override for
       # this; Nixpkgs drops the same system directories with its
-      # no-sys-dirs patch.
-      shell "libdirs=\"$(LANG=C LC_ALL=C gcc -print-search-dirs | sed -n 's/^libraries: =//p' | tr ':' '\\n' | grep -v gcc | sed 's:/$::' | tr '\\n' ' ')\" && ./Configure -des -Dcc=gcc -Dprefix=/usr -Dvendorprefix=/usr -Dsiteprefix=/usr -Duseshrplib -Dman1dir=none -Dman3dir=none -Dplibpth=\"$libdirs\" -Dlibpth=\"$libdirs\" -Dloclibpth= -Dlocincpth="
+      # no-sys-dirs patch. -U empties the /usr/local include and library
+      # paths (Configure ignores an empty -D symbol=).
+      shell "libdirs=\"$(LANG=C LC_ALL=C gcc -print-search-dirs | sed -n 's/^libraries: =//p' | tr ':' '\\n' | grep -v gcc | sed 's:/$::' | tr '\\n' ' ')\" && ./Configure -des -Dcc=gcc -Dprefix=/usr -Dvendorprefix=/usr -Dsiteprefix=/usr -Duseshrplib -Dman1dir=none -Dman3dir=none -Dplibpth=\"$libdirs\" -Dlibpth=\"$libdirs\" -Uloclibpth= -Ulocincpth="
       shell "echo \"d_perl_lc_all_uses_name_value_pairs='define'\" >> config.sh && sh config_h.SH"
       shell "make -j8"
       shell "rm -rf $out/stage && make DESTDIR=$out/stage install"
