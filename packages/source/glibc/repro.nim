@@ -182,8 +182,12 @@ package glibcSource:
     "make"
     ## gcc is the host C toolchain — glibc requires a working
     ## C compiler + binutils for the assembly fast-paths in the
-    ## memcpy / memset / strlen / atomic-builtin layer.
-    "gcc >=11"
+    ## memcpy / memset / strlen / atomic-builtin layer. glibc 2.42's
+    ## configure refuses any compiler older than GCC 12.1 ("Require GCC
+    ## 12.1 to build" in configure.ac; NEWS and INSTALL state the same
+    ## floor), so the edge carries that floor: a looser one lets the
+    ## resolver pick a GCC that configure then rejects.
+    "gcc >=12.1"
     ## binutils provides the assembler + linker glibc's own build
     ## invokes for its hand-rolled assembly translation units.
     "binutils >=2.39"

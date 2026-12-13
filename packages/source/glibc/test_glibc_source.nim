@@ -17,6 +17,9 @@
 ##   * ``fetch:`` block round-trip (M9.H) — URL + sha256 length +
 ##     algorithm + kind discriminant + extractStrip.
 ##   * Emitted configure flag order, native tool bindings and build environment.
+##   * The ``gcc`` edge's floor, read with the resolver's ``uses:`` grammar:
+##     it refuses GCC 11 and the GCC 12.0 snapshots glibc 2.42's configure
+##     rejects, and accepts GCC 12.1 and later.
 ##   * SEVEN artifact registration (M3) — six libraries tagged
 ##     ``dakLibrary`` (libC + libM + libPthread + libDl + libRt +
 ##     libCrypt) + one executable tagged ``dakExecutable`` (ldso for
@@ -27,6 +30,7 @@
 import std/[strutils, unittest]
 
 import repro_project_dsl
+import repro_solver/[uses_constraints, version_constraints]
 
 # Side-effect import: triggers the package macro which registers
 # fetch spec + configure flags + six library + one executable
@@ -116,6 +120,35 @@ suite "glibcSource — from-source recipe smoke test":
     for tool in ["awk", "diff", "gzip", "python3 >=3.9"]:
       check tool in dependencies
     check registeredBuildDeps("glibcSource") == @["linux-headers >=4.19"]
+
+  test "the gcc edge admits only the GCC 12.1 and later glibc 2.42 requires":
+    # glibc 2.42's configure stops with "These critical programs are missing
+    # or too old: compiler" for any GCC older than 12.1 (configure.ac,
+    # "Require GCC 12.1 to build"; NEWS and INSTALL state the same floor). A
+    # looser floor lets the resolver pick a GCC the build then rejects. The
+    # edge is read with the solver's own `uses:` grammar, so this is the
+    # check the resolver applies to a candidate gcc.
+    var gccEdges: seq[ReproUsesConstraint] = @[]
+    for dependency in registeredAuthoredNativeBuildDeps("glibcSource"):
+      let edge = parseReproUsesConstraint(dependency)
+      if edge.name == "gcc":
+        gccEdges.add(edge)
+    require gccEdges.len == 1
+    let gccEdge = gccEdges[0]
+    checkpoint("gcc edge: " & gccEdge.selector & " " & gccEdge.rangeText)
+    require gccEdge.kind == uckRange
+    var wrong: seq[string] = @[]
+    # 12.0.x is what GCC 12 development snapshots report; configure's
+    # `__GNUC_MINOR__ < 1` test refuses it as well.
+    for version in ["11.1.0", "11.5.0", "12.0.0", "12.0.1"]:
+      if satisfies(parseSemver(version), gccEdge.range):
+        wrong.add("gcc " & version & " is admitted, but configure rejects it")
+    for version in ["12.1.0", "12.5.0", "13.4.0", "14.2.0", "15.2.0"]:
+      if not satisfies(parseSemver(version), gccEdge.range):
+        wrong.add("gcc " & version & " is refused, but glibc 2.42 builds with it")
+    for line in wrong:
+      checkpoint(line)
+    check wrong.len == 0
 
   when defined(reproProviderMode):
     test "configure action preserves the production flag order":
