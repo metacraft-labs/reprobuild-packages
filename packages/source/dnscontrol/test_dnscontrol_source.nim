@@ -5,6 +5,15 @@ import std/[strutils, unittest]
 import repro_project_dsl
 import ./repro
 
+proc goBuildScript(): string =
+  ## The shell text of the recipe's `go build` action.
+  for action in registeredBuildActions():
+    if action.id.startsWith("go-build-"):
+      for arg in action.call.arguments:
+        if "go build " in arg.encodedValue:
+          return arg.encodedValue
+  ""
+
 suite "dnscontrol source recipe":
   test "pins the upstream tag archive":
     let spec = registeredFetchSpec("dnscontrolSource")
@@ -41,6 +50,14 @@ suite "dnscontrol source recipe":
     # names a package that does not exist and is silently dropped.
     check "-X github.com/DNSControl/dnscontrol/v4/pkg/version.version=4.46.0" in
       DnscontrolLdflags
+
+  test "the build hands the stamps to go build":
+    resetBuildActionRegistry()
+    buildDnscontrolSourcePackage()
+    let script = goBuildScript()
+    checkpoint script
+    check script.len > 0
+    check ("-ldflags \"" & DnscontrolLdflags & "\"") in script
 
   test "realizes the same version the binary package fetches":
     # `packages/interfaces/dnscontrol` pins 4.46.0 for its release archives.

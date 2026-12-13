@@ -5,6 +5,15 @@ import std/[strutils, unittest]
 import repro_project_dsl
 import ./repro
 
+proc goBuildScript(): string =
+  ## The shell text of the recipe's `go build` action.
+  for action in registeredBuildActions():
+    if action.id.startsWith("go-build-"):
+      for arg in action.call.arguments:
+        if "go build " in arg.encodedValue:
+          return arg.encodedValue
+  ""
+
 suite "q-dns source recipe":
   test "pins the upstream tag archive":
     let spec = registeredFetchSpec("qDnsSource")
@@ -41,6 +50,14 @@ suite "q-dns source recipe":
     check "-X main.version=0.19.12" in QDnsLdflags
     check "-X main.commit=" & QDnsCommit in QDnsLdflags
     check "-X main.date=2026-02-27T04:43:52Z" in QDnsLdflags
+
+  test "the build hands the stamps to go build":
+    resetBuildActionRegistry()
+    buildQDnsSourcePackage()
+    let script = goBuildScript()
+    checkpoint script
+    check script.len > 0
+    check ("-ldflags \"" & QDnsLdflags & "\"") in script
 
   test "realizes the same version the binary package fetches":
     # `packages/interfaces/q-dns` pins 0.19.12 for its release archives.
