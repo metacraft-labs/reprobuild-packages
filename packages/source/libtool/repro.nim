@@ -116,6 +116,8 @@ package libtoolSource:
     "make"
     ## gcc is the host C toolchain — libltdl is C99.
     "gcc >=11"
+    "awk"
+    "diff"
 
   buildDeps:
     ## file is consumed by libtool 2.4.7+ for the ``FILECMD`` shim

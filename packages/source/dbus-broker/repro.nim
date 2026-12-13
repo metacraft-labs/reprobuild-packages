@@ -101,6 +101,7 @@ package dbusBrokerSource:
     ## gcc is the host C toolchain — dbus-broker is plain C11 with no
     ## C++ component, so the C compiler is sufficient.
     "gcc >=11"
+    "pkg-config"
 
   buildDeps:
     ## M9.R.15r.6 — dbus-broker's ``src/meson.build:75`` declares
@@ -140,7 +141,11 @@ package dbusBrokerSource:
         "selinux=false",
         "apparmor=false",
       ]
-      let pkg = meson_package(srcDir = "./src", configureOptions = opts)
+      let pkg = meson_package(srcDir = "./src", configureOptions = opts,
+        srcPatches = @[
+          "mkdir -p src/vendor_cutil && cp src/subprojects/libcdvar-1/src/c-dvar*.c src/subprojects/libcdvar-1/src/c-dvar*.h src/subprojects/libcini-1/src/c-ini*.c src/subprojects/libcini-1/src/c-ini*.h src/subprojects/libclist-3/src/c-list.h src/subprojects/libcrbtree-3/src/c-rbtree*.c src/subprojects/libcrbtree-3/src/c-rbtree*.h src/subprojects/libcshquote-1/src/c-shquote*.c src/subprojects/libcshquote-1/src/c-shquote*.h src/subprojects/libcstdaux-1/src/c-stdaux*.h src/subprojects/libcutf8-1/src/c-utf8.c src/subprojects/libcutf8-1/src/c-utf8.h src/vendor_cutil/",
+          "sed -i \"s|^dep_cdvar = dependency.*$|cutil_inc = include_directories('vendor_cutil')\\ndep_cutil = declare_dependency(sources: files('vendor_cutil/c-dvar.c', 'vendor_cutil/c-dvar-common.c', 'vendor_cutil/c-dvar-reader.c', 'vendor_cutil/c-dvar-type.c', 'vendor_cutil/c-dvar-writer.c', 'vendor_cutil/c-ini.c', 'vendor_cutil/c-ini-reader.c', 'vendor_cutil/c-rbtree.c', 'vendor_cutil/c-shquote.c', 'vendor_cutil/c-utf8.c'), include_directories: cutil_inc, compile_args: ['-D_GNU_SOURCE'], variables: {'cflags': '-D_GNU_SOURCE'})\\ndep_cdvar = dep_cutil|; s|^dep_cini = dependency.*$|dep_cini = dep_cutil|; s|^dep_clist = dependency.*$|dep_clist = dep_cutil|; s|^dep_crbtree = dependency.*$|dep_crbtree = dep_cutil|; s|^dep_cshquote = dependency.*$|dep_cshquote = dep_cutil|; s|^dep_cstdaux = dependency.*$|dep_cstdaux = dep_cutil|\" src/meson.build",
+        ])
       discard pkg.executable("dbusBroker")
       discard pkg.executable("dbusBrokerLaunch")
     finally:

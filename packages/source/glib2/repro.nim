@@ -35,12 +35,12 @@ const
     "gcc >=11",
     "python3",
     "pkg-config",
+    "gettext >=0.21",
   ]
   GlibBuildDeps* = [
     "pcre2 >=10.34",
     "libffi",
     "zlib",
-    "gettext >=0.21",
   ]
 
 package glib2Source:
@@ -61,12 +61,12 @@ package glib2Source:
     "gcc >=11"
     "python3"
     "pkg-config"
+    "gettext >=0.21"
 
   buildDeps:
     "pcre2 >=10.34"
     "libffi"
     "zlib"
-    "gettext >=0.21"
 
   config:
     discard
@@ -89,7 +89,14 @@ package glib2Source:
       let pkg = meson_package(
         srcDir = "./src",
         configureOptions = @GlibConfigureOptions,
-        wrapMode = "nofallback")
+        wrapMode = "nofallback",
+        srcPatches = @[
+          # Upstream inlines subprojects/gvdb (2 C files) via subproject(gvdb),
+          # which makes Meson create subprojects/.wraplock under the read-only
+          # source tree. Copy gvdb/ out of subprojects/ and declare gvdb_dep directly.
+          "cp -r src/subprojects/gvdb/gvdb src/gvdb",
+          "sed -i \"s|^subproject('gvdb')$|gvdb_dep = declare_dependency(sources: files('gvdb/gvdb-builder.c', 'gvdb/gvdb-reader.c'), include_directories: include_directories('.'))|; s|^gvdb_dep = dependency('gvdb')$|# gvdb_dep declared above|\" src/meson.build",
+        ])
       discard pkg.library("libGlib2")
       discard pkg.library("libGObject")
       discard pkg.library("libGio")

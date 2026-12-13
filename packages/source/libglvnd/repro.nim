@@ -26,6 +26,7 @@ package libglvndSource:
     "make"
     "gcc >=11"
     "pkg-config"
+    "python3"
 
   buildDeps:
     "libx11"

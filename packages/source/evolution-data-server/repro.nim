@@ -21,6 +21,7 @@ package evolutionDataServerSource:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
+    "gettext"
     "gperf >=3.1"
   buildDeps:
     "glib2 >=2.70"

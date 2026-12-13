@@ -20,6 +20,7 @@ package nssSource:
     "ninja >=1.10"
     "python3 >=3.8"
     "pkg-config"
+    "perl"
   buildDeps:
     "glibc"
     "nspr >=4.36"

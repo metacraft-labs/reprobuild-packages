@@ -113,7 +113,7 @@ suite "glibcSource — from-source recipe smoke test":
 
   test "declares build-machine tools and target Linux headers":
     let dependencies = registeredAuthoredNativeBuildDeps("glibcSource")
-    for tool in ["awk", "diff", "python3 >=3.9"]:
+    for tool in ["awk", "diff", "gzip", "python3 >=3.9"]:
       check tool in dependencies
     check registeredBuildDeps("glibcSource") == @["linux-headers >=4.19"]
 
@@ -132,7 +132,7 @@ suite "glibcSource — from-source recipe smoke test":
           actions.actionById("autotools-make-build-glibcSource-build"),
           actions.actionById("autotools-make-install-glibcSource-build")]:
         require action.toolIdentityRefKinds.len == action.toolIdentityRefs.len
-        for tool in ["awk", "diff", "python3"]:
+        for tool in ["awk", "diff", "gzip", "python3"]:
           let index = action.toolIdentityRefs.find(tool)
           require index >= 0
           check action.toolIdentityRefKinds[index] == tirkNative

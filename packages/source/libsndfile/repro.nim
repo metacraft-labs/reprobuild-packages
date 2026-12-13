@@ -20,6 +20,7 @@ package libsndfileSource:
     "cmake >=3.16"
     "ninja >=1.10"
     "gcc >=11"
+    "python3"
     "pkg-config"
 
   config:

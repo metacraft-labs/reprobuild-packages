@@ -20,6 +20,7 @@ package isoCodesSource:
     "sh"
     "make"
     "gettext"
+    "python3"
 
   buildDeps:
     discard

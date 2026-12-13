@@ -64,6 +64,8 @@ package gjsSource:
         "readline=disabled",
         "profiler=disabled",
         "installed_tests=false",
+        "skip_dbus_tests=true",
+        "skip_gtk_tests=true",
         "dtrace=false",
         "systemtap=false",
       ], extraEnv = @[
@@ -77,6 +79,8 @@ package gjsSource:
         ("LDFLAGS", transitiveLibraryPaths.mapIt(
           "-Wl,-rpath-link," & it).join(" ")),
         ("LD_LIBRARY_PATH", runtimeLibraryPaths),
+      ], srcPatches = @[
+        "sed -i \"/^gi_tests = subproject(/,/^subdir('installed-tests')$/d; /subdir('test')/d\" src/meson.build",
       ])
       discard pkg.library("libGjs")
       discard pkg.executable("gjs")
