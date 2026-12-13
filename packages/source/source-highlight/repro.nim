@@ -21,8 +21,11 @@
 ##
 ## Configure's `--prefix=/usr` compiles `/usr/share/source-highlight` in as
 ## the data directory (language definitions, output formats and styles),
-## and the catalog installs the tree elsewhere. Upstream falls back to the
-## `share/source-highlight` beside the executable only when the program was
+## and the catalog installs the tree elsewhere. Source-highlight reads the
+## data directory from `--data-dir`, else `SOURCE_HIGHLIGHT_DATADIR`, else
+## the `datadir` of `~/.source-highlight/source-highlight.conf`, else the
+## compiled-in one. `source-highlight` alone also looks in the
+## `share/source-highlight` beside its executable, and only when it was
 ## started by a path, not by a name found on `PATH`. So after `make
 ## install`, the two programs that read the data directory,
 ## `source-highlight` and `source-highlight-settings`, move to `libexec/`,
@@ -30,13 +33,12 @@
 ## its own path with `readlink -f`, through any symbolic links, exports
 ## `SOURCE_HIGHLIGHT_DATADIR` as the `share/source-highlight` beside the
 ## `bin` directory it is installed in, unless the caller set it, and runs
-## the program. It exits with status 127 when it was started by a name
-## without a `/` or does not resolve to `bin/<program>`. Source-highlight
-## reads the variable before the `datadir` of
-## `~/.source-highlight/source-highlight.conf`, so `--data-dir` or the
-## variable picks another data directory; `source-highlight-settings`
-## writes the wrapper's into a new configuration file, which programs that
-## link `libsource-highlight` read. `check-regexp` reads no data files.
+## the program by its path. It exits with status 127 when it was started
+## by a name without a `/` or does not resolve to `bin/<program>`. The
+## variable comes before a configuration file's `datadir`, such as the
+## compiled-in one that `source-highlight-settings` writes into a new file,
+## so the wrapped programs read the data of their own tree. `check-regexp`
+## reads no data files.
 ##
 ## Two adjustments:
 ##
@@ -61,7 +63,9 @@
 ## 2026-12-10, whose detached signature (`.sig`) verifies with the GNU
 ## keyring (key E9FE8AE950CB07F5BEB2E805036A75309D33E5B5, Tom Tromey). GNU
 ## publishes no checksum file; the SHA-256 equals the one Nixpkgs and Spack
-## record for this release. Status: built in the cloud sandbox (V2).
+## record for this release. Status: built in the cloud sandbox (V2);
+## started by name from `PATH`, with the build host's
+## `/usr/share/source-highlight` moved aside, it converted C to HTML.
 
 import std/[sequtils, strutils]
 

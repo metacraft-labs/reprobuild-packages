@@ -41,10 +41,11 @@ when defined(posix):
                   ## holds only a relative link to it
     svShByName    ## as `sh <name>` from the directory holding it
 
-  # Stands in for an installed program: prints the data directory it was
-  # given and its arguments.
+  # Stands in for an installed program: prints the path it was started by,
+  # the data directory it was given and its arguments.
   const StubProgram =
     "#!/bin/sh\n" &
+    "printf 'self=%s\\n' \"$0\"\n" &
     "printf 'datadir=%s\\n' \"${SOURCE_HIGHLIGHT_DATADIR-}\"\n" &
     "printf 'arg=%s\\n' \"$@\"\n"
 
@@ -216,6 +217,10 @@ suite "source-highlight source recipe":
           check run.code == 0
           check ("datadir=" & run.expected & "\n") in run.output
           check "arg=--version\n" in run.output
+          # By its path, so upstream's own look beside the executable finds
+          # the same tree.
+          check ("self=" & run.expected.parentDir.parentDir / "libexec" /
+            program & "\n") in run.output
 
     test "a data directory the caller sets is kept":
       let run = installAndStart("source-highlight", svLinkChain,
