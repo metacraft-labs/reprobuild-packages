@@ -9,15 +9,16 @@
 ##
 ## Under `usr/lib/bats/bats-support/`: `load.bash` and `src/`. That is the
 ## layout bats-core's own Docker image installs its libraries in
-## (`docker/install_libs.sh`), and `/usr/lib/bats` is the default
-## `BATS_LIB_PATH` of bats-core's `bats`, so an installed system finds the
-## library with no configuration. A consumer using the install tree in place
-## sets `BATS_LIB_PATH` to its `usr/lib/bats`. Nixpkgs
+## (`docker/install_libs.sh`). The catalog's `bats` searches `usr/lib/bats`
+## of the tree it runs from when `BATS_LIB_PATH` is not set (see
+## `packages/source/bats-core`), so a tree that holds this library beside
+## `bats`, such as a system root or one prefix both are installed into,
+## finds it with no configuration. A consumer whose `bats` is in another
+## tree sets `BATS_LIB_PATH` to this tree's `usr/lib/bats`. Nixpkgs
 ## (`pkgs/by-name/ba/bats/libraries.nix`) installs the same two entries under
 ## `share/bats/` and points `BATS_LIB_PATH` there with the wrapper
-## `bats.withLibraries` builds; the default search path makes that wrapper
-## unnecessary here. Nixpkgs exposes no options for this library and Spack
-## has no package for it, so this recipe declares none.
+## `bats.withLibraries` builds. Nixpkgs exposes no options for this library
+## and Spack has no package for it, so this recipe declares none.
 ##
 ## ## What the version and digest pin
 ##

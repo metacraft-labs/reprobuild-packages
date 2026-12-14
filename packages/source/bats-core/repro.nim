@@ -24,9 +24,26 @@
 ##
 ## Nixpkgs' only override argument, `doInstallCheck` (default on), gates the
 ## upstream test suite in `passthru.tests`, not the build, and Spack declares
-## no variants, so this recipe declares no options. The helper libraries are
-## the `bats-support` and `bats-assert` packages; they install into
-## `usr/lib/bats`, the default `BATS_LIB_PATH` of this `bats`.
+## no variants, so this recipe declares no options.
+##
+## ## Where `bats` finds its libraries
+##
+## Upstream's `libexec/bats-core/bats` sets the default `BATS_LIB_PATH`, the
+## search path of `bats_load_library`, to `/usr/lib/bats`: the install
+## tree's own directory only when the tree is installed at `/`, and the
+## host's anywhere else. This recipe replaces that one line, as Nixpkgs'
+## `bats.withLibraries` sets the path with a wrapper: the default becomes
+## `usr/lib/bats` of the tree `bats` runs from, which `libexec/bats-core/bats`
+## finds from its own resolved path, and it exits with status 127 when that
+## tree is not at an absolute path free of `:`. A `BATS_LIB_PATH` that is set
+## still replaces the default, and `bats_load_library` still looks beside the
+## test file first, as upstream does.
+##
+## The helper libraries `bats-support` and `bats-assert` install into
+## `usr/lib/bats`, so a tree that holds them beside `bats`, such as a system
+## root or one prefix they are installed into together, finds them with no
+## configuration. A consumer whose libraries are in another tree sets
+## `BATS_LIB_PATH` to that tree's `usr/lib/bats`.
 ##
 ## ## What the version and digest pin
 ##
@@ -57,9 +74,22 @@ const
     "bb537b70b15b732f6d8827dd6578e3d8ce166636ce1f18ea9a074184fcce9177"
   BatsCoreBaseLibdir* = "lib"
     ## `install.sh`'s second argument, upstream's default.
+  BatsCoreUpstreamLibPathLine* =
+    "export BATS_LIB_PATH=${BATS_LIB_PATH-/usr/lib/bats}"
+    ## The line of `libexec/bats-core/bats` that sets the default library
+    ## search path, an absolute path outside the install tree.
+  BatsCoreLibPathLine* =
+    "case $BATS_LIBEXEC in *:*) exit 127 ;; /?*/libexec/bats-core) ;; " &
+    "*) exit 127 ;; esac; export BATS_LIB_PATH=" &
+    "${BATS_LIB_PATH-${BATS_LIBEXEC%/libexec/bats-core}/lib/bats}"
+    ## What replaces it: `usr/lib/bats` of the tree this `bats` runs from.
+    ## `BATS_LIBEXEC` is the directory `libexec/bats-core/bats` resolved
+    ## itself to, through any symbolic links; a tree that is not at an
+    ## absolute path of its own, free of `:`, exits with status 127.
   BatsCoreNativeBuildDeps* = [
     "bash",
     "coreutils",
+    "awk",
   ]
   BatsCoreRuntimeDeps* = [
     "bash >=3.2",
@@ -67,6 +97,19 @@ const
     "find",
     "grep",
   ]
+
+proc replaceLineCommand*(path, old, new: string): string =
+  ## A shell command that replaces the line `old` of the executable `path`
+  ## by `new`, and fails, leaving `path` as it was, unless `old` occurs
+  ## exactly once. Neither line holds a single quote or a backslash.
+  for line in [old, new]:
+    doAssert '\'' notin line and '\\' notin line
+  let quoted = "\"" & path & "\""
+  let patched = "\"" & path & ".patched\""
+  "awk -v old='" & old & "' -v new='" & new & "' " &
+    "'$0 == old { print new; n++; next } { print } " &
+    "END { exit n != 1 }' " & quoted & " > " & patched &
+    " && chmod 0755 " & patched & " && mv -f " & patched & " " & quoted
 
 package batsCoreSource:
   versions:
@@ -84,8 +127,11 @@ package batsCoreSource:
   nativeBuildDeps:
     ## `install.sh` is a Bash script.
     "bash"
-    ## `install.sh` runs `install`; the staging step runs mkdir and ln.
+    ## `install.sh` runs `install`; the staging step runs mkdir and ln,
+    ## and the library-path step chmod and mv.
     "coreutils"
+    ## The library-path step replaces one line with `awk`.
+    "awk"
 
   config:
     discard
@@ -93,6 +139,11 @@ package batsCoreSource:
   executable bats:
     build:
       shell "bash ./install.sh \"$out/usr\" " & BatsCoreBaseLibdir
+      # The default library path: the one upstream line, replaced by a line
+      # that names the tree's own `usr/lib/bats`; the action fails unless
+      # the upstream line occurs exactly once.
+      shell replaceLineCommand("$out/usr/libexec/bats-core/bats",
+        BatsCoreUpstreamLibPathLine, BatsCoreLibPathLine)
       # The custom-shell convention stages `$out/bin/<member>` by copying the
       # file this link names, which is the launcher alone. The install
       # mirror carries the whole `$out/usr` tree, where `usr/bin/bats` finds

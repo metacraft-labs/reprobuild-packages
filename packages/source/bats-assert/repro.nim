@@ -9,8 +9,10 @@
 ## ## Where it installs
 ##
 ## Under `usr/lib/bats/bats-assert/`, beside `bats-support`, for the reasons
-## that recipe gives: it is the layout of bats-core's own Docker image and the
-## default `BATS_LIB_PATH` of `bats`. Nixpkgs
+## that recipe gives: it is the layout of bats-core's own Docker image, and
+## the catalog's `bats` searches `usr/lib/bats` of its own tree when
+## `BATS_LIB_PATH` is not set. A consumer whose `bats` is in another tree
+## sets `BATS_LIB_PATH` to this tree's `usr/lib/bats`. Nixpkgs
 ## (`pkgs/by-name/ba/bats/libraries.nix`) installs the same `load.bash` and
 ## `src/` under `share/bats/`. Nixpkgs exposes no options for it and Spack has
 ## no package for it, so this recipe declares none.

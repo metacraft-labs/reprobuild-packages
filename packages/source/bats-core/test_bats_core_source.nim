@@ -1,12 +1,94 @@
 ## Contract tests for the `bats-core` source recipe: the pinned tag and
-## digest, upstream's install script and its arguments, and the declared
-## build and runtime dependencies.
+## digest, upstream's install script and its arguments, the declared build
+## and runtime dependencies, and the default library path of the `bats` the
+## recipe's own actions install.
+##
+## The install tests run the recipe's shell actions, with `$out` and
+## `$extracted` substituted as the from-source providers substitute them,
+## over a stub of upstream's tree: an `install.sh` that lays out `bin/bats`
+## and `libexec/bats-core/bats` as upstream's does, a `bin/bats` that finds
+## its tree from its resolved path as upstream's does, and a
+## `libexec/bats-core/bats` holding upstream's library-path line, which
+## prints the `BATS_LIB_PATH` it would search. Each `bats` runs with an
+## environment holding only `PATH` and what the test adds.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strtabs, strutils, tempfiles, unittest]
 
+import repro_core/ambient_execution
 import repro_project_dsl
 
 import ./repro
+
+const
+  StubInstall = """#!/usr/bin/env bash
+set -e
+PREFIX="${1%/}"
+LIBDIR="${2:-lib}"
+install -d -m 755 "$PREFIX/bin" "$PREFIX/libexec/bats-core" "$PREFIX/$LIBDIR"
+install -m 755 bin/bats "$PREFIX/bin/bats"
+install -m 755 libexec/bats-core/bats "$PREFIX/libexec/bats-core/bats"
+"""
+  StubBin = """#!/usr/bin/env bash
+set -euo pipefail
+BATS_PATH=$(readlink -f "${BASH_SOURCE[0]}")
+export BATS_ROOT=${BATS_PATH%/*/*}
+exec env BATS_ROOT="$BATS_ROOT" "$BATS_ROOT/libexec/bats-core/bats" "$@"
+"""
+  StubLibexecHead = """#!/usr/bin/env bash
+set -e
+BATS_LIBEXEC="$(
+  cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+  pwd
+)"
+export BATS_LIBEXEC
+"""
+  StubLibexecTail = "printf 'BATS_LIB_PATH=[%s]\\n' \"$BATS_LIB_PATH\"\n"
+  StubLibexec = StubLibexecHead & BatsCoreUpstreamLibPathLine & "\n" &
+    StubLibexecTail
+
+type Built = object
+  ok: bool
+  output: string
+  prefix: string   ## `$out`
+
+proc buildStub(root: string; libexec = StubLibexec): Built =
+  ## Runs the recipe's shell actions over the stub tree, `$out` being
+  ## `<root>/out`.
+  let extracted = root / "source"
+  result.prefix = root / "out"
+  for (relative, content) in [("install.sh", StubInstall),
+                              ("bin/bats", StubBin),
+                              ("libexec/bats-core/bats", libexec)]:
+    createDir(parentDir(extracted / relative))
+    writeFile(extracted / relative, content)
+    setFilePermissions(extracted / relative,
+      {fpUserRead, fpUserWrite, fpUserExec, fpGroupRead, fpOthersRead})
+  createDir(result.prefix)
+  let shell = uncontrolledFindExe("sh")
+  doAssert shell.len > 0, "sh is not on PATH"
+  for action in registeredShellActions("batsCoreSource"):
+    let script = dslPortSubstituteShellPlaceholders(
+      action.command, "", extracted, result.prefix)
+    let run = uncontrolledExecArgvEx([shell, "-ec", script],
+      workingDir = extracted)
+    if run.exitCode != 0:
+      result.output = run.output
+      return
+  result.ok = true
+
+proc runBats(argv: openArray[string]; env: openArray[(string, string)] = [];
+             workingDir = ""): tuple[output: string, code: int] =
+  ## Runs `argv` with `PATH` and `env` only.
+  var table = newStringTable(modeCaseSensitive)
+  table["PATH"] = getEnv("PATH")
+  for (key, value) in env:
+    table[key] = value
+  let run = uncontrolledExecArgvEx(argv, env = table,
+    workingDir = workingDir)
+  (run.output, run.exitCode)
+
+proc libPathLine(tree: string): string =
+  "BATS_LIB_PATH=[" & expandFilename(tree) / "lib" / "bats" & "]\n"
 
 suite "bats-core source recipe":
   test "pins the tag's GitHub archive by its digest":
@@ -35,16 +117,81 @@ suite "bats-core source recipe":
 
   test "installs with upstream's install.sh into the usr tree":
     let rows = registeredShellActions("batsCoreSource")
-    check rows.len == 2
+    check rows.len == 3
     check rows.allIt(it.packageName == "batsCoreSource")
     check rows.allIt(it.artifactName == "bats")
     # Run through `bash`, which is declared, rather than the `env bash`
     # shebang; prefix first, upstream's default base libdir second.
     check rows[0].command == "bash ./install.sh \"$out/usr\" lib"
-    check rows[1].command ==
+    check rows[1].command == replaceLineCommand(
+      "$out/usr/libexec/bats-core/bats", BatsCoreUpstreamLibPathLine,
+      BatsCoreLibPathLine)
+    check rows[2].command ==
       "mkdir -p \"$out/bin\" && ln -sf ../usr/bin/bats \"$out/bin/bats\""
 
-  test "declares bash for install.sh and coreutils for install":
+  test "defaults BATS_LIB_PATH to the tree's own usr/lib/bats":
+    let root = createTempDir("repro-bats-", "")
+    defer: removeDir(root)
+    let built = buildStub(root)
+    check built.ok
+    check built.output == ""
+    let run = runBats([built.prefix / "usr" / "bin" / "bats"])
+    check run.code == 0
+    check run.output == libPathLine(built.prefix / "usr")
+    # Never the host's directory, whether or not the host has one.
+    check "[/usr/lib/bats]" notin run.output
+
+  test "keeps a BATS_LIB_PATH the caller sets, even an empty one":
+    let root = createTempDir("repro-bats-", "")
+    defer: removeDir(root)
+    let built = buildStub(root)
+    check built.ok
+    let bats = built.prefix / "usr" / "bin" / "bats"
+    let given = runBats([bats], {"BATS_LIB_PATH": "/opt/a:/opt/b"})
+    check given.code == 0
+    check given.output == "BATS_LIB_PATH=[/opt/a:/opt/b]\n"
+    let empty = runBats([bats], {"BATS_LIB_PATH": ""})
+    check empty.code == 0
+    check empty.output == "BATS_LIB_PATH=[]\n"
+
+  test "finds the tree it resolves to, through a link from elsewhere":
+    let root = createTempDir("repro-bats-", "")
+    defer: removeDir(root)
+    let built = buildStub(root)
+    check built.ok
+    createDir(root / "profile" / "bin")
+    createDir(root / "profile" / "lib" / "bats")
+    createSymlink(built.prefix / "usr" / "bin" / "bats",
+      root / "profile" / "bin" / "bats")
+    let run = runBats([root / "profile" / "bin" / "bats"],
+      workingDir = root / "profile")
+    check run.code == 0
+    check run.output == libPathLine(built.prefix / "usr")
+
+  test "exits 127 from a tree whose path holds a colon":
+    let root = createTempDir("repro-bats-", "")
+    defer: removeDir(root)
+    let built = buildStub(root / "a:b")
+    check built.ok
+    let run = runBats([built.prefix / "usr" / "bin" / "bats"])
+    check run.code == 127
+    check run.output == ""
+
+  test "fails the build unless upstream's line occurs exactly once":
+    for libexec in [StubLibexecHead & StubLibexecTail,
+                    StubLibexecHead & BatsCoreUpstreamLibPathLine & "\n" &
+                      BatsCoreUpstreamLibPathLine & "\n" & StubLibexecTail]:
+      let root = createTempDir("repro-bats-", "")
+      try:
+        let built = buildStub(root, libexec)
+        check not built.ok
+        # The installed file is left as upstream wrote it.
+        check readFile(built.prefix / "usr" / "libexec" / "bats-core" /
+          "bats") == libexec
+      finally:
+        removeDir(root)
+
+  test "declares bash for install.sh, coreutils for install and awk":
     check registeredAuthoredNativeBuildDeps("batsCoreSource") ==
       @BatsCoreNativeBuildDeps
     for dep in registeredNativeBuildDeps("batsCoreSource"):
