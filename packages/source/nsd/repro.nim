@@ -9,7 +9,9 @@
 ## pins of the same file. NLnet Labs also signs the tarball: on 2026-12-13
 ## `nsd-4.15.4.tar.gz.asc` verified, over the same bytes, as a good
 ## signature by "NLnet Labs releases signing key G2" (fingerprint
-## 2310 1869 0C4D 903E F419 146A A144 323D EAAC DF45). Every security
+## 2310 1869 0C4D 903E F419 146A A144 323D EAAC DF45, the fingerprint
+## https://nlnetlabs.nl/signing-keys/ gives for the key that signs NSD
+## tarballs released after 2026-01-01; checked 2026-12-14). Every security
 ## advisory published for NSD so far is fixed in 4.15.3 or earlier.
 ##
 ## ## How it builds

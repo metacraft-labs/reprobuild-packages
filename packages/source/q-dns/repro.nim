@@ -60,9 +60,12 @@
 ## ## Prior art
 ##
 ## Nixpkgs (`pkgs/by-name/q/q/package.nix`) builds the module root with
-## `-s -w -X main.version`. This recipe also stamps the commit and its date,
-## which upstream's release build sets and `q --version` prints, so the
-## output names the source it came from. Spack has no package for it. Nixpkgs
+## `-s -w -X main.version`. This recipe also stamps the commit and a date,
+## the two other values upstream's release build sets and `q --version`
+## prints, so the output names the source it came from. Upstream's date is
+## its build time (the 0.19.12 release binaries carry
+## `2026-02-27T04:49:32Z`); this recipe stamps the commit's own time,
+## `2026-02-27T04:43:52Z`, instead. Spack has no package for it. Nixpkgs
 ## disables the tests because they resolve real names; this recipe runs none.
 ##
 ## Status: built on Linux x86_64 on 2026-12-14 with `repro build
@@ -79,8 +82,10 @@ import repro_dsl_stdlib/types/package_result
 const
   QDnsVersion* = "0.19.12"
   QDnsCommit* = "628e9a3746161e2f47df6b6dfcc3784122f9e499"
-  ## The commit's date, which upstream's release build stamps as the build
-  ## date. A fixed value keeps the binary reproducible.
+  ## The commit's time, stamped as `main.date`. Upstream's release build
+  ## stamps its build time there instead (2026-02-27T04:49:32Z for the
+  ## 0.19.12 binaries); the commit's time is fixed by the source, which
+  ## keeps this binary reproducible.
   QDnsCommitDate* = "2026-02-27T04:43:52Z"
   QDnsSourceUrl* = "https://github.com/natesales/q/archive/refs/tags/v" &
     QDnsVersion & ".tar.gz"
