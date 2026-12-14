@@ -4,7 +4,7 @@
 ## Mixes sound effects on many channels and plays one music stream (WAV,
 ## Ogg Vorbis, FLAC, MP3 and others) through SDL's audio device. The
 ## canonical identity of the package; the from-source realization is
-## `packages/source/sdl2-mixer`, built against `sdl2-compat`. No archive arm:
+## `packages/source/sdl2-mixer`, built against `sdl2-compat` without MP3. No archive arm:
 ## upstream publishes no Linux binaries.
 
 import repro_project_dsl
