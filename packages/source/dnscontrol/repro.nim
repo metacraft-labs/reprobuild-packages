@@ -68,9 +68,11 @@
 ## completions are not installed here: producing them means running the
 ## build's output inside the build. Spack has no package for it.
 ##
-## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
-## path-mode `repro build` of this recipe. `dnscontrol version`
-## printed `4.46.0`.
+## Status: built on Linux x86_64 on 2026-12-14 with `repro build
+## packages/source/dnscontrol --tool-provisioning=path
+## --tool-provisioning-for go=tarball`, so with the catalog's Go 1.26.10
+## (the binary embeds go1.26.10). The result is a static executable, and
+## `dnscontrol version` printed `4.46.0`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

@@ -28,9 +28,10 @@
 ## under `$(DESTDIR)/usr`, the man page in `share/man` (the layout Nixpkgs'
 ## fixup and Kali's packaging both arrive at).
 ##
-## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
-## path-mode `repro build` of this recipe. `massdns --version`
-## printed `massdns v1.1.0`.
+## Status: built on Linux x86_64 on 2026-12-14 with a path-mode `repro
+## build` of this recipe (gcc 15.3). `massdns --version` printed
+## `massdns v1.1.0`, and the man page is staged at
+## `usr/share/man/man1/massdns.1`.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

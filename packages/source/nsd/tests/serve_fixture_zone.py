@@ -1,9 +1,18 @@
 """Serve a fixture zone with the built NSD and query it with the built q.
 
-Build both recipes first, from the repository root:
+Build both recipes first, from the repository root. nsd takes OpenSSL from
+the catalog's openssl recipe, and the engine wants the zlib and openssl
+recipes' artefacts in place before it, so they are built first:
 
-    repro build packages/source/nsd --tool-provisioning=path --daemon=off
-    repro build packages/source/q-dns --tool-provisioning=path --daemon=off
+    repro build packages/source/zlib --tool-provisioning=path \
+        --tool-provisioning-for zig=tarball --daemon=off
+    repro build packages/source/openssl --tool-provisioning=path \
+        --tool-provisioning-for zig=tarball \
+        --tool-provisioning-for zlib=nix --daemon=off
+    repro build packages/source/nsd --tool-provisioning=path \
+        --tool-provisioning-for openssl=from-source --daemon=off
+    repro build packages/source/q-dns --tool-provisioning=path \
+        --tool-provisioning-for go=tarball --daemon=off
 
 then run `python3 packages/source/nsd/tests/serve_fixture_zone.py`.
 

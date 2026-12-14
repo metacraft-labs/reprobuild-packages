@@ -33,7 +33,12 @@
 ##   so configure compiles against that tree whatever the build host has
 ##   in `/usr`, and stops ("Cannot find the SSL libraries") if the tree
 ##   does not hold OpenSSL rather than falling back to the host's. NSD's
-##   configure adds `-I` and `-L` for the prefix and no rpath.
+##   configure adds `-I` and `-L` for the prefix and no rpath of its own.
+##   On the 2026-12-14 build, `ldd` on the built `nsd`, with no library
+##   path naming that tree, resolved `libssl.so.3` and `libcrypto.so.3` to
+##   the openssl install tree's `usr/lib64` (where that recipe installs its
+##   libraries, and which configure picks when `usr/lib` is absent), so the
+##   binary loads the libssl and libcrypto it was compiled against.
 ## * In the source tree (`buildDir = "src"`), as Nixpkgs builds it: the
 ##   Makefile names `srcdir` but sets no `VPATH`, so from a separate build
 ##   directory make cannot see the lexer and parser sources the tarball
@@ -88,10 +93,15 @@
 ## The configure command line is compiled into `nsd -v`, so it includes the
 ## OpenSSL prefix the build used.
 ##
-## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
-## path-mode `repro build` of this recipe. `nsd -v` reported 4.15.4
-## with the internal event loop, and `tests/serve_fixture_zone.py` served
-## its zone to the q-dns recipe's `q` over UDP and TCP.
+## Status: built on Linux x86_64 on 2026-12-14 with `repro build
+## packages/source/nsd --tool-provisioning=path
+## --tool-provisioning-for openssl=from-source` (gcc 15.3), after building
+## the catalog's zlib and openssl recipes. `nsd -v` reported 4.15.4, the
+## internal event loop, "Linked with OpenSSL 3.5.9" and the openssl
+## install tree's `usr` as `--with-ssl`; `ldd` resolved libssl.so.3 and
+## libcrypto.so.3 into that tree. `tests/serve_fixture_zone.py` served
+## its zone to the q-dns recipe's `q`, which got the fixture's address
+## over plain UDP and over TCP.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors

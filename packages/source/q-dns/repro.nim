@@ -65,9 +65,12 @@
 ## output names the source it came from. Spack has no package for it. Nixpkgs
 ## disables the tests because they resolve real names; this recipe runs none.
 ##
-## Status: built in the cloud sandbox (V2) on 2026-12-10, with a
-## path-mode `repro build` of this recipe. `q --version` printed
-## version 0.19.12 with its commit and date.
+## Status: built on Linux x86_64 on 2026-12-14 with `repro build
+## packages/source/q-dns --tool-provisioning=path
+## --tool-provisioning-for go=tarball`, so with the catalog's Go 1.26.10
+## (the binary embeds go1.26.10). The result is a static executable, and
+## `q --version` printed version 0.19.12 with commit 628e9a37 and
+## 2026-02-27T04:43:52Z.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
