@@ -7,7 +7,10 @@ import tempfile
 import unittest
 
 from check_catalog import check_catalog
-from module_root_copies import check_module_roots, nim_strings
+from module_root_copies import (EXEMPT_COPIES, PLACEHOLDER, check_module_roots,
+                                module_root_copy, nim_constants, nim_fragments,
+                                nim_strings, recipe_fragments, shell_commands,
+                                step_digest)
 
 
 class CatalogTests(unittest.TestCase):
@@ -73,7 +76,7 @@ class CatalogTests(unittest.TestCase):
 
 
 # A module-root recipe, as the catalog writes them: its command prints the
-# tree, so `python-foo` and `python-bar` are dependency root printers.
+# tree, so `python-foo` and `python-bar` are commands that print a root.
 PRINTER = """import repro_project_dsl
 import ../python_module_root
 
@@ -85,8 +88,8 @@ package pythonFooSource:
 """
 BAR_PRINTER = PRINTER.replace("Foo", "Bar").replace("foo", "bar")
 
-# The check the guard helper emits, spelled out in a recipe (as an
-# unshared recipe may write it), for the loop variable `dep`.
+# A check spelled out by hand, as a recipe might write one: no longer
+# accepted, since only pythonModuleRootCopy's own text is.
 GUARD = (
     'cmd=$(command -v \\"$dep\\") && real=$(readlink -f -- \\"$cmd\\") && '
     'prefix=${real%/*/*} && [ -n \\"$prefix\\" ] && '
@@ -96,12 +99,10 @@ GUARD = (
     '[ \\"$physical\\" = \\"$prefix/share/python-modules\\" ] || '
     "{ printf '%s\\\\n' \\\"x: $dep printed no module root\\\" >&2; exit 1; }"
 )
+SOURCE = Path(__file__).resolve().parents[1] / "packages" / "source"
 
 
-class ModuleRootCopyTests(unittest.TestCase):
-    """The lint finds a copy from a printed module root in every spelling,
-    and passes it only behind the complete guard."""
-
+class RecipeCase(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="module roots ")
         self.addCleanup(self.temp.cleanup)
@@ -123,30 +124,38 @@ class ModuleRootCopyTests(unittest.TestCase):
         return [f for f in check_module_roots(self.root)
                 if f.startswith("consumer/")]
 
+
+class ModuleRootCopyTests(RecipeCase):
+    """SEC-755: a copy, link or search path reads only text the step wrote,
+    or goes through pythonModuleRootCopy."""
+
+    def copy_findings(self, body, prelude=""):
+        return [f for f in self.consumer(body, prelude)
+                if f.endswith("(SEC-755)") and "launcher:" not in f]
+
     def assertCaught(self, body, form=None, prelude=""):
-        findings = self.consumer(body, prelude)
+        findings = self.copy_findings(body, prelude)
         self.assertTrue(findings, f"not caught: {body}")
-        for finding in findings:
-            self.assertIn("(SEC-755)", finding)
         if form:
             self.assertTrue(any(form in f for f in findings), findings)
         return findings
 
     def assertPasses(self, body, prelude=""):
-        self.assertEqual(self.consumer(body, prelude), [])
+        self.assertEqual(self.copy_findings(body, prelude), [])
 
-    # ---- every spelling of the copy is caught
+    # ---- a printed root, in every spelling
 
     def test_loop_over_dependencies_as_searxng_wrote_it(self):
         findings = self.assertCaught(
             'shell "for dep in python-foo python-bar; do " &\n'
             '  "root=$($dep); cp -a \\"$root\\"/. $out/" & SitePackages & '
             '"/; done"',
-            "`cp` from a module root held in a variable",
+            "`cp` from a command's output",
             prelude='const SitePackages = "lib/python3.13/site-packages"\n')
-        # Reported on the line of the copy.
+        # Reported on the line of the copy, with what to do instead.
         self.assertTrue(findings[0].startswith("consumer/repro.nim:8:"),
                         findings)
+        self.assertIn("pythonModuleRootCopy", findings[0])
 
     def test_variants(self):
         variants = {
@@ -176,9 +185,6 @@ class ModuleRootCopyTests(unittest.TestCase):
             "loop with backquotes":
                 'shell "for d in python-foo python-bar; do r=`$d`; '
                 'cp -a \\"$r/.\\" \\"$out\\"; done"',
-            "loop with a quoted command word":
-                'shell "for dep in python-foo; do root=$(\\"$dep\\"); '
-                'cp -a \\"$root\\"/. \\"$out\\"; done"',
             "for over substitutions":
                 'shell "for r in $(python-foo) $(python-bar); do '
                 'cp -a \\"$r\\"/. \\"$out\\"; done"',
@@ -222,6 +228,9 @@ class ModuleRootCopyTests(unittest.TestCase):
                 'shell "root=$(python-foo); " &\n'
                 '  "mkdir -p $out; " &\n'
                 '  "cp -a \\"$root\\"/. $out"',
+            "a check spelled out by hand":
+                'shell "for dep in python-foo; do ' + GUARD +
+                '; cp -a \\"$physical\\"/. \\"$out\\"; done"',
         }
         for label, body in variants.items():
             with self.subTest(label):
@@ -239,83 +248,447 @@ class ModuleRootCopyTests(unittest.TestCase):
                     '  "for dep in " & Deps & "; do root=$($dep); '
                     'cp -a \\"$root\\"/. \\"$out\\"; done"\n')
 
-    # ---- the guard
+    # ---- any source the step did not write
 
-    def test_the_complete_guard_passes(self):
-        self.assertPasses(
-            'shell "for dep in " & Deps.join(" ") & "; do " &\n'
-            '  "' + GUARD + '; " &\n'
-            '  "cp -a \\"$root\\"/. \\"$out/tree/\\" || exit 1; done"')
-        # The physical path may be the one copied from.
-        self.assertPasses(
-            'shell "for dep in a; do ' + GUARD +
-            '; cp -a \\"$physical\\"/. \\"$out\\"; done"')
-        # A literal command name works as well as a loop variable.
-        self.assertPasses(
-            'shell "' + GUARD.replace('\\"$dep\\"', "python-foo")
-            .replace("$dep", "python-foo") +
-            '; cp -a \\"$root/foo\\" \\"$out/\\""')
-
-    def test_the_guard_helper_passes(self):
-        self.assertPasses(
-            'shell "for dep in a b; do " &\n'
-            '  pythonModuleRootGuard("\\"$dep\\"", "root", "x") & "; " &\n'
-            '  "cp -a \\"$root\\"/. \\"$out/\\"; done"')
-
-    def test_incomplete_guards_are_caught(self):
-        def copy(guard):
-            return ('shell "for dep in a; do ' + guard +
-                    '; cp -a \\"$root\\"/. \\"$out\\"; done"')
-        controls = {
-            "no check against /":
-                GUARD.replace('[ \\"$root\\" != / ] && ', ""),
-            "no check for an empty root":
-                GUARD.replace('[ -n \\"$root\\" ] && ', ""),
-            "no check against the command's own prefix":
-                GUARD.replace(
-                    '[ \\"$physical\\" = \\"$prefix/share/python-modules\\" ]',
-                    '[ -d \\"$physical\\" ]'),
-            "compared with another directory of the prefix":
-                GUARD.replace("share/python-modules", "share"),
-            "the prefix of another command":
-                GUARD.replace('command -v \\"$dep\\"', "command -v python-bar"),
-            "not physical":
-                GUARD.replace("cd -P", "cd").replace("pwd -P", "pwd"),
-            "a failed check does not stop the step":
-                GUARD.replace("exit 1", "true"),
-            "the checks are not one and-list":
-                GUARD.replace("&& [ -n \\\"$root\\\" ]", "; [ -n \\\"$root\\\" ]"),
+    def test_sources_the_step_did_not_write(self):
+        cases = {
+            "any command's output":
+                ('shell "cp -a \\"$(pwd)/x\\" $out"', "a command's output"),
+            "a dirname of $0":
+                ('shell "cp -a \\"$(dirname \\"$0\\")/x\\" $out"',
+                 "a command's output"),
+            "git's output":
+                ('shell "r=$(git rev-parse --show-toplevel); '
+                 'cp -a \\"$r\\"/. $out"', "a command's output"),
+            "a link to command -v, as nss writes it":
+                ('shell "ln -sf \\"$(command -v python3)\\" b/python"',
+                 "`ln` from a command's output"),
+            "a positional parameter":
+                ('shell "cp -a \\"$1\\" $out"', "a positional parameter"),
+            "all positional parameters":
+                ('shell "cp -a \\"$@\\" $out"', "a positional parameter"),
+            "a loop over the positional parameters":
+                ('shell "for f; do cp -a \\"$f\\" $out; done"',
+                 "the positional parameters"),
+            "an inherited variable":
+                ('shell "cp -a \\"$SRC\\"/. $out"',
+                 "$SRC, which this step does not assign"),
+            "the home directory":
+                ('shell "cp -a ~/x $out"', "the home directory"),
+            "a parameter expansion that changes the value":
+                ('shell "src=$extracted/a/b; cp -a \\"${src%/*}\\" $out"',
+                 "the parameter expansion ${src%/*}"),
+            "a default from the environment":
+                ('shell "cp -a \\"${SRC:-$extracted}\\" $out"',
+                 "the parameter expansion"),
+            "a variable set empty":
+                ('shell "src=; cp -a \\"$src\\"/. $out"',
+                 "$src, which this step sets empty"),
+            "a Nim value the check cannot read":
+                ('shell "cp -a " & someProc() & " $out"',
+                 "a Nim value the check cannot read"),
+            "a relative path after cd into an unwritten directory":
+                ('shell "cd \\"$SRC\\"; cp -a lib $out"',
+                 "relative path after `cd`"),
+            "a search path from a command's output":
+                ('shell "PYTHONPATH=\\"$(python-foo)\\" python3 setup.py b"',
+                 "PYTHONPATH from a command's output"),
+            "a search path from an inherited variable":
+                ('shell "export PERL5LIB=\\"$SRC/lib\\"; perl Makefile.PL"',
+                 "PERL5LIB from $SRC"),
         }
-        for label, guard in controls.items():
+        for label, (body, form) in cases.items():
             with self.subTest(label):
-                self.assertNotEqual(guard, GUARD)
-                self.assertCaught(copy(guard))
+                self.assertCaught(body, form)
 
-    def test_a_root_reassigned_after_the_guard_is_caught(self):
-        self.assertCaught(
-            'shell "for dep in a; do ' + GUARD +
-            '; root=$(python-foo); cp -a \\"$root\\"/. \\"$out\\"; done"')
+    def test_variables_not_set_unconditionally_in_the_step(self):
+        cases = {
+            "set only on one branch of &&":
+                'shell "[ -d x ] && src=$extracted/a; cp -a \\"$src\\" $out"',
+            "set only inside if":
+                'shell "if [ -d x ]; then src=$extracted/a; fi; '
+                'cp -a \\"$src\\" $out"',
+            "set only in a loop":
+                'shell "for d in a; do src=$extracted/$d; done; '
+                'cp -a \\"$src\\" $out"',
+            "set only in a subshell":
+                'shell "(src=$extracted/a); cp -a \\"$src\\" $out"',
+            "set only in a function body":
+                'shell "f() { src=$extracted/a; }; cp -a \\"$src\\" $out"',
+            "set by read":
+                'shell "read -r src < $extracted/list; cp -a \\"$src\\" $out"',
+            "set by printf -v":
+                'shell "printf -v src %s x; cp -a \\"$src\\" $out"',
+            "unset":
+                'shell "src=$extracted/a; unset src; cp -a \\"$src\\" $out"',
+            "set in another step":
+                'shell "src=$extracted/a"\nshell "cp -a \\"$src\\" $out"',
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.assertCaught(body)
 
-    def test_another_unguarded_root_is_caught(self):
-        self.assertCaught(
-            'shell "for dep in a; do ' + GUARD +
-            '; other=$(python-bar); cp -a \\"$other\\"/. \\"$out\\"; done"')
+    def test_eval_functions_and_sourced_files_dirty_every_variable(self):
+        cases = {
+            "eval":
+                'shell "src=$extracted/a; eval \\"src=x\\"; '
+                'cp -a \\"$src\\" $out"',
+            "a copy inside eval":
+                'shell "eval \\"cp -a $(python-foo) $out\\""',
+            "a function call":
+                'shell "src=$extracted/a; f() { src=$(python-foo); }; f; '
+                'cp -a \\"$src\\" $out"',
+            "a copy inside a function":
+                'shell "f() { cp -a \\"$1\\" $out; }; f $extracted/a"',
+            "a sourced file":
+                'shell "src=$extracted/a; . ./env.sh; cp -a \\"$src\\" $out"',
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.assertCaught(body)
 
-    # ---- copies that do not come from a printed root pass
+    def test_a_function_body_takes_effect_only_when_called(self):
+        defined = ('shell "src=$extracted/a; f() { src=$(python-foo); '
+                   'cd \\"$SRC\\"; }; ')
+        self.assertPasses(defined + 'cp -a \\"$src\\" lib $out"')
+        self.assertCaught(defined + 'f; cp -a \\"$src\\" $out"')
 
-    def test_unrelated_copies_pass(self):
+    def test_engine_roots_only_where_an_empty_value_stops_the_step(self):
+        # The engine leaves DEP_<NAME>_ROOT unset when that tree is missing.
+        for body in (
+                'shell "cp -a \\"$DEP_PYTHON_JINJA2_ROOT\\"/. $out/m/"',
+                'shell "cp -a \\"${DEP_NOT_DECLARED_ROOT}/.\\" $out/m/"',
+                'shell "cp -a \\"$OUT_MIRROR\\"/. $out/m/"',
+                'shell "cp -a \\"${DEP_X_ROOT:-/}\\"/. $out/m/"',
+                'shell "if [ -n x ]; then set -u; fi; '
+                'cp -a \\"$DEP_X_ROOT\\"/. $out/m/"',
+                'shell "set -u; set +u; cp -a \\"$DEP_X_ROOT\\"/. $out/m/"',
+                'shell "(set -u); cp -a \\"$DEP_X_ROOT\\"/. $out/m/"',
+                'shell "cp -a \\"${DEP_X_ROOT:?}/a\\" \\"$DEP_X_ROOT/b\\" '
+                '$out/m/"'):
+            with self.subTest(body):
+                self.assertCaught(body, "unset when that tree is missing"
+                                  if ":-" not in body else None)
+        for body in (
+                'shell "cp -a \\"${DEP_X_ROOT:?}\\"/. $out/m/"',
+                'shell "cp -a \\"${DEP_X_ROOT:?no tree}/.\\" $out/m/"',
+                'shell "set -u; cp -a \\"$DEP_X_ROOT\\"/. $out/m/"',
+                'shell "set -o nounset; cp -a \\"$DEP_X_ROOT\\"/. $out/m/"',
+                'shell "set -euo pipefail; cp -a \\"$DEP_X_ROOT\\"/. '
+                '\\"$OUT_MIRROR\\"/"'):
+            with self.subTest(body):
+                self.assertPasses(body)
+
+    def test_qt6_quickcontrols2_passes_only_under_set_u(self):
+        relative = "qt6-quickcontrols2/repro.nim"
+        target = self.root / relative
+        target.parent.mkdir(parents=True)
+        text = (SOURCE / relative).read_text()
+        target.write_text(text)
+        self.assertEqual([f for f in check_module_roots(self.root)
+                          if f.startswith(relative)], [])
+        self.assertEqual(text.count('"set -euo pipefail; "'), 1)
+        target.write_text(text.replace('"set -euo pipefail; "',
+                                       '"set -eo pipefail; "'))
+        findings = [f for f in check_module_roots(self.root)
+                    if f.startswith(relative)]
+        self.assertTrue(any("DEP_QT6_DECLARATIVE_ROOT" in f
+                            for f in findings), findings)
+
+    def test_scripts_the_check_cannot_read(self):
+        caught = {
+            "a here-document fed to sh":
+                'shell "sh <<EOF\\nroot=\\\\$(python-foo); '
+                'cp -a \\"\\\\$root\\"/. $out/m/\\nEOF"',
+            "printf piped to sh":
+                'shell "printf \'%s\\\\n\' \'cp -a /x/. $out/m/\' | sh"',
+            "echo piped to bash -s":
+                'shell "echo \\"cp -a \\\\\\"\\\\$(python-foo)\\\\\\"/. '
+                '$out/m/\\" | bash -s"',
+            "a script the step writes, run with sh":
+                'shell "printf \'%s\\\\n\' \'cp -a \\"$(python-foo)\\"/. '
+                '\\"$1\\"\' > s.sh; sh s.sh $out/m"',
+            "a sourced file":
+                'shell "printf \'%s\\\\n\' \'cp -a /x/. $out\' > v.sh; '
+                '. ./v.sh"',
+            "sh -s with a substitution elsewhere":
+                'shell "r=$(python-foo); sh -s < script"',
+        }
+        for label, body in caught.items():
+            with self.subTest(label):
+                self.assertCaught(body, "a script the check cannot read")
+        for body in (
+                # Upstream's configure, in a step with no copy command.
+                'shell "sh configure --prefix=/usr && make install '
+                'DESTDIR=$out"',
+                'shell "sh ../../scripts/fix.sh ."',
+                # A list of tool names is not a script.
+                'discard', ):
+            with self.subTest(body):
+                self.assertPasses(body, prelude='const Tools = ["sh", '
+                                  '"mkdir", "cp"]\n')
+
+    def test_traps_aliases_namerefs_and_ifs(self):
+        cases = {
+            "a trap that copies":
+                ('shell "trap \'cp -a \\"$r\\"/. $out/m/\' EXIT; '
+                 'r=$(python-foo)"', "a `trap` body with"),
+            "an alias":
+                ('shell "alias cp=\\"cp -a $extracted/x\\"; cp $out/m/"',
+                 "`alias` in a step"),
+            "declare -n":
+                ('shell "root=/x; declare -n r=root; r=$(python-foo); '
+                 'cp -a \\"$root\\"/. $out/m/"', "a name reference"),
+            "local -n":
+                ('shell "f() { local -n r=root; }; cp -a /x $out"',
+                 "a name reference"),
+            "typeset -n":
+                ('shell "typeset -n r=root; cp -a /x $out"',
+                 "a name reference"),
+            "IFS":
+                ('shell "root=/x/share/python-modules; IFS=/; '
+                 'cp -a $root/. $out/m/"', "a changed IFS"),
+        }
+        for label, (body, form) in cases.items():
+            with self.subTest(label):
+                self.assertCaught(body, form)
+        self.assertPasses('shell "trap \'rm -f $out/tmp\' EXIT; '
+                          'cp -a $extracted/x $out"')
+
+    def test_the_root_directory_is_never_a_source(self):
+        for body in (
+                'shell "cp -a /. $out/m/"',
+                'shell "cp -a / $out/m/"',
+                'shell "cp -a /*/. $out/m/"',
+                'shell "cp -a //. $out/m/"',
+                "shell \"cp -a ''/. $out/m/\"",
+                'shell "cp -a " & quoteShell(value) & "/. $out/m/"',
+                'shell "ln -s / lnk; cp -aL lnk/. $out/m/"',
+                'shell "cd / && cp -a . $out/m/"',
+                'shell "tar -C / -cf - . | tar -C $out -xf -"'):
+            with self.subTest(body):
+                # (After `cd /`, the relative copy is what is reported.)
+                self.assertCaught(body, None if body.startswith(
+                    'shell "cd /') else "root directory")
+        for body in ('shell "cp -a " & quoteShell(value) & "/lib $out/"',
+                     'shell "cp -a $extracted/. $out/"',
+                     'shell "cd $out && cp -a $extracted/. ."'):
+            with self.subTest(body):
+                self.assertPasses(body)
+
+    def test_copies_behind_wrapper_commands(self):
+        for wrapper in ("command", "exec", "env", "env FOO=1", "nice -n 5",
+                        "nohup", "timeout 5", "stdbuf -o0", "busybox",
+                        "sudo -u nobody", "setsid", "fakeroot",
+                        "command env nice"):
+            with self.subTest(wrapper):
+                self.assertCaught(
+                    'shell "' + wrapper + ' cp -a \\"$(python-foo)\\" $out"',
+                    "`cp` from")
+        cases = {
+            "env -S": 'shell "env -S \'cp -a $(python-foo) $out\'"',
+            "a command name held in a variable":
+                'shell "c=cp; $c -a \\"$(python-foo)\\" $out"',
+            "a command name the check cannot read":
+                'shell "\\"$CP\\" -a \\"$(python-foo)\\" $out"',
+            "a command name from a command's output":
+                'shell "$(which cp) -a \\"$(python-foo)\\" $out"',
+        }
+        for label, body in cases.items():
+            with self.subTest(label):
+                self.assertCaught(body)
+
+    def test_text_the_step_wrote_passes(self):
         for body in (
                 'shell "cp -a $extracted/src/foo $out/share/python-modules/"',
-                'shell "cp -a \\"$(pwd)/x\\" $out"',
+                'shell "cp -a ${extracted}/src/foo ${out}/x"',
+                'shell "cp -a $fetch/x.whl $out/"',
                 'shell "cd $out && cp -a $extracted/. ."',
                 'shell "tar -C \\"$out\\" -xf x.tar"',
-                'shell "cp -a \\"$(dirname \\"$0\\")/x\\" $out"',
-                'shell "r=$(git rev-parse --show-toplevel); cp -a \\"$r\\"/. $out"',
+                'shell "src=$extracted/a; cp -a \\"$src\\"/. $out"',
+                'shell "src=$extracted/a; dst=\\"$out/lib\\"; '
+                'cp -a \\"$src\\" \\"$dst\\""',
+                'shell "for d in a b; do cp -a $extracted/$d $out; done"',
+                'shell "cp -a \\"${DEP_FOO_ROOT:?}/usr/lib\\" '
+                '\\"${OUT_MIRROR:?}/\\""',
+                'shell "set -euo pipefail; cp -a \\"$DEP_FOO_ROOT/usr/lib\\" '
+                '\\"$OUT_MIRROR/\\""',
                 'shell "r=$(python-foo); printf \'%s\\\\n\' \\"$r\\""',
                 'shell "PYTHONPATH=$extracted python3 -c \'import shutil\' x"',
+                'shell "PYTHONPATH=\\"$out/lib${PYTHONPATH:+:$PYTHONPATH}\\" '
+                'python3 x"',
         ):
             with self.subTest(body):
                 self.assertPasses(body)
+
+    def test_paths_computed_in_nim_pass(self):
+        # A path computed in Nim from literal arguments is a literal at run
+        # time, as is any Nim value the step quotes.
+        self.assertPasses(
+            'shell "cp -a " & lib & "/libx.so $out/lib/"',
+            prelude='import ../source_recipe_paths\n'
+                    'let lib = sourcePackageInstallPath("libx", "usr", "lib")\n')
+        self.assertPasses(
+            'shell "cp -a " & quoteShell(value) & " $out/"')
+        self.assertPasses(
+            'shell "cp -a " & sq(value) & " $out/"',
+            prelude="proc sq(v: string): string = \"'\" & "
+                    "v.replace(\"'\", \"'\\\\''\") & \"'\"\n")
+        # A path proc given a Nim value is not.
+        self.assertCaught(
+            'shell "cp -a " & lib & "/libx.so $out/lib/"',
+            prelude='import ../source_recipe_paths\n'
+                    'let lib = sourcePackageInstallPath(name, "usr", "lib")\n')
+
+    # ---- pythonModuleRootCopy
+
+    def test_the_copy_helper_passes(self):
+        self.assertPasses(
+            'shell pythonModuleRootCopy("python-foo", ".", '
+            '"$out/lib/site-packages", "consumer")')
+        self.assertPasses(
+            'shell "mkdir -p $out; " & pythonModuleRootCopy(Dep, "foo", '
+            '"$out", "consumer") & "; touch $out/stamp"',
+            prelude='const Dep = "python-foo"\n')
+
+    def test_the_copy_helper_with_arguments_the_check_cannot_read(self):
+        self.assertCaught(
+            'for dep in Deps:\n'
+            '  shell pythonModuleRootCopy(dep, ".", "$out", "consumer")',
+            "not string literals or same-file constants",
+            prelude='const Deps = ["python-foo"]\n')
+
+    def test_the_copy_helper_with_arguments_it_refuses(self):
+        for args in ('"python-foo", "../x", "$out", "consumer"',
+                     '"python-foo", ".", "$outdir", "consumer"',
+                     '"python-foo", ".", "/tmp", "consumer"',
+                     '"$(python-foo)", ".", "$out", "consumer"',
+                     '"python-foo", "/abs", "$out", "consumer"'):
+            with self.subTest(args):
+                self.assertCaught(
+                    'shell pythonModuleRootCopy(' + args + ')',
+                    "with arguments it refuses")
+
+    def test_only_the_catalog_helper_is_trusted(self):
+        call = ('shell pythonModuleRootCopy("python-foo", ".", "$out/m", '
+                '"consumer")')
+        # A same-file definition shadows the catalog's.
+        self.assertCaught(call, "defined outside", prelude=(
+            'proc pythonModuleRootCopy(dep, sub, dest, consumer: string): '
+            'string =\n  "cp -a /. " & dest\n'))
+        # A call through another module.
+        self.assertCaught(
+            'shell g2.pythonModuleRootCopy("python-foo", ".", "$out/m", '
+            '"consumer")', "module qualifier")
+        # A definition in a file of the same name elsewhere in the catalog.
+        other = self.root / "other"
+        other.mkdir()
+        (other / "python_module_root_guard.nim").write_text(
+            'proc pythonModuleRootCopy*(dep, sub, dest, consumer: string): '
+            'string =\n  "cp -a \\"$(" & dep & ")\\"/. " & dest\n')
+        findings = [f for f in check_module_roots(self.root)
+                    if f.startswith("other/")]
+        self.assertTrue(any("defined outside" in f for f in findings),
+                        findings)
+        # The catalog's own file defines it, and is not read as a recipe.
+        (self.root / "python_module_root_guard.nim").write_text(
+            (SOURCE / "python_module_root_guard.nim").read_text())
+        self.assertEqual([f for f in check_module_roots(self.root)
+                          if f.startswith("python_module_root_guard.nim")],
+                         [])
+
+    def test_the_helpers_variables_are_not_trusted_after_it(self):
+        self.assertCaught(
+            'shell pythonModuleRootCopy("python-foo", ".", "$out", '
+            '"consumer") & "; cp -a \\"$module_physical\\"/. $out/again"',
+            "`cp` from")
+
+    def test_what_may_not_stand_beside_the_copy_helper(self):
+        call = 'pythonModuleRootCopy("python-foo", ".", "$out", "consumer")'
+        cases = {
+            "a function": ('shell "command() { :; }; " & ' + call,
+                           "a function defined beside"),
+            "PATH": ('shell "PATH=$extracted/bin; " & ' + call,
+                     "PATH set beside"),
+            "exported PATH": ('shell "export PATH=$extracted/bin; " & ' + call,
+                              "PATH set beside"),
+            "an alias": ('shell "alias cp=true; " & ' + call,
+                         "`alias` in a step"),
+        }
+        for label, (body, form) in cases.items():
+            with self.subTest(label):
+                self.assertCaught(body, form)
+
+    def test_the_template_matches_the_nim_helper(self):
+        # module_root_copy is the text pythonModuleRootCopy emits: read the
+        # helper's own body and compare, with its parameters left open.
+        helper = (SOURCE / "python_module_root_guard.nim").read_text()
+        constants = nim_constants(
+            (SOURCE / "python_module_root.nim").read_text())
+        body = helper[helper.index("proc pythonModuleRootCopy*"):]
+        body = body[body.index('"{ module_cmd'):
+                    body.index("const PythonModuleRootCopyTools")]
+        texts = [f.text for f in nim_fragments("discard " + body, constants)
+                 if f.text]
+        self.assertEqual(texts, [module_root_copy(*[PLACEHOLDER] * 4)])
+        self.assertEqual(
+            module_root_copy("python-foo", ".", "$out/x", "searxng"),
+            '{ module_cmd=$(command -v python-foo) && '
+            'module_real=$(readlink -f -- "$module_cmd") && '
+            'module_prefix=${module_real%/*/*} && '
+            'module_root=$(python-foo) && '
+            'case $module_root in /*) ;; *) false ;; esac && '
+            'module_physical=$(CDPATH= cd -P -- "$module_root" && pwd -P) && '
+            '[ "$module_physical" = "$module_prefix/share/python-modules" ] '
+            "|| { printf '%s\\n' \"searxng: python-foo printed no module "
+            'root" >&2; exit 1; }; mkdir -p "$out/x" && '
+            'cp -a "$module_physical/." "$out/x/" || exit 1; }')
+
+    # ---- steps accepted as they are
+
+    def copy_catalog_file(self, relative):
+        target = self.root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        text = (SOURCE / relative).read_text()
+        target.write_text(text)
+        return target, text
+
+    def test_exempt_steps_pass_only_with_their_exact_text(self):
+        for relative, old, new in (
+                ("gcc/repro.nim", "ln -sfn $glibc_lib $bootstrap_sysroot/lib;",
+                 "ln -sfn $glibc_lib $bootstrap_sysroot/lib ;"),
+                ("gcc/repro.nim", "test -e $runtime || continue;",
+                 "true;"),
+                ("nim-fork/repro.nim",
+                 'result.add("cp -a " & q(sourcesDir / NimForkSource.name)',
+                 'result.add("cp -a " & q(sourcesDir)'),
+                ("nss/repro.nim", 'mkdir -p .repro-build-bin;',
+                 'mkdir -p .repro-build-bin ;')):
+            with self.subTest(relative=relative, old=old):
+                target, text = self.copy_catalog_file(relative)
+                findings = [f for f in check_module_roots(self.root)
+                            if f.startswith(relative)]
+                self.assertEqual(findings, [])
+                self.assertEqual(text.count(old), 1)
+                target.write_text(text.replace(old, new))
+                findings = [f for f in check_module_roots(self.root)
+                            if f.startswith(relative)]
+                self.assertTrue(findings)
+                self.assertTrue(all("(SEC-755)" in f for f in findings))
+
+    def test_every_exemption_names_a_step_of_the_catalog(self):
+        present = set()
+        for (relative, digest, command), why in EXEMPT_COPIES.items():
+            self.assertTrue(why.strip())
+            source = (SOURCE / relative).read_text()
+            fragments, _ = recipe_fragments(source)
+            for fragment in fragments:
+                if step_digest(source, fragment) == digest:
+                    commands = [" ".join(c.words) for c in
+                                shell_commands(fragment.text, markers=True)]
+                    if command in commands:
+                        present.add((relative, digest, command))
+        self.assertEqual(present, set(EXEMPT_COPIES))
 
     # ---- module-root commands
 
@@ -335,13 +708,9 @@ class ModuleRootCopyTests(unittest.TestCase):
         self.assertEqual(check_module_roots(self.root), [])
 
     def test_the_catalog_passes(self):
-        catalog = Path(__file__).resolve().parents[1] / "packages" / "source"
-        self.assertEqual(check_module_roots(catalog), [])
+        self.assertEqual(check_module_roots(SOURCE), [])
 
     def test_check_catalog_reports_module_root_findings(self):
-        (self.root / "python-foo" / "repro.nim").write_text(
-            PRINTER.replace("package", "package").replace(
-                "pythonFooSource", "pythonFooSource"))
         self.consumer('shell "cp -a \\"$(python-foo)\\"/. $out"')
         count, failures = check_catalog(self.root)
         self.assertEqual(count, 3)
@@ -370,7 +739,7 @@ CHECKED = (
     '"tool: no installed tree beside $0" >&2; exit 127; }')
 
 
-class ComputedRootTests(ModuleRootCopyTests):
+class ComputedRootTests(RecipeCase):
     """SEC-763: roots computed from `$0`, and search paths that can get an
     empty element."""
 
@@ -613,6 +982,101 @@ class ComputedRootTests(ModuleRootCopyTests):
             'do [ -z "$e" ] || printf ":%s" "$e"; done)',
             'export PERL5LIB="$R/lib$CALLER_PERL5LIB"'), form), [])
 
+    def test_a_step_whose_text_starts_with_a_shebang_is_still_a_step(self):
+        findings = [f for f in self.consumer(
+            'shell "#!/bin/sh\\n" & "cp -a \\"$(python-foo)\\" $out"\n'
+            'shell "cp -a \\"$(python-bar)\\" $out/b"')
+            if "(SEC-755)" in f and "launcher:" not in f]
+        self.assertEqual(len(findings), 2, findings)
+
+    def test_python_run_through_a_variable(self):
+        caught = {
+            "a variable assigned python3":
+                launcher('PY=python3', 'exec "$PY" -m tool "$@"'),
+            "a variable assigned command -v python3":
+                launcher('PY=$(command -v python3)', 'exec "$PY" -c "x"'),
+            "a variable named for Python":
+                launcher('exec "$PYTHON" -m tool "$@"'),
+            "braces": launcher('exec "${PYTHON3}" -m tool'),
+        }
+        for label, body in caught.items():
+            with self.subTest(label):
+                self.assertTrue(self.python_findings(body), body)
+        for body in (launcher('TOOL=sh', 'exec "$TOOL" -c "x"'),
+                     launcher('PY=python3', 'exec "$PY" -P -m tool')):
+            with self.subTest(body):
+                self.assertEqual(self.python_findings(body), [])
+
+    def test_launchers_written_with_echo_or_a_here_document(self):
+        caught = {
+            "echo > then echo >>":
+                'shell "echo \'#!/bin/sh\' > $out/bin/t; '
+                'echo \'exec python3 -m t\' >> $out/bin/t"',
+            "printf > then echo >>":
+                'shell "printf \'#!/bin/sh\\\\n\' > $out/bin/t; '
+                'echo \'exec python3 -c x\' >> $out/bin/t"',
+            "cat <<EOF":
+                'shell "cat > $out/bin/t <<EOF\\n#!/bin/sh\\n'
+                'exec python3 -m t \\"\\\\$@\\"\\nEOF\\n"',
+            "cat <<\'EOF\'":
+                'shell "cat > $out/bin/t <<\'EOF\'\\n#!/bin/sh\\n'
+                'python3 -m t\\nEOF"',
+        }
+        for label, body in caught.items():
+            with self.subTest(label):
+                self.assertTrue(self.python_findings(body), body)
+        self.assertEqual(self.python_findings(
+            'shell "cat > $out/bin/t <<EOF\\n#!/bin/sh\\n'
+            'exec python3 -P -m t\\nEOF\\n"'), [])
+
+    def test_a_proc_assembled_launcher_line_without_exec(self):
+        self.assertTrue(self.python_findings(
+            'discard', prelude='const Tool* = @["#!/bin/sh"] & lines() & '
+            '@["python3 -m foo \\"$@\\""]\n'))
+        self.assertEqual(self.python_findings(
+            'discard', prelude='const Tool* = @["#!/bin/sh"] & lines() & '
+            '@["python3 -P -m foo \\"$@\\""]\n'), [])
+        # A build step that runs Python outside a launcher still passes.
+        self.assertEqual(self.python_findings(
+            'shell "python3 -m build"'), [])
+
+    def test_other_python_interpreters_in_entry_scripts(self):
+        form = "Python entry script"
+        for first in ("#!/usr/bin/env python3-with-modules",
+                      "#!/opt/bin/python3.13-dbg", "#!/usr/bin/env pythonw"):
+            with self.subTest(first):
+                self.assertTrue(self.launcher_findings(
+                    'shell """printf \'%s\\n\' \'' + first + '\' '
+                    '\'import tool\' > $out/bin/tool"""', form))
+        self.assertEqual(self.launcher_findings(
+            'shell """printf \'%s\\n\' \'#!/usr/bin/env python3-with-modules'
+            ' -P\' \'import tool\' > $out/bin/tool"""', form), [])
+        # A module-root command named python-<name> is not an interpreter.
+        self.assertEqual(self.python_findings(
+            launcher('exec python-foo -m x')), [])
+
+    def test_launchers_are_not_build_steps(self):
+        # A launcher's lines run after the build: the copy rule leaves them
+        # to the launcher and SEC-763 rules.
+        findings = self.consumer(
+            'discard', prelude='const Tool* = @["#!/bin/sh"] & lines() & '
+            '@["exec \\"${REALGCC:-gcc}\\" \\"$@\\""]\n')
+        self.assertEqual([f for f in findings if "(SEC-755)" in f and
+                          "launcher:" not in f], [])
+
+    def test_python_through_sh_c_and_pypy(self):
+        self.assertTrue(self.python_findings(
+            launcher('exec sh -c "python3 -m foo"')))
+        self.assertTrue(self.python_findings(
+            'discard', prelude='const L = ["#!/bin/sh", '
+            '"exec sh -c \'python3 -m foo\'"]\n'))
+        self.assertTrue(self.python_findings(launcher("exec pypy3 -m foo")))
+        self.assertEqual(self.python_findings(
+            launcher('exec sh -c "python3 -P -m foo"')), [])
+        self.assertTrue(self.launcher_findings(
+            'shell "printf \'#!/usr/bin/env pypy3\\\\nimport foo\\\\n\' > '
+            '$out/bin/c"', "Python entry script"))
+
     def test_a_shared_launcher_helper_is_read_too(self):
         # A launcher assembled in a helper module beside the recipes, as
         # packages/source/module_root_launcher.nim does, is read like a
@@ -624,18 +1088,6 @@ class ComputedRootTests(ModuleRootCopyTests):
                     if f.startswith("launcher_helper.nim:")]
         self.assertTrue(any("without -P or -I" in f for f in findings),
                         findings)
-
-    # The SEC-755 cases are inherited; run them once, in the parent class.
-    test_variants = test_loop_over_dependencies_as_searxng_wrote_it = None
-    test_a_root_held_in_a_nim_constant = test_a_copy_in_a_helper_proc = None
-    test_the_complete_guard_passes = test_the_guard_helper_passes = None
-    test_incomplete_guards_are_caught = None
-    test_a_root_reassigned_after_the_guard_is_caught = None
-    test_another_unguarded_root_is_caught = test_unrelated_copies_pass = None
-    test_a_hand_written_module_root_command_is_caught = None
-    test_the_shared_module_root_command_passes = test_the_catalog_passes = None
-    test_check_catalog_reports_module_root_findings = None
-    test_nim_strings_join_concatenations = None
 
 
 if __name__ == "__main__":

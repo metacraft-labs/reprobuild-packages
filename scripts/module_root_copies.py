@@ -1,82 +1,78 @@
-"""Find copies from a directory a dependency's command printed (SEC-755).
+"""Check what a step copies from, and the launchers the catalog installs.
 
-Several catalog recipes assemble a tree from the module roots of other
-recipes: they run a dependency's command, which prints a directory, and copy
-from it. Such a copy is accepted only behind the module-root guard that
-`packages/source/python_module_root_guard.nim` emits: the dependency's command
-is resolved to its installed prefix, and the printed directory must be
-non-empty, not `/`, and, as a physical path, that prefix's
-`share/python-modules`; otherwise the step exits before copying.
+Copies (SEC-755). Several catalog recipes assemble a tree from the module
+roots of other recipes. The check works on the shell text the recipes emit,
+not on how it is spelled in Nim: each `.nim` file's string literals are
+joined the way the `&` operator joins them (with same-file constants
+substituted), and the result is read as shell. A copy, link or archive
+source (`cp`, `rsync`, `install`, `mv`, `ln`, `ditto`, `tar`, `cpio`, `pax`,
+`find -exec`, `xargs`, a Python `shutil` call, a nested `sh -c` script, or
+any of these behind `command`, `env`, `exec`, `nice` and the like) and a
+search-path element (`PYTHONPATH`, `PERL5LIB`, ...) may hold only text the
+step itself wrote: literals, the engine's `$out`, `$extracted` and `$fetch`,
+its `$OUT_MIRROR` and `$DEP_<NAME>_ROOT` where an empty value stops the step
+(`${NAME:?}`, or `set -u` in force), a path computed in Nim from literal
+arguments, and variables the step assigned unconditionally from such text.
+Command output, positional parameters, inherited variables, `read`, `eval`,
+name references, a changed `IFS` and function bodies are not, nor is `/`
+itself (`/.`, `/*`, or a quoted Nim value followed by `/.`, which is `/.`
+when the value is empty). A `trap` body is read as a step of its own, and
+`alias` is refused. A shell that reads its script from stdin, a
+here-document or a file, and a sourced file, cannot be read: a step that
+runs one may hold no copy command and no command substitution. The one
+exception is the text
+`pythonModuleRootCopy` (`packages/source/python_module_root_guard.nim`)
+emits from literal arguments: it checks a printed module root against its
+command's own prefix before copying. Only the definition in
+`packages/source/python_module_root_guard.nim` is trusted; another
+definition, or a call through a module qualifier, fails. A few steps are
+accepted as they are (`EXEMPT_COPIES`), each by the exact spelling of its
+step. Scripts the catalog
+installs (a statement that builds a `#!` script) are not build steps and
+are left to the rules below.
 
-The check works on the shell text the recipes emit, not on how it is spelled
-in Nim. Each `.nim` file's string literals are joined the way the `&`
-operator joins them (constants and `let` strings of the same file are
-substituted where an expression names them), and the result is read as
-shell: assignments, `for`, `read` and `cd` carry a printed root from the
-command substitution that produced it to the command that copies from it
-(`cp`, `rsync`, `install`, `mv`, `ln`, `ditto`, `tar`, `cpio`, `pax`, `find
--exec`, `xargs`, a Python `shutil` call, or a nested `sh -c` script).
+Roots computed at run time (SEC-763): a directory a script computes from its
+own path (`$0`) must stop the script when it comes back empty
+(`launcher_root.nim` emits the checked form), and a search path must never
+get an empty element.
 
-A third rule (SEC-763) follows a directory a script computes from its own
-path (`$0`): it fails where the script uses one without stopping when the
-computation comes back empty (`launcher_root.nim` emits the checked form),
-and where a search path such as `PYTHONPATH` can get an empty element.
+Launchers (SEC-755, SEC-763): the working directory, and a script's own
+directory, stay off the module path of what the catalog installs. The check
+fails a launcher line that runs Python (by name, or through a variable
+holding it) without `-P` or `-I`, a Python entry script whose `#!` line
+passes neither, a step that installs a `.py` file of the package as a
+command in bin, sbin or libexec, and a launcher that passes the caller's
+search path on with its empty entries (launcher_root.nim `searchPathLines`
+drops them). Launchers are read in recipes and in shared helper modules
+alike, whether written with `printf`, `echo` or a `cat` here-document, or
+as an array of lines joined with procs' lines; a proc's own lines are only
+visible here where they are literal, and the helper's users' recipe tests
+run the emitted script.
 
-A fourth rule (SEC-755, SEC-763) keeps the working directory, and a
-script's own directory, off the module path of what the catalog installs:
-it fails a launcher that runs Python without `-P` or `-I`, a Python entry
-script whose `#!` line passes neither, a step that installs a `.py` file of
-the package as a command in bin, sbin or libexec, and a launcher that
-passes the caller's search path on with its empty entries (launcher_root.nim
-`searchPathLines` drops them). It reads launchers in recipes and in shared
-helper modules beside them alike; where a helper assembles a script from
-procs, only its literal lines are visible here, and the helper's users'
-recipe tests run the emitted script.
+Module-root commands are written with the shared helper
+(`pythonModuleRootCommands` in `packages/source/python_module_root.nim`),
+not by hand.
 
-A second rule keeps every module-root command on the shared helper
-(`pythonModuleRootCommands` in `packages/source/python_module_root.nim`)
-instead of a hand-written script that prints its tree.
+What the check does not read: shell kept outside the `.nim` files (a script
+a recipe reads with `staticRead`, or one in the repository that a step runs,
+such as `scripts/fix-windows-native-makefiles.sh`), Nim values computed in
+other files or at run time beyond the forms above.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
 from pathlib import Path
 import re
 
 
-GUARD_HELPER = "pythonModuleRootGuard"
 ROOT_HELPER = "pythonModuleRootCommands"
 MODULE_TREE = "share/python-modules"
 PLACEHOLDER = "\x00"
 
-# Commands that print something other than a package's location. A
-# substitution of one of these is not a dependency-printed root even when
-# the recipe declares the tool.
-NOT_ROOT_PRINTERS = frozenset("""
-    awk basename cat command cut date dirname echo env expr find getconf grep
-    head id ls mktemp nproc printf pwd readlink realpath sed seq sha256sum
-    sha512sum sort stat tail test tr true false uname wc which whoami xargs
-    sh bash
-""".split())
-
-COPY_COMMANDS = frozenset(
-    "cp rsync install mv ln ditto gcp ginstall".split())
-ARCHIVE_COMMANDS = frozenset("tar bsdtar gtar pax".split())
 RESERVED = frozenset(
     "! { } ( do done then else elif fi if while until esac time".split())
-OPTIONS_WITH_VALUES = {
-    "cp": {"-t", "-S", "--target-directory", "--suffix"},
-    "gcp": {"-t", "-S", "--target-directory", "--suffix"},
-    "mv": {"-t", "-S", "--target-directory", "--suffix"},
-    "ln": {"-t", "-S", "--target-directory", "--suffix"},
-    "install": {"-t", "-m", "-o", "-g", "-S", "--target-directory",
-                "--mode", "--owner", "--group", "--suffix"},
-    "ginstall": {"-t", "-m", "-o", "-g", "-S", "--target-directory"},
-    "rsync": {"-e", "--exclude", "--include", "--filter", "-f", "--chmod",
-              "--rsh", "--files-from", "--exclude-from", "--include-from"},
-    "ditto": set(),
-}
 VAR_REF = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)")
 ASSIGNMENT = re.compile(r"^([A-Za-z_][A-Za-z0-9_]*)=(.*)$", re.DOTALL)
 
@@ -91,6 +87,7 @@ class Fragment:
     pieces: list[tuple[int, int]] = field(default_factory=list)
     name: str = ""
     group: int = 0   # the `[...]` literal it is an element of, if any
+    spans: list[tuple[int, int]] = field(default_factory=list)
 
     def add(self, value: str, line: int) -> None:
         self.pieces.append((len(self.text), line))
@@ -221,12 +218,16 @@ def _nim_tokens(source: str):
             i = j
 
 
-def nim_fragments(source: str, constants: dict[str, str] | None = None
+def nim_fragments(source: str, constants: dict[str, str] | None = None,
+                  literals: frozenset[str] | set[str] = frozenset(),
+                  quoters: frozenset[str] | set[str] = frozenset()
                   ) -> list[Fragment]:
     """Every string expression of a Nim file, joined across `&`.
 
     An identifier operand that names one of `constants` contributes its
-    value; any other non-literal operand contributes a placeholder.
+    value. One that names a path in `literals`, or a call of one of
+    `quoters` (procs that make a value one literal shell word), contributes
+    `NIM_LITERAL`; any other non-literal operand contributes a placeholder.
     """
     constants = constants or {}
     fragments: list[Fragment] = []
@@ -271,8 +272,10 @@ def nim_fragments(source: str, constants: dict[str, str] | None = None
                 if history and history[-1][0] == "IDENT" and \
                         (len(history) < 2 or history[-2] != ("OP", ".")):
                     frag = Fragment(group=group_at.get(depth, 0))
-                    frag.add(constants.get(history[-1][1], PLACEHOLDER),
-                             line)
+                    name = history[-1][1]
+                    frag.add(constants.get(name, NIM_LITERAL
+                                           if name in literals
+                                           else PLACEHOLDER), line)
                     open_[depth] = frag
                     expect[depth], after[depth] = True, False
         elif kind == "OP" and value == "$" and expect.get(depth):
@@ -280,6 +283,9 @@ def nim_fragments(source: str, constants: dict[str, str] | None = None
         elif kind == "IDENT" and expect.get(depth) and depth in open_:
             if nxt[1] not in (".", "(", "[") and value in constants:
                 open_[depth].add(constants[value], line)
+            elif nxt[1] not in (".", "(", "[") and value in literals or \
+                    nxt[1] == "(" and value in quoters:
+                open_[depth].add(NIM_LITERAL, line)
             else:
                 open_[depth].add(PLACEHOLDER, line)
             expect[depth], after[depth] = False, True
@@ -413,8 +419,10 @@ def _skip_dquote(text: str, i: int) -> int:
     return n
 
 
-def shell_commands(text: str) -> list[Command]:
-    """Splits shell text into simple commands, keeping each word raw."""
+def shell_commands(text: str, markers: bool = False) -> list[Command]:
+    """Splits shell text into simple commands, keeping each word raw. With
+    `markers`, a subshell's `(` and `)` are commands of their own, and a
+    function definition `name()` is the one word `name()`."""
     commands: list[Command] = []
     words: list[str] = []
     word, start, i, n = "", 0, 0, len(text)
@@ -487,6 +495,22 @@ def shell_commands(text: str) -> list[Command]:
             i += 1
         elif c == "|":
             end_command("|")
+            i += 1
+        elif markers and c == "(" and text.startswith("()", i) and \
+                (word or words):
+            if word:
+                word += "()"
+            else:
+                words[-1] += "()"
+            end_command(";")
+            i += 2
+        elif markers and c == "(" and not word:
+            end_command(";")
+            commands.append(Command(["("], i, ";", starts_list))
+            i += 1
+        elif markers and c == ")":
+            end_command(";")
+            commands.append(Command([")"], i, ";", True))
             i += 1
         elif c in "()" and not word or c == ")":
             end_command(";")
@@ -581,36 +605,21 @@ def strip_reserved(words: list[str]) -> list[str]:
 
 
 # --------------------------------------------------------------------------
-# Taint: which variables hold a printed root, and whether it was checked.
-
-@dataclass
-class Taint:
-    origin: str           # the command word that printed it
-    guarded: bool = False
-
-
-@dataclass
-class State:
-    vars: dict[str, Taint] = field(default_factory=dict)
-    cwd: Taint | None = None
-    command_of: dict[str, tuple[str, int]] = field(default_factory=dict)
-    real_of: dict[str, tuple[str, int]] = field(default_factory=dict)
-    prefix_of: dict[str, tuple[str, int]] = field(default_factory=dict)
-    nonempty: dict[str, int] = field(default_factory=dict)
-    not_root: dict[str, int] = field(default_factory=dict)
-    physical_of: dict[str, tuple[str, int]] = field(default_factory=dict)
-
-    def copy(self) -> "State":
-        return State(dict(self.vars), self.cwd, dict(self.command_of),
-                     dict(self.real_of), dict(self.prefix_of),
-                     dict(self.nonempty), dict(self.not_root),
-                     dict(self.physical_of))
-
-    def forget(self, name: str) -> None:
-        for table in (self.vars, self.command_of, self.real_of,
-                      self.prefix_of, self.nonempty, self.not_root,
-                      self.physical_of):
-            table.pop(name, None)
+# Copies: what a copy, link or search path may read (SEC-755).
+#
+# A source is acceptable when everything in it is text the step itself
+# wrote: literal text, the engine's `$out`, `$extracted` and `$fetch` (the
+# engine replaces them as text before the shell runs), a path the recipe
+# computed in Nim (a quoted Nim value, or a same-file name bound to one of
+# source_recipe_paths.nim's path procs), and variables the same step
+# assigned, unconditionally and outside any subshell, from such text. A
+# command's output, a positional parameter, a variable the step did not
+# assign that way (one from the environment, another step, `read`, `eval`,
+# a loop over anything else, a function), a parameter expansion that can
+# change a value (`${root%%/*}`), and a Nim value the lint cannot read are
+# not. The one exception is the text `pythonModuleRootCopy` emits, expanded
+# from its literal arguments (`module_root_copy` below): it checks a
+# printed module root against its command's own prefix before copying.
 
 
 @dataclass
@@ -619,460 +628,913 @@ class Finding:
     form: str
 
 
-class Analyzer:
-    def __init__(self, printers: set[str]):
-        self.printers = printers
+ENGINE_PLACEHOLDERS = (("$extracted", "/EXTRACTED"), ("$fetch", "/FETCH"),
+                       ("$out", "/OUT"))
+# A quoted Nim value or a Nim-computed path: one literal shell word.
+NIM_LITERAL = "\x01"
+SPAN_START, SPAN_END = "\x02", "\x03"
 
-    # A substitution's command word is a dependency's printed root when it
-    # is a shell variable (a loop over dependency names), or a command the
-    # recipe or the catalog knows prints a root.
-    def printer_word(self, inner: str) -> str | None:
-        commands = shell_commands(inner)
-        if not commands:
+# Roots the engine puts in a step's environment: its own install mirror and
+# each dependency's (`DEP_<NAME>_ROOT`), like `$out` paths it resolved.
+ENGINE_VARIABLE = re.compile(r"OUT_MIRROR|DEP_[A-Z0-9_]+_ROOT")
+
+COPY_HELPER = "pythonModuleRootCopy"
+COPY_HELPER_FILE = "python_module_root_guard.nim"   # at the catalog root
+HELPER_DEFINITION = re.compile(
+    r"\b(?:proc|func|template|macro|method|iterator|converter)\s+"
+    r"`?pythonModuleRootCopy\b")
+SOURCE_PATH_PROCS = ("sourcePackageInstallPath", "sourcePackageInstallRoot",
+                     "sourcePackagePath", "sourcePackageRoot")
+SHELL_QUOTERS = ("quoteShell", "quoteShellPosix")
+
+# Copy commands, and the short options of each that take a value.
+COPY_VALUE_OPTIONS = {
+    "cp": "tS", "gcp": "tS", "mv": "tS", "gmv": "tS", "ln": "tS",
+    "gln": "tS", "install": "tmogS", "ginstall": "tmogS",
+    "rsync": "efBT", "ditto": "", "scp": "cFiJloPS",
+}
+LONG_VALUE_OPTIONS = {
+    "--target-directory", "--suffix", "--mode", "--owner", "--group",
+    "--exclude", "--include", "--filter", "--rsh", "--files-from",
+    "--exclude-from", "--include-from", "--chmod", "--temp-dir",
+    "--backup-dir", "--compare-dest", "--copy-dest", "--link-dest",
+}
+COPY_HEADS = frozenset(COPY_VALUE_OPTIONS)
+ARCHIVE_HEADS = frozenset("tar bsdtar gtar pax".split())
+SHELL_HEADS = frozenset("sh bash dash ash ksh zsh busybox-sh".split())
+# Commands that run the rest of their arguments as a command, and the
+# options of each that take a value.
+WRAPPERS = {
+    "command": "", "builtin": "", "exec": "a", "nice": "n", "nohup": "",
+    "timeout": "sk", "stdbuf": "ioe", "busybox": "", "toybox": "",
+    "sudo": "ugCDhprtTU", "doas": "uC", "setsid": "", "ionice": "cnp",
+    "chronic": "", "fakeroot": "isl", "unbuffer": "", "time": "fo",
+    "env": "uCS", "xargs": "IdEeLlnPs", "parallel": "jS",
+}
+DIRTYING = frozenset("eval . source".split())
+# A copy command where a command starts: at the start of a line, after an
+# operator, a quote or an opening bracket (a script held in a string or a
+# here-document), possibly behind a wrapper or a path. `make install` does
+# not match.
+OPAQUE_COPY = re.compile(
+    r"(?:^|[;&|\n'\"({`]|\b(?:then|do|else)\s)\s*"
+    r"(?:(?:command|exec|env|nice|nohup|busybox|sudo|\\)\s+)*(?:\S*/)?"
+    r"(?:cp|gcp|mv|gmv|ln|gln|install|ginstall|rsync|ditto|scp|"
+    r"tar|bsdtar|gtar|pax|cpio)(?![\w.-])", re.MULTILINE)
+PATH_PATTERN = re.compile(r"\$(?:[0-9@*#]|\{[0-9@*#])")
+
+
+def module_root_copy(dep: str, sub: str, dest: str, consumer: str) -> str:
+    """The text `pythonModuleRootCopy` (python_module_root_guard.nim)
+    emits; a golden test holds the two to the same bytes."""
+    return (
+        "{ module_cmd=$(command -v " + dep + ") && "
+        'module_real=$(readlink -f -- "$module_cmd") && '
+        "module_prefix=${module_real%/*/*} && "
+        "module_root=$(" + dep + ") && "
+        "case $module_root in /*) ;; *) false ;; esac && "
+        'module_physical=$(CDPATH= cd -P -- "$module_root" && pwd -P) && '
+        '[ "$module_physical" = "$module_prefix/' + MODULE_TREE + '" ] || '
+        "{ printf '%s\\n' \"" + consumer + ": " + dep +
+        " printed no module root\" >&2; exit 1; }; "
+        'mkdir -p "' + dest + '" && '
+        'cp -a "$module_physical/' + sub + '" "' + dest + '/" || exit 1; }')
+
+
+_COMMAND_NAME = re.compile(r"[a-z0-9][a-z0-9._+-]*")
+_PLAIN_PART = re.compile(r"[A-Za-z0-9._+-]+")
+
+
+def _plain_relative(value: str) -> bool:
+    if value == ".":
+        return True
+    parts = value.split("/")
+    return bool(value) and all(_PLAIN_PART.fullmatch(p) and p not in (".", "..")
+                               for p in parts)
+
+
+def module_root_copy_arguments_valid(dep: str, sub: str, dest: str,
+                                     consumer: str) -> bool:
+    """What `pythonModuleRootCopy` asserts of its arguments."""
+    match = re.fullmatch(r"\$([A-Za-z_][A-Za-z0-9_]*)(?:/(.*))?", dest)
+    if not match:
+        return False
+    name = match[1]
+    if name not in ("out", "extracted") and \
+            name.startswith(("out", "extracted", "fetch")):
+        return False
+    return bool(_COMMAND_NAME.fullmatch(dep)) and _plain_relative(sub) and \
+        (match[2] is None or _plain_relative(match[2]) and match[2] != ".") \
+        and bool(_COMMAND_NAME.fullmatch(consumer))
+
+
+def _nim_string_literal(text: str) -> str:
+    out = []
+    for ch in text:
+        if ch == "\\":
+            out.append("\\\\")
+        elif ch == '"':
+            out.append('\\"')
+        elif ch == "\n":
+            out.append("\\n")
+        elif ord(ch) < 32:
+            out.append(f"\\x{ord(ch):02x}")
+        else:
+            out.append(ch)
+    return '"' + "".join(out) + '"'
+
+
+def _call_arguments(source: str, start: int) -> tuple[list[str], int] | None:
+    """The top-level arguments of the call whose `(` is at `start`, and the
+    index after its `)`."""
+    depth, i, n, args, current = 0, start, len(source), [], []
+    while i < n:
+        c = source[i]
+        if c == '"':
+            j = i + 1
+            while j < n and source[j] != '"':
+                j += 2 if source[j] == "\\" else 1
+            current.append(source[i:j + 1])
+            i = j + 1
+            continue
+        if c in "([{":
+            depth += 1
+            if depth == 1:
+                i += 1
+                continue
+        elif c in ")]}":
+            depth -= 1
+            if depth == 0:
+                args.append("".join(current).strip())
+                return args, i + 1
+        elif c == "," and depth == 1:
+            args.append("".join(current).strip())
+            current = []
+            i += 1
+            continue
+        current.append(c)
+        i += 1
+    return None
+
+
+def _literal_value(expression: str, constants: dict[str, str]) -> str | None:
+    """A Nim expression of string literals and same-file constants joined
+    with `&`, or None."""
+    fragments = nim_fragments("discard " + expression, constants)
+    pieces = [f for f in fragments if f.text]
+    tokens = [t for t in _nim_tokens(expression)]
+    if not tokens:
+        return None
+    for kind, value, _ in tokens:
+        if kind == "IDENT" and value not in constants:
             return None
-        words = strip_reserved(commands[0].words)
-        while words and ASSIGNMENT.match(words[0]):
-            words = words[1:]
-        if not words:
+        if kind not in ("STR", "IDENT") and value != "&":
             return None
-        head = words[0]
-        if head in ("command", "builtin", "exec") and len(words) > 1 and \
-                not words[1].startswith("-"):
-            head = words[1]
-        bare = unquote(head)
-        if PLACEHOLDER in head:
-            return None
-        if re.fullmatch(r'"?\$\{?[A-Za-z_][A-Za-z0-9_]*\}?"?', head):
-            return bare
-        if bare in NOT_ROOT_PRINTERS:
-            return None
-        if bare in self.printers:
-            return bare
+    if len(pieces) != 1 or PLACEHOLDER in pieces[0].text:
+        if not pieces and all(k == "IDENT" for k, _, _ in tokens) and \
+                len(tokens) == 1:
+            return constants[tokens[0][1]]
+        return None
+    return pieces[0].text
+
+
+def expand_copy_helpers(source: str, constants: dict[str, str]
+                        ) -> tuple[str, list[tuple[int, str]]]:
+    """`source` with each `pythonModuleRootCopy(...)` call whose arguments
+    are literal replaced by a string literal of the text it emits, marked
+    as a span; and (line, message) for each call that cannot be expanded."""
+    problems = []
+    out, last = [], 0
+    for match in re.finditer(r"\b" + COPY_HELPER + r"\s*\(", source):
+        before = source[max(0, match.start() - 6):match.start()]
+        if before.endswith("proc "):
+            continue  # a definition: check_module_roots trusts only one
+        line = source.count("\n", 0, match.start()) + 1
+        if source[:match.start()].rstrip().endswith("."):
+            problems.append((line, f"`{COPY_HELPER}` called through a "
+                             "module qualifier"))
+            continue
+        parsed = _call_arguments(source, match.end() - 1)
+        if parsed is None:
+            problems.append((line, f"`{COPY_HELPER}` call not understood"))
+            continue
+        args, end = parsed
+        values = [_literal_value(arg, constants) for arg in args]
+        if len(values) != 4 or any(v is None for v in values):
+            problems.append((line, f"`{COPY_HELPER}` with arguments that are "
+                             "not string literals or same-file constants"))
+            continue
+        if not module_root_copy_arguments_valid(*values):
+            problems.append((line, f"`{COPY_HELPER}` with arguments it "
+                             "refuses"))
+            continue
+        text = SPAN_START + module_root_copy(*values) + SPAN_END
+        out.append(source[last:match.start()])
+        out.append(_nim_string_literal(text))
+        # Keep the line numbers of what follows.
+        out.append("\n" * source.count("\n", match.start(), end))
+        last = end
+    out.append(source[last:])
+    return "".join(out), problems
+
+
+def literal_path_names(source: str) -> set[str]:
+    """Names a file binds to a path computed by source_recipe_paths.nim
+    from literal arguments: a literal at run time, not a command's
+    output."""
+    names = set()
+    literal_args = r'"[^"\\\n]*"(?:\s*,\s*"[^"\\\n]*")*'
+    for match in re.finditer(
+            r"\b(?:let|const|var)?\s*([A-Za-z_]\w*)\*?\s*=\s*(?:" +
+            "|".join(SOURCE_PATH_PROCS) + r")\(\s*(?:" + literal_args +
+            r")\s*\)", source):
+        names.add(match[1])
+    return names
+
+
+def single_quote_procs(source: str) -> set[str]:
+    """Same-file procs whose whole body single-quotes their one string
+    argument, as `'` & value.replace("'", "'\\''") & `'`."""
+    return {match[1] for match in re.finditer(
+        r"proc\s+([A-Za-z_]\w*)\*?\s*\(\s*(\w+)\s*:\s*string\s*\)\s*:\s*"
+        r"string\s*=\s*\"'\"\s*&\s*\2\.replace\(\s*\"'\"\s*,\s*"
+        r"\"'\\\\''\"\s*\)\s*&\s*\"'\"\s*$", source, re.MULTILINE)}
+
+
+def fragment_spans(fragment: Fragment) -> list[tuple[int, int]]:
+    """Replaces the helper-span markers in `fragment` with spaces (keeping
+    every offset) and returns the spans they marked."""
+    spans, start = [], None
+    chars = list(fragment.text)
+    for i, ch in enumerate(chars):
+        if ch == SPAN_START:
+            start = i
+            chars[i] = " "
+        elif ch == SPAN_END and start is not None:
+            spans.append((start, i))
+            chars[i] = " "
+            start = None
+    fragment.text = "".join(chars)
+    return spans
+
+
+@dataclass
+class Scope:
+    kind: str                 # subshell, group, if, loop, case, function
+    conditional: bool
+    clean: dict[str, bool]
+    values: dict[str, str]
+    cwd_clean: bool
+    nounset: bool = False
+
+
+@dataclass
+class CopyState:
+    clean: dict[str, bool] = field(default_factory=dict)
+    values: dict[str, str] = field(default_factory=dict)   # literal values
+    why: dict[str, str] = field(default_factory=dict)
+    cwd_clean: bool = True
+    functions: set[str] = field(default_factory=set)
+    # Roots a launcher computes from its own path (`$0`); SEC-763 checks
+    # that they stop the script when empty.
+    launcher_roots: set[str] = field(default_factory=set)
+    nounset: bool = False     # `set -u` is in force
+
+    def copy(self) -> "CopyState":
+        return CopyState(dict(self.clean), dict(self.values), dict(self.why),
+                         self.cwd_clean, set(self.functions),
+                         set(self.launcher_roots), self.nounset)
+
+    def dirty_all(self, why: str) -> None:
+        for name in list(self.clean):
+            self.clean[name] = False
+            self.why[name] = why
+        self.values.clear()
+        self.cwd_clean = False
+
+
+def root_like(word: str) -> bool:
+    """Whether `word` names `/` itself (`/`, `/.`, `/*`, `//.`), counting a
+    Nim value as possibly empty (`quoteShell("") & "/."`)."""
+    bare = unquote(word).replace(NIM_LITERAL, "")
+    return "/" in bare and bool(re.fullmatch(r"(?:/+(?:\.|\*)?)+/*", bare))
+
+
+class CopyAnalyzer:
+    """Checks every copy, link and search path of one shell text."""
+
+    def __init__(self, spans: list[tuple[int, int]] | None = None):
+        self.spans = spans or []
+
+    # ---- what a word may hold
+
+    def unclean(self, word: str, state: CopyState) -> str | None:
+        """Why `word` may hold something the step did not write, or None."""
+        if substitutions(word):
+            return "a command's output"
+        if PLACEHOLDER in word:
+            return "a Nim value the check cannot read"
+        if PATH_PATTERN.search(word):
+            return "a positional parameter"
+        if unquote(word).startswith("~"):
+            return "the home directory"
+        for match in re.finditer(r"\$\{([^}]*)\}", word):
+            body = match[1]
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", body) or \
+                    re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*:\?[^$`]*", body):
+                continue  # `${NAME:?}` stops the step when NAME is empty
+            return f"the parameter expansion ${{{body}}}"
+        for name in sorted(var_refs(word)):
+            if ENGINE_VARIABLE.fullmatch(name):
+                # Left unset when the dependency's tree is missing: trusted
+                # only where an empty value stops the step.
+                unguarded = re.search(
+                    r"\$(?:" + name + r"(?![A-Za-z0-9_])|\{" + name +
+                    r"(?![A-Za-z0-9_:])|\{" + name + r":(?!\?))", word)
+                if state.nounset or not unguarded:
+                    continue
+                return (f"${name}, which is unset when that tree is missing "
+                        f"(write ${{{name}:?}} or run under set -u)")
+            if not state.clean.get(name, False):
+                return state.why.get(
+                    name, f"${name}, which this step does not assign")
         return None
 
-    def word_taint(self, word: str, state: State) -> Taint | None:
-        """The printed root a word carries, if any (inline or by variable)."""
-        for inner in substitutions(word):
-            origin = self.printer_word(inner)
-            if origin is not None:
-                return Taint(origin)
-        for name in var_refs(word):
-            if name in state.vars:
-                return state.vars[name]
-        for inner in substitutions(word):
-            # `$(cd "$root" && pwd)` and the like carry the root along.
-            for command in shell_commands(inner):
-                for inner_word in command.words:
-                    taint = self.word_taint(inner_word, state)
-                    if taint is not None:
-                        return taint
-        return None
+    def empty(self, value: str) -> bool:
+        return unquote(value).replace(NIM_LITERAL, "x") == ""
 
-    def inline(self, word: str) -> bool:
-        return any(self.printer_word(inner) is not None
-                   for inner in substitutions(word))
+    # ---- the walk
 
-    def run(self, text: str, state: State | None = None,
-            base: int = 0) -> list[Finding]:
-        state = state or State()
+    def run(self, text: str, state: CopyState | None = None, base: int = 0,
+            in_span=None) -> list[Finding]:
+        self.depth = getattr(self, "depth", 0) + 1
+        if self.depth == 1:
+            self.text = text   # the whole step, for scripts it cannot read
+        try:
+            return self._run(text, state, base)
+        finally:
+            self.depth -= 1
+
+    def _run(self, text: str, state: CopyState | None,
+             base: int) -> list[Finding]:
+        state = state or CopyState()
         findings: list[Finding] = []
-        commands = shell_commands(text)
-        chain = 0
+        commands = shell_commands(text, markers=True)
+        scopes: list[Scope] = []
         pipeline: list[Command] = []
+        has_span = bool(self.spans) and base == 0
+        pending_function = False
         for index, command in enumerate(commands):
-            if command.starts_list:
-                chain += 1
             offset = base + command.offset
-            # Substitutions run in a subshell: look inside them for copies.
+            if base == 0 and any(s <= command.offset < e
+                                 for s, e in self.spans):
+                continue
+            words = command.words
+            conditional = not command.starts_list or any(
+                s.conditional for s in scopes)
+            # Scopes.
+            if words == ["("]:
+                scopes.append(Scope("subshell", conditional,
+                                    dict(state.clean), dict(state.values),
+                                    state.cwd_clean, state.nounset))
+                continue
+            if words == [")"]:
+                if scopes and scopes[-1].kind == "subshell":
+                    scope = scopes.pop()
+                    state.clean, state.values = scope.clean, scope.values
+                    state.cwd_clean = scope.cwd_clean
+                    state.nounset = scope.nounset
+                continue
+            head_word = words[0]
+            if head_word.endswith("()") and len(words) == 1:
+                state.functions.add(head_word[:-2])
+                pending_function = True
+                if has_span:
+                    findings.append(Finding(offset, "a function defined "
+                                            f"beside {COPY_HELPER}"))
+                continue
+            if head_word == "{":
+                kind = "function" if pending_function else "group"
+                pending_function = False
+                scopes.append(Scope(kind, conditional or kind == "function",
+                                    dict(state.clean), dict(state.values),
+                                    state.cwd_clean, state.nounset))
+                words = words[1:]
+                if not words:
+                    continue
+                conditional = True if kind == "function" else conditional
+            if head_word in ("if", "while", "until", "case", "for"):
+                scopes.append(Scope(head_word, True, dict(state.clean),
+                                    dict(state.values), state.cwd_clean,
+                                    state.nounset))
+                conditional = True
+            closing = None
+            if words and words[0] in ("}", "fi", "done", "esac"):
+                closing = words[0]
+            words = strip_reserved(words)
             for word in command.words:
                 for inner in substitutions(word):
+                    # A substitution runs in a subshell.
                     findings += self.run(inner, state.copy(), offset)
-            words = strip_reserved(command.words)
-            if not words:
-                pipeline = [] if command.op != "|" else pipeline
-                continue
-            pipeline.append(command)
-            self.step(words, command, commands, index, chain, state,
-                      pipeline, findings, offset)
+            in_pipe = command.op == "|" or (
+                pipeline and pipeline[-1].op == "|")
+            pipeline = pipeline + [command] if in_pipe else [command]
+            if words:
+                target = state.copy() if in_pipe else state
+                self.step(words, command, pipeline, target, conditional,
+                          findings, offset, has_span)
+            if closing:
+                self.close(scopes, state, closing)
             if command.op != "|":
                 pipeline = []
         return findings
 
-    # ---- one simple command
-
-    def assign(self, name: str, value: str, state: State, chain: int,
-               offset: int) -> None:
-        inners = substitutions(value)
-        state.forget(name)
-        if len(inners) == 1 and value.strip('"') == "$(" + inners[0] + ")":
-            inner_cmds = shell_commands(inners[0])
-            first = strip_reserved(inner_cmds[0].words) if inner_cmds else []
-            while first and ASSIGNMENT.match(first[0]):
-                first = first[1:]
-            if first[:2] == ["command", "-v"] and len(first) == 3:
-                state.command_of[name] = (unquote(first[2]), chain)
-                return
-            if first and first[0] in ("readlink", "realpath"):
-                args = [w for w in first[1:] if w != "--"]
-                flags = [w for w in args if w.startswith("-")]
-                rest = [w for w in args if not w.startswith("-")]
-                if (first[0] == "realpath" or "-f" in flags) and \
-                        len(rest) == 1:
-                    ref = var_refs(rest[0])
-                    if len(ref) == 1:
-                        source = ref.pop()
-                        if source in state.command_of:
-                            state.real_of[name] = (
-                                state.command_of[source][0], chain)
-                            return
-            # X=$(CDPATH= cd -P -- "$V" && pwd -P)
-            if len(inner_cmds) == 2:
-                cd = strip_reserved(inner_cmds[0].words)
-                while cd and ASSIGNMENT.match(cd[0]):
-                    cd = cd[1:]
-                pwd = inner_cmds[1].words
-                if cd[:2] == ["cd", "-P"] and inner_cmds[0].op == "&&" and \
-                        pwd == ["pwd", "-P"]:
-                    target = [w for w in cd[2:] if w != "--"]
-                    if len(target) == 1 and \
-                            re.fullmatch(r'"\$\{?(\w+)\}?"', target[0]):
-                        source = var_refs(target[0]).pop()
-                        if source in state.vars:
-                            state.physical_of[name] = (source, chain)
-                            state.vars[name] = Taint(
-                                state.vars[source].origin,
-                                state.vars[source].guarded)
-                            return
-        prefix = re.fullmatch(r'"?\$\{(\w+)%/\*/\*\}"?', value)
-        if prefix and prefix[1] in state.real_of:
-            state.prefix_of[name] = (state.real_of[prefix[1]][0], chain)
-            return
-        taint = self.word_taint(value, state)
-        if taint is not None:
-            state.vars[name] = Taint(taint.origin, taint.guarded)
-
-    def test(self, words: list[str], command: Command,
-             commands: list[Command], index: int, chain: int,
-             state: State) -> None:
-        if words[0] == "[" and words[-1] == "]":
-            body = words[1:-1]
-        elif words[0] == "test":
-            body = words[1:]
-        else:
-            return
-        refs = [var_refs(w) for w in body]
-        if len(body) == 2 and body[0] == "-n" and \
-                re.fullmatch(r'"\$\{?\w+\}?"', body[1]):
-            state.nonempty[refs[1].pop()] = chain
-        elif len(body) == 3 and body[1] == "!=" and unquote(body[2]) == "/" \
-                and re.fullmatch(r'"\$\{?\w+\}?"', body[0]):
-            state.not_root[refs[0].pop()] = chain
-        elif len(body) == 3 and body[1] in ("=", "==") and \
-                re.fullmatch(r'"\$\{?\w+\}?"', body[0]):
-            physical = refs[0].pop()
-            match = re.fullmatch(r'"\$\{?(\w+)\}?/' + re.escape(MODULE_TREE)
-                                 + r'/?"', body[2])
-            if not match or physical not in state.physical_of:
-                return
-            root, _ = state.physical_of[physical]
-            prefix_var = match[1]
-            if prefix_var not in state.prefix_of or root not in state.vars:
-                return
-            origin = state.vars[root].origin
-            facts = [state.physical_of[physical][1],
-                     state.prefix_of[prefix_var][1],
-                     state.nonempty.get(root), state.not_root.get(root)]
-            if state.prefix_of[prefix_var][0] != origin or \
-                    any(f != chain for f in facts):
-                return
-            # The checks must stop the step when they fail.
-            if command.op != "||" or not self.exits(commands, index + 1):
-                return
-            for name in (root, physical):
-                state.vars[name] = Taint(origin, guarded=True)
-
     @staticmethod
-    def exits(commands: list[Command], index: int) -> bool:
-        """Whether the commands from `index` print at most a diagnostic
-        and then leave the step."""
-        while index < len(commands):
-            words = commands[index].words
-            if words and words[0] == "{":
-                words = words[1:]
-            if words and words[0] in ("exit", "return"):
-                return True
-            if not words or words[0] not in ("printf", "echo"):
-                return False
-            index += 1
-        return False
+    def close(scopes: list[Scope], state: CopyState, closing: str) -> None:
+        kinds = {"}": ("group", "function"), "fi": ("if",),
+                 "done": ("while", "until", "for"), "esac": ("case",)}
+        while scopes and scopes[-1].kind == "subshell":
+            break
+        if not scopes or scopes[-1].kind not in kinds[closing]:
+            return
+        scope = scopes.pop()
+        if scope.kind == "function":
+            # The body runs when the function is called, not here.
+            state.clean, state.values = scope.clean, scope.values
+            state.cwd_clean = scope.cwd_clean
+            state.nounset = scope.nounset
+            return
+        if scope.conditional:
+            for name in set(state.clean) | set(scope.clean):
+                state.clean[name] = scope.clean.get(name, False) and \
+                    state.clean.get(name, False)
+                if state.values.get(name) != scope.values.get(name):
+                    state.values.pop(name, None)
+            state.cwd_clean = state.cwd_clean and scope.cwd_clean
+
+    def assign(self, name: str, value: str, state: CopyState,
+               conditional: bool) -> None:
+        if FROM_ZERO.search(value) or (var_refs(value) and all(
+                ref in state.launcher_roots for ref in var_refs(value))):
+            state.launcher_roots.add(name)
+        else:
+            state.launcher_roots.discard(name)
+        why = self.unclean(value, state)
+        if why is None and self.empty(value):
+            why = f"${name}, which this step sets empty"
+        clean = why is None and (not conditional or
+                                 state.clean.get(name, False))
+        if why is None and conditional and not clean:
+            why = f"${name}, which this step assigns only conditionally"
+        state.clean[name] = clean
+        if clean:
+            state.why.pop(name, None)
+            bare = unquote(value)
+            if "$" not in bare and NIM_LITERAL not in bare:
+                state.values[name] = bare
+            else:
+                state.values.pop(name, None)
+        else:
+            state.why[name] = why or f"${name}"
+            state.values.pop(name, None)
+
+    def dirty(self, name: str, state: CopyState, why: str) -> None:
+        state.clean[name] = False
+        state.why[name] = why
+        state.values.pop(name, None)
 
     def step(self, words: list[str], command: Command,
-             commands: list[Command], index: int, chain: int, state: State,
-             pipeline: list[Command], findings: list[Finding],
-             offset: int) -> None:
-        # Leading assignments (and `export`/`local`/`readonly` ones).
-        if words[0] in ("export", "local", "readonly", "declare",
-                        "typeset"):
+             pipeline: list[Command], state: CopyState, conditional: bool,
+             findings: list[Finding], offset: int, has_span: bool) -> None:
+        # Assignments: alone they set the variable; before a command, they
+        # are that command's environment and its words still see the old
+        # values.
+        prefix = []
+        while words and ASSIGNMENT.match(words[0]):
+            prefix.append(ASSIGNMENT.match(words[0]))
+            words = words[1:]
+        for match in prefix:
+            self.search_path(match[1], match[2], state, findings, offset)
+            if match[1] == "PATH" and has_span:
+                findings.append(Finding(offset, f"PATH set beside "
+                                        f"{COPY_HELPER}"))
+        if not words:
+            for match in prefix:
+                self.assign(match[1], match[2], state, conditional)
+                if match[1] == "IFS":
+                    state.dirty_all("a variable split by a changed IFS")
+            return
+        head = unquote(words[0])
+        if head in ("local", "declare", "typeset") and any(
+                unquote(w).startswith("-") and "n" in unquote(w)[1:]
+                for w in words[1:]):
+            findings.append(Finding(offset, f"a name reference (`{head} -n`)"))
+            state.dirty_all(f"a variable after `{head} -n`")
+            return
+        if head == "set":
+            flags = [unquote(w) for w in words[1:]]
+            for i, flag in enumerate(flags):
+                on = flag.startswith("-") and not flag.startswith("--") and (
+                    "u" in flag[1:] or flag == "-o" and
+                    flags[i + 1:i + 2] == ["nounset"])
+                off = flag.startswith("+") and (
+                    "u" in flag[1:] or flag == "+o" and
+                    flags[i + 1:i + 2] == ["nounset"])
+                if off:
+                    state.nounset = False
+                elif on and not conditional:
+                    state.nounset = True
+            return
+        if head == "trap":
+            if len(words) > 2:
+                # The body runs later, with whatever the step holds then.
+                for finding in self.run(unquote(words[1]), CopyState(), 0):
+                    findings.append(Finding(offset, "a `trap` body with "
+                                            + finding.form))
+            return
+        if head in ("export", "local", "readonly", "declare", "typeset"):
             for word in words[1:]:
                 match = ASSIGNMENT.match(word)
                 if match:
-                    self.assign(match[1], match[2], state, chain, offset)
+                    self.search_path(match[1], match[2], state, findings,
+                                     offset)
+                    if match[1] == "PATH" and has_span:
+                        findings.append(Finding(
+                            offset, f"PATH set beside {COPY_HELPER}"))
+                    self.assign(match[1], match[2], state, conditional)
+                    if match[1] == "IFS":
+                        state.dirty_all("a variable split by a changed IFS")
             return
-        while words and ASSIGNMENT.match(words[0]):
-            match = ASSIGNMENT.match(words[0])
-            self.assign(match[1], match[2], state, chain, offset)
-            words = words[1:]
-        if not words:
-            return
-        head = unquote(words[0])
         if head == "for" and len(words) >= 2:
             name = words[1]
-            state.forget(name)
             items = words[3:] if len(words) > 2 and words[2] == "in" else []
-            for item in items:
-                taint = self.word_taint(item, state)
-                if taint is not None:
-                    state.vars[name] = Taint(taint.origin, False)
+            whys = [self.unclean(item, state) for item in items]
+            why = next((w for w in whys if w), None)
+            if not items:
+                why = "the positional parameters"
+            if why:
+                self.dirty(name, state, f"${name}, a loop over {why}")
+            else:
+                state.clean[name] = True
+                state.values.pop(name, None)
+                state.why.pop(name, None)
             return
-        if head == "read":
-            self.read(words, pipeline, state)
+        if head in ("read", "getopts", "mapfile", "readarray", "unset"):
+            for word in words[1:]:
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", word):
+                    self.dirty(word, state, f"${word}, set by `{head}`")
             return
-        if head in ("cd", "pushd"):
-            args = [w for w in words[1:] if not w.startswith("-")]
-            target = args[0] if args else ""
-            taint = self.word_taint(target, state) if target else None
-            state.cwd = taint
+        if head == "printf" and len(words) > 2 and words[1] == "-v":
+            self.dirty(words[2], state, f"${words[2]}, set by `printf -v`")
             return
-        if head in ("[", "test"):
-            self.test(words, command, commands, index, chain, state)
+        if head == "alias":
+            findings.append(Finding(offset, "`alias` in a step"))
             return
-        self.copies(head, words, state, pipeline, findings, offset)
+        if head == "hash" and has_span:
+            findings.append(Finding(offset, f"`{head}` beside {COPY_HELPER}"))
+        if head in ("cd", "pushd", "popd"):
+            args = [w for w in words[1:] if not unquote(w).startswith("-")]
+            if head != "cd" or not args or unquote(args[0]) == "-" or \
+                    self.unclean(args[0], state) or root_like(args[0]):
+                state.cwd_clean = False
+            elif conditional:
+                state.cwd_clean = state.cwd_clean and \
+                    unquote(args[0]).startswith("/")
+            elif unquote(args[0]).startswith("/"):
+                state.cwd_clean = True
+            return
+        if head in DIRTYING or head in state.functions:
+            if head in (".", "source"):
+                self.opaque(head, findings, offset)
+            if head == "eval":
+                script = " ".join(unquote(w) for w in words[1:])
+                findings.extend(Finding(offset, f.form)
+                                for f in self.run(script, state.copy(), 0))
+            state.dirty_all(f"a variable after `{head}`")
+            return
+        self.command(words, pipeline, state, findings, offset)
 
-    def read(self, words: list[str], pipeline: list[Command],
-             state: State) -> None:
-        names, source = [], None
-        args = words[1:]
-        i = 0
-        while i < len(args):
-            arg = args[i]
-            if arg in ("<<<", "<"):
-                if i + 1 < len(args):
-                    source = self.word_taint(args[i + 1], state)
-                i += 2
-                continue
-            if arg.startswith("-"):
-                i += 2 if arg in ("-d", "-n", "-N", "-p", "-t", "-u") else 1
-                continue
-            names.append(arg)
-            i += 1
-        if source is None and len(pipeline) > 1:
-            source = self.pipe_taint(pipeline[:-1], state)
-        for name in names:
-            state.forget(name)
-            if source is not None:
-                state.vars[name] = Taint(source.origin, False)
+    # ---- search paths
 
-    def pipe_taint(self, upstream: list[Command], state: State
-                   ) -> Taint | None:
-        """What an upstream pipeline writes, if it is a printed root."""
-        for command in upstream:
-            words = strip_reserved(command.words)
-            while words and ASSIGNMENT.match(words[0]):
-                words = words[1:]
-            if not words:
+    def search_path(self, name: str, value: str, state: CopyState,
+                    findings: list[Finding], offset: int) -> None:
+        if name not in SEARCH_PATHS:
+            return
+        for element in _split_top(value, ":"):
+            bare = element.replace('"', "")
+            # The caller's own entries, as `${NAME:+:$NAME}` appends them.
+            bare = re.sub(r"\$\{" + name + r":\+:?\$\{?" + name + r"\}?\}",
+                          "", bare)
+            if not bare:
                 continue
-            inner = " ".join(words)
-            origin = self.printer_word(inner)
-            if origin is not None:
-                return Taint(origin)
-            if unquote(words[0]) in ("echo", "printf", "cat"):
-                for word in words[1:]:
-                    taint = self.word_taint(word, state)
-                    if taint is not None:
-                        return taint
-            if unquote(words[0]) == "find":
-                taint = self.find_taint(words, state)
-                if taint is not None:
-                    return taint
-        return None
-
-    def find_taint(self, words: list[str], state: State) -> Taint | None:
-        for word in words[1:]:
-            if word.startswith("-") or word in ("(", "!"):
-                break
-            taint = self.word_taint(word, state)
-            if taint is not None:
-                return taint
-            if state.cwd is not None and not self.absolute(word):
-                return state.cwd
-        if len(words) == 1 or words[1].startswith("-"):
-            return state.cwd  # `find` with no path searches `.`
-        return None
+            why = self.unclean('"' + bare + '"', state)
+            if why and not self.launcher_root(bare, state):
+                findings.append(Finding(
+                    offset, f"{name} from {why}"))
+                return
 
     @staticmethod
-    def absolute(word: str) -> bool:
-        bare = unquote(word)
-        return bare.startswith("/") or bare.startswith("$") or \
-            bare.startswith("~")
+    def launcher_root(element: str, state: CopyState) -> bool:
+        """A launcher's own root (SEC-763 checks how it is computed)."""
+        names = var_refs(element)
+        return bool(names) and not substitutions(element) and all(
+            name in state.launcher_roots for name in names)
 
-    def flag(self, taint: Taint | None, findings: list[Finding],
-             offset: int, form: str, inline: bool = False) -> None:
-        if taint is None:
+    # ---- one command
+
+    def resolve_head(self, words: list[str], state: CopyState
+                     ) -> tuple[str, list[str]] | None:
+        """The command `words` runs once wrappers are set aside, and its
+        arguments; None when its name is not known text."""
+        while words:
+            head = unquote(words[0])
+            if re.fullmatch(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", head) or \
+                    re.fullmatch(r'"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?"',
+                                 words[0]):
+                name = var_refs(words[0]).pop()
+                if name in state.values:
+                    head = state.values[name]
+                else:
+                    return None
+            elif PLACEHOLDER in head or NIM_LITERAL in head:
+                # Named by a Nim value: left to that value (same-file
+                # constants are read; no copy command is spelled in
+                # another file of the catalog).
+                return NIM_LITERAL, words
+            elif "$" in head or "`" in head:
+                return None
+            base = head.rsplit("/", 1)[-1]
+            if base in WRAPPERS and base not in ("xargs", "parallel"):
+                rest = words[1:]
+                value_options = WRAPPERS[base]
+                while rest:
+                    bare = unquote(rest[0])
+                    if base == "env" and ASSIGNMENT.match(rest[0]):
+                        rest = rest[1:]
+                        continue
+                    if bare == "--":
+                        rest = rest[1:]
+                        break
+                    if not bare.startswith("-") or bare == "-":
+                        break
+                    if base == "env" and bare in ("-S", "--split-string") \
+                            and len(rest) > 1:
+                        return ("sh", ["sh", "-c", rest[1]] + rest[2:])
+                    takes = len(bare) == 2 and bare[1] in value_options
+                    rest = rest[2:] if takes else rest[1:]
+                if base == "timeout" and rest:
+                    rest = rest[1:]  # the duration
+                if base in ("busybox", "toybox") and rest and \
+                        unquote(rest[0]) in SHELL_HEADS | {"sh"}:
+                    pass
+                words = rest
+                continue
+            return base, words
+        return None
+
+    def command(self, words: list[str], pipeline: list[Command],
+                state: CopyState, findings: list[Finding],
+                offset: int) -> None:
+        resolved = self.resolve_head(words, state)
+        if resolved is None:
+            # A command named by a shell variable or a command's output
+            # might be any copy.
+            for word in words[1:]:
+                why = self.unclean(word, state)
+                if why:
+                    findings.append(Finding(
+                        offset, f"a command whose name the check cannot "
+                        f"read, given {why}"))
+                    return
             return
-        if inline or not taint.guarded:
-            findings.append(Finding(offset, form))
-
-    def source_check(self, cmd: str, word: str, state: State,
-                     findings: list[Finding], offset: int,
-                     relative_from_cwd: bool = True) -> None:
-        if self.inline(word):
-            findings.append(Finding(
-                offset, f"`{cmd}` from an inline module-root command"))
-            return
-        taint = self.word_taint(word, state)
-        if taint is not None:
-            self.flag(taint, findings, offset,
-                      f"`{cmd}` from a module root held in a variable")
-        elif relative_from_cwd and state.cwd is not None and \
-                not self.absolute(word):
-            self.flag(state.cwd, findings, offset,
-                      f"`{cmd}` of a relative path after `cd` into a "
-                      "module root")
-
-    def copies(self, head: str, words: list[str], state: State,
-               pipeline: list[Command], findings: list[Finding],
-               offset: int) -> None:
-        base = head.rsplit("/", 1)[-1]
-        if base in COPY_COMMANDS:
-            for word in self.copy_sources(base, words[1:]):
-                self.source_check(base, word, state, findings, offset)
-        elif base in ARCHIVE_COMMANDS:
-            self.archive(base, words, state, findings, offset)
+        base, words = resolved
+        args = words[1:]
+        if base in COPY_HEADS:
+            for word in self.copy_sources(base, args):
+                self.source(base, word, state, findings, offset)
+        elif base in ARCHIVE_HEADS:
+            self.archive(base, args, state, findings, offset)
         elif base == "cpio":
-            upstream = self.pipe_taint(pipeline[:-1], state) \
-                if len(pipeline) > 1 else None
-            if upstream is None and len(pipeline) > 1:
-                upstream = state.cwd
-            if upstream is None and len(pipeline) <= 1:
-                upstream = state.cwd
-            self.flag(upstream, findings, offset,
-                      "`cpio` of a module root")
-        elif base == "xargs":
-            rest = words[1:]
-            while rest and rest[0].startswith("-"):
-                rest = rest[2:] if rest[0] in ("-I", "-n", "-P", "-L",
-                                               "-d", "-E", "-s") else rest[1:]
-            if rest and unquote(rest[0]).rsplit("/", 1)[-1] in \
-                    COPY_COMMANDS | ARCHIVE_COMMANDS | {"cpio"}:
-                upstream = self.pipe_taint(pipeline[:-1], state) \
-                    if len(pipeline) > 1 else None
-                self.flag(upstream, findings, offset,
-                          f"`xargs {unquote(rest[0])}` fed a module root")
-                self.copies(unquote(rest[0]), rest, state, [], findings,
-                            offset)
+            if args and not self.fed_by_clean_find(pipeline, state):
+                findings.append(Finding(offset, "`cpio` reading a file list "
+                                        "the step did not write"))
+        elif base in ("xargs", "parallel"):
+            rest = args
+            options = WRAPPERS[base]
+            while rest and unquote(rest[0]).startswith("-"):
+                bare = unquote(rest[0])
+                takes = len(bare) == 2 and bare[1] in options
+                rest = rest[2:] if takes else rest[1:]
+            inner = self.resolve_head(rest, state) if rest else None
+            runs = inner is None or inner[0] in COPY_HEADS | ARCHIVE_HEADS | \
+                SHELL_HEADS | {"cpio", "eval"}
+            if rest and runs and not self.fed_by_clean_find(pipeline, state):
+                findings.append(Finding(offset, f"`{base}` feeding a copy "
+                                        "names the step did not write"))
+            if rest:
+                self.command(rest, [], state, findings, offset)
         elif base == "find":
-            if any(w in ("-exec", "-execdir", "-ok") for w in words):
-                after = words[words.index(next(
-                    w for w in words if w in ("-exec", "-execdir", "-ok"))) +
-                    1:]
-                if after and unquote(after[0]).rsplit("/", 1)[-1] in \
-                        COPY_COMMANDS | ARCHIVE_COMMANDS | {"cpio", "sh",
-                                                            "bash"}:
-                    self.flag(self.find_taint(words, state), findings,
-                              offset, "`find -exec` copying a module root")
-        elif base in ("python", "python3") or base.startswith("python3."):
-            text = " ".join(unquote(w) for w in words[1:])
+            actions = [i for i, w in enumerate(args)
+                       if unquote(w) in ("-exec", "-execdir", "-ok",
+                                         "-okdir")]
+            for i in actions:
+                inner = args[i + 1:]
+                end = next((j for j, w in enumerate(inner)
+                            if unquote(w) in (";", "+")), len(inner))
+                inner = inner[:end]
+                resolved_inner = self.resolve_head(inner, state) \
+                    if inner else None
+                runs = resolved_inner is None or resolved_inner[0] in \
+                    COPY_HEADS | ARCHIVE_HEADS | SHELL_HEADS | {"cpio"}
+                if runs and not self.clean_find_paths(args, state):
+                    findings.append(Finding(offset, "`find -exec` copying "
+                                            "paths the step did not write"))
+                if inner:
+                    self.command([w for w in inner if unquote(w) != "{}"],
+                                 [], state, findings, offset)
+        elif base in SHELL_HEADS:
+            bare = [unquote(w) for w in args]
+            position = next((i for i, w in enumerate(bare)
+                             if w.startswith("-") and not w.startswith("--")
+                             and "c" in w[1:]), None)
+            if position is not None and position + 1 < len(args):
+                script = unquote(args[position + 1])
+                findings.extend(Finding(offset, f.form) for f in
+                                self.run(script, CopyState(), 0))
+            elif args or len(pipeline) > 1:
+                # Its script comes from a file, stdin or a here-document.
+                # (A bare `sh` line, as in a list of tool names, reads
+                # nothing the step gave it.)
+                self.opaque(base, findings, offset)
+        elif PYTHON.fullmatch(base):
+            text = " ".join(unquote(w) for w in args)
             if re.search(r"\bshutil\b|copytree|copy2|copyfile", text):
-                for word in words[1:]:
-                    self.source_check(base + " shutil", word, state,
-                                      findings, offset,
-                                      relative_from_cwd=False)
-        elif base in ("sh", "bash", "dash") and "-c" in words:
-            position = words.index("-c")
-            if position + 1 < len(words):
-                script = unquote(words[position + 1])
-                findings += [Finding(offset, f.form) for f in
-                             self.run(script, state.copy())]
+                for word in args:
+                    if unquote(word).startswith("-"):
+                        continue
+                    why = self.unclean(word, state)
+                    if why:
+                        findings.append(Finding(
+                            offset, f"`{base}` copying from {why}"))
+                        return
+
+    def opaque(self, cmd: str, findings: list[Finding],
+               offset: int) -> None:
+        """A shell reading its script from stdin or a file, or a sourced
+        file: the check cannot read that script, so the step may hold no
+        copy command and no command substitution anywhere."""
+        text = getattr(self, "text", "")
+        if "$(" in text or "`" in text or OPAQUE_COPY.search(text):
+            findings.append(Finding(
+                offset, f"`{cmd}` running a script the check cannot read, "
+                "in a step that copies or runs commands"))
+
+    def source(self, cmd: str, word: str, state: CopyState,
+               findings: list[Finding], offset: int) -> None:
+        why = self.unclean(word, state)
+        if why:
+            findings.append(Finding(offset, f"`{cmd}` from {why}"))
+        elif root_like(word):
+            findings.append(Finding(offset, f"`{cmd}` from the root "
+                                    "directory"))
+        elif not state.cwd_clean and not unquote(word).startswith("/"):
+            findings.append(Finding(
+                offset, f"`{cmd}` of a relative path after `cd` into a "
+                "directory the step did not write"))
+
+    def clean_find_paths(self, args: list[str], state: CopyState) -> bool:
+        paths = []
+        for word in args:
+            bare = unquote(word)
+            if bare.startswith("-") or bare in ("(", "!"):
+                break
+            paths.append(word)
+        if not paths:
+            return state.cwd_clean
+        for word in paths:
+            if self.unclean(word, state):
+                return False
+            if not state.cwd_clean and not unquote(word).startswith("/"):
+                return False
+        return True
+
+    def fed_by_clean_find(self, pipeline: list[Command],
+                          state: CopyState) -> bool:
+        if len(pipeline) < 2:
+            return False
+        upstream = strip_reserved(pipeline[-2].words)
+        resolved = self.resolve_head(upstream, state) if upstream else None
+        return resolved is not None and resolved[0] == "find" and \
+            self.clean_find_paths(resolved[1][1:], state)
 
     @staticmethod
     def copy_sources(cmd: str, args: list[str]) -> list[str]:
-        with_values = OPTIONS_WITH_VALUES.get(cmd, set())
+        """The operands of a copy command that it reads from."""
+        value_options = COPY_VALUE_OPTIONS.get(cmd, "")
         operands, target_given, i = [], False, 0
+        no_sources = False
         while i < len(args):
             arg = args[i]
             bare = unquote(arg)
             if bare == "--":
                 operands += args[i + 1:]
                 break
-            if bare.startswith("-") and len(bare) > 1:
+            if bare in ("<", ">", ">>", "2>", "2>>", "&>", "<<<") or \
+                    re.fullmatch(r"\d*[<>]+&?\d*-?", bare):
+                i += 2 if not re.search(r"&\d", bare) else 1
+                continue
+            if bare.startswith("--") and len(bare) > 2:
                 name = bare.split("=", 1)[0]
-                if name in ("-t", "--target-directory"):
+                if name == "--target-directory":
                     target_given = True
-                if name in with_values and "=" not in bare:
+                if name == "--directory" and cmd in ("install",
+                                                     "ginstall"):
+                    no_sources = True
+                if name in LONG_VALUE_OPTIONS and "=" not in bare:
                     i += 2
                     continue
                 i += 1
                 continue
-            if bare in ("<", ">", ">>", "2>", "2>&1", ">&2"):
-                i += 2
+            if bare.startswith("-") and len(bare) > 1:
+                cluster = bare[1:]
+                for j, letter in enumerate(cluster):
+                    if letter == "d" and cmd in ("install", "ginstall"):
+                        no_sources = True
+                    if letter in value_options:
+                        if letter == "t":
+                            target_given = True
+                        if j == len(cluster) - 1:
+                            i += 1  # the value is the next word
+                        break
+                i += 1
                 continue
             operands.append(arg)
             i += 1
-        if target_given:
+        if no_sources:
+            return []
+        if target_given or cmd == "ln" and len(operands) == 1:
             return operands
         return operands[:-1] if len(operands) > 1 else operands
 
-    def archive(self, cmd: str, words: list[str], state: State,
+    def archive(self, cmd: str, args: list[str], state: CopyState,
                 findings: list[Finding], offset: int) -> None:
-        args = words[1:]
-        create = False
-        directory = None
-        operands = []
-        i = 0
+        create, directories, operands, i = cmd == "pax", [], [], 0
         while i < len(args):
             arg = args[i]
             bare = unquote(arg)
             if bare in ("-C", "--directory") and i + 1 < len(args):
-                directory = args[i + 1]
+                directories.append(args[i + 1])
                 i += 2
                 continue
             if bare.startswith("--directory="):
-                directory = arg.split("=", 1)[1]
+                directories.append(arg.split("=", 1)[1])
             elif bare.startswith("-C") and len(bare) > 2:
-                directory = arg[2:] if arg.startswith("-C") else arg
-            elif bare in ("--create", "-c") or (
-                    i == 0 and not bare.startswith("-") and "c" in bare) or (
+                directories.append(bare[2:])
+            elif bare in ("--create", "--append", "--update") or (
+                    i == 0 and not bare.startswith("-") and
+                    any(c in bare for c in "cru")) or (
                     bare.startswith("-") and not bare.startswith("--") and
-                    "c" in bare[1:]):
+                    any(c in bare[1:] for c in "cru")):
                 create = True
-                if bare.startswith("-") and bare.endswith("f") and \
-                        i + 1 < len(args):
-                    i += 2
-                    continue
-                if i == 0 and "f" in bare and i + 1 < len(args):
+                if "f" in bare and i + 1 < len(args):
                     i += 2
                     continue
             elif bare in ("-f", "--file") or (
                     bare.startswith("-") and not bare.startswith("--") and
-                    bare.endswith("f")):
+                    bare.endswith("f")) or (
+                    i == 0 and not bare.startswith("-") and "f" in bare):
                 i += 2
                 continue
-            elif cmd == "pax" and bare == "-w":
-                create = True
+            elif cmd == "pax" and bare == "-r":
+                create = False
             elif not bare.startswith("-"):
                 operands.append(arg)
             i += 1
-        if directory is not None:
-            if self.inline(directory):
-                findings.append(Finding(
-                    offset, f"`{cmd} -C` into an inline module-root command"))
-            else:
-                taint = self.word_taint(directory, state)
-                self.flag(taint, findings, offset,
-                          f"`{cmd} -C` into a module root")
-        if create or cmd == "pax":
+        for directory in directories:
+            why = self.unclean(directory, state)
+            if why:
+                findings.append(Finding(offset, f"`{cmd} -C` into {why}"))
+            elif create and root_like(directory):
+                findings.append(Finding(offset, f"`{cmd} -C` into the root "
+                                        "directory"))
+        if create:
             for word in operands:
-                self.source_check(cmd, word, state, findings, offset)
+                self.source(cmd, word, state, findings, offset)
+
+
+def exits(commands: list[Command], index: int) -> bool:
+    """Whether the commands from `index` print at most a diagnostic and
+    then leave the step."""
+    while index < len(commands):
+        words = commands[index].words
+        if words and words[0] == "{":
+            words = words[1:]
+        if words and words[0] in ("exit", "return"):
+            return True
+        if not words or words[0] not in ("printf", "echo"):
+            return False
+        index += 1
+    return False
 
 
 # --------------------------------------------------------------------------
@@ -1117,7 +1579,7 @@ class RootUseAnalyzer:
         while index < len(commands):
             op = commands[index].op
             if op == "||":
-                return Analyzer.exits(commands, index + 1)
+                return exits(commands, index + 1)
             if op != "&&":
                 return False
             index += 1
@@ -1252,25 +1714,59 @@ def _split_top(value: str, separator: str) -> list[str]:
     return parts
 
 
+def _echo_body(args: list[str]) -> str:
+    while args and unquote(args[0]) in ("-n", "-e", "-E"):
+        args = args[1:]
+    return " ".join(unquote(arg) for arg in args) + "\n"
+
+
+def _printf_body(args: list[str]) -> str:
+    form = unquote(args[0])
+    values = [unquote(arg) for arg in args[1:]]
+    if form == "%s\\n":
+        return "".join(value + "\n" for value in values)
+    return form.replace("\\n", "\n").replace("\\t", "\t") \
+        .replace("%%", "%").replace("\\\\", "\\")
+
+
+HEREDOC = re.compile(
+    r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1[^\n]*\n(.*?)\n\t*\2(?:\n|$)",
+    re.DOTALL)
+
+
 def written_scripts(text: str) -> list[tuple[int, str]]:
-    """Scripts a step writes with `printf ... > file`: (offset, text)."""
-    scripts = []
+    """Scripts a step writes to a file: with `printf` or `echo` redirected
+    with `>` and appended to with `>>` (each file's lines joined), and with
+    `cat <<EOF` here-documents. (offset of the first write, text)."""
+    files: dict[str, list] = {}
+    order: list[str] = []
     for command in shell_commands(text):
         words = strip_reserved(command.words)
-        if not words or unquote(words[0]) != "printf" or ">" not in words:
+        if not words or unquote(words[0]) not in ("printf", "echo"):
             continue
-        args = words[1:words.index(">")]
+        redirect = next((i for i, w in enumerate(words)
+                         if w in (">", ">>")), None)
+        if redirect is None or redirect + 1 >= len(words):
+            continue
+        args = words[1:redirect]
         if not args:
             continue
-        form = unquote(args[0])
-        values = [unquote(arg) for arg in args[1:]]
-        if form == "%s\\n":
-            body = "\n".join(values)
-        else:
-            body = form.replace("\\n", "\n").replace("\\t", "\t") \
-                .replace("%%", "%").replace("\\\\", "\\")
+        body = _printf_body(args) if unquote(words[0]) == "printf" \
+            else _echo_body(args)
+        target = unquote(words[redirect + 1])
+        if words[redirect] == ">" or target not in files:
+            files[target] = [command.offset, ""]
+            order.append(target)
+        files[target][1] += body
+    scripts = []
+    for target in dict.fromkeys(order):
+        offset, body = files[target]
         if body.startswith("#!") or FROM_ZERO.search(body):
-            scripts.append((command.offset, body))
+            scripts.append((offset, body))
+    for match in HEREDOC.finditer(text):
+        body = match[3]
+        if body.startswith("#!") or FROM_ZERO.search(body):
+            scripts.append((match.start(), body))
     return scripts
 
 
@@ -1284,7 +1780,11 @@ def written_scripts(text: str) -> list[tuple[int, str]]:
 # not launchers and are not held to this, except where one `exec`s Python,
 # which is how a launcher line reads when it is seen outside its script.
 
-PYTHON = re.compile(r"(?:.*/)?python(?:3(?:\.\d+)?)?")
+PYTHON = re.compile(r"(?:.*/)?(?:python(?:3(?:\.\d+)?(?:-[a-z0-9-]+)?)?|"
+                    r"pypy3?(?:\.\d+)?)")
+# (`python3-with-modules` is an interpreter; `python-<name>` commands are
+# module-root printers, not Python.)
+PYTHON_VARIABLE = re.compile(r"[A-Za-z0-9_]*PY[A-Za-z0-9_]*", re.IGNORECASE)
 
 
 def python_without_p(script: str, exec_only: bool = False
@@ -1293,10 +1793,24 @@ def python_without_p(script: str, exec_only: bool = False
     those a script hands itself over to with `exec`: a launcher line seen
     on its own, outside its script."""
     findings = []
+    interpreters: dict[str, bool] = {}   # variable: names Python
     for command in shell_commands(script):
         words = strip_reserved(command.words)
-        while words and ASSIGNMENT.match(words[0]):
+        if words and words[0] in ("export", "readonly", "local"):
             words = words[1:]
+        assignments = []
+        while words and ASSIGNMENT.match(words[0]):
+            assignments.append(ASSIGNMENT.match(words[0]))
+            words = words[1:]
+        if not words:
+            for match in assignments:
+                value = unquote(match[2])
+                inner = " ".join(substitutions(match[2]))
+                interpreters[match[1]] = bool(
+                    PYTHON.fullmatch(value) or re.search(
+                        r"\bpython(?:3(?:\.\d+)?(?:-[a-z0-9-]+)?)?\b",
+                        inner))
+            continue
         if exec_only and (not words or unquote(words[0]) != "exec"):
             continue
         while words and unquote(words[0]) in ("exec", "command", "env",
@@ -1305,7 +1819,28 @@ def python_without_p(script: str, exec_only: bool = False
             while words and (ASSIGNMENT.match(words[0]) or
                              unquote(words[0]).startswith("-")):
                 words = words[1:]
-        if not words or not PYTHON.fullmatch(unquote(words[0])):
+        if not words:
+            continue
+        head = unquote(words[0])
+        if head.rsplit("/", 1)[-1] in SHELL_HEADS:
+            # `sh -c '...'`: its script's lines are launcher lines too.
+            bare = [unquote(w) for w in words[1:]]
+            position = next((i for i, w in enumerate(bare)
+                             if w.startswith("-") and not w.startswith("--")
+                             and "c" in w[1:]), None)
+            if position is not None and position + 1 < len(bare):
+                findings += [Finding(command.offset, f.form) for f in
+                             python_without_p(bare[position + 1])]
+            continue
+        variable = re.fullmatch(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", head)
+        if variable:
+            name = variable[1]
+            named = interpreters.get(name)
+            if named is None:
+                named = bool(PYTHON_VARIABLE.fullmatch(name))
+            if not named:
+                continue
+        elif not PYTHON.fullmatch(head):
             continue
         flags = ""
         for word in words[1:]:
@@ -1318,12 +1853,13 @@ def python_without_p(script: str, exec_only: bool = False
                 break
         if "P" not in flags and "I" not in flags:
             findings.append(Finding(
-                command.offset, f"`{unquote(words[0])}` run without -P or -I"))
+                command.offset, f"`{head}` run without -P or -I"))
     return findings
 
 
 PYTHON_SHEBANG = re.compile(
-    r"#!\s*(?:\S*/)?(?:env\s+(?:-S\s+)?)?python(?:3(?:\.\d+)?)?(?P<rest>(?:\s.*)?)$")
+    r"#!\s*(?:\S*/)?(?:env\s+(?:-S\s+)?)?(?:python|pypy)[A-Za-z0-9._-]*"
+    r"(?P<rest>(?:\s.*)?)$")
 EXEC_DIRS = re.compile(r"/(?:s?bin|libexec)(?:/|\"?$)")
 
 
@@ -1404,18 +1940,86 @@ def launcher_scripts(fragments: list[Fragment]) -> list[tuple[Fragment, int,
 HAND_ROOT_COMMAND = re.compile(
     r">\s*\"?\$\{?out\}?/bin/([A-Za-z0-9_.+-]+)")
 
+# Copies and links the check refuses, accepted as they are: (file,
+# step_digest of the step's Nim source and shell text, the command) -> why. An entry
+# holds only while every byte of its step is unchanged; any edit to the step
+# brings its findings back for review.
+_GCC_SYSROOT = ("gcc/repro.nim", "e3446294df68e0b306cc8715efb536de"
+                "956239618fe5bcb6319251e65ca3d60c")
+_GCC_RUNTIMES = ("gcc/repro.nim", "0d2bad0d7a301e407190fd666d8295c5"
+                 "e50a8969ecb22eedd03590937a47e973")
+_NSS_BUILD = ("nss/repro.nim", "5320065593e778f5b0b74eefc388da56"
+              "a4ff8515edce19038692e3e42a52a1f6")
+_NIM_FORK_TREE = ("nim-fork/repro.nim", "85a7a776b17dd6cc062c8be83a3bb24d"
+                  "de4859a3519602e09bec1f5e73f051ae")
+_REBUILD = ("guarding it changes the step's action identity and so rebuilds "
+            "the whole package")
+EXEMPT_COPIES: dict[tuple[str, str, str], str] = {
+    _GCC_SYSROOT + ("ln -sfn $glibc_include $bootstrap_sysroot/usr/include",):
+        "the bootstrap sysroot links the build compiler's libc headers; "
+        + _REBUILD,
+    _GCC_SYSROOT + ("ln -sfn $glibc_lib $bootstrap_sysroot/lib",):
+        "the bootstrap sysroot links the build compiler's libc; " + _REBUILD,
+    _GCC_SYSROOT + ("ln -sfn $glibc_lib $bootstrap_sysroot/lib64",):
+        "the bootstrap sysroot links the build compiler's libc; " + _REBUILD,
+    _GCC_SYSROOT + ("ln -sfn $glibc_lib $bootstrap_sysroot/usr/lib",):
+        "the bootstrap sysroot links the build compiler's libc; " + _REBUILD,
+    _GCC_RUNTIMES + ("ln -sfn $bootstrap_include "
+                     "$out/include/bootstrap-libc",):
+        "publishes the bootstrap sysroot's libc headers; " + _REBUILD,
+    _GCC_RUNTIMES + ("ln -s $runtime $out/lib/$name",):
+        "publishes the bootstrap sysroot's libc runtime files; " + _REBUILD,
+    _NIM_FORK_TREE + ("cp -a " + NIM_LITERAL + "/. " + NIM_LITERAL + "/",):
+        "the quoted path ends in a fixed archive name, so it cannot be "
+        "empty; " + _REBUILD,
+    _NSS_BUILD + ('ln -sf "$(command -v python3)" .repro-build-bin/python',):
+        "a build-time `python` name for upstream's build.sh, in the build "
+        "tree only; " + _REBUILD,
+}
 
-def root_printers(sources: dict[Path, str]) -> set[str]:
-    """Commands of the catalog that print a module root."""
-    printers = set()
-    for source in sources.values():
-        for match in re.finditer(ROOT_HELPER + r'\(\s*"([^"]+)"', source):
-            printers.add(match[1])
-        for fragment in nim_strings(source):
-            if MODULE_TREE in fragment.text and "pwd" in fragment.text:
-                for match in HAND_ROOT_COMMAND.finditer(fragment.text):
-                    printers.add(match[1])
-    return printers
+
+def step_digest(source: str, fragment: Fragment) -> str:
+    """sha256 of the Nim source lines a step is written on, and of the shell
+    text they emit: it changes with any edit to the step's spelling."""
+    lines = [line for _, line in fragment.pieces] or [0]
+    nim = "\n".join(source.split("\n")[min(lines) - 1:max(lines)])
+    return hashlib.sha256((nim + "\0" + fragment.text).encode()).hexdigest()
+
+
+def exemption(relative: str, source: str, fragment: Fragment,
+              command: str) -> str | None:
+    return EXEMPT_COPIES.get(
+        (relative, step_digest(source, fragment), command))
+
+
+def launcher_statement_lines(source: str) -> set[int]:
+    """The lines of each Nim statement that builds a script starting with
+    `#!` (a launcher the package installs), as a string or as an array of
+    lines, possibly joined with procs' lines: `@["#!/bin/sh"] & ...`."""
+    lines = source.split("\n")
+
+    def indent(text: str) -> int:
+        return len(text) - len(text.lstrip())
+
+    found: set[int] = set()
+    for index, text in enumerate(lines):
+        at = text.find('"#!')
+        if at < 0:
+            continue
+        start = index
+        if "=" not in text[:at]:
+            while start > 0 and (not lines[start].strip() or
+                                 indent(lines[start]) >= indent(text)):
+                start -= 1
+        level = indent(lines[start])
+        end = start + 1
+        while end < len(lines) and (not lines[end].strip() or
+                                    indent(lines[end]) > level):
+            end += 1
+        if any(re.search(r"\bshell\b", line) for line in lines[start:end]):
+            continue  # holds a build step, not only a script it installs
+        found.update(range(start + 1, end + 1))  # 1-based
+    return found
 
 
 def nim_files(root: Path) -> list[Path]:
@@ -1425,23 +2029,69 @@ def nim_files(root: Path) -> list[Path]:
         "fixture" not in path.name)
 
 
+def recipe_fragments(source: str) -> tuple[list[Fragment],
+                                            list[tuple[int, str]]]:
+    """The shell texts of a file, with each `pythonModuleRootCopy` call
+    expanded (its span recorded in `Fragment.spans`), and the calls that
+    could not be expanded."""
+    expanded, problems = expand_copy_helpers(source, nim_constants(source))
+    literals = literal_path_names(expanded)
+    quoters = set(SHELL_QUOTERS) | single_quote_procs(expanded)
+    fragments = nim_fragments(expanded, nim_constants(expanded), literals,
+                              quoters)
+    for fragment in fragments:
+        fragment.spans = fragment_spans(fragment)
+    return fragments, problems
+
+
+def engine_text(text: str) -> str:
+    """`text` with the engine's placeholders (`$out`, `${out}`, ...) as the
+    literal paths they become, at the same offsets."""
+    for placeholder, literal in ENGINE_PLACEHOLDERS:
+        name = placeholder[1:]
+        text = re.sub(r"\$\{" + name + r"\}",
+                      lambda m, lit=literal: lit + "/" * 2, text)
+        text = re.sub(re.escape(placeholder) + r"(?![A-Za-z0-9_])",
+                      literal, text)
+    return text
+
+
+def command_text(text: str, offset: int) -> str:
+    """The command of `text` that starts at `offset`, through its end."""
+    for command in shell_commands(text, markers=True):
+        if command.offset == offset:
+            return " ".join(command.words)
+    return ""
+
+
 def check_module_roots(root: Path) -> list[str]:
     """Findings, as `<path>:<line>: <message>`, relative to `root`."""
     sources = {path: path.read_text(encoding="utf-8-sig")
                for path in nim_files(root)}
-    printers = root_printers(sources)
     failures = []
     for path, source in sources.items():
         relative = path.relative_to(root).as_posix()
-        analyzer = Analyzer(printers)
         seen = set()
-        fragments = nim_strings(source)
+        fragments, problems = recipe_fragments(source)
+        for line, message in problems:
+            failures.append(f"{relative}:{line}: {message} (SEC-755)")
+        if relative != COPY_HELPER_FILE:
+            for match in HELPER_DEFINITION.finditer(source):
+                line = source.count("\n", 0, match.start()) + 1
+                failures.append(
+                    f"{relative}:{line}: `{COPY_HELPER}` defined outside "
+                    f"{COPY_HELPER_FILE} (SEC-755)")
         arrays = joined_arrays(fragments)
+        launcher_lines = launcher_statement_lines(source)
         units = launcher_scripts(fragments + arrays)
         for fragment in fragments:
             units.append((fragment, -1, fragment.text))
         for fragment, base, text in units:
-            launcher = base >= 0
+            # A line of a launcher statement (`@["#!/bin/sh"] & procs() &
+            # @[...]`) is a launcher line, whether or not it `exec`s.
+            in_launcher = bool(fragment.pieces) and all(
+                line in launcher_lines for _, line in fragment.pieces)
+            launcher = base >= 0 or in_launcher
             found = python_without_p(text, exec_only=not launcher)
             found += caller_path_findings(text, exports_only=not launcher)
             if launcher:
@@ -1458,15 +2108,25 @@ def check_module_roots(root: Path) -> list[str]:
                         f"{relative}:{line}: launcher: {finding.form} "
                         "(SEC-755, SEC-763)")
         for fragment in fragments + arrays:
-            for finding in analyzer.run(fragment.text):
+            text = engine_text(fragment.text)
+            # An installed launcher runs after the build, not as a step of
+            # it; the SEC-763 and launcher rules read it instead.
+            launcher = bool(fragment.pieces) and all(
+                line in launcher_lines for _, line in fragment.pieces)
+            copies = [] if launcher or relative == COPY_HELPER_FILE \
+                else CopyAnalyzer(fragment.spans).run(text)
+            for finding in copies:
+                if exemption(relative, source, fragment,
+                             command_text(fragment.text, finding.offset)):
+                    continue
                 line = fragment.line_at(finding.offset)
                 key = (line, finding.form)
                 if key in seen:
                     continue
                 seen.add(key)
                 failures.append(
-                    f"{relative}:{line}: {finding.form}; copy it behind "
-                    f"{GUARD_HELPER} (SEC-755)")
+                    f"{relative}:{line}: {finding.form}; copy from paths the "
+                    f"step writes, or through {COPY_HELPER} (SEC-755)")
             roots = RootUseAnalyzer()
             units = [(0, fragment.text)] + written_scripts(fragment.text)
             for base, unit in units:
