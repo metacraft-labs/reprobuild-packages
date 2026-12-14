@@ -1,10 +1,12 @@
 ## ``nimlsp`` -- PMunch's Language Server Protocol server for Nim, built
-## from its upstream v0.4.8 tag against upstream's Nim 2.4.2 source release.
+## from its upstream v0.4.8 tag against the catalog's Nim fork
+## (metacraft-labs/nim 2.3.1, the tree the ``nim-fork`` recipe builds).
 ##
 ## nimlsp links nimsuggest as a library (``import nimsuggest/nimsuggest``)
 ## and serves LSP requests from it, so the compiler's front end runs in
-## process. The alternative server, nimlangserver, runs nimsuggest as a
-## child instead.
+## process: the fork's, so its diagnostics are those of the compiler the
+## catalog builds with. The alternative server, nimlangserver, runs
+## nimsuggest as a child instead.
 ##
 ## Sources:
 ##
@@ -16,34 +18,35 @@
 ##   (nim-lang/ast-pattern-matching eb8b99d5), and asynctools 0.1.1
 ##   (cheatfate/asynctools a1a17d06). None of the three has a release tag.
 ##   These are the three commits Nixpkgs's ``nimlsp`` pins;
-## * the Nim 2.4.2 release (``../nim_tool_sources.nim``): nimsuggest and the
-##   compiler modules it links.
+## * the fork's tree and its ``dist/`` archives
+##   (``../nim_tool_sources.nim``): nimsuggest and the compiler modules it
+##   links.
 ##
-## Build: ``nim c -d:release src/nimlsp.nim`` against the release's standard
-## library, with ``-d:explicitSourcePath`` naming the release's tree, as
-## Nixpkgs builds it against its Nim's sources. ``nimlsp.nim.cfg`` adds the
-## rest, unchanged (threads, mark-and-sweep, the nimsuggest defines). Not
-## built: ``nimlsp_debug``, upstream's second program, which is the same
-## server with request logging compiled in.
+## Build: ``nim c -d:release src/nimlsp.nim`` against the tree's standard
+## library, with ``-d:explicitSourcePath`` naming the tree, as Nixpkgs
+## builds it against its Nim's sources, and the three ``dist/`` trees the
+## fork's VM tracer imports on the search path (``nimsuggest.nim.cfg`` lists
+## the same three). ``nimlsp.nim.cfg`` adds the rest (threads, the
+## nimsuggest defines) except its ``gc:markAndSweep``: the fork's
+## trace-format library defines destructors only ARC and ORC accept, which
+## is why the fork's own ``nimsuggest.nim.cfg`` selects ORC, so the build
+## passes ``--mm:orc``, which the command line lets win over the project
+## config. Not built: ``nimlsp_debug``, upstream's second program, which is
+## the same server with request logging compiled in.
 ##
 ## Layout: nimlsp hands nimsuggest a Nim prefix (``config/nim.cfg`` and
 ## ``lib/``) to analyse projects with. Upstream bakes the compile-time
 ## ``explicitSourcePath`` in as the default, which here would be a path in
 ## the build tree. The build rewrites that one default to the parent of the
 ## binary's directory (``getAppDir().parentDir``), and stops if the line it
-## rewrites is not there. The install tree is therefore a Nim prefix like
-## nimsuggest's, ``usr/nim/{bin/nimlsp,lib,config}`` with the release's
-## ``lib/`` and ``config/``, and ``usr/bin/nimlsp`` is a relative symlink to
-## the binary. A path given on the command line still overrides the default,
-## as upstream documents.
+## rewrites is not there. The install tree is therefore a Nim prefix laid
+## out as ``nim-fork`` installs one, ``usr/nim/{bin/nimlsp,lib,config,dist}``
+## with the tree's ``lib/``, ``config/`` and ``dist/``, and
+## ``usr/bin/nimlsp`` is a relative symlink to the binary. A path given on
+## the command line still overrides the default, as upstream documents.
 ##
-## Digests: the Nim release's is upstream's published checksum. The other
-## four were computed here over each commit's archive reproduced from the
-## commit fetched with git (``git archive --prefix=<repo>-<commit>/ | gzip
-## -n``, the method that reproduces every one of the ``nim-fork`` recipe's
-## six GitHub archive digests byte for byte), because GitHub archive
-## downloads are refused in the sandbox this recipe was written in. Confirm
-## them against a download when landing. Built in the cloud sandbox (V2).
+## Digests: the fork's are the ``nim-fork`` recipe's. The other four match
+## each commit's GitHub archive as downloaded.
 
 import std/os
 
@@ -79,22 +82,24 @@ const
       sha256: "ece236e36ab7042ae25444b3ad245f439d317f9a162861f153a31135578b668c",
       kind: pakTarball, stripComponents: 1), ""),
   ]
-  NimlspFlags* = ["-d:release"]
+  NimlspFlags* = ["-d:release", "--mm:orc"]
+    ## ``--mm:orc`` overrides ``nimlsp.nim.cfg``'s ``gc:markAndSweep`` (see
+    ## the header).
   NimlspDefaultPathLine* = "var nimpath = explicitSourcePath"
     ## The line of `src/nimlsp.nim` that sets the default Nim prefix ...
   NimlspRelocatedPathLine* = "var nimpath = getAppDir().parentDir"
     ## ... and what the build makes of it.
-  NimlspNativeBuildDeps* = @NimToolNativeBuildDeps & @["gzip", "grep", "sed"]
+  NimlspNativeBuildDeps* = @NimToolNativeBuildDeps & @["grep", "sed"]
 
 proc nimlspArchives*(): seq[PinnedArchive] =
   result = @[NimlspSource]
   for (archive, _) in NimlspDeps:
     result.add(archive)
-  result.add(NimToolsNimSource)
+  result.add(nimToolsNimArchives())
 
 proc nimlspBuildScript*(buildDir, sourcesDir: string): string =
   ## The build edge's program: lay nimlsp, its three dependencies and the
-  ## Nim release out side by side, make the default Nim prefix relative to
+  ## fork's tree out side by side, make the default Nim prefix relative to
   ## the binary, compile, and stage a Nim prefix under
   ## `<buildDir>/destdir/usr/nim`. Exposed for the tests.
   let srcRoot = buildDir / "src"
@@ -120,6 +125,7 @@ proc nimlspBuildScript*(buildDir, sourcesDir: string): string =
   var flags = @NimlspFlags
   flags.add("-d:explicitSourcePath=" & tree)
   flags.add("--path:" & tree)
+  flags.add(nimToolVendoredPathFlags(tree))
   for (archive, subdir) in NimlspDeps:
     flags.add("--path:" & (if subdir.len > 0: srcRoot / archive.name / subdir
                            else: srcRoot / archive.name))
@@ -148,13 +154,12 @@ package nimlspSource:
     "mkdir"
     "rm"
     "ln"
-    ## What the five pinned fetches run.
+    ## What the pinned fetches of the GitHub archives run.
     "curl"
     "sha256sum"
     "tar"
-    "xz"
-    "mv"
     "gzip"
+    "mv"
     ## The default-prefix rewrite and its checks.
     "grep"
     "sed"

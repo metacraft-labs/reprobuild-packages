@@ -1,42 +1,27 @@
 ## nimgrep -- Nim's grep and search-and-replace tool (PEG and Perl
 ## regular expressions, Nim-style identifier matching).
 ##
-## The canonical identity of the package. nimsuggest, nimpretty and nimgrep
-## ship inside every Nim release, so the one release-archive slice is
-## upstream's Nim 2.4.2 Linux x86_64 release, ``nim-2.4.2-linux_x64.tar.xz``
-## from nim-lang.org, the latest stable release. Its static ``linux_arm64``
-## and ``linux_x32`` archives and its macOS and Windows ones are not added
-## here.
+## The canonical identity of the package. This definition declares no
+## release-archive realization. nimgrep is a program of the compiler's tree,
+## like nimsuggest and nimpretty. The catalog builds it from the tree of its
+## Nim fork (metacraft-labs/nim 2.3.1, the ``nim-fork`` recipe's), by
+## ``packages/source/nimgrep``, and the fork publishes no release archives.
+## Upstream's Nim release archives are not used here: each is a whole Nim
+## prefix of another release, and all of its ``bin/`` (``nim``, ``nimble``,
+## ``atlas``, ``testament`` and more) would reach PATH with this one
+## command. A profile naming ``nimgrep`` is realized from source, or from
+## the host (PATH).
 ##
-## The archive's top directory ``nim-2.4.2/`` is stripped. Upstream's
-## Linux binaries are statically linked, and ``bin/nimgrep`` carries PCRE
-## inside, so this realization needs no ``libpcre`` on the host (the
-## from-source build loads it at run time). nimgrep reports its own version
-## (``2.0.0``) rather than Nim's.
-##
-## The SHA-256 is the one upstream publishes beside the archive
-## (``nim-2.4.2-linux_x64.tar.xz.sha256``); the downloaded bytes match it
-## (2026-12-10), and the archive lists ``bin/nimgrep``. The from-source
-## realization is ``packages/source/nimgrep``.
+## Relation to the standard library's ``nim`` package: its release-archive
+## realizations of Nim 2.2.10 also offer a ``nimgrep`` command
+## (``extraExecutable``). The identities do not collide: that command
+## belongs to the package ``nim``, and no package of the standard library is
+## named ``nimgrep``. But a profile holding both packages has two
+## ``nimgrep`` commands, of two different compilers, and prefix order picks
+## one: use this package with the fork compiler, not with the standard
+## library's ``nim``.
 
 import repro_project_dsl
 
-const
-  NimgrepVersion = "2.4.2"
-  NimgrepArchive = "https://nim-lang.org/download/nim-" & NimgrepVersion &
-    "-linux_x64.tar.xz"
-  NimgrepSha256 = "0ee5b16e81852a956d4fddb4aa44b5958c645c992132fa43be45f489573ee325"
-
 package nimgrep:
-  provisioning:
-    tarball url = NimgrepArchive,
-      sha256 = NimgrepSha256,
-      archiveType = "tar.xz",
-      stripComponents = 1,
-      executablePath = "bin/nimgrep",
-      packageId = "nimgrep@" & NimgrepVersion,
-      cpu = "x86_64",
-      os = "linux",
-      lockIdentity = "tarball:nimgrep@" & NimgrepVersion &
-        ":linux-x86_64:sha256:" & NimgrepSha256,
-      version = NimgrepVersion
+  discard

@@ -1,13 +1,14 @@
 ## ``nimgrep`` -- Nim's grep and search-and-replace tool (PEG and Perl
-## regular expressions, Nim-style identifier matching), built from
-## upstream's Nim 2.4.2 source release.
+## regular expressions, Nim-style identifier matching), built from the
+## catalog's Nim fork (metacraft-labs/nim 2.3.1, the tree the ``nim-fork``
+## recipe builds).
 ##
 ## nimgrep is one module of the Nim tree, ``tools/nimgrep.nim``, and uses
-## the standard library only. ``../nim_tool_sources.nim`` names the release
-## and how every Nim tool here is compiled.
+## the standard library only. ``../nim_tool_sources.nim`` names the tree and
+## how every Nim tool here is compiled.
 ##
 ## Build: ``nim c -d:release tools/nimgrep.nim``, the command ``koch tools``
-## runs, against the release's standard library.
+## runs, against the tree's standard library.
 ##
 ## Run time: nimgrep's Perl-style patterns come from ``std/re``, which loads
 ## PCRE1 (``libpcre.so.3``, ``.so.1`` or ``.so``) when the program starts,
@@ -25,8 +26,7 @@
 ## path. The install tree is the one binary, ``usr/bin/nimgrep``. It reports
 ## its own version (``2.0.0``), not Nim's.
 ##
-## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
-## Built in the cloud sandbox (V2).
+## Digests: the ``nim-fork`` recipe's (see ``../nim_tool_sources.nim``).
 
 import std/os
 
@@ -41,7 +41,7 @@ const
     ## PCRE1, by the standard library's identity for it (see the header).
 
 proc nimgrepBuildScript*(buildDir, sourcesDir: string): string =
-  ## The build edge's program: copy the Nim release, compile nimgrep and
+  ## The build edge's program: assemble the fork's tree, compile nimgrep and
   ## stage it as `<buildDir>/destdir/usr/bin/nimgrep`. Exposed for the
   ## tests.
   let srcRoot = buildDir / "src"
@@ -57,8 +57,8 @@ proc nimgrepBuildScript*(buildDir, sourcesDir: string): string =
 
 package nimgrepSource:
   versions:
-    "2.4.2":
-      sourceRevision = NimToolsNimTag
+    "2.3.1":
+      sourceRevision = NimToolsNimRevision
       sourceUrl = NimToolsNimSource.url
       sourceRepository = NimToolsNimRepository
 
@@ -72,11 +72,11 @@ package nimgrepSource:
     "mkdir"
     "rm"
     "ln"
-    ## What the pinned fetch of the Nim release runs.
+    ## What the pinned fetches of the fork's archives run.
     "curl"
     "sha256sum"
     "tar"
-    "xz"
+    "gzip"
     "mv"
 
   config:
@@ -88,7 +88,7 @@ package nimgrepSource:
   build:
     setCurrentOwningPackageOverride("nimgrepSource")
     try:
-      emitNimToolBuild("nimgrepSource", "nimgrep", [NimToolsNimSource],
+      emitNimToolBuild("nimgrepSource", "nimgrep", nimToolsNimArchives(),
         nimgrepBuildScript, "bin/nimgrep", ["sh", "nim", "gcc", "cp",
           "mkdir", "rm"])
     finally:

@@ -1,32 +1,40 @@
 ## ``nimsuggest`` -- Nim's IDE query server (definitions, completions,
-## diagnostics over a socket or stdin), built from upstream's Nim 2.4.2
-## source release.
+## diagnostics over a socket or stdin), built from the catalog's Nim fork
+## (metacraft-labs/nim 2.3.1, the tree the ``nim-fork`` recipe builds).
 ##
 ## Why it is here: nimlangserver, the Nim language server, starts a
 ## ``nimsuggest`` per project and talks to it. nimsuggest is the compiler's
 ## own front end run as a service, so it is built from the compiler sources
-## of one Nim release. ``../nim_tool_sources.nim`` names the release and how
-## every Nim tool here is compiled.
+## the catalog's compiler is built from: its diagnostics are those of the
+## fork that compiles the project. ``../nim_tool_sources.nim`` names the
+## tree and how every Nim tool here is compiled.
 ##
 ## Build: ``nim c -d:danger nimsuggest/nimsuggest.nim``, the command ``koch
 ## tools`` runs (``bundleNimsuggest``). ``nimsuggest.nim.cfg`` and
-## ``config.nims`` beside it add the rest (threads, the defines that select
-## the compiler's IDE paths). nimsuggest imports ``compiler/...`` through
+## ``config.nims`` beside it add the rest (ORC, threads, the defines that
+## select the compiler's IDE paths, the vendored ``dist/`` trees the fork's
+## VM tracer imports). nimsuggest imports ``compiler/...`` through
 ## ``--path:"$nim"``, the COMPILER's prefix, and a build-host compiler's
-## prefix need not carry compiler sources, so the build puts the release's
-## tree first on the search path.
+## prefix need not carry compiler sources, so the build puts the tree first
+## on the search path.
 ##
 ## Layout: nimsuggest finds the standard library it analyses with through
 ## ``getPrefixDir()``, the parent of the directory its binary is in. It reads
 ## ``<prefix>/config/nim.cfg`` and ``<prefix>/lib``. So the install tree is
-## a Nim prefix, ``usr/nim/{bin/nimsuggest,lib,config}``, holding the
-## release's own ``lib/`` and ``config/``. ``usr/bin/nimsuggest`` is a
+## a Nim prefix laid out as ``nim-fork`` installs one,
+## ``usr/nim/{bin/nimsuggest,lib,config,dist}``, holding the tree's own
+## ``lib/``, ``config/`` and ``dist/``. ``usr/bin/nimsuggest`` is a
 ## relative symlink to the binary; the prefix is found through
 ## ``/proc/self/exe``, which resolves the link. Nixpkgs ships nimsuggest
 ## inside its ``nim`` package for the same reason.
 ##
-## Digest: upstream's published checksum (see ``../nim_tool_sources.nim``).
-## Built in the cloud sandbox (V2).
+## The standard library's ``nim`` package (2.2.10) also offers a
+## ``nimsuggest`` command, from its release archives. The two are different
+## packages with different compilers behind them: a profile that holds both
+## has two ``nimsuggest`` commands, and prefix order picks one. Pair this
+## one with the fork compiler, not with the standard library's ``nim``.
+##
+## Digests: the ``nim-fork`` recipe's (see ``../nim_tool_sources.nim``).
 
 import std/os
 
@@ -42,7 +50,7 @@ const
     ## without runtime checks, as upstream ships it.
 
 proc nimsuggestBuildScript*(buildDir, sourcesDir: string): string =
-  ## The build edge's program: copy the Nim release, compile nimsuggest,
+  ## The build edge's program: assemble the fork's tree, compile nimsuggest,
   ## and stage a Nim prefix under `<buildDir>/destdir/usr/nim`. Exposed for
   ## the tests.
   let srcRoot = buildDir / "src"
@@ -63,8 +71,8 @@ proc nimsuggestBuildScript*(buildDir, sourcesDir: string): string =
 
 package nimsuggestSource:
   versions:
-    "2.4.2":
-      sourceRevision = NimToolsNimTag
+    "2.3.1":
+      sourceRevision = NimToolsNimRevision
       sourceUrl = NimToolsNimSource.url
       sourceRepository = NimToolsNimRepository
 
@@ -78,11 +86,11 @@ package nimsuggestSource:
     "mkdir"
     "rm"
     "ln"
-    ## What the pinned fetch of the Nim release runs.
+    ## What the pinned fetches of the fork's archives run.
     "curl"
     "sha256sum"
     "tar"
-    "xz"
+    "gzip"
     "mv"
 
   config:
@@ -94,7 +102,7 @@ package nimsuggestSource:
   build:
     setCurrentOwningPackageOverride("nimsuggestSource")
     try:
-      emitNimToolBuild("nimsuggestSource", "nimsuggest", [NimToolsNimSource],
+      emitNimToolBuild("nimsuggestSource", "nimsuggest", nimToolsNimArchives(),
         nimsuggestBuildScript, "nim/bin/nimsuggest", ["sh", "nim", "gcc",
           "cp", "find", "mkdir", "rm", "ln"])
     finally:
