@@ -96,10 +96,18 @@ suite "shellspec source recipe":
       check "LIBDIR" notin row.command
       check "BINDIR" notin row.command
 
-  test "declares make, find and coreutils for the install target":
+  test "declares make, find and install for the install target":
     check registeredAuthoredNativeBuildDeps("shellspecSource") ==
       @ShellspecNativeBuildDeps
     check registeredRuntimeDeps("shellspecSource") == @ShellspecRuntimeDeps
+    # What a run with only the declared commands on PATH needed beyond the
+    # stub's `sh`: `--shell bash`, and the runner's own steps.
+    let runtime = registeredRuntimeDeps("shellspecSource")
+    check "bash" in runtime
+    check "cat" in runtime
+    check "mv" in runtime
+    check "env" in runtime
+    check "find" in runtime
 
   test "publishes the shellspec command":
     let artifacts = registeredArtifacts("shellspecSource")
@@ -143,3 +151,10 @@ suite "shellspec source recipe":
     let run = runShellspec(root / "profile" / "bin" / "shellspec")
     check run.code == 0
     check run.output == ranFrom(prefix / "usr")
+
+  test "names each coreutils command, never the unrealized coreutils":
+    # The catalog's `coreutils` identity declares no realization, so a
+    # hermetic build (`--tool-provisioning=nix`) could not resolve it.
+    for dep in registeredNativeBuildDeps("shellspecSource") &
+        registeredRuntimeDeps("shellspecSource"):
+      check not dep.startsWith("coreutils")

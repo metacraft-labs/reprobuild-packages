@@ -12,12 +12,28 @@
 ## `*_test.sh` files are upstream's own tests and are not installed. Nixpkgs
 ## also rewrites every command lookup to an absolute store path with resholve,
 ## and with it the hard-coded `/usr/bin/od`; that `od` is only a fallback of
-## `_shunit_mktempDir`, behind `mktemp` and guarded by `-x /usr/bin/od`, so
-## this recipe keeps upstream's file unmodified and declares what it runs:
-## a POSIX `sh`, coreutils (`mktemp`, `expr`, `cut`, `date`, `mkdir`, `rm`),
-## grep, sed and find. `tput`, for colour detection, is found on `PATH` when
-## present. Nixpkgs exposes no options and Spack has no package, so this
-## recipe declares none.
+## `_shunit_mktempDir`, behind `mktemp` and guarded by `-x /usr/bin/od`. This
+## recipe keeps upstream's `PATH` lookups and declares what a suite runs: a
+## POSIX `sh`, grep, sed and the coreutils commands, each under the catalog's
+## identity for it, as the catalog's `coreutils` identity declares no
+## realization.
+##
+## The install step makes three line edits to upstream's file and fails unless
+## each applies exactly once. `egrep` becomes `grep -E`, and the `| xargs`
+## that joins the test names becomes `| cat`, as the names are only word-split
+## after; neither `egrep` nor `xargs` has a catalog identity, and without
+## `xargs` upstream's file ran no tests and exited 0. After `SHUNIT_CMD_EXPR`
+## is set, a line stops the script (`shunit2:FATAL`, status 2) when `expr` is
+## not on `PATH`: every count is an `expr`, and with `egrep` and `xargs`
+## present but no `expr`, upstream's file printed OK and exited 2. `expr` is
+## the one command a suite needs that has no catalog identity yet, and is
+## found on `PATH`; `tput`, for colour detection, is used when present. With
+## `PATH` holding exactly the declared commands and `expr`, a three-test suite
+## ran 3 tests and a suite with a failing test exited 1; with `expr` removed,
+## the suite stopped with status 2.
+##
+## Nixpkgs exposes no options and Spack has no package, so this recipe
+## declares none.
 ##
 ## ## What the version and digest pin
 ##
@@ -45,16 +61,50 @@ const
     ## names the tag, and the SHA-256 below is what is pinned.
   Shunit2ArchiveSha256* =
     "b2fed28ba7282e4878640395284e43f08a029a6c27632df73267c8043c71b60c"
+  Shunit2EgrepLine* =
+    "  egrep \"${_shunit_regex_}\" \"${_shunit_script_}\" "
+    ## How upstream's line listing the test functions starts; it goes on
+    ## with a `\` continuation.
+  Shunit2GrepLine* =
+    "  grep -E \"${_shunit_regex_}\" \"${_shunit_script_}\" "
+  Shunit2XargsLine* = "  |xargs"
+    ## Joins the test names on one line; they are only word-split after.
+  Shunit2CatLine* = "  |cat"
+  Shunit2ExprLine* = "SHUNIT_CMD_EXPR=${SHUNIT_CMD_EXPR:-${__SHUNIT_CMD_EXPR}}"
+  Shunit2ExprCheckLine* = Shunit2ExprLine &
+    "; command -v expr >/dev/null 2>&1 || " &
+    "_shunit_fatal \"expr is required and was not found on PATH\""
+    ## `_shunit_fatal` prints the message and exits with status 2.
+  Shunit2InstallCommand* =
+    "mkdir -p \"$out/usr/bin\" && awk -v e_old='" & Shunit2EgrepLine &
+    "' -v e_new='" & Shunit2GrepLine & "' -v x_old='" & Shunit2XargsLine &
+    "' -v x_new='" & Shunit2CatLine & "' -v c_old='" & Shunit2ExprLine &
+    "' -v c_new='" & Shunit2ExprCheckLine & "' " &
+    "'index($0, e_old) == 1 { print e_new substr($0, length(e_old) + 1); " &
+    "e++; next } $0 == x_old { print x_new; x++; next } " &
+    "$0 == c_old { print c_new; c++; next } { print } " &
+    "END { exit !(e == 1 && x == 1 && c == 1) }' shunit2 > " &
+    "\"$out/usr/bin/shunit2\" && chmod 0755 \"$out/usr/bin/shunit2\""
+    ## Installs upstream's file with the three line edits, and fails unless
+    ## each applies exactly once.
   Shunit2NativeBuildDeps* = [
     "sh",
-    "coreutils",
+    "mkdir",
+    "awk",
+    "chmod",
+    "ln",
   ]
   Shunit2RuntimeDeps* = [
     "sh",
-    "coreutils",
+    "cat",
+    "chmod",
+    "cut",
     "grep",
+    "mkdir",
+    "mktemp",
+    "rm",
     "sed",
-    "find",
+    "uname",
   ]
 
 package shunit2Source:
@@ -72,23 +122,32 @@ package shunit2Source:
 
   nativeBuildDeps:
     "sh"
-    ## mkdir, cp, chmod and ln.
-    "coreutils"
+    "mkdir"
+    ## The install step rewrites three lines with awk.
+    "awk"
+    "chmod"
+    "ln"
 
   config:
     discard
 
   executable shunit2:
     build:
-      shell "mkdir -p \"$out/usr/bin\" && cp shunit2 \"$out/usr/bin/shunit2\" && " &
-        "chmod 0755 \"$out/usr/bin/shunit2\""
+      shell Shunit2InstallCommand
       # The custom-shell convention stages `$out/bin/<member>`; the install
       # tree itself is `$out/usr`.
       shell "mkdir -p \"$out/bin\" && ln -sf ../usr/bin/shunit2 \"$out/bin/shunit2\""
 
   runtimeDeps:
+    ## What a suite runs, each coreutils command under the catalog's
+    ## identity for it; `expr` has no identity yet and is found on `PATH`.
     "sh"
-    "coreutils"
+    "cat"
+    "chmod"
+    "cut"
     "grep"
+    "mkdir"
+    "mktemp"
+    "rm"
     "sed"
-    "find"
+    "uname"

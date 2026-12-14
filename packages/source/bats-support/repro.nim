@@ -52,7 +52,9 @@ const
     ## `<BATS_LIB_PATH entry>/bats-support/load.bash`.
   BatsSupportNativeBuildDeps* = [
     "sh",
-    "coreutils",
+    "mkdir",
+    "cp",
+    "ln",
   ]
 
 package batsSupportSource:
@@ -70,8 +72,9 @@ package batsSupportSource:
 
   nativeBuildDeps:
     "sh"
-    ## mkdir, cp and ln.
-    "coreutils"
+    "mkdir"
+    "cp"
+    "ln"
 
   config:
     discard
@@ -81,8 +84,12 @@ package batsSupportSource:
     build:
       shell "mkdir -p \"$out/" & BatsSupportInstallDir &
         "\" && cp -R load.bash src \"$out/" & BatsSupportInstallDir & "/\""
-      # The custom-shell convention stages one regular file per member from
-      # `$out/share/<member>`; the install tree itself is `$out/usr`.
+      # The standard provider's custom-shell convention stages one regular
+      # file per member from `$out/share/<member>`; the install tree itself
+      # is `$out/usr`. That staged `load.bash`, alone, is not a usable
+      # library (it sources `src/` beside it), and nothing uses it: `bats`
+      # loads the library from an install tree. A build through the recipe's
+      # own provider stages nothing.
       shell "mkdir -p \"$out/share\" && ln -sf \"../" & BatsSupportInstallDir &
         "/load.bash\" \"$out/share/batsSupportLibrary\""
 

@@ -17,19 +17,28 @@
 ## has no package. Nixpkgs' `passthru.tests` run upstream's spec suite under
 ## several shells; its main build runs none, and neither does this recipe.
 ##
-## Upstream's stub is run by its real path: run through a symbolic link
-## from another directory, it looks for `../lib/shellspec` beside the link.
-## `$out/bin/shellspec` is therefore a launcher that resolves its own path
-## and runs `usr/bin/shellspec` of its own tree by that tree's real path, as
+## Upstream's stub is run by its real path: run through a symbolic link from
+## another directory, it looks for `../lib/shellspec` beside the link.
+## `$out/bin/shellspec` is therefore a launcher that resolves its own path and
+## runs `usr/bin/shellspec` of its own tree by that tree's real path, as
 ## `packages/source/usr_tree_launcher.nim` describes; the copy of it that the
-## custom-shell convention stages runs the install mirror's
+## standard provider's custom-shell convention stages (a `repro build` through
+## the recipe's own provider stages none) runs the install mirror's
 ## `usr/bin/shellspec` the same way.
 ##
-## At run time it needs a POSIX `sh`, coreutils (`date`, `ls`, `mkdir`,
-## `od`, `rm`, `sleep`, `sort`) and, for the launcher, `readlink`. The
-## release also attaches
-## `shellspec-dist.tar.gz`, the same runtime files without the Makefile and
-## the launcher; this recipe builds from the tag instead, like Nixpkgs.
+## At run time it needs a POSIX `sh`; `bash`, both for `--shell bash` and for
+## a default run wherever `/bin/sh` is bash, as upstream's `shellspec-time.sh`
+## runs `time -p` under bash's POSIX mode, where `time` is not the keyword and
+## is looked up on `PATH` (exit 127 with neither `bash` nor `time` there); and
+## `cat`, `chmod`, `date`, `env`, `find`, `ls`, `mkdir`, `mv`, `od`, `rm`,
+## `sleep` and `sort`, declared one by one as the catalog's `coreutils`
+## identity declares no realization, and, for the launcher, `readlink`. With
+## `PATH` holding exactly those commands, a spec file passed under `--shell
+## sh` and `--shell bash` and with `--jobs 2`, and so did a spec that
+## redefines a function in an example and one that uses `Mock` for a command.
+## The release also attaches `shellspec-dist.tar.gz`, the same runtime files
+## without the Makefile and the launcher; this recipe builds from the tag
+## instead, like Nixpkgs.
 ##
 ## ## What the version and digest pin
 ##
@@ -64,12 +73,27 @@ const
     "sh",
     "make",
     "find",
-    "coreutils",
+    "install-file",
+    "mkdir",
+    "rm",
+    "chmod",
   ]
   ShellspecRuntimeDeps* = [
     "sh",
-    "coreutils",
+    "bash",
+    "cat",
+    "chmod",
+    "date",
+    "env",
+    "find",
+    "ls",
+    "mkdir",
+    "mv",
+    "od",
     "readlink",
+    "rm",
+    "sleep",
+    "sort",
   ]
 
 package shellspecSource:
@@ -90,8 +114,11 @@ package shellspecSource:
     "make"
     ## The install target walks `lib` and `libexec` with `find -exec install`.
     "find"
-    ## install, mkdir and ln.
-    "coreutils"
+    "install-file"
+    ## The launcher step runs mkdir, rm and chmod.
+    "mkdir"
+    "rm"
+    "chmod"
 
   config:
     discard
@@ -106,7 +133,22 @@ package shellspecSource:
       shell writeUsrTreeLauncher("shellspec")
 
   runtimeDeps:
+    ## What a spec run executes, each coreutils command under the catalog's
+    ## identity for it, as the catalog's `coreutils` identity declares no
+    ## realization. `bash` runs the specs of `--shell bash`, and a default
+    ## run's timing wherever `/bin/sh` is bash; the launcher runs `readlink`.
     "sh"
-    "coreutils"
-    ## The `$out/bin/shellspec` launcher resolves its own path.
+    "bash"
+    "cat"
+    "chmod"
+    "date"
+    "env"
+    "find"
+    "ls"
+    "mkdir"
+    "mv"
+    "od"
     "readlink"
+    "rm"
+    "sleep"
+    "sort"

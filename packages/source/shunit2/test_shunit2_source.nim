@@ -1,11 +1,38 @@
 ## Contract tests for the `shunit2` source recipe: the pinned tag and digest,
 ## the single installed file, and the declared dependencies.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, tempfiles, unittest]
+
+import repro_core/ambient_execution
 
 import repro_project_dsl
 
 import ./repro
+
+const
+  StubShunit2 = "#! /bin/sh\n" & Shunit2ExprLine & "\n" &
+    Shunit2EgrepLine & "\\\n" &
+    "  |command sed 's/x/y/' \\\n" & Shunit2XargsLine & "\n" &
+    "exit 0\n"
+    ## The lines of upstream's `shunit2` the install step edits, as
+    ## upstream writes them, between others it leaves alone.
+  StubInstalled = "#! /bin/sh\n" & Shunit2ExprCheckLine & "\n" &
+    Shunit2GrepLine & "\\\n" &
+    "  |command sed 's/x/y/' \\\n" & Shunit2CatLine & "\n" &
+    "exit 0\n"
+
+proc install(root, upstream: string): tuple[output: string, code: int] =
+  ## Runs the recipe's install action over `upstream` as `shunit2`, with
+  ## `$out` being `<root>/out`.
+  createDir(root / "source")
+  writeFile(root / "source" / "shunit2", upstream)
+  let shell = uncontrolledFindExe("sh")
+  doAssert shell.len > 0, "sh is not on PATH"
+  let script = dslPortSubstituteShellPlaceholders(Shunit2InstallCommand, "",
+    root / "source", root / "out")
+  let run = uncontrolledExecArgvEx([shell, "-ec", script],
+    workingDir = root / "source")
+  (run.output, run.exitCode)
 
 suite "shunit2 source recipe":
   test "pins the tag's GitHub archive by its digest":
@@ -32,17 +59,29 @@ suite "shunit2 source recipe":
     check versions[0].sourceUrl == Shunit2ArchiveUrl
     check versions[0].sourceRepository == Shunit2Repository
 
-  test "installs the one file, unmodified and executable, on PATH":
+  test "installs upstream's file with its three line edits, on PATH":
     let rows = registeredShellActions("shunit2Source")
     check rows.len == 2
     check rows.allIt(it.artifactName == "shunit2")
-    check rows[0].command ==
-      "mkdir -p \"$out/usr/bin\" && cp shunit2 \"$out/usr/bin/shunit2\" && " &
-      "chmod 0755 \"$out/usr/bin/shunit2\""
-    # No step edits the file: no sed, patch or substitution.
-    for row in rows:
-      check "sed " notin row.command
-      check "patch" notin row.command
+    check rows[0].command == Shunit2InstallCommand
+    let root = createTempDir("repro-shunit2-", "")
+    defer: removeDir(root)
+    let run = install(root, StubShunit2)
+    check run.code == 0
+    check readFile(root / "out" / "usr" / "bin" / "shunit2") == StubInstalled
+    check fpUserExec in getFilePermissions(
+      root / "out" / "usr" / "bin" / "shunit2")
+
+  test "fails the install unless each edited line occurs exactly once":
+    for broken in [StubShunit2.replace(Shunit2XargsLine & "\n", ""),
+                   StubShunit2.replace(Shunit2ExprLine & "\n", ""),
+                   StubShunit2.replace("  egrep ", "  grep "),
+                   StubShunit2 & Shunit2XargsLine & "\n"]:
+      let root = createTempDir("repro-shunit2-", "")
+      try:
+        check install(root, broken).code != 0
+      finally:
+        removeDir(root)
 
   test "declares its tools and the commands the framework runs":
     check registeredAuthoredNativeBuildDeps("shunit2Source") ==
@@ -54,3 +93,10 @@ suite "shunit2 source recipe":
     check artifacts.len == 1
     check artifacts[0].artifactName == "shunit2"
     check artifacts[0].kind == dakExecutable
+
+  test "names each coreutils command, never the unrealized coreutils":
+    # The catalog's `coreutils` identity declares no realization, so a
+    # hermetic build (`--tool-provisioning=nix`) could not resolve it.
+    for dep in registeredNativeBuildDeps("shunit2Source") &
+        registeredRuntimeDeps("shunit2Source"):
+      check not dep.startsWith("coreutils")

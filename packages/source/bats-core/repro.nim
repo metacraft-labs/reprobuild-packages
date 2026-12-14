@@ -17,14 +17,22 @@
 ## absolute store path with resholve; this recipe keeps upstream's `PATH`
 ## lookups, as Spack and the distributions do, and declares what the scripts
 ## always run as runtime dependencies: Bash 3.2 or later (checked by `bats`
-## itself), coreutils, find and grep. The tools only some features run are
-## found on `PATH` when used, as upstream documents: GNU parallel for
-## `--jobs`, `flock` or `shlock` for its semaphores, `tput` for the terminal
-## width, `hostname` for the JUnit formatter and `ps`/`pkill` for timeouts.
+## itself), grep, find and the coreutils commands, each under the catalog's
+## identity for it, as the catalog's `coreutils` identity declares no
+## realization. A suite using bats-support and bats-assert ran with `PATH`
+## holding only `bash`, `basename`, `cat`, `cut`, `dirname`, `env`, `grep`,
+## `ln`, `mkdir`, `mktemp`, `nl`, `readlink`, `rm`, `sort`, `touch` and
+## `uniq`; `nl` and `uniq` have no catalog identity yet and are found on
+## `PATH`, and `find` runs when bats reads its saved run logs. The tools only
+## some features run are found on `PATH` when used, as upstream documents: GNU
+## parallel for `--jobs`, `flock` or `shlock` for its semaphores, `tput` for
+## the terminal width, `hostname` for the JUnit formatter and `ps`/`pkill` for
+## timeouts.
 ##
-## `$out/bin/bats` is a launcher that runs `usr/bin/bats` of its own tree,
-## as `packages/source/usr_tree_launcher.nim` describes, so the copy of it
-## that the custom-shell convention stages runs the install mirror's
+## `$out/bin/bats` is a launcher that runs `usr/bin/bats` of its own tree, as
+## `packages/source/usr_tree_launcher.nim` describes, so the copy of it that
+## the standard provider's custom-shell convention stages (a `repro build`
+## through the recipe's own provider stages none) runs the install mirror's
 ## `usr/bin/bats`; it resolves its own path with `readlink`, a runtime
 ## dependency.
 ##
@@ -41,7 +49,8 @@
 ## `bats.withLibraries` sets the path with a wrapper: the default becomes
 ## `usr/lib/bats` of the tree `bats` runs from, which `libexec/bats-core/bats`
 ## finds from its own resolved path, and it exits with status 127 when that
-## tree is not at an absolute path free of `:`. A `BATS_LIB_PATH` that is set
+## tree is not at an absolute path free of `:` and of control characters
+## such as a newline. A `BATS_LIB_PATH` that is set
 ## still replaces the default, and `bats_load_library` still looks beside the
 ## test file first, as upstream does.
 ##
@@ -87,38 +96,29 @@ const
     ## The line of `libexec/bats-core/bats` that sets the default library
     ## search path, an absolute path outside the install tree.
   BatsCoreLibPathLine* =
-    "case $BATS_LIBEXEC in *:*) exit 127 ;; /?*/libexec/bats-core) ;; " &
+    "case $BATS_LIBEXEC in *:*|*[[:cntrl:]]*) exit 127 ;; " &
+    "/?*/libexec/bats-core) ;; " &
     "*) exit 127 ;; esac; export BATS_LIB_PATH=" &
     "${BATS_LIB_PATH-${BATS_LIBEXEC%/libexec/bats-core}/lib/bats}"
     ## What replaces it: `usr/lib/bats` of the tree this `bats` runs from.
     ## `BATS_LIBEXEC` is the directory `libexec/bats-core/bats` resolved
     ## itself to, through any symbolic links; a tree that is not at an
-    ## absolute path of its own, free of `:`, exits with status 127.
-  BatsCoreNativeBuildDeps* = [
-    "bash",
-    "coreutils",
-    "awk",
-  ]
-  BatsCoreRuntimeDeps* = [
-    "bash >=3.2",
-    "coreutils",
-    "find",
-    "grep",
-    "readlink",
-  ]
-
-proc replaceLineCommand*(path, old, new: string): string =
-  ## A shell command that replaces the line `old` of the executable `path`
-  ## by `new`, and fails, leaving `path` as it was, unless `old` occurs
-  ## exactly once. Neither line holds a single quote or a backslash.
-  for line in [old, new]:
-    doAssert '\'' notin line and '\\' notin line
-  let quoted = "\"" & path & "\""
-  let patched = "\"" & path & ".patched\""
-  "awk -v old='" & old & "' -v new='" & new & "' " &
+    ## absolute path of its own, free of `:` and of control characters such
+    ## as a newline, exits with status 127.
+  BatsCoreLibexec = "$out/usr/libexec/bats-core/bats"
+    ## The installed `libexec/bats-core/bats`.
+  BatsCoreLibPathCommand* =
+    "awk -v old='" & BatsCoreUpstreamLibPathLine & "' -v new='" &
+    BatsCoreLibPathLine & "' " &
     "'$0 == old { print new; n++; next } { print } " &
-    "END { exit n != 1 }' " & quoted & " > " & patched &
-    " && chmod 0755 " & patched & " && mv -f " & patched & " " & quoted
+    "END { exit n != 1 }' \"" & BatsCoreLibexec & "\" > \"" &
+    BatsCoreLibexec & ".patched\" && chmod 0755 \"" & BatsCoreLibexec &
+    ".patched\" && mv -f \"" & BatsCoreLibexec & ".patched\" \"" &
+    BatsCoreLibexec & "\""
+    ## The library-path step: replaces upstream's line by
+    ## `BatsCoreLibPathLine`, and fails, leaving the file as it was, unless
+    ## the line occurs exactly once. Neither line holds a single quote or a
+    ## backslash.
 
 package batsCoreSource:
   versions:
@@ -134,12 +134,16 @@ package batsCoreSource:
     extractStrip: 1
 
   nativeBuildDeps:
-    ## `install.sh` is a Bash script.
+    ## `install.sh` is a Bash script, and runs coreutils' `install`.
     "bash"
-    ## `install.sh` runs `install`; the staging step runs mkdir and ln,
-    ## and the library-path step chmod and mv.
-    "coreutils"
-    ## The library-path step replaces one line with `awk`.
+    "install-file"
+    ## The launcher step runs mkdir, rm and chmod.
+    "mkdir"
+    "rm"
+    "chmod"
+    ## The library-path step replaces one line with `awk`, then runs chmod
+    ## and mv.
+    "mv"
     "awk"
 
   config:
@@ -151,8 +155,7 @@ package batsCoreSource:
       # The default library path: the one upstream line, replaced by a line
       # that names the tree's own `usr/lib/bats`; the action fails unless
       # the upstream line occurs exactly once.
-      shell replaceLineCommand("$out/usr/libexec/bats-core/bats",
-        BatsCoreUpstreamLibPathLine, BatsCoreLibPathLine)
+      shell BatsCoreLibPathCommand
       # `$out/bin/bats`, which the custom-shell convention stages as one
       # file: a launcher that runs `usr/bin/bats` of its own tree, or of the
       # install mirror beside its staged copy (`usr_tree_launcher`).
@@ -160,8 +163,21 @@ package batsCoreSource:
 
   runtimeDeps:
     "bash >=3.2"
-    "coreutils"
+    ## The coreutils commands the scripts run, one by one: the catalog's
+    ## `coreutils` identity declares no realization. `nl` and `uniq` have no
+    ## identity yet and are found on `PATH`.
+    "basename"
+    "cat"
+    "cut"
+    "dirname"
+    "env"
     "find"
     "grep"
+    "ln"
+    "mkdir"
+    "mktemp"
     ## `bats` and the `$out/bin/bats` launcher resolve their own paths.
     "readlink"
+    "rm"
+    "sort"
+    "touch"

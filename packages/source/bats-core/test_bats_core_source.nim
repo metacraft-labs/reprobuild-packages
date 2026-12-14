@@ -124,9 +124,7 @@ suite "bats-core source recipe":
     # Run through `bash`, which is declared, rather than the `env bash`
     # shebang; prefix first, upstream's default base libdir second.
     check rows[0].command == "bash ./install.sh \"$out/usr\" lib"
-    check rows[1].command == replaceLineCommand(
-      "$out/usr/libexec/bats-core/bats", BatsCoreUpstreamLibPathLine,
-      BatsCoreLibPathLine)
+    check rows[1].command == BatsCoreLibPathCommand
     check rows[2].command == writeUsrTreeLauncher("bats")
 
   test "runs from bin/bats, its staged copy and the install mirror":
@@ -200,6 +198,15 @@ suite "bats-core source recipe":
     check run.code == 127
     check run.output == ""
 
+  test "exits 127 from a tree whose path holds a newline":
+    let root = createTempDir("repro-bats-", "")
+    defer: removeDir(root)
+    let built = buildStub(root / "a\nb")
+    check built.ok
+    let run = runBats([built.prefix / "usr" / "bin" / "bats"])
+    check run.code == 127
+    check run.output == ""
+
   test "fails the build unless upstream's line occurs exactly once":
     for libexec in [StubLibexecHead & StubLibexecTail,
                     StubLibexecHead & BatsCoreUpstreamLibPathLine & "\n" &
@@ -214,16 +221,18 @@ suite "bats-core source recipe":
       finally:
         removeDir(root)
 
-  test "declares bash for install.sh, coreutils for install and awk":
+  test "declares bash, install and the launcher and library-path tools":
     check registeredAuthoredNativeBuildDeps("batsCoreSource") ==
-      @BatsCoreNativeBuildDeps
+      @["bash", "install-file", "mkdir", "rm", "chmod", "mv", "awk"]
     for dep in registeredNativeBuildDeps("batsCoreSource"):
       # No build system drives this package.
       for absent in ["make", "cmake", "meson", "cargo", "gcc"]:
         check not dep.startsWith(absent)
 
   test "depends at run time on what the scripts always run":
-    check registeredRuntimeDeps("batsCoreSource") == @BatsCoreRuntimeDeps
+    check registeredRuntimeDeps("batsCoreSource") == @[
+      "bash >=3.2", "basename", "cat", "cut", "dirname", "env", "find",
+      "grep", "ln", "mkdir", "mktemp", "readlink", "rm", "sort", "touch"]
     # `bats` refuses to run under a Bash older than 3.2.
     check "bash >=3.2" in registeredRuntimeDeps("batsCoreSource")
 
@@ -233,3 +242,10 @@ suite "bats-core source recipe":
     check artifacts[0].packageName == "batsCoreSource"
     check artifacts[0].artifactName == "bats"
     check artifacts[0].kind == dakExecutable
+
+  test "names each coreutils command, never the unrealized coreutils":
+    # The catalog's `coreutils` identity declares no realization, so a
+    # hermetic build (`--tool-provisioning=nix`) could not resolve it.
+    for dep in registeredNativeBuildDeps("batsCoreSource") &
+        registeredRuntimeDeps("batsCoreSource"):
+      check not dep.startsWith("coreutils")

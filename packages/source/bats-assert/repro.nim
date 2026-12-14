@@ -57,7 +57,9 @@ const
   BatsAssertInstallDir* = "usr/lib/bats/bats-assert"
   BatsAssertNativeBuildDeps* = [
     "sh",
-    "coreutils",
+    "mkdir",
+    "cp",
+    "ln",
   ]
   BatsAssertPeerPackages* = [
     "bats-core >=1 <2",
@@ -81,8 +83,9 @@ package batsAssertSource:
 
   nativeBuildDeps:
     "sh"
-    ## mkdir, cp and ln.
-    "coreutils"
+    "mkdir"
+    "cp"
+    "ln"
 
   config:
     discard
@@ -92,8 +95,12 @@ package batsAssertSource:
     build:
       shell "mkdir -p \"$out/" & BatsAssertInstallDir &
         "\" && cp -R load.bash src \"$out/" & BatsAssertInstallDir & "/\""
-      # The custom-shell convention stages one regular file per member from
-      # `$out/share/<member>`; the install tree itself is `$out/usr`.
+      # The standard provider's custom-shell convention stages one regular
+      # file per member from `$out/share/<member>`; the install tree itself
+      # is `$out/usr`. That staged `load.bash`, alone, is not a usable
+      # library (it sources `src/` beside it), and nothing uses it: `bats`
+      # loads the library from an install tree. A build through the recipe's
+      # own provider stages nothing.
       shell "mkdir -p \"$out/share\" && ln -sf \"../" & BatsAssertInstallDir &
         "/load.bash\" \"$out/share/batsAssertLibrary\""
 
