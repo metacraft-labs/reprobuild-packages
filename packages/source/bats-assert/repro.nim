@@ -17,10 +17,13 @@
 ##
 ## ## Runtime dependencies
 ##
-## Upstream's `package.json` declares `bats` (`0.4 || ^1`) and
-## `bats-support` (`^0.3`) as peer dependencies; the runtime dependencies
-## below are those, in this catalog's names. Nixpkgs declares neither and
-## leaves the selection to `bats.withLibraries`.
+## None declared, as in Nixpkgs, which leaves the selection to
+## `bats.withLibraries`. Upstream's `package.json` names `bats` (`0.4 || ^1`)
+## and `bats-support` (`^0.3`) as peer dependencies: packages the consumer
+## installs beside this one, which `BatsAssertPeerPackages` records in this
+## catalog's names. Declared as runtime dependencies they would be resolved
+## as commands on `PATH`, and neither package publishes a command by its
+## own name: `bats-core`'s command is `bats`, and `bats-support` has none.
 ##
 ## ## What the version and digest pin
 ##
@@ -51,10 +54,12 @@ const
     "sh",
     "coreutils",
   ]
-  BatsAssertRuntimeDeps* = [
+  BatsAssertPeerPackages* = [
     "bats-core >=1 <2",
     "bats-support >=0.3 <0.4",
   ]
+    ## Upstream's peer dependencies, which a consumer selects beside this
+    ## package; not runtime dependencies (see above).
 
 package batsAssertSource:
   versions:
@@ -89,5 +94,4 @@ package batsAssertSource:
         "/load.bash\" \"$out/share/batsAssertLibrary\""
 
   runtimeDeps:
-    "bats-core >=1 <2"
-    "bats-support >=0.3 <0.4"
+    discard
