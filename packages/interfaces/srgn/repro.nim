@@ -2,9 +2,12 @@
 ## syntax of the source it reads (tree-sitter scopes for Rust, Python, Go,
 ## C, C#, TypeScript, HCL).
 ##
-## Version 0.14.2, the version the from-source recipe `packages/source/srgn`
-## builds from its crates.io crate: later releases need a newer Rust than the
-## catalog has (see that recipe). Upstream publishes release archives for
+## The release archive arm below is 0.14.2, the version the from-source
+## recipe `packages/source/srgn` builds from its crates.io crate: later
+## releases need a newer Rust than the catalog has (see that recipe). The Nix
+## arm realizes nixpkgs' srgn at the catalog's canonical nixpkgs pin, which
+## is 0.14.1, so the version depends on the provisioning mode until that pin
+## moves. Upstream publishes release archives for
 ## Linux x86_64 (glibc 2.34 or newer, dynamically linked), macOS and Windows;
 ## this module carries the Linux x86_64 one besides the Nix arm. Upstream
 ## publishes no checksums for its release assets: the SHA-256 below was

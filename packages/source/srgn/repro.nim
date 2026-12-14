@@ -19,6 +19,15 @@
 ## catalog's Rust 1.97.1 release archive and GCC as the C compiler finishes,
 ## and the binary reports `srgn 0.14.2`.
 ##
+## Advisories in the locked closure (upstream's `Cargo.lock`, linked into
+## the binary): serde_json 1.0.140 (RUSTSEC-2026-0649, RUSTSEC-2026-0650,
+## RUSTSEC-2026-0659), rustix 1.0.7 (RUSTSEC-2026-0486), anyhow 1.0.100
+## (RUSTSEC-2026-0190), crossbeam-epoch 0.9.18 (RUSTSEC-2026-0204), and the
+## unmaintained-crate notices adler 1.0.2 (RUSTSEC-2025-0056) and humantime
+## 2.1.0 (RUSTSEC-2026-0542). rand 0.9.2 (RUSTSEC-2026-0097) is a
+## dev-dependency: it is vendored but not linked. The 0.14.4 lock clears all
+## but the serde_json and rustix entries.
+##
 ## srgn 0.14.2 declares `rust-version = "1.85.0"` (edition 2024), so the
 ## toolchain floor below is 1.85. Its tree-sitter grammars are C sources
 ## compiled through the `cc` crate, which is why a C compiler is declared
@@ -26,8 +35,9 @@
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sr/srgn/package.nix` builds the crate
 ## with its default features (`all`: the German-umlaut and symbol actions)
-## and no build flags; so does this recipe. Nixpkgs packages 0.14.4, which
-## its newer Rust builds. Its post-install shell completions are not
+## and no build flags; so does this recipe. Nixpkgs master packages 0.14.4,
+## which its newer Rust builds (the catalog's canonical nixpkgs pin has
+## 0.14.1). Its post-install shell completions are not
 ## generated here. Spack has no srgn package.
 
 import repro_project_dsl
