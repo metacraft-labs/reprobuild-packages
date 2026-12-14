@@ -92,8 +92,12 @@ suite "sdl2ImageSource source recipe":
     check Sdl2ImageLbmNew ==
       "if ( !pbm && (flagHAM ? (nbplanes != 6 && nbplanes != 8) : " &
         "(nbplanes > 8 && nbplanes != 24)) ) {"
-    check Sdl2ImageXcfNew ==
-      "if ((Sint32)tmp > 0 && (Sint32)tmp <= remaining) {"
+
+  test "XCF is off and the XPM edit adds upstream 0e13757's check":
+    check "SDL2IMAGE_XCF=OFF" in Sdl2ImageCmakeOptions
+    check Sdl2ImageXpmAnchor == "        p = line + cpp + 1;"
+    check Sdl2ImageXpmCheck[0] ==
+      "        if (p >= (line + SDL_strlen(line))) {"
 
   test "the source edits rewrite the 2.8.12 lines once and fail otherwise":
     # Run the emitted commands on copies of the 2.8.12 lines.
@@ -101,9 +105,9 @@ suite "sdl2ImageSource source recipe":
     createDir(work / "src" / "src")
     defer: removeDir(work)
     let lbm = work / Sdl2ImageLbmFile
-    let xcf = work / Sdl2ImageXcfFile
+    let xpm = work / Sdl2ImageXpmFile
     writeFile(lbm, "    " & Sdl2ImageLbmOld & "\n")
-    writeFile(xcf, "  " & Sdl2ImageXcfOld & "\n")
+    writeFile(xpm, "a\n" & Sdl2ImageXpmAnchor & "\nb\n")
     let commands = sdl2ImageSrcPatches()
     check commands.len == 2
     for round in 1 .. 2:
@@ -112,9 +116,14 @@ suite "sdl2ImageSource source recipe":
         check code == 0
         if code != 0: echo output
     check readFile(lbm) == "    " & Sdl2ImageLbmNew & "\n"
-    check readFile(xcf) == "  " & Sdl2ImageXcfNew & "\n"
+    var guarded = "a\n" & Sdl2ImageXpmAnchor & "\n"
+    for line in Sdl2ImageXpmCheck:
+      guarded.add(line & "\n")
+    check readFile(xpm) == guarded & "b\n"
     writeFile(lbm, "unrelated\n")
     check execCmdEx(commands[0], workingDir = work).exitCode != 0
+    writeFile(xpm, "unrelated\n")
+    check execCmdEx(commands[1], workingDir = work).exitCode != 0
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2ImageSource")

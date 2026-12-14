@@ -15,14 +15,16 @@
 ## Verification: the contract tests check the fetch, the dependencies, the
 ## configure options and that the source edits are wired into the build.
 ## `packages/source/sdl2-compat/tests/verify_sdl2_family.py` decodes a PNG
-## and a JPEG through a built copy and checks that an LBM image with an
-## invalid HAM plane count is rejected.
+## and a JPEG through a built copy and checks that LBM images with an
+## invalid bitplane count and an XPM image with a truncated colour line are
+## rejected.
 ##
 ## Built: `repro build packages/source/sdl2-image` with Nix-provisioned tools
 ## (`--tool-provisioning=nix`) and every catalog dependency from its own
 ## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
 ## Linux, 2026-12-13, exit 0. SDL2_image 2.8.12 against sdl2-compat and the
-## catalog's libpng, libjpeg and zlib, with both source edits applied.
+## catalog's libpng, libjpeg and zlib, with the LBM and XPM source edits
+## applied and XCF off.
 ## Output under `.repro/output/install/usr`:
 ## `lib/libSDL2_image-2.0.so.0.800.12` (SONAME `libSDL2_image-2.0.so.0`),
 ## `SDL2_image.pc`, `include/SDL2/SDL_image.h`.
@@ -34,7 +36,7 @@
 ## loaded at run time (`SDL2IMAGE_BACKEND_STB=OFF`,
 ## `SDL2IMAGE_DEPS_SHARED=OFF`); the stb_image copy on the SDL2 branch lacks
 ## hardening that upstream added to it later on `main`. BMP, GIF, LBM, PCX,
-## PNM, QOI, SVG, TGA, XCF, XPM and XV need no library. `SDL2IMAGE_STRICT`
+## PNM, QOI, SVG, TGA, XPM and XV need no library. `SDL2IMAGE_STRICT`
 ## makes any format whose library is missing fail configure,
 ## `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
 ## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
@@ -44,7 +46,9 @@
 ## Formats off where Nixpkgs has them on: TIFF (the catalog's libtiff builds
 ## against a source-built glibc, which nothing else here needs) and WebP
 ## (the catalog has no libwebp). AVIF and JPEG XL are off as in Nixpkgs.
-## Open for the catalog's owners.
+## XCF (GIMP's working format) is off: its loader in 2.8.12 lacks bounds
+## checks that upstream `main` added later (760c986, f0b315c, 48c54f3),
+## and no catalog consumer loads XCF files. Open for the catalog's owners.
 ##
 ## Source edits (upstream fixes after 2.8.12, each an in-place `sed` edit
 ## that is skipped when already applied and fails the build when the line
@@ -54,8 +58,9 @@
 ##   images only with at most 8 or exactly 24, as upstream `main` 7c5ff89
 ##   ("Improve LBM HAM image validation"). It supersedes the SDL2-branch
 ##   fix d160d46 (5cfbe85 on `main`), whose check it tightens.
-## * XCF: reject a non-positive string size in `read_string`, as the
-##   SDL2-branch commit d23a437 (cdbe3bf on `main`).
+## * XPM: reject a colour line that ends before its colour specification,
+##   as upstream `main` 0e13757 ("Fixed out of bounds read of invalid XPM
+##   file").
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/SDL2_image/package.nix` (2.8.12,
 ## autotools, with `enableSTB` defaulting to true) and Spack
@@ -89,6 +94,7 @@ const
     "SDL2IMAGE_PNG=ON",
     "SDL2IMAGE_JPG=ON",
     "SDL2IMAGE_TIF=OFF",
+    "SDL2IMAGE_XCF=OFF",
     "SDL2IMAGE_WEBP=OFF",
     "SDL2IMAGE_AVIF=OFF",
     "SDL2IMAGE_JXL=OFF",
@@ -116,10 +122,15 @@ const
   Sdl2ImageLbmNew* =
     "if ( !pbm && (flagHAM ? (nbplanes != 6 && nbplanes != 8) : " &
       "(nbplanes > 8 && nbplanes != 24)) ) {"
-  Sdl2ImageXcfFile* = "src/src/IMG_xcf.c"
-  ## The 2.8.12 line and upstream d23a437's.
-  Sdl2ImageXcfOld* = "if ((Sint32)tmp <= remaining) {"
-  Sdl2ImageXcfNew* = "if ((Sint32)tmp > 0 && (Sint32)tmp <= remaining) {"
+  Sdl2ImageXpmFile* = "src/src/IMG_xpm.c"
+  ## The 2.8.12 line that 0e13757 guards, and the check it adds after it.
+  Sdl2ImageXpmAnchor* = "        p = line + cpp + 1;"
+  Sdl2ImageXpmCheck* = [
+    "        if (p >= (line + SDL_strlen(line))) {",
+    "            error = \"Invalid color specification\";",
+    "            goto done;",
+    "        }",
+  ]
 
 proc sedEscape(text: string; replacement: bool): string =
   ## Escapes `text` for a `s/.../.../` expression in single quotes.
@@ -138,9 +149,22 @@ proc replaceLineCommand*(file, oldLine, newLine: string): string =
     sedEscape(oldLine, false) & "/" & sedEscape(newLine, true) & "/' " &
     file & " && grep -qF '" & newLine & "' " & file & "; }"
 
+proc insertAfterLineCommand*(file, anchorLine: string;
+                             newLines: openArray[string]): string =
+  ## Inserts `newLines` after the line that is exactly `anchorLine`, once:
+  ## a rerun finds the first new line and leaves the file alone, and the
+  ## step fails when the anchor is missing.
+  var inserted = ""
+  for line in newLines:
+    inserted.add("\\n" & sedEscape(line, true))
+  "grep -qF '" & newLines[0] & "' " & file & " || { sed -i 's/^" &
+    sedEscape(anchorLine, false) & "$/&" & inserted & "/' " & file &
+    " && grep -qF '" & newLines[0] & "' " & file & "; }"
+
 proc sdl2ImageSrcPatches*(): seq[string] =
   @[replaceLineCommand(Sdl2ImageLbmFile, Sdl2ImageLbmOld, Sdl2ImageLbmNew),
-    replaceLineCommand(Sdl2ImageXcfFile, Sdl2ImageXcfOld, Sdl2ImageXcfNew)]
+    insertAfterLineCommand(Sdl2ImageXpmFile, Sdl2ImageXpmAnchor,
+      Sdl2ImageXpmCheck)]
 
 package sdl2ImageSource:
   versions:
@@ -158,7 +182,7 @@ package sdl2ImageSource:
     "cmake >=3.23"
     "ninja >=1.10"
     "gcc >=11"
-    ## Apply the LBM and XCF source edits.
+    ## Apply the LBM and XPM source edits.
     "grep"
     "sed"
 

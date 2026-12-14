@@ -1,12 +1,12 @@
 ## sdl2-image -- SDL2_image, image file loading for SDL2 programs
 ## (libsdl-org/SDL_image, 2.x series).
 ##
-## Loads BMP, GIF, JPEG, LBM, PCX, PNG, PNM, QOI, SVG, TGA, XCF, XPM and XV
+## Loads BMP, GIF, JPEG, LBM, PCX, PNG, PNM, QOI, SVG, TGA, XPM and XV
 ## images into SDL surfaces, and saves PNG and JPEG. The canonical identity
 ## of the package; the from-source realization is
 ## `packages/source/sdl2-image`, built against `sdl2-compat`, with PNG and
-## JPEG through libpng and libjpeg and without TIFF, WebP, AVIF or JPEG XL. No archive arm:
-## upstream publishes no Linux binaries.
+## JPEG through libpng and libjpeg and without XCF, TIFF, WebP, AVIF or
+## JPEG XL. No archive arm: upstream publishes no Linux binaries.
 
 import repro_project_dsl
 
