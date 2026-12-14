@@ -95,6 +95,7 @@ suite "sdl2ImageSource source recipe":
 
   test "XCF is off and the XPM edit adds upstream 0e13757's check":
     check "SDL2IMAGE_XCF=OFF" in Sdl2ImageCmakeOptions
+    check "SDL2IMAGE_GIF=OFF" in Sdl2ImageCmakeOptions
     check Sdl2ImageXpmAnchor == "        p = line + cpp + 1;"
     check Sdl2ImageXpmCheck[0] ==
       "        if (p >= (line + SDL_strlen(line))) {"
@@ -106,24 +107,27 @@ suite "sdl2ImageSource source recipe":
     defer: removeDir(work)
     let lbm = work / Sdl2ImageLbmFile
     let xpm = work / Sdl2ImageXpmFile
-    writeFile(lbm, "    " & Sdl2ImageLbmOld & "\n")
+    writeFile(lbm, "    " & Sdl2ImageLbmOld & "\n" & Sdl2ImageLbmPaletteOld &
+      "\n")
     writeFile(xpm, "a\n" & Sdl2ImageXpmAnchor & "\nb\n")
     let commands = sdl2ImageSrcPatches()
-    check commands.len == 2
+    check commands.len == 3
     for round in 1 .. 2:
       for command in commands:
         let (output, code) = execCmdEx(command, workingDir = work)
         check code == 0
         if code != 0: echo output
-    check readFile(lbm) == "    " & Sdl2ImageLbmNew & "\n"
+    check readFile(lbm) == "    " & Sdl2ImageLbmNew & "\n" &
+      Sdl2ImageLbmPaletteNew & "\n"
     var guarded = "a\n" & Sdl2ImageXpmAnchor & "\n"
     for line in Sdl2ImageXpmCheck:
       guarded.add(line & "\n")
     check readFile(xpm) == guarded & "b\n"
     writeFile(lbm, "unrelated\n")
     check execCmdEx(commands[0], workingDir = work).exitCode != 0
-    writeFile(xpm, "unrelated\n")
     check execCmdEx(commands[1], workingDir = work).exitCode != 0
+    writeFile(xpm, "unrelated\n")
+    check execCmdEx(commands[2], workingDir = work).exitCode != 0
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2ImageSource")

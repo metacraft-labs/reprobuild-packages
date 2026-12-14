@@ -1,6 +1,6 @@
 ## SDL2_image built from its upstream release.
 ##
-## SDL2_image loads images (PNG, JPEG, GIF, BMP, TGA, QOI, SVG, XPM, ...)
+## SDL2_image loads images (PNG, JPEG, BMP, TGA, QOI, SVG, XPM, ...)
 ## into SDL 2 surfaces. Here it builds against `sdl2-compat`.
 ##
 ## Source: the release archive `SDL2_image-2.8.12.tar.gz` from libsdl.org
@@ -24,7 +24,7 @@
 ## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
 ## Linux, 2026-12-14, exit 0. SDL2_image 2.8.12 against sdl2-compat and the
 ## catalog's libpng, libjpeg and zlib, with the LBM and XPM source edits
-## applied and XCF off.
+## applied and GIF and XCF off.
 ## Output under `.repro/output/install/usr`:
 ## `lib/libSDL2_image-2.0.so.0.800.12` (SONAME `libSDL2_image-2.0.so.0`),
 ## `SDL2_image.pc`, `include/SDL2/SDL_image.h`.
@@ -35,7 +35,7 @@
 ## by the catalog's libpng (with zlib) and libjpeg, linked rather than
 ## loaded at run time (`SDL2IMAGE_BACKEND_STB=OFF`,
 ## `SDL2IMAGE_DEPS_SHARED=OFF`); the stb_image copy on the SDL2 branch lacks
-## hardening that upstream added to it later on `main`. BMP, GIF, LBM, PCX,
+## hardening that upstream added to it later on `main`. BMP, LBM, PCX,
 ## PNM, QOI, SVG, TGA, XPM and XV need no library. `SDL2IMAGE_STRICT`
 ## makes any format whose library is missing fail configure,
 ## `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
@@ -48,7 +48,12 @@
 ## (the catalog has no libwebp). AVIF and JPEG XL are off as in Nixpkgs.
 ## XCF (GIMP's working format) is off: its loader in 2.8.12 lacks bounds
 ## checks that upstream `main` added later (760c986, f0b315c, 48c54f3),
-## and no catalog consumer loads XCF files. Open for the catalog's owners.
+## and no catalog consumer loads XCF files. GIF is off for the same kind of
+## reason: the 2.8.12 LZW decoder can overrun its state stack on a
+## malformed file (fixed upstream in b0c94a0), and no catalog consumer
+## needs GIF; turning it off removes that decoder instead of carrying a
+## patch whose test would need a crafted overrunning file in this public
+## repository. Open for the catalog's owners.
 ##
 ## Source edits (upstream fixes after 2.8.12, each an in-place `sed` edit
 ## that is skipped when already applied and fails the build when the line
@@ -58,6 +63,8 @@
 ##   images only with at most 8 or exactly 24, as upstream `main` 7c5ff89
 ##   ("Improve LBM HAM image validation"). It supersedes the SDL2-branch
 ##   fix d160d46 (5cfbe85 on `main`), whose check it tightens.
+## * LBM: ignore colour maps on 24-plane LBMs, as SDL3_image does: the
+##   palette step runs only for surfaces that have a palette.
 ## * XPM: reject a colour line that ends before its colour specification,
 ##   as upstream `main` 0e13757 ("Fixed out of bounds read of invalid XPM
 ##   file").
@@ -95,6 +102,7 @@ const
     "SDL2IMAGE_JPG=ON",
     "SDL2IMAGE_TIF=OFF",
     "SDL2IMAGE_XCF=OFF",
+    "SDL2IMAGE_GIF=OFF",
     "SDL2IMAGE_WEBP=OFF",
     "SDL2IMAGE_AVIF=OFF",
     "SDL2IMAGE_JXL=OFF",
@@ -122,6 +130,11 @@ const
   Sdl2ImageLbmNew* =
     "if ( !pbm && (flagHAM ? (nbplanes != 6 && nbplanes != 8) : " &
       "(nbplanes > 8 && nbplanes != 24)) ) {"
+  ## The 2.8.12 palette step, and the edit that runs it only for surfaces
+  ## with a palette (so a 24-plane image's colour map is ignored).
+  Sdl2ImageLbmPaletteOld* = "    if ( nbcolors>0 && flagHAM==0 )"
+  Sdl2ImageLbmPaletteNew* =
+    "    if ( nbcolors>0 && flagHAM==0 && Image->format->palette != NULL )"
   Sdl2ImageXpmFile* = "src/src/IMG_xpm.c"
   ## The 2.8.12 line that 0e13757 guards, and the check it adds after it.
   Sdl2ImageXpmAnchor* = "        p = line + cpp + 1;"
@@ -163,6 +176,8 @@ proc insertAfterLineCommand*(file, anchorLine: string;
 
 proc sdl2ImageSrcPatches*(): seq[string] =
   @[replaceLineCommand(Sdl2ImageLbmFile, Sdl2ImageLbmOld, Sdl2ImageLbmNew),
+    replaceLineCommand(Sdl2ImageLbmFile, Sdl2ImageLbmPaletteOld,
+      Sdl2ImageLbmPaletteNew),
     insertAfterLineCommand(Sdl2ImageXpmFile, Sdl2ImageXpmAnchor,
       Sdl2ImageXpmCheck)]
 
