@@ -26,11 +26,21 @@ suite "zlib source recipe":
     check versions[0].sourceRepository == "https://github.com/madler/zlib"
 
   test "declares the complete build-tool contract":
-    # The DSL adds `sh` and `install-file` to a recipe that declares zig:
-    # the zig wrapper edge runs both (reprobuild repro_project_dsl,
-    # macros_a.nim, the pass that follows a declared zig).
+    # The authored list is exactly what the recipe's `nativeBuildDeps:`
+    # block declares.
     check registeredAuthoredNativeBuildDeps("zlibSource") ==
-      @ZlibNativeBuildDeps & @["sh", "install-file"]
+      @ZlibNativeBuildDeps
+    # The DSL adds `sh` and `install-file` to a recipe that declares zig,
+    # because the zig wrapper edge runs both (reprobuild repro_project_dsl,
+    # macros_a.nim, `zigCrossAutoInjectShellTools`). They are generated
+    # tools: they join the complete build-tool set, not the authored list.
+    let complete = registeredNativeBuildDeps("zlibSource")
+    for declared in ZlibNativeBuildDeps:
+      check declared in complete
+    # The fetch step contributes `sh` as well, so `install-file` is the
+    # entry that shows the zig pass ran.
+    check "sh" in complete
+    check "install-file" in complete
 
   test "exports the compression library interface":
     let artifacts = registeredArtifacts("zlibSource")
