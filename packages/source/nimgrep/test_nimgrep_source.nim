@@ -1,12 +1,13 @@
 ## The `nimgrep` recipe: it builds the Nim fork's nimgrep with koch's
-## flags against the fork tree's own standard library, and declares the PCRE1
-## library that library's `std/re` loads at run time.
+## flags against the fork tree's own standard library, and links the
+## catalog's PCRE1 instead of loading whatever PCRE1 the host has.
 
 import std/[sequtils, strutils, unittest]
 
 import repro_project_dsl
 
 import ../nim_tool_sources
+import ../source_recipe_paths
 import ./repro
 import "../../interfaces/nimgrep/repro" as nimgrepInterface
 
@@ -19,19 +20,43 @@ suite "nimgrepSource":
     check versions[0].sourceRevision == NimToolsNimRevision
     check versions[0].sourceUrl == NimToolsNimSource.url
 
-  test "declares the build host's Nim and the PCRE1 it loads":
+  test "builds against the catalog's PCRE1 and needs nothing at run time":
     check registeredAuthoredNativeBuildDeps("nimgrepSource") ==
       @NimgrepNativeBuildDeps
-    check registeredRuntimeDeps("nimgrepSource") == @NimgrepRuntimeDeps
-    # PCRE1 by the standard library's identity for it, which resolves from
-    # a host or nixpkgs; the catalog's `pcre` recipe has no interface.
-    check registeredRuntimeDeps("nimgrepSource") == @["pcre-config"]
+    # The `pcre` sibling recipe: the install mirror adds its `lib/` to the
+    # binary's run path. No host PCRE1 is named, by identity or by path.
+    check registeredBuildDeps("nimgrepSource") == @NimgrepBuildDeps
+    check registeredBuildDeps("nimgrepSource") == @["pcre"]
+    check registeredRuntimeDeps("nimgrepSource").len == 0
     let artifacts = registeredArtifacts("nimgrepSource")
     check artifacts.mapIt(it.artifactName) == @["nimgrep"]
     check artifacts[0].kind == dakExecutable
 
+  test "links PCRE1 at build time instead of loading it by name":
+    let script = nimgrepBuildScript("/b", "/s", "/p/usr")
+    for flag in ["-d:usePcreHeader", "--passC:-I/p/usr/include",
+                 "--passL:-L/p/usr/lib", "--passL:-lpcre",
+                 "--passC:-Wno-error=incompatible-pointer-types"]:
+      check ("'" & flag & "'") in script
+    # The build block passes the `pcre` sibling's install tree.
+    resetBuildActionRegistry()
+    buildNimgrepSourcePackage()
+    var compile: BuildActionDef
+    for action in registeredBuildActions():
+      if action.id == "nimgrep.compile":
+        compile = action
+    var argv: seq[string]
+    for arg in compile.call.arguments:
+      if arg.name == "argv":
+        argv = arg.encodedValue.split('\x1f')
+    check argv.len == 3
+    check ("'--passC:-I" & sourcePackageInstallPath("pcre", "usr", "include") &
+      "'") in argv[^1]
+    check ("'--passL:-L" & sourcePackageInstallPath("pcre", "usr", "lib") &
+      "'") in argv[^1]
+
   test "compiles with koch's flags against the tree's library":
-    let script = nimgrepBuildScript("/b", "/s")
+    let script = nimgrepBuildScript("/b", "/s", "/p/usr")
     for flag in ["-d:release", "--lib:/b/src/nim/lib", "--skipParentCfg",
                  "--typeHashPathMap:/b/src/=/src/", "-o:bin/nimgrep",
                  "tools/nimgrep.nim"]:
