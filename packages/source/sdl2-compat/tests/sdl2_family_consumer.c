@@ -124,9 +124,10 @@ static unsigned char *put_be16(unsigned char *p, unsigned v) {
 }
 
 /* A 16x1 uncompressed ILBM image with `planes` bitplanes, all zero. With
- * `ham`, its CAMG chunk sets the HAM view mode and it carries a 16-colour
- * palette. Returns the file's length. */
-static size_t make_lbm(unsigned char *buf, unsigned planes, int ham) {
+ * `ham`, its CAMG chunk sets the HAM view mode; with `cmap`, it carries a
+ * 16-colour palette. Returns the file's length. */
+static size_t make_lbm(unsigned char *buf, unsigned planes, int ham,
+                       int cmap) {
   unsigned char *p = buf;
   memcpy(p, "FORM", 4); p += 4;
   unsigned char *form_size = p; p += 4;
@@ -139,7 +140,7 @@ static size_t make_lbm(unsigned char *buf, unsigned planes, int ham) {
   p = put_be16(p, 16); p = put_be16(p, 1);          /* page size */
   memcpy(p, "CAMG", 4); p = put_be32(p + 4, 4);
   p = put_be32(p, ham ? 0x0800 : 0);
-  if (ham) {
+  if (cmap) {
     memcpy(p, "CMAP", 4); p = put_be32(p + 4, 48);
     memset(p, 0x80, 48); p += 48;
   }
@@ -149,9 +150,9 @@ static size_t make_lbm(unsigned char *buf, unsigned planes, int ham) {
   return (size_t)(p - buf);
 }
 
-static int lbm_loads(unsigned planes, int ham) {
+static int lbm_loads(unsigned planes, int ham, int cmap) {
   static unsigned char buf[512];
-  size_t len = make_lbm(buf, planes, ham);
+  size_t len = make_lbm(buf, planes, ham, cmap);
   SDL_RWops *rw = SDL_RWFromConstMem(buf, (int)len);
   if (rw == NULL || !IMG_isLBM(rw)) {
     if (rw != NULL) SDL_RWclose(rw);
@@ -164,14 +165,18 @@ static int lbm_loads(unsigned planes, int ham) {
 }
 
 static void check_lbm(void) {
-  CHECK(lbm_loads(6, 1) == 1, "load a HAM6 LBM image");
-  CHECK(lbm_loads(8, 1) == 1, "load a HAM8 LBM image");
-  CHECK(lbm_loads(24, 0) == 1, "load a 24-bitplane LBM image");
-  CHECK(lbm_loads(4, 0) == 1, "load a 4-bitplane LBM image");
+  CHECK(lbm_loads(6, 1, 1) == 1, "load a HAM6 LBM image");
+  CHECK(lbm_loads(8, 1, 1) == 1, "load a HAM8 LBM image");
+  CHECK(lbm_loads(24, 0, 0) == 1, "load a 24-bitplane LBM image");
+  CHECK(lbm_loads(4, 0, 1) == 1, "load a 4-bitplane LBM image");
   /* HAM needs 6 or 8 bitplanes (upstream SDL_image 7c5ff89). */
-  CHECK(lbm_loads(24, 1) == 0, "reject a HAM LBM image with 24 bitplanes");
-  CHECK(lbm_loads(12, 1) == 0, "reject a HAM LBM image with 12 bitplanes");
-  CHECK(lbm_loads(12, 0) == 0, "reject an LBM image with 12 bitplanes");
+  CHECK(lbm_loads(24, 1, 1) == 0, "reject a HAM LBM image with 24 bitplanes");
+  CHECK(lbm_loads(12, 1, 1) == 0, "reject a HAM LBM image with 12 bitplanes");
+  CHECK(lbm_loads(12, 0, 1) == 0, "reject an LBM image with 12 bitplanes");
+  /* lbm-24plane-cmap: a 24-plane image with a colour map, which is ignored
+   * (as SDL3_image does). */
+  fflush(stdout);
+  CHECK(lbm_loads(24, 0, 1) == 1, "load lbm-24plane-cmap");
 }
 
 static int xpm_loads(const char *text) {
@@ -237,8 +242,8 @@ static void check_image(void) {
     }
     SDL_FreeSurface(image);
   }
-  check_lbm();
   check_xpm();
+  check_lbm();
 }
 
 static void check_mixer(void) {
@@ -248,7 +253,9 @@ static void check_mixer(void) {
   print_version("SDL2_mixer (linked)", Mix_Linked_Version());
   int flags = Mix_Init(MIX_INIT_OGG);
   CHECK((flags & MIX_INIT_OGG) != 0, "Mix_Init(MIX_INIT_OGG)");
-  /* The recipe builds SDL2_mixer with SDL2MIXER_MP3=OFF. */
+  /* The recipe builds SDL2_mixer with SDL2MIXER_FLAC=OFF and MP3=OFF. */
+  CHECK((Mix_Init(MIX_INIT_FLAC) & MIX_INIT_FLAC) == 0,
+        "SDL2_mixer was built without FLAC, as its recipe asks");
   CHECK((Mix_Init(MIX_INIT_MP3) & MIX_INIT_MP3) == 0,
         "SDL2_mixer was built without MP3, as its recipe asks");
   CHECK(Mix_OpenAudio(44100, AUDIO_S16SYS, 2, 1024) == 0,

@@ -109,9 +109,36 @@ def toolchain_runtime_dirs(compiler):
     return sorted(dirs)
 
 
+# The C runtime the compiler links into every program. Only these may come
+# from the compiler's runtime directories, which in path mode are the
+# host's own library directory (for example /usr/lib/x86_64-linux-gnu).
+C_RUNTIME = ("libc.so", "libm.so", "libmvec.so", "libdl.so", "libpthread.so",
+             "librt.so", "libresolv.so", "libutil.so", "ld-linux",
+             "libgcc_s.so")
+
+
+def foreign_libraries(loaded, catalog_libdirs, runtime_dirs):
+    """The mapped objects that are neither in a catalog install nor the C
+    runtime (by name) from the compiler's runtime directories."""
+    foreign = []
+    for path in loaded:
+        real = os.path.realpath(path)
+        if any(path.startswith(d + "/") or real.startswith(d + "/")
+               for d in catalog_libdirs):
+            continue
+        base = os.path.basename(path)
+        if base.startswith(C_RUNTIME) and any(
+                real.startswith(d + "/") or path.startswith(d + "/")
+                for d in runtime_dirs):
+            continue
+        foreign.append(path)
+    return foreign
+
+
 def self_test():
     """`--self-test`: catalog_library_dirs takes lib, lib64 and multiarch
-    dirs of catalog installs and nothing else."""
+    dirs of catalog installs and nothing else; foreign_libraries refuses a
+    host library that sits beside the compiler's C runtime."""
     root = pathlib.Path(tempfile.mkdtemp(prefix="sdl2-family-selftest-"))
     try:
         usr = root / "x/.repro/output/install/usr"
@@ -122,6 +149,16 @@ def self_test():
         want = sorted(str(usr / d) for d in
                       ["lib", "lib64", "lib/x86_64-linux-gnu"])
         assert got == want, f"catalog_library_dirs: {got} != {want}"
+        # A host library next to the C runtime (path mode) is foreign; the
+        # C runtime itself and catalog libraries are not.
+        host = root / "host/usr/lib/x86_64-linux-gnu"
+        host.mkdir(parents=True)
+        loaded = [str(host / "libc.so.6"), str(host / "ld-linux-x86-64.so.2"),
+                  str(host / "libX11.so.6.4.0"), str(usr / "lib/libSDL3.so.0"),
+                  "/usr/lib/libfoo.so.1"]
+        got = foreign_libraries(loaded, want, [str(host)])
+        assert got == [str(host / "libX11.so.6.4.0"), "/usr/lib/libfoo.so.1"], (
+            f"foreign_libraries: {got}")
     finally:
         import shutil
         shutil.rmtree(root)
@@ -200,13 +237,9 @@ def main():
     # loads included) is a catalog library, or the C runtime of the
     # compiler sdl2-compat's build used (glibc, libgcc_s).
     runtime_dirs = toolchain_runtime_dirs(compiler)
-    for path in loaded:
-        real = os.path.realpath(path)
-        if any(real.startswith(d + "/") for d in runtime_dirs):
-            continue
-        assert any(path.startswith(d + "/") or real.startswith(d + "/")
-                   for d in catalog_libdirs), (
-            f"{path} is neither a catalog library nor the compiler's C runtime")
+    foreign = foreign_libraries(loaded, catalog_libdirs, runtime_dirs)
+    assert not foreign, (
+        f"neither catalog libraries nor the compiler's C runtime: {foreign}")
     code, ldd = run(["ldd", str(binary)], "ldd", env)
     assert code == 0
     for line in ldd.splitlines():
