@@ -67,16 +67,20 @@ suite "sdl2MixerSource source recipe":
     check "SDL2MIXER_VORBIS=VORBISFILE" in Sdl2MixerCmakeOptions
     check "SDL2MIXER_DEPS_SHARED=OFF" in Sdl2MixerCmakeOptions
     check "SDL2MIXER_VENDORED=OFF" in Sdl2MixerCmakeOptions
-    for bundled in ["SDL2MIXER_FLAC_DRFLAC=ON", "SDL2MIXER_MIDI_TIMIDITY=ON"]:
+    for bundled in ["SDL2MIXER_MIDI_TIMIDITY=ON"]:
       check bundled in Sdl2MixerCmakeOptions
     for unavailable in ["SDL2MIXER_OPUS=OFF", "SDL2MIXER_MOD=OFF",
         "SDL2MIXER_WAVPACK=OFF", "SDL2MIXER_GME=OFF",
-        "SDL2MIXER_MIDI_FLUIDSYNTH=OFF", "SDL2MIXER_FLAC_LIBFLAC=OFF"]:
+        "SDL2MIXER_MIDI_FLUIDSYNTH=OFF"]:
       check unavailable in Sdl2MixerCmakeOptions
     # MP3 is off: no bundled minimp3, no mpg123.
     check "SDL2MIXER_MP3=OFF" in Sdl2MixerCmakeOptions
     check "SDL2MIXER_MP3=ON" notin Sdl2MixerCmakeOptions
     check "SDL2MIXER_MP3_MINIMP3=ON" notin Sdl2MixerCmakeOptions
+    # FLAC is off: no bundled dr_flac, no libFLAC.
+    check "SDL2MIXER_FLAC=OFF" in Sdl2MixerCmakeOptions
+    check "SDL2MIXER_FLAC=ON" notin Sdl2MixerCmakeOptions
+    check "SDL2MIXER_FLAC_DRFLAC=ON" notin Sdl2MixerCmakeOptions
 
   test "publishes the library alone":
     let artifacts = registeredArtifacts("sdl2MixerSource")

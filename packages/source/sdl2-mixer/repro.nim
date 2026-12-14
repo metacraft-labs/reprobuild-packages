@@ -1,7 +1,8 @@
 ## SDL2_mixer built from its upstream release.
 ##
-## SDL2_mixer mixes sound effects and decodes music (WAVE, Ogg Vorbis, FLAC,
-## MIDI; MP3 is off here) for SDL 2 programs. Here it builds against `sdl2-compat`.
+## SDL2_mixer mixes sound effects and decodes music (WAVE, Ogg Vorbis,
+## MIDI; FLAC and MP3 are off here) for SDL 2 programs. Here it builds
+## against `sdl2-compat`.
 ##
 ## Source: the release archive `SDL2_mixer-2.8.2.tar.gz` from libsdl.org
 ## (the GitHub release asset is byte-identical). Upstream publishes no
@@ -12,8 +13,7 @@
 ##
 ## License: zlib; the bundled Timidity MIDI synthesizer is offered under
 ## the GPL, the LGPL or the Artistic License (`src/codecs/timidity/README`),
-## and this recipe takes it under the Artistic License; dr_flac is public
-## domain.
+## and this recipe takes it under the Artistic License.
 ## Verification: the contract tests check the fetch, the dependencies and the
 ## configure options. The SDL2 family check in
 ## `packages/source/sdl2-compat/tests` opens a built copy on SDL's dummy audio
@@ -23,7 +23,7 @@
 ## (`--tool-provisioning=nix`) and every catalog dependency from its own
 ## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
 ## Linux, 2026-12-14, exit 0. SDL2_mixer 2.8.2 against sdl2-compat and the
-## catalog's libvorbis and libogg, with MP3 off.
+## catalog's libvorbis and libogg, with FLAC and MP3 off.
 ## Output under `.repro/output/install/usr`:
 ## `lib/libSDL2_mixer-2.0.so.0.800.2` (SONAME `libSDL2_mixer-2.0.so.0`),
 ## `SDL2_mixer.pc`, `include/SDL2/SDL_mixer.h`.
@@ -33,8 +33,8 @@
 ## library, shared only, without the sample programs. Ogg Vorbis is decoded
 ## by the catalog's libvorbis (`SDL2MIXER_VORBIS=VORBISFILE`, as Nixpkgs),
 ## linked rather than loaded at run time (`SDL2MIXER_DEPS_SHARED=OFF`, as
-## Nixpkgs). FLAC and MIDI use the decoders bundled with SDL2_mixer
-## (dr_flac, Timidity), which need no library. Upstream's
+## Nixpkgs). MIDI uses the Timidity synthesizer bundled with SDL2_mixer,
+## which needs no library. Upstream's
 ## `find_package(Vorbis REQUIRED)` fails configure when libvorbis is
 ## missing, `CMAKE_REQUIRE_FIND_PACKAGE_SDL2` does the same for SDL2, and
 ## `CMAKE_IGNORE_PREFIX_PATH` keeps CMake's `find_*` searches out of the
@@ -46,15 +46,15 @@
 ##
 ## Off where Nixpkgs links a library: Opus (opusfile), MOD (libxmp),
 ## WavPack, Game Music Emu, FluidSynth, libFLAC and mpg123, none of which
-## the catalog builds yet. FLAC still plays through the bundled dr_flac.
-## Open for the catalog's owners.
+## the catalog builds yet. Open for the catalog's owners.
 ##
 ## MP3 is off (`SDL2MIXER_MP3=OFF`): the minimp3 copy bundled with 2.8.2
 ## lacks upstream fixes for reads past the end of its bit buffer and a
 ## size overflow, and the catalog has no mpg123 to decode MP3 instead.
-## The bundled dr_flac lacks upstream fixes for a crash and a hang while
-## seeking (dr_flac ad07624, f143ae2, 829efb0); they are accepted here
-## until SDL2_mixer 2.8.3 ships them.
+## FLAC is off (`SDL2MIXER_FLAC=OFF`): the dr_flac copy bundled with 2.8.2
+## lacks upstream dr_flac seek fixes (ad07624, f143ae2, 829efb0), no
+## SDL2_mixer release carries them yet, and the catalog has no libFLAC to
+## decode FLAC instead.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/SDL2_mixer/package.nix` (2.8.2,
 ## autotools). Spack has no SDL2_mixer package. Nixpkgs exposes only the
@@ -87,9 +87,7 @@ const
     "SDL2MIXER_WAVE=ON",
     "SDL2MIXER_VORBIS=VORBISFILE",
     "SDL2MIXER_VORBIS_VORBISFILE_SHARED=OFF",
-    "SDL2MIXER_FLAC=ON",
-    "SDL2MIXER_FLAC_DRFLAC=ON",
-    "SDL2MIXER_FLAC_LIBFLAC=OFF",
+    "SDL2MIXER_FLAC=OFF",
     "SDL2MIXER_MP3=OFF",
     "SDL2MIXER_MIDI=ON",
     "SDL2MIXER_MIDI_TIMIDITY=ON",
