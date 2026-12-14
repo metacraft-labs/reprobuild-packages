@@ -24,7 +24,8 @@ check-package selector:
 test-package selector:
   #!/usr/bin/env bash
   # Each test is a standalone `std/unittest` binary. They are built into
-  # `build/` (gitignored) so the recipe directory stays clean.
+  # `build/` (gitignored) so the recipe directory stays clean, with the
+  # defines repro.nim's source-test collection passes.
   set -euo pipefail
   shopt -s nullglob
   found=0
@@ -32,7 +33,7 @@ test-package selector:
     found=1
     name="$(basename "${t%.nim}")"
     echo "== $t"
-    nim c -r --hints:off --warnings:off \
+    nim c -r --hints:off --warnings:off -d:reproProviderMode \
       --out:"$PWD/build/test-bin/$name" \
       --nimcache:"$PWD/build/nimcache-$name" \
       "$t"

@@ -7,6 +7,11 @@ import ../python_module_fixture
 import ../python_module_root_test_fixture
 import ./repro
 
+when not defined(reproProviderMode):
+  {.error: "compile this test with -d:reproProviderMode, as the catalog's " &
+    "test collection and `just test-package` do: without it the recipe's " &
+    "module-root tests are not compiled.".}
+
 when defined(reproProviderMode) and defined(linux):
   var fixtureNumber = 0
 
