@@ -61,6 +61,22 @@ suite "globalSource — GNU GLOBAL from the release tarball":
   test "ncurses is declared against the catalog identity":
     check registeredBuildDeps("globalSource") == @["ncurses >=6.0"]
 
+  test "the linked ncurses and the plugin's ctags are runtime dependencies":
+    check registeredRuntimeDeps("globalSource") == @["ncurses >=6.0", "ctags"]
+
+  test "the ctags command is a bare name, never a build-host path":
+    # configure would otherwise probe the build host's PATH and bake the
+    # path it finds (or nothing) into the plugin parser and gtags.conf.
+    for cscope in [true, false]:
+      for sqlite3 in [true, false]:
+        let opts = globalConfigureOptions(cscope = cscope, sqlite3 = sqlite3)
+        check "--with-universal-ctags=ctags" in opts
+        check "--with-exuberant-ctags=no" in opts
+        for opt in opts:
+          if opt.startsWith("--with-universal-ctags") or
+              opt.startsWith("--with-exuberant-ctags"):
+            check '/' notin opt
+
   test "configurables default to gtags-cscope on, bundled SQLite off":
     let keys = registeredConfigKeys()
     check GlobalCscopeConfigKey in keys
@@ -71,6 +87,7 @@ suite "globalSource — GNU GLOBAL from the release tarball":
   test "default flags select ncurses and probe nothing on the build host":
     let opts = globalConfigureOptions(cscope = true, sqlite3 = false)
     check opts == @["--with-included-ltdl", "--with-posix-sort=no",
+      "--with-universal-ctags=ctags", "--with-exuberant-ctags=no",
       "--with-ncurses=/usr"]
     let patches = globalSourcePatches(cscope = true)
     check patches == @[GlobalNcursesLinkPatch, GlobalNcursesLinkCheck]
@@ -110,3 +127,5 @@ suite "globalSource — GNU GLOBAL from the release tarball":
     check ("../src/configure --prefix=/usr " &
       globalConfigureOptions(cscope = true, sqlite3 = false).join(" ")) in
       command
+    check " --with-universal-ctags=ctags " in command
+    check " --with-exuberant-ctags=no " in command

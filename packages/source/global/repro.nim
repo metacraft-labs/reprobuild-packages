@@ -34,9 +34,16 @@
 ## * `--with-posix-sort=no`: configure would otherwise bake the absolute
 ##   path of the first `sort` on the build host's PATH into the binaries
 ##   (Nixpkgs bakes its coreutils path); GLOBAL then uses its internal sort.
-## * The ctags path is not baked in (Nixpkgs passes
-##   `--with-universal-ctags`); the plugin parser finds `ctags` on PATH at
-##   run time.
+## * `--with-universal-ctags=ctags` and `--with-exuberant-ctags=no`.
+##   Without them configure walks the build host's PATH for a `ctags` and
+##   bakes the absolute path it finds (or nothing) into the plugin parser
+##   and the installed `gtags.conf`. Nixpkgs passes its own ctags store
+##   path. Here the bare name `ctags` is compiled in and written as
+##   `ctagscom=ctags`; the plugin starts it with `execvp`, so the `ctags`
+##   on PATH when `gtags --gtagslabel=universal-ctags` runs is used (the
+##   catalog's `ctags`, a runtime dependency below). The Exuberant Ctags
+##   label is left without a command: Exuberant Ctags is unmaintained and
+##   the catalog's `ctags` is Universal Ctags.
 ## * No Emacs Lisp or Pygments wrappers (Nixpkgs' post-install steps).
 
 import repro_project_dsl
@@ -72,6 +79,9 @@ func globalConfigureOptions*(cscope, sqlite3: bool): seq[string] =
   result = @[
     "--with-included-ltdl",
     "--with-posix-sort=no",
+    # Bare command names, looked up on PATH at run time (see the header).
+    "--with-universal-ctags=ctags",
+    "--with-exuberant-ctags=no",
   ]
   if cscope:
     result.add("--with-ncurses=/usr")
@@ -152,4 +162,9 @@ package globalSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    discard
+    # `gtags-cscope` links the shared `libncursesw` and `libtinfow` (the
+    # catalog's ncurses builds no static libraries). Declared whether or not
+    # the `cscope` configurable is on, like the build dependency above.
+    "ncurses >=6.0"
+    # The command the universal-ctags plugin parser runs (`ctagscom=ctags`).
+    "ctags"
