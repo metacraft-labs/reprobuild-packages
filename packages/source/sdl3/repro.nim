@@ -66,23 +66,29 @@
 ## `wayland-client`, `wayland-egl`, `wayland-cursor`, `xkbcommon` and `egl`.
 ## libdecor is off (no recipe), so windows get decorations only from
 ## compositors that draw them server-side (xdg-decoration). X11 stays on for
-## XWayland and X servers.
+## XWayland and X servers, but gets no GL or GLES there (below). SDL 3.4.22
+## tries X11 before Wayland when the compositor lacks `wp_fifo_manager_v1`
+## (`src/video/SDL_video.c`, `Wayland_IsPreferred`), so in a session that
+## runs XWayland a program needs `SDL_VIDEO_DRIVER=wayland` to get GL;
+## without XWayland the X11 driver cannot connect and SDL uses Wayland.
 ##
 ## GL: EGL, OpenGL ES 2 and the desktop OpenGL headers come from the
 ## catalog's mesa (`platforms=wayland`, `egl=enabled`, `gles2=enabled`,
 ## `glx=disabled`, no libglvnd). On Wayland SDL creates GLES contexts
 ## through mesa's `libEGL`/`libGLESv2`. Desktop OpenGL contexts need
 ## `libGL.so.1` or `libOpenGL.so.0` at run time, which that mesa does not
-## build, and GLX is not available on X11 for the same reason; SDL
-## programs that need desktop GL get it once mesa builds libGL (GLX or
-## libglvnd). Vulkan has no build dependency.
+## build. On the X11 driver there is no GL or GLES at all: that mesa has no
+## GLX, and its EGL has no X11 platform. SDL programs that need desktop GL
+## get it once mesa builds libGL (GLX or libglvnd). Vulkan has no build
+## dependency.
 ##
 ## Decision (owner ruling on the review of this recipe): SDL3 is built
 ## with the Wayland backend and EGL/GLES from the catalog's mesa; X11 stays
 ## optional; GLX is not enabled in mesa in this change. Reason: the
 ## catalog's mesa is Wayland-only with GLX disabled, so an X11/GLX-only
-## SDL3 would have no working GL, and any X11 path relies on XWayland plus
-## EGL. The README's "Graphics stack" section records the same choice.
+## SDL3 would have no working GL; GL comes only through EGL on Wayland,
+## and the X11 driver (XWayland included) gets none. The README's
+## "Graphics stack" section records the same choice.
 ##
 ## Backends ON: Wayland, X11 (with the XDBE, XShape, XSync and XRandR
 ## extensions), ALSA, libudev (eudev), HIDAPI over libusb, EGL, OpenGL and

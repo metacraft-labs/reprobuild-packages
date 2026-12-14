@@ -145,18 +145,22 @@ and a `source` row says a recipe exists, not that a build of it was run.
 
 The catalog's `mesa` is built for Wayland only (`platforms=wayland`), with
 GLX disabled and without libglvnd. It provides `libEGL`, `libGLESv2` and
-`libgbm`, plus the desktop OpenGL headers, but no `libGL`. Clients therefore
-get GL through EGL on Wayland; an X11 client gets no GL of its own, and any
-X11 path relies on XWayland plus EGL.
+`libgbm`, plus the desktop OpenGL headers, but no `libGL`. Clients get GL
+only through EGL on Wayland. An X11 client, including one running under
+XWayland, gets no GL or GLES at all: there is no GLX, and EGL has no X11
+platform.
 
 Libraries that choose a video backend follow that stack. `sdl3` builds its
 Wayland driver with EGL and OpenGL ES from this `mesa`; its X11 driver stays
-on as an option (for XWayland and X servers) but has no GLX, because an
-X11/GLX-only SDL3 would have no working GL here. GLX in `mesa` is out of
-scope until a recipe needs it; enabling it (or libglvnd) is what would give
-desktop OpenGL contexts to programs such as Neverball. A check that passes
-only because the host's own Mesa answered is host-dependent and is not
-evidence for the catalog's stack.
+on as an option but has no GL there. SDL 3.4.22 prefers its X11 driver over
+Wayland when the compositor lacks `wp_fifo_manager_v1`, so in a session
+that runs XWayland such programs must be started with
+`SDL_VIDEO_DRIVER=wayland` to get GL; without XWayland the X11 driver
+cannot connect and SDL uses Wayland. GLX in `mesa` is out of scope until a
+recipe needs it; enabling it (or libglvnd) is what would give desktop
+OpenGL contexts to programs such as Neverball. A check that passes only
+because the host's own Mesa answered is host-dependent and is not evidence
+for the catalog's stack.
 
 ## macOS applications
 
