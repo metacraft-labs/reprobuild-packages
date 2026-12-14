@@ -72,6 +72,13 @@ suite "ctagsSource — Universal Ctags from the release tarball":
     else:
       check "libseccomp" notin deps
 
+  test "the linked libraries are runtime dependencies":
+    when defined(linux):
+      check registeredRuntimeDeps("ctagsSource") ==
+        @["libxml2", "pcre2", "libseccomp"]
+    else:
+      check registeredRuntimeDeps("ctagsSource") == @["libxml2", "pcre2"]
+
   test "the feature configurables default on, as in Nixpkgs":
     let keys = registeredConfigKeys()
     check CtagsXmlConfigKey in keys

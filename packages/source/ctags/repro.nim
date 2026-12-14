@@ -157,4 +157,10 @@ package ctagsSource:
       clearCurrentOwningPackageOverride()
 
   runtimeDeps:
-    discard
+    # The binaries link the shared libraries of these catalog packages (each
+    # builds shared-only). Declared whether or not the matching configurable
+    # is on, like the build dependencies above.
+    "libxml2"
+    "pcre2"
+    when defined(linux):
+      "libseccomp"
