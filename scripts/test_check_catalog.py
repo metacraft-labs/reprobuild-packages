@@ -515,6 +515,116 @@ class ComputedRootTests(ModuleRootCopyTests):
             'PYTHONPATH="$ROOT/lib${PYTHONPATH:+:$PYTHONPATH}" '
             'exec python3 -P -m tool "$@"') if "(SEC-763)" in f], [])
 
+    def python_findings(self, body, prelude=""):
+        return [f for f in self.consumer(body, prelude)
+                if "run without -P or -I" in f]
+
+    def test_launchers_running_python_without_p(self):
+        caught = {
+            "python3 -c, as gyp's launcher was written":
+                'shell "mkdir -p $out/bin $out/share/gyp; printf \'#!/bin/sh'
+                '\\\\nprefix=$(CDPATH= cd -- \\"$(dirname -- \\"$0\\")/..\\" '
+                '&& pwd)\\\\nPYTHONPATH=\\"$prefix/share/gyp\\" exec python3 -c '
+                '\\"import gyp; gyp.script_main()\\" \\"$@\\"\\\\n\' > '
+                '$out/bin/gyp; chmod +x $out/bin/gyp"',
+            "-m": launcher('exec python3 -m tool "$@"'),
+            "an absolute interpreter": launcher(
+                'exec /usr/bin/python3 -m searx.webapp "$@"'),
+            "a versioned interpreter": launcher('exec python3.13 -c "x"'),
+            "a script path": launcher('exec python3 "$ROOT/lib/tool.py"'),
+            "other flags only": launcher('exec python3 -B -s -c "x"'),
+            "not exec'd": launcher('python3 -c "x"', 'exit $?'),
+            "a launcher line on its own":
+                'shell "printf \'%s\\\\n\' \'#!/bin/sh\' " & Lines & '
+                '" > $out/bin/t"\n'
+                'discard @["exec python3 -c \'import t; t.main()\' \\"$@\\""]',
+        }
+        for label, body in caught.items():
+            with self.subTest(label):
+                self.assertTrue(self.python_findings(body), body)
+
+    def test_launchers_running_python_with_p_or_i_pass(self):
+        for flags in ("-P", "-I", "-IP", "-BP", "-I -S -B", "-P -B"):
+            with self.subTest(flags):
+                self.assertEqual(self.python_findings(
+                    launcher(f'exec python3 {flags} -c "import t"')), [])
+        # As the catalog's launchers are written now.
+        self.assertEqual(self.python_findings(
+            'discard @["PYTHONPATH=\\"$GYP_ROOT/share/gyp\\" exec python3 -P '
+            '-c \'import gyp; gyp.script_main()\' \\"$@\\""]'), [])
+
+    def test_build_steps_running_python_pass(self):
+        # A build step runs in the source tree on purpose.
+        for body in ('shell "python3 setup.py build_ext --inplace"',
+                     'shell "python3 -m zipfile -e $extracted/w $out/x"',
+                     'shell "cd src && python3 -c \'import x\'"'):
+            with self.subTest(body):
+                self.assertEqual(self.python_findings(body), [])
+
+    def launcher_findings(self, body, form, prelude=""):
+        return [f for f in self.consumer(body, prelude)
+                if "launcher:" in f and form in f]
+
+    def test_python_entry_scripts(self):
+        form = "Python entry script"
+        for first in ("#!/usr/bin/env python3", "#!/usr/bin/python3",
+                      "#! /usr/bin/env python3.12", "#!/usr/bin/env -S python3 -B"):
+            with self.subTest(first):
+                self.assertTrue(self.launcher_findings(
+                    'shell """printf \'%s\\n\' \'' + first + '\' '
+                    '\'import tool; tool.main()\' > $out/bin/tool"""', form))
+        self.assertTrue(self.launcher_findings(
+            'discard', form, prelude='const Tool = ["#!/usr/bin/env python3", '
+            '"import tool", "tool.main()"]\n'))
+        for first in ("#!/usr/bin/env -S python3 -P", "#!/usr/bin/python3 -I",
+                      "#!/bin/sh"):
+            with self.subTest(first):
+                self.assertEqual(self.launcher_findings(
+                    'shell """printf \'%s\\n\' \'' + first + '\' '
+                    '\'import tool\' > $out/bin/tool"""', form), [])
+
+    def test_a_shipped_python_script_installed_as_a_command(self):
+        form = "installs a Python script"
+        for body in ('shell "install -m 755 tools/routel.py $out/sbin/routel"',
+                     'shell "cp $extracted/bin/tool.py \\"$out/bin/\\""',
+                     'shell "ln -s ../share/t/t.py $out/libexec/t"'):
+            with self.subTest(body):
+                self.assertTrue(self.launcher_findings(body, form))
+        for body in ('shell "cp tools/x.py $out/share/x/"',
+                     'shell "install -m 755 tool $out/bin/tool"'):
+            with self.subTest(body):
+                self.assertEqual(self.launcher_findings(body, form), [])
+
+    def test_a_launcher_passing_the_callers_search_path_on(self):
+        form = "with its empty entries"
+        for line in ('PYTHONPATH="$R/lib${PYTHONPATH:+:$PYTHONPATH}" exec '
+                     'python3 -P -m t',
+                     'export LD_LIBRARY_PATH="$R/lib:$LD_LIBRARY_PATH"',
+                     'export PERL5LIB="$R/lib${PERL5LIB:+:$PERL5LIB}"'):
+            with self.subTest(line):
+                self.assertTrue(self.launcher_findings(
+                    launcher('R=$(cd "$(dirname "$0")/.." && pwd) || exit 127',
+                             line), form))
+        # The caller's non-empty entries only, as launcher_root.nim's
+        # searchPathLines writes it.
+        self.assertEqual(self.launcher_findings(launcher(
+            'R=$(cd "$(dirname "$0")/.." && pwd) || exit 127',
+            'CALLER_PERL5LIB=$(IFS=:; set -f; for e in ${PERL5LIB-}; '
+            'do [ -z "$e" ] || printf ":%s" "$e"; done)',
+            'export PERL5LIB="$R/lib$CALLER_PERL5LIB"'), form), [])
+
+    def test_a_shared_launcher_helper_is_read_too(self):
+        # A launcher assembled in a helper module beside the recipes, as
+        # packages/source/module_root_launcher.nim does, is read like a
+        # recipe: its literal lines are checked.
+        (self.root / "launcher_helper.nim").write_text(
+            'proc lines*(): seq[string] =\n'
+            '  @["#!/bin/sh", "exec python3 -c \'import t; t.main()\'"]\n')
+        findings = [f for f in check_module_roots(self.root)
+                    if f.startswith("launcher_helper.nim:")]
+        self.assertTrue(any("without -P or -I" in f for f in findings),
+                        findings)
+
     # The SEC-755 cases are inherited; run them once, in the parent class.
     test_variants = test_loop_over_dependencies_as_searxng_wrote_it = None
     test_a_root_held_in_a_nim_constant = test_a_copy_in_a_helper_proc = None

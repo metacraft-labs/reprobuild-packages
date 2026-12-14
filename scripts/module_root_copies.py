@@ -22,6 +22,17 @@ path (`$0`): it fails where the script uses one without stopping when the
 computation comes back empty (`launcher_root.nim` emits the checked form),
 and where a search path such as `PYTHONPATH` can get an empty element.
 
+A fourth rule (SEC-755, SEC-763) keeps the working directory, and a
+script's own directory, off the module path of what the catalog installs:
+it fails a launcher that runs Python without `-P` or `-I`, a Python entry
+script whose `#!` line passes neither, a step that installs a `.py` file of
+the package as a command in bin, sbin or libexec, and a launcher that
+passes the caller's search path on with its empty entries (launcher_root.nim
+`searchPathLines` drops them). It reads launchers in recipes and in shared
+helper modules beside them alike; where a helper assembles a script from
+procs, only its literal lines are visible here, and the helper's users'
+recipe tests run the emitted script.
+
 A second rule keeps every module-root command on the shared helper
 (`pythonModuleRootCommands` in `packages/source/python_module_root.nim`)
 instead of a hand-written script that prints its tree.
@@ -1264,6 +1275,130 @@ def written_scripts(text: str) -> list[tuple[int, str]]:
 
 
 # --------------------------------------------------------------------------
+# Launchers that run Python (SEC-755, SEC-763): a script the catalog installs
+# must not let the working directory onto the module path. `python3 -c` and
+# `-m` put it first, and `python3 script.py` the script's directory, unless
+# the interpreter runs with `-P` (Python 3.11+) or `-I` (which implies `-P`
+# from 3.11 on). Any short-option cluster before the first `-c`, `-m` or
+# script operand counts, so `-IP`, `-I -S` and `-BP` pass. Build steps are
+# not launchers and are not held to this, except where one `exec`s Python,
+# which is how a launcher line reads when it is seen outside its script.
+
+PYTHON = re.compile(r"(?:.*/)?python(?:3(?:\.\d+)?)?")
+
+
+def python_without_p(script: str, exec_only: bool = False
+                     ) -> list[Finding]:
+    """Python runs in `script` without -P or -I. With `exec_only`, only
+    those a script hands itself over to with `exec`: a launcher line seen
+    on its own, outside its script."""
+    findings = []
+    for command in shell_commands(script):
+        words = strip_reserved(command.words)
+        while words and ASSIGNMENT.match(words[0]):
+            words = words[1:]
+        if exec_only and (not words or unquote(words[0]) != "exec"):
+            continue
+        while words and unquote(words[0]) in ("exec", "command", "env",
+                                              "nice"):
+            words = words[1:]
+            while words and (ASSIGNMENT.match(words[0]) or
+                             unquote(words[0]).startswith("-")):
+                words = words[1:]
+        if not words or not PYTHON.fullmatch(unquote(words[0])):
+            continue
+        flags = ""
+        for word in words[1:]:
+            bare = unquote(word)
+            if bare in ("-c", "-m") or not bare.startswith("-") or \
+                    bare.startswith("--"):
+                break
+            flags += bare[1:]
+            if "c" in bare[1:] or "m" in bare[1:]:
+                break
+        if "P" not in flags and "I" not in flags:
+            findings.append(Finding(
+                command.offset, f"`{unquote(words[0])}` run without -P or -I"))
+    return findings
+
+
+PYTHON_SHEBANG = re.compile(
+    r"#!\s*(?:\S*/)?(?:env\s+(?:-S\s+)?)?python(?:3(?:\.\d+)?)?(?P<rest>(?:\s.*)?)$")
+EXEC_DIRS = re.compile(r"/(?:s?bin|libexec)(?:/|\"?$)")
+
+
+def entry_script_findings(script: str) -> list[Finding]:
+    """A script that starts Python through its own `#!` line runs with its
+    directory first on the module path unless the line passes -P or -I."""
+    first = script.split("\n", 1)[0].strip()
+    match = PYTHON_SHEBANG.match(first)
+    if not match:
+        return []
+    flags = "".join(word[1:] for word in match["rest"].split()
+                    if word.startswith("-") and not word.startswith("--"))
+    if "P" in flags or "I" in flags:
+        return []
+    return [Finding(0, "Python entry script without -P or -I in its #! line")]
+
+
+def caller_path_findings(script: str, exports_only: bool = False
+                         ) -> list[Finding]:
+    """A launcher that passes the caller's search path on as it is keeps
+    the caller's empty entries, which stand for the working directory."""
+    findings = []
+    for command in shell_commands(script):
+        words = strip_reserved(command.words)
+        exported = bool(words) and words[0] == "export"
+        if exported:
+            words = words[1:]
+        if exports_only and not exported:
+            continue
+        for word in words:
+            match = ASSIGNMENT.match(word)
+            if not match:
+                break
+            name, value = match[1], match[2]
+            if name in SEARCH_PATHS and name in var_refs(value):
+                findings.append(Finding(
+                    command.offset,
+                    f"passes the caller's {name} on with its empty entries"))
+    return findings
+
+
+def shipped_python_installs(text: str) -> list[Finding]:
+    """A step that installs a `.py` file of the package as an executable in
+    bin, sbin or libexec."""
+    findings = []
+    for command in shell_commands(text):
+        words = strip_reserved(command.words)
+        if not words or unquote(words[0]) not in ("cp", "install", "ln",
+                                                  "mv"):
+            continue
+        operands = [w for w in words[1:] if not unquote(w).startswith("-")]
+        if len(operands) < 2:
+            continue
+        sources, target = operands[:-1], unquote(operands[-1])
+        if EXEC_DIRS.search(target) and any(
+                unquote(w).endswith(".py") for w in sources):
+            findings.append(Finding(
+                command.offset, "installs a Python script as an executable"))
+    return findings
+
+
+def launcher_scripts(fragments: list[Fragment]) -> list[tuple[Fragment, int,
+                                                              str]]:
+    """(fragment, offset, text) of each script the catalog installs: the
+    `printf` scripts steps write, and string arrays that start with `#!`."""
+    units = []
+    for fragment in fragments:
+        for base, text in written_scripts(fragment.text):
+            units.append((fragment, base, text))
+        if fragment.text.startswith("#!") and "\n" in fragment.text:
+            units.append((fragment, 0, fragment.text))
+    return units
+
+
+# --------------------------------------------------------------------------
 # The catalog.
 
 HAND_ROOT_COMMAND = re.compile(
@@ -1301,7 +1436,28 @@ def check_module_roots(root: Path) -> list[str]:
         analyzer = Analyzer(printers)
         seen = set()
         fragments = nim_strings(source)
-        for fragment in fragments + joined_arrays(fragments):
+        arrays = joined_arrays(fragments)
+        units = launcher_scripts(fragments + arrays)
+        for fragment in fragments:
+            units.append((fragment, -1, fragment.text))
+        for fragment, base, text in units:
+            launcher = base >= 0
+            found = python_without_p(text, exec_only=not launcher)
+            found += caller_path_findings(text, exports_only=not launcher)
+            if launcher:
+                found += entry_script_findings(text)
+            else:
+                found += shipped_python_installs(text)
+            for finding in found:
+                base = max(base, 0)
+                line = fragment.line_at(base)
+                key = (line, finding.form)
+                if key not in seen:
+                    seen.add(key)
+                    failures.append(
+                        f"{relative}:{line}: launcher: {finding.form} "
+                        "(SEC-755, SEC-763)")
+        for fragment in fragments + arrays:
             for finding in analyzer.run(fragment.text):
                 line = fragment.line_at(finding.offset)
                 key = (line, finding.form)
