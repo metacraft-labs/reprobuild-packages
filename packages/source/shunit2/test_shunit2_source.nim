@@ -8,23 +8,28 @@ import repro_project_dsl
 import ./repro
 
 suite "shunit2 source recipe":
-  test "pins the upstream tag as a git archive":
+  test "pins the tag's GitHub archive by its digest":
     let spec = registeredFetchSpec("shunit2Source")
     check spec.packageName == "shunit2Source"
-    check spec.kind == dfkGitArchive
-    check spec.url == "https://github.com/kward/shunit2.git"
-    check spec.gitRevision == "v2.1.8"
+    # A tarball, which the custom-shell fetch downloads and checks; it
+    # downloads a `gitUrl:` with curl too, which cannot fetch a clone URL.
+    check spec.kind == dfkTarball
+    check spec.url == Shunit2ArchiveUrl
+    check spec.url == "https://github.com/" &
+      "kward/shunit2/archive/refs/tags/v2.1.8.tar.gz"
+    check spec.gitRevision.len == 0
     check spec.hashAlg == dshaSha256
-    check spec.hashHex == Shunit2ArchiveSha256
-    check spec.hashHex.len == 64
-    check spec.extractStrip == 0
+    check spec.hashHex ==
+      "b2fed28ba7282e4878640395284e43f08a029a6c27632df73267c8043c71b60c"
+    # GitHub's tag archive has one top-level directory.
+    check spec.extractStrip == 1
 
   test "records the release for update-source":
     let versions = registeredVersions("shunit2Source")
     check versions.len == 1
     check versions[0].version == "2.1.8"
     check versions[0].sourceRevision == Shunit2Tag
-    check versions[0].sourceUrl == Shunit2GitUrl
+    check versions[0].sourceUrl == Shunit2ArchiveUrl
     check versions[0].sourceRepository == Shunit2Repository
 
   test "installs the one file, unmodified and executable, on PATH":

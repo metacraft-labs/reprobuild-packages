@@ -9,24 +9,28 @@ import repro_project_dsl
 import ./repro
 
 suite "shellspec source recipe":
-  test "pins the upstream tag as a git archive":
+  test "pins the tag's GitHub archive by its digest":
     let spec = registeredFetchSpec("shellspecSource")
     check spec.packageName == "shellspecSource"
-    check spec.kind == dfkGitArchive
-    check spec.url == "https://github.com/shellspec/shellspec.git"
-    # Upstream's tags have no `v` prefix.
-    check spec.gitRevision == "0.28.1"
+    # A tarball, which the custom-shell fetch downloads and checks; it
+    # downloads a `gitUrl:` with curl too, which cannot fetch a clone URL.
+    check spec.kind == dfkTarball
+    check spec.url == ShellspecArchiveUrl
+    check spec.url == "https://github.com/" &
+      "shellspec/shellspec/archive/refs/tags/0.28.1.tar.gz"
+    check spec.gitRevision.len == 0
     check spec.hashAlg == dshaSha256
-    check spec.hashHex == ShellspecArchiveSha256
-    check spec.hashHex.len == 64
-    check spec.extractStrip == 0
+    check spec.hashHex ==
+      "400d835466429a5fe6c77a62775a9173729d61dd43e05dfa893e8cf6cb511783"
+    # GitHub's tag archive has one top-level directory.
+    check spec.extractStrip == 1
 
   test "records the release for update-source":
     let versions = registeredVersions("shellspecSource")
     check versions.len == 1
     check versions[0].version == "0.28.1"
     check versions[0].sourceRevision == ShellspecTag
-    check versions[0].sourceUrl == ShellspecGitUrl
+    check versions[0].sourceUrl == ShellspecArchiveUrl
     check versions[0].sourceRepository == ShellspecRepository
 
   test "installs with upstream's Makefile under the usr tree":

@@ -23,17 +23,13 @@
 ##
 ## 2.1.8, the latest release (tag `v2.1.8`, commit
 ## `080159b303537888c5d41910b4d47a5002638e30`). Upstream publishes tags but no
-## release archives and no checksums, so the fetch is the git-archive form: a
-## shallow clone of the tag and `git archive --format=tar HEAD`. The SHA-256
-## below was computed over that archive, made from a clone downloaded for this
-## recipe; git 2.53.0 and git 2.43.0 write the same bytes, and the tag carries
-## no `export-subst` or `export-ignore` attribute.
-##
-## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
-## from a fetch cache seeded with the archive above: this engine's
-## custom-shell fetch downloads a `gitUrl:` source with curl rather than
-## cloning it. The installed `shunit2` ran a two-test suite
-## under sh and bash and failed a suite with a failing assertion.
+## release archives and no checksums, so the fetch is GitHub's archive of the
+## tag, `https://github.com/kward/shunit2/archive/refs/tags/v2.1.8.tar.gz`,
+## with its one top-level directory stripped. The SHA-256 below was computed
+## over that archive, downloaded twice on 2026-12-14 with the same digest both
+## times. The tag and commit named here are documentation: what the recipe
+## pins is the tag's archive by that digest, so an archive whose bytes change,
+## for a moved tag or otherwise, fails the fetch.
 
 import repro_project_dsl
 
@@ -41,12 +37,14 @@ const
   Shunit2Version* = "2.1.8"
   Shunit2Tag* = "v" & Shunit2Version
   Shunit2Repository* = "https://github.com/kward/shunit2"
-  Shunit2GitUrl* = Shunit2Repository & ".git"
+  Shunit2ArchiveUrl* =
+    Shunit2Repository & "/archive/refs/tags/" & Shunit2Tag & ".tar.gz"
+    ## GitHub's archive of the tag, holding one top-level directory.
   Shunit2Commit* = "080159b303537888c5d41910b4d47a5002638e30"
-    ## The commit the tag names. Recorded for review; the fetch pins the tag,
-    ## and the digest below pins what the tag must still resolve to.
+    ## The commit the tag names, recorded as documentation only: the fetch
+    ## names the tag, and the SHA-256 below is what is pinned.
   Shunit2ArchiveSha256* =
-    "ef79bf3342650f446b52576d49b99e1fc53cacb051057c703a5b53060d298dde"
+    "b2fed28ba7282e4878640395284e43f08a029a6c27632df73267c8043c71b60c"
   Shunit2NativeBuildDeps* = [
     "sh",
     "coreutils",
@@ -63,15 +61,14 @@ package shunit2Source:
   versions:
     "2.1.8":
       sourceRevision = Shunit2Tag
-      sourceUrl = Shunit2GitUrl
+      sourceUrl = Shunit2ArchiveUrl
       sourceRepository = Shunit2Repository
 
   fetch:
-    gitUrl: Shunit2GitUrl
-    gitRevision: Shunit2Tag
+    url: Shunit2ArchiveUrl
     sha256: Shunit2ArchiveSha256
-    # `git archive` writes no top-level directory, so nothing is stripped.
-    extractStrip: 0
+    # The archive's one top-level directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     "sh"

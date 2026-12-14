@@ -23,17 +23,14 @@
 ##
 ## 0.3.0, the latest release (tag `v0.3.0`, commit
 ## `24a72e14349690bcbf7c151b9d2d1cdd32d36eb1`). Upstream publishes tags but no
-## release archives and no checksums, so the fetch is the git-archive form: a
-## shallow clone of the tag and `git archive --format=tar HEAD`. The SHA-256
-## below was computed over that archive, made from a clone downloaded for this
-## recipe; git 2.53.0 and git 2.43.0 write the same bytes, and the tag carries
-## no `export-subst` or `export-ignore` attribute that could vary them.
-##
-## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
-## from a fetch cache seeded with the archive above: this engine's
-## custom-shell fetch downloads a `gitUrl:` source with curl rather than
-## cloning it. A `.bats` file then loaded it with
-## `bats_load_library bats-support`.
+## release archives and no checksums, so the fetch is GitHub's archive of the
+## tag,
+## `https://github.com/bats-core/bats-support/archive/refs/tags/v0.3.0.tar.gz`,
+## with its one top-level directory stripped. The SHA-256 below was computed
+## over that archive, downloaded twice on 2026-12-14 with the same digest both
+## times. The tag and commit named here are documentation: what the recipe
+## pins is the tag's archive by that digest, so an archive whose bytes change,
+## for a moved tag or otherwise, fails the fetch.
 
 import repro_project_dsl
 
@@ -41,12 +38,14 @@ const
   BatsSupportVersion* = "0.3.0"
   BatsSupportTag* = "v" & BatsSupportVersion
   BatsSupportRepository* = "https://github.com/bats-core/bats-support"
-  BatsSupportGitUrl* = BatsSupportRepository & ".git"
+  BatsSupportArchiveUrl* =
+    BatsSupportRepository & "/archive/refs/tags/" & BatsSupportTag & ".tar.gz"
+    ## GitHub's archive of the tag, holding one top-level directory.
   BatsSupportCommit* = "24a72e14349690bcbf7c151b9d2d1cdd32d36eb1"
-    ## The commit the tag names. Recorded for review; the fetch pins the tag,
-    ## and the digest below pins what the tag must still resolve to.
+    ## The commit the tag names, recorded as documentation only: the fetch
+    ## names the tag, and the SHA-256 below is what is pinned.
   BatsSupportArchiveSha256* =
-    "a2a5c0f6ef6407ba620025181e557b5cc26af21f992004f907dda1259ae3e8aa"
+    "7815237aafeb42ddcc1b8c698fc5808026d33317d8701d5ec2396e9634e2918f"
   BatsSupportInstallDir* = "usr/lib/bats/bats-support"
     ## Relative to the install root: `bats_load_library bats-support` finds
     ## `<BATS_LIB_PATH entry>/bats-support/load.bash`.
@@ -59,15 +58,14 @@ package batsSupportSource:
   versions:
     "0.3.0":
       sourceRevision = BatsSupportTag
-      sourceUrl = BatsSupportGitUrl
+      sourceUrl = BatsSupportArchiveUrl
       sourceRepository = BatsSupportRepository
 
   fetch:
-    gitUrl: BatsSupportGitUrl
-    gitRevision: BatsSupportTag
+    url: BatsSupportArchiveUrl
     sha256: BatsSupportArchiveSha256
-    # `git archive` writes no top-level directory, so nothing is stripped.
-    extractStrip: 0
+    # The archive's one top-level directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     "sh"

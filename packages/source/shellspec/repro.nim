@@ -26,18 +26,13 @@
 ##
 ## 0.28.1, the latest release (tag `0.28.1`, commit
 ## `90e48c950239f3b8a9fdfa3e869592872c77b981`, 2021-01-11). Upstream publishes
-## no checksums, so the fetch is the git-archive form: a shallow clone of the
-## tag and `git archive --format=tar HEAD`. The SHA-256 below was computed
-## over that archive, made from a clone downloaded for this recipe; git 2.53.0
-## and git 2.43.0 write the same bytes, and the tag's `.gitattributes` sets
-## line endings and text detection only (`* text=auto eol=lf`,
-## `helper/fixture/** -text`), no `export-subst` or `export-ignore`.
-##
-## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
-## from a fetch cache seeded with the archive above: this engine's
-## custom-shell fetch downloads a `gitUrl:` source with curl rather than
-## cloning it. The installed `shellspec --version` reported
-## 0.28.1, and it ran a spec under sh and bash.
+## no checksums, so the fetch is GitHub's archive of the tag,
+## `https://github.com/shellspec/shellspec/archive/refs/tags/0.28.1.tar.gz`,
+## with its one top-level directory stripped. The SHA-256 below was computed
+## over that archive, downloaded twice on 2026-12-14 with the same digest both
+## times. The tag and commit named here are documentation: what the recipe
+## pins is the tag's archive by that digest, so an archive whose bytes change,
+## for a moved tag or otherwise, fails the fetch.
 
 import repro_project_dsl
 
@@ -46,12 +41,14 @@ const
   ShellspecTag* = ShellspecVersion
     ## Upstream's tags carry no `v` prefix.
   ShellspecRepository* = "https://github.com/shellspec/shellspec"
-  ShellspecGitUrl* = ShellspecRepository & ".git"
+  ShellspecArchiveUrl* =
+    ShellspecRepository & "/archive/refs/tags/" & ShellspecTag & ".tar.gz"
+    ## GitHub's archive of the tag, holding one top-level directory.
   ShellspecCommit* = "90e48c950239f3b8a9fdfa3e869592872c77b981"
-    ## The commit the tag names. Recorded for review; the fetch pins the tag,
-    ## and the digest below pins what the tag must still resolve to.
+    ## The commit the tag names, recorded as documentation only: the fetch
+    ## names the tag, and the SHA-256 below is what is pinned.
   ShellspecArchiveSha256* =
-    "b336dd9b39cda7afba0b9e240809e900dda8c62693b6dd237bca859e2cfa0ca4"
+    "400d835466429a5fe6c77a62775a9173729d61dd43e05dfa893e8cf6cb511783"
   ShellspecNativeBuildDeps* = [
     "sh",
     "make",
@@ -67,15 +64,14 @@ package shellspecSource:
   versions:
     "0.28.1":
       sourceRevision = ShellspecTag
-      sourceUrl = ShellspecGitUrl
+      sourceUrl = ShellspecArchiveUrl
       sourceRepository = ShellspecRepository
 
   fetch:
-    gitUrl: ShellspecGitUrl
-    gitRevision: ShellspecTag
+    url: ShellspecArchiveUrl
     sha256: ShellspecArchiveSha256
-    # `git archive` writes no top-level directory, so nothing is stripped.
-    extractStrip: 0
+    # The archive's one top-level directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     "sh"

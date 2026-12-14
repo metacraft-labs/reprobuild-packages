@@ -29,17 +29,14 @@
 ##
 ## 2.2.4, the latest release (tag `v2.2.4`, commit
 ## `f1e9280eaae8f86cbe278a687e6ba755bc802c1a`). Upstream publishes tags but no
-## release archives and no checksums, so the fetch is the git-archive form: a
-## shallow clone of the tag and `git archive --format=tar HEAD`. The SHA-256
-## below was computed over that archive, made from a clone downloaded for this
-## recipe; git 2.53.0 and git 2.43.0 write the same bytes, and the tag carries
-## no `export-subst` or `export-ignore` attribute.
-##
-## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
-## from a fetch cache seeded with the archive above: this engine's
-## custom-shell fetch downloads a `gitUrl:` source with curl rather than
-## cloning it. A `.bats` file then loaded it with
-## `bats_load_library bats-assert`, and a failing assertion printed its report.
+## release archives and no checksums, so the fetch is GitHub's archive of the
+## tag,
+## `https://github.com/bats-core/bats-assert/archive/refs/tags/v2.2.4.tar.gz`,
+## with its one top-level directory stripped. The SHA-256 below was computed
+## over that archive, downloaded twice on 2026-12-14 with the same digest both
+## times. The tag and commit named here are documentation: what the recipe
+## pins is the tag's archive by that digest, so an archive whose bytes change,
+## for a moved tag or otherwise, fails the fetch.
 
 import repro_project_dsl
 
@@ -47,12 +44,14 @@ const
   BatsAssertVersion* = "2.2.4"
   BatsAssertTag* = "v" & BatsAssertVersion
   BatsAssertRepository* = "https://github.com/bats-core/bats-assert"
-  BatsAssertGitUrl* = BatsAssertRepository & ".git"
+  BatsAssertArchiveUrl* =
+    BatsAssertRepository & "/archive/refs/tags/" & BatsAssertTag & ".tar.gz"
+    ## GitHub's archive of the tag, holding one top-level directory.
   BatsAssertCommit* = "f1e9280eaae8f86cbe278a687e6ba755bc802c1a"
-    ## The commit the tag names. Recorded for review; the fetch pins the tag,
-    ## and the digest below pins what the tag must still resolve to.
+    ## The commit the tag names, recorded as documentation only: the fetch
+    ## names the tag, and the SHA-256 below is what is pinned.
   BatsAssertArchiveSha256* =
-    "84b17dfab8a775590fa220c533952c57a1bca8f91df7b59ae94b1dec1e6e8343"
+    "e305df20c4c36cba4570e10f1cd824efb1ae71d88b5ef474550781ebee04192f"
   BatsAssertInstallDir* = "usr/lib/bats/bats-assert"
   BatsAssertNativeBuildDeps* = [
     "sh",
@@ -69,15 +68,14 @@ package batsAssertSource:
   versions:
     "2.2.4":
       sourceRevision = BatsAssertTag
-      sourceUrl = BatsAssertGitUrl
+      sourceUrl = BatsAssertArchiveUrl
       sourceRepository = BatsAssertRepository
 
   fetch:
-    gitUrl: BatsAssertGitUrl
-    gitRevision: BatsAssertTag
+    url: BatsAssertArchiveUrl
     sha256: BatsAssertArchiveSha256
-    # `git archive` writes no top-level directory, so nothing is stripped.
-    extractStrip: 0
+    # The archive's one top-level directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     "sh"

@@ -9,24 +9,28 @@ import repro_project_dsl
 import ./repro
 
 suite "bats-support source recipe":
-  test "pins the upstream tag as a git archive":
+  test "pins the tag's GitHub archive by its digest":
     let spec = registeredFetchSpec("batsSupportSource")
     check spec.packageName == "batsSupportSource"
-    check spec.kind == dfkGitArchive
-    check spec.url == "https://github.com/bats-core/bats-support.git"
-    check spec.gitRevision == "v0.3.0"
+    # A tarball, which the custom-shell fetch downloads and checks; it
+    # downloads a `gitUrl:` with curl too, which cannot fetch a clone URL.
+    check spec.kind == dfkTarball
+    check spec.url == BatsSupportArchiveUrl
+    check spec.url == "https://github.com/" &
+      "bats-core/bats-support/archive/refs/tags/v0.3.0.tar.gz"
+    check spec.gitRevision.len == 0
     check spec.hashAlg == dshaSha256
-    check spec.hashHex == BatsSupportArchiveSha256
-    check spec.hashHex.len == 64
-    # `git archive` has no top-level directory to strip.
-    check spec.extractStrip == 0
+    check spec.hashHex ==
+      "7815237aafeb42ddcc1b8c698fc5808026d33317d8701d5ec2396e9634e2918f"
+    # GitHub's tag archive has one top-level directory.
+    check spec.extractStrip == 1
 
   test "records the release for update-source":
     let versions = registeredVersions("batsSupportSource")
     check versions.len == 1
     check versions[0].version == "0.3.0"
     check versions[0].sourceRevision == BatsSupportTag
-    check versions[0].sourceUrl == BatsSupportGitUrl
+    check versions[0].sourceUrl == BatsSupportArchiveUrl
     check versions[0].sourceRepository == BatsSupportRepository
 
   test "declares the tools its install steps run, and no runtime dependency":

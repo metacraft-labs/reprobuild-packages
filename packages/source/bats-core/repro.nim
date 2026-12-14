@@ -32,18 +32,14 @@
 ##
 ## 1.14.0, the latest release (tag `v1.14.0`, commit
 ## `eb7f42f8d608ac693d7a4b67474f6714ea68cfc5`, 2026-07-21). Upstream publishes
-## tags but no release archives and no checksums, so the fetch is the
-## git-archive form: a shallow clone of the tag and `git archive --format=tar
-## HEAD`. The SHA-256 below was computed over that archive, made from a clone
-## downloaded for this recipe; git 2.53.0 and git 2.43.0 write the same bytes,
-## and the tag's `.gitattributes` sets only line endings (`*.sh` and
-## `libexec/*` as LF), no `export-subst` or `export-ignore`.
-##
-## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
-## from a fetch cache seeded with the archive above: this engine's
-## custom-shell fetch downloads a `gitUrl:` source with curl rather than
-## cloning it. The installed `bats --version` reported
-## 1.14.0, and it ran a `.bats` file using bats-support and bats-assert.
+## tags but no release archives and no checksums, so the fetch is GitHub's
+## archive of the tag,
+## `https://github.com/bats-core/bats-core/archive/refs/tags/v1.14.0.tar.gz`,
+## with its one top-level directory stripped. The SHA-256 below was computed
+## over that archive, downloaded twice on 2026-12-14 with the same digest both
+## times. The tag and commit named here are documentation: what the recipe
+## pins is the tag's archive by that digest, so an archive whose bytes change,
+## for a moved tag or otherwise, fails the fetch.
 
 import repro_project_dsl
 
@@ -51,12 +47,14 @@ const
   BatsCoreVersion* = "1.14.0"
   BatsCoreTag* = "v" & BatsCoreVersion
   BatsCoreRepository* = "https://github.com/bats-core/bats-core"
-  BatsCoreGitUrl* = BatsCoreRepository & ".git"
+  BatsCoreArchiveUrl* =
+    BatsCoreRepository & "/archive/refs/tags/" & BatsCoreTag & ".tar.gz"
+    ## GitHub's archive of the tag, holding one top-level directory.
   BatsCoreCommit* = "eb7f42f8d608ac693d7a4b67474f6714ea68cfc5"
-    ## The commit the tag names. Recorded for review; the fetch pins the tag,
-    ## and the digest below pins what the tag must still resolve to.
+    ## The commit the tag names, recorded as documentation only: the fetch
+    ## names the tag, and the SHA-256 below is what is pinned.
   BatsCoreArchiveSha256* =
-    "4d6d22b88ec983ed39813b52e8d208a234c4277ccc1793f2141abb9027bdb87b"
+    "bb537b70b15b732f6d8827dd6578e3d8ce166636ce1f18ea9a074184fcce9177"
   BatsCoreBaseLibdir* = "lib"
     ## `install.sh`'s second argument, upstream's default.
   BatsCoreNativeBuildDeps* = [
@@ -74,15 +72,14 @@ package batsCoreSource:
   versions:
     "1.14.0":
       sourceRevision = BatsCoreTag
-      sourceUrl = BatsCoreGitUrl
+      sourceUrl = BatsCoreArchiveUrl
       sourceRepository = BatsCoreRepository
 
   fetch:
-    gitUrl: BatsCoreGitUrl
-    gitRevision: BatsCoreTag
+    url: BatsCoreArchiveUrl
     sha256: BatsCoreArchiveSha256
-    # `git archive` writes no top-level directory, so nothing is stripped.
-    extractStrip: 0
+    # The archive's one top-level directory.
+    extractStrip: 1
 
   nativeBuildDeps:
     ## `install.sh` is a Bash script.
