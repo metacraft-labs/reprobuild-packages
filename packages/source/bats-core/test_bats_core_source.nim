@@ -17,6 +17,7 @@ import std/[os, sequtils, strtabs, strutils, tempfiles, unittest]
 import repro_core/ambient_execution
 import repro_project_dsl
 
+import ../usr_tree_launcher
 import ./repro
 
 const
@@ -126,8 +127,30 @@ suite "bats-core source recipe":
     check rows[1].command == replaceLineCommand(
       "$out/usr/libexec/bats-core/bats", BatsCoreUpstreamLibPathLine,
       BatsCoreLibPathLine)
-    check rows[2].command ==
-      "mkdir -p \"$out/bin\" && ln -sf ../usr/bin/bats \"$out/bin/bats\""
+    check rows[2].command == writeUsrTreeLauncher("bats")
+
+  test "runs from bin/bats, its staged copy and the install mirror":
+    let root = createTempDir("repro-bats-", "")
+    defer: removeDir(root)
+    let built = buildStub(root)
+    check built.ok
+    let launcher = built.prefix / "bin" / "bats"
+    check not symlinkExists(launcher)
+    let direct = runBats([launcher])
+    check direct.code == 0
+    check direct.output == libPathLine(built.prefix / "usr")
+    # The custom-shell convention copies `$out/bin/bats` to
+    # `.repro/output/bats/bats` and `$out/usr` to `.repro/output/install/usr`.
+    let output = root / "output"
+    createDir(output / "bats")
+    copyFileWithPermissions(launcher, output / "bats" / "bats")
+    createDir(output / "install")
+    copyDirWithPermissions(built.prefix / "usr", output / "install" / "usr")
+    let mirror = output / "install" / "usr"
+    for bats in [output / "bats" / "bats", mirror / "bin" / "bats"]:
+      let run = runBats([bats])
+      check run.code == 0
+      check run.output == libPathLine(mirror)
 
   test "defaults BATS_LIB_PATH to the tree's own usr/lib/bats":
     let root = createTempDir("repro-bats-", "")

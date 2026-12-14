@@ -286,6 +286,7 @@ const sourceTestFiles* = [
   "packages/source/tar/test_tar_source.nim",
   "packages/source/test_autotools_configure_tools.nim",
   "packages/source/test_source_recipe_paths.nim",
+  "packages/source/test_usr_tree_launcher.nim",
   "packages/source/tinysparql/test_tinysparql_source.nim",
   "packages/source/tree-sitter-runtime/test_tree_sitter_runtime_source.nim",
   "packages/source/upower/test_upower_source.nim",

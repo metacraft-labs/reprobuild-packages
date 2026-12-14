@@ -22,6 +22,12 @@
 ## `--jobs`, `flock` or `shlock` for its semaphores, `tput` for the terminal
 ## width, `hostname` for the JUnit formatter and `ps`/`pkill` for timeouts.
 ##
+## `$out/bin/bats` is a launcher that runs `usr/bin/bats` of its own tree,
+## as `packages/source/usr_tree_launcher.nim` describes, so the copy of it
+## that the custom-shell convention stages runs the install mirror's
+## `usr/bin/bats`; it resolves its own path with `readlink`, a runtime
+## dependency.
+##
 ## Nixpkgs' only override argument, `doInstallCheck` (default on), gates the
 ## upstream test suite in `passthru.tests`, not the build, and Spack declares
 ## no variants, so this recipe declares no options.
@@ -60,6 +66,8 @@
 
 import repro_project_dsl
 
+import ../usr_tree_launcher
+
 const
   BatsCoreVersion* = "1.14.0"
   BatsCoreTag* = "v" & BatsCoreVersion
@@ -96,6 +104,7 @@ const
     "coreutils",
     "find",
     "grep",
+    "readlink",
   ]
 
 proc replaceLineCommand*(path, old, new: string): string =
@@ -144,14 +153,15 @@ package batsCoreSource:
       # the upstream line occurs exactly once.
       shell replaceLineCommand("$out/usr/libexec/bats-core/bats",
         BatsCoreUpstreamLibPathLine, BatsCoreLibPathLine)
-      # The custom-shell convention stages `$out/bin/<member>` by copying the
-      # file this link names, which is the launcher alone. The install
-      # mirror carries the whole `$out/usr` tree, where `usr/bin/bats` finds
-      # `usr/libexec/bats-core` from its own resolved path.
-      shell "mkdir -p \"$out/bin\" && ln -sf ../usr/bin/bats \"$out/bin/bats\""
+      # `$out/bin/bats`, which the custom-shell convention stages as one
+      # file: a launcher that runs `usr/bin/bats` of its own tree, or of the
+      # install mirror beside its staged copy (`usr_tree_launcher`).
+      shell writeUsrTreeLauncher("bats")
 
   runtimeDeps:
     "bash >=3.2"
     "coreutils"
     "find"
     "grep"
+    ## `bats` and the `$out/bin/bats` launcher resolve their own paths.
+    "readlink"

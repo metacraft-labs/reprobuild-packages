@@ -17,8 +17,17 @@
 ## has no package. Nixpkgs' `passthru.tests` run upstream's spec suite under
 ## several shells; its main build runs none, and neither does this recipe.
 ##
-## At run time it needs a POSIX `sh` and coreutils (`date`, `ls`, `mkdir`,
-## `od`, `rm`, `sleep`, `sort`). The release also attaches
+## Upstream's stub is run by its real path: run through a symbolic link
+## from another directory, it looks for `../lib/shellspec` beside the link.
+## `$out/bin/shellspec` is therefore a launcher that resolves its own path
+## and runs `usr/bin/shellspec` of its own tree by that tree's real path, as
+## `packages/source/usr_tree_launcher.nim` describes; the copy of it that the
+## custom-shell convention stages runs the install mirror's
+## `usr/bin/shellspec` the same way.
+##
+## At run time it needs a POSIX `sh`, coreutils (`date`, `ls`, `mkdir`,
+## `od`, `rm`, `sleep`, `sort`) and, for the launcher, `readlink`. The
+## release also attaches
 ## `shellspec-dist.tar.gz`, the same runtime files without the Makefile and
 ## the launcher; this recipe builds from the tag instead, like Nixpkgs.
 ##
@@ -35,6 +44,8 @@
 ## for a moved tag or otherwise, fails the fetch.
 
 import repro_project_dsl
+
+import ../usr_tree_launcher
 
 const
   ShellspecVersion* = "0.28.1"
@@ -58,6 +69,7 @@ const
   ShellspecRuntimeDeps* = [
     "sh",
     "coreutils",
+    "readlink",
   ]
 
 package shellspecSource:
@@ -87,12 +99,14 @@ package shellspecSource:
   executable shellspec:
     build:
       shell "make install PREFIX=\"$out/usr\""
-      # The custom-shell convention stages `$out/bin/<member>` by copying the
-      # file this link names, which is upstream's stub alone. The stub runs
-      # `${0%/*}/../lib/shellspec/shellspec`, so it works from the install
-      # mirror, which carries the whole `$out/usr` tree.
-      shell "mkdir -p \"$out/bin\" && ln -sf ../usr/bin/shellspec \"$out/bin/shellspec\""
+      # `$out/bin/shellspec`, which the custom-shell convention stages as
+      # one file: a launcher that runs `usr/bin/shellspec` of its own tree,
+      # or of the install mirror beside its staged copy, by its real path,
+      # which upstream's stub needs (`usr_tree_launcher`).
+      shell writeUsrTreeLauncher("shellspec")
 
   runtimeDeps:
     "sh"
     "coreutils"
+    ## The `$out/bin/shellspec` launcher resolves its own path.
+    "readlink"
