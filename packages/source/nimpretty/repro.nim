@@ -60,10 +60,8 @@ package nimprettySource:
     "gcc >=11"
     "sh"
     "cp"
-    "find"
     "mkdir"
     "rm"
-    "ln"
     ## What the pinned fetches of the fork's archives run.
     "curl"
     "sha256sum"
@@ -81,8 +79,7 @@ package nimprettySource:
     setCurrentOwningPackageOverride("nimprettySource")
     try:
       emitNimToolBuild("nimprettySource", "nimpretty", nimToolsNimArchives(),
-        nimprettyBuildScript, "bin/nimpretty", ["sh", "nim", "gcc", "cp",
-          "mkdir", "rm"])
+        nimprettyBuildScript, "bin/nimpretty", NimToolBuildTools)
     finally:
       clearCurrentOwningPackageOverride()
 

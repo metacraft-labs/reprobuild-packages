@@ -18,9 +18,13 @@
 ## release, its last): ``-d:usePcreHeader`` makes the wrapper bind
 ## ``<pcre.h>`` at compile time, and the compile links ``-lpcre`` from the
 ## sibling's install tree. The binary then records ``libpcre.so.1`` as a
-## needed library, and the install mirror sets its run path to the
-## ``pcre`` sibling's ``lib/``, the way every catalog recipe reaches a
-## sibling's libraries. Upstream's own Linux binaries link PCRE statically
+## needed library, and the link records that tree's ``lib/`` as its run
+## path (``-Wl,-rpath``), the first place the loader looks. That run path is
+## the ``pcre`` sibling's install mirror, an absolute path in this checkout,
+## as the install mirror's run-path patch records sibling libraries; the
+## engine relocates such entries when it restores an install tree
+## elsewhere. The build stops if that tree holds no ``pcre.h`` and
+## ``libpcre.so``, rather than compile against a host PCRE. Upstream's own Linux binaries link PCRE statically
 ## for the same reason, Spack's ``nim`` adds PCRE's directory to the run
 ## path of the programs that use it, and Nixpkgs, which no longer carries
 ## PCRE1, does not build nimgrep. The install tree is the one binary,
@@ -44,28 +48,23 @@ const
   NimgrepNativeBuildDeps* = NimToolNativeBuildDeps
   NimgrepBuildDeps* = ["pcre"]
     ## The catalog's PCRE1 recipe, linked at build time (see the header).
-  NimgrepPcreFlags* = ["-d:usePcreHeader",
-    "--passC:-Wno-error=incompatible-pointer-types"]
+  NimgrepPcreFlags* = NimToolPcreDefines
     ## Bind ``<pcre.h>`` at compile time instead of loading PCRE by name.
-    ## The wrapper's object types and ``char **`` arguments differ from the
-    ## header's in pointer type only, which GCC 14 and later reject by
-    ## default; the second flag keeps that a warning.
 
 proc nimgrepBuildScript*(buildDir, sourcesDir, pcrePrefix: string): string =
   ## The build edge's program: assemble the fork's tree, compile nimgrep
   ## against the PCRE1 installed under `pcrePrefix` (``include/pcre.h``,
-  ## ``lib/libpcre.so``) and stage it as
+  ## ``lib/libpcre.so``, also its run path) and stage it as
   ## `<buildDir>/destdir/usr/bin/nimgrep`. Exposed for the tests.
   let srcRoot = buildDir / "src"
   let tree = srcRoot / "nim"
   let dest = buildDir / "destdir" / "usr" / "bin"
   var flags = @["-d:release"]
   flags.add(NimgrepPcreFlags)
-  flags.add("--passC:-I" & pcrePrefix / "include")
-  flags.add("--passL:-L" & pcrePrefix / "lib")
-  flags.add("--passL:-lpcre")
+  flags.add(nimToolLinkFlags(pcrePrefix, "pcre"))
   result = "set -e; rm -rf " & shellQuote(buildDir) & "; "
   result.add(nimTreeSetup(sourcesDir, tree))
+  result.add(nimToolLibraryCheck(pcrePrefix, "pcre.h", "pcre"))
   result.add(nimToolCompile(tree, srcRoot, tree, buildDir / "nimcache",
     "bin/nimgrep", "tools/nimgrep.nim", flags))
   result.add("mkdir -p " & shellQuote(dest) & "; ")
@@ -85,10 +84,8 @@ package nimgrepSource:
     "gcc >=11"
     "sh"
     "cp"
-    "find"
     "mkdir"
     "rm"
-    "ln"
     ## What the pinned fetches of the fork's archives run.
     "curl"
     "sha256sum"
@@ -113,7 +110,7 @@ package nimgrepSource:
       proc script(buildDir, sourcesDir: string): string =
         nimgrepBuildScript(buildDir, sourcesDir, pcrePrefix)
       emitNimToolBuild("nimgrepSource", "nimgrep", nimToolsNimArchives(),
-        script, "bin/nimgrep", ["sh", "nim", "gcc", "cp", "mkdir", "rm"])
+        script, "bin/nimgrep", NimToolBuildTools)
     finally:
       clearCurrentOwningPackageOverride()
 

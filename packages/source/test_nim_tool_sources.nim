@@ -29,8 +29,8 @@ suite "Nim tool sources":
     let archives = nimToolsNimArchives()
     check archives.len == 6
     check archives[0] == nimFork.NimForkSource
-    for i, (_, archive) in nimFork.NimForkDist:
-      check archives[i + 1] == archive
+    for i in 0 ..< nimFork.NimForkDist.len:
+      check archives[i + 1] == nimFork.NimForkDist[i][1]
 
   test "the fetches' decompressor is declared beside the compiler":
     for tool in ["nim >=2.3", "gcc >=11", "curl", "sha256sum", "tar", "gzip",
@@ -71,6 +71,17 @@ suite "Nim tool sources":
       "'/b/destdir/usr/nim'/; " in fork
     check "find '/b/destdir/usr/nim' -xtype l -delete; " in stage
     check "find '/b/destdir/usr/nim' -xtype l -delete; " in fork
+
+  test "a linked library comes from its install tree, which is the run path":
+    check nimToolLinkFlags("/p/usr", "pcre") == @["--passC:-I/p/usr/include",
+      "--passL:-L/p/usr/lib", "--passL:-lpcre", "--passL:-Wl,-rpath,/p/usr/lib"]
+    check "-d:usePcreHeader" in NimToolPcreDefines
+
+  test "a linked sibling that was not built stops the build":
+    check nimToolLibraryCheck("/p/usr", "pcre.h", "pcre") ==
+      "test -f '/p/usr/include/pcre.h' && test -e '/p/usr/lib/libpcre.so' " &
+      "|| { echo 'missing /p/usr/include/pcre.h or /p/usr/lib/libpcre.so: " &
+      "build the pcre recipe first' >&2; exit 1; }; "
 
   test "a shell word survives a single quote":
     check shellQuote("a'b") == "'a'\\''b'"

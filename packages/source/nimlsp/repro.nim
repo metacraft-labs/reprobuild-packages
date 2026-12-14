@@ -34,6 +34,10 @@
 ## config. Not built: ``nimlsp_debug``, upstream's second program, which is
 ## the same server with request logging compiled in.
 ##
+## Libraries: it links ``libzstd`` and PCRE1 from the catalog's ``zstd``
+## and ``pcre`` recipes, with their ``lib/`` as its run path (see
+## ``../nim_tool_sources.nim``).
+##
 ## Layout: nimlsp hands nimsuggest a Nim prefix (``config/nim.cfg`` and
 ## ``lib/``) to analyse projects with. Upstream bakes the compile-time
 ## ``explicitSourcePath`` in as the default, which here would be a path in
@@ -54,6 +58,7 @@ import repro_project_dsl
 import repro_dsl_stdlib/operations/pinned_fetch
 
 import ../nim_tool_sources
+import ../source_recipe_paths
 
 const
   NimlspVersion* = "0.4.8"
@@ -89,7 +94,7 @@ const
     ## The line of `src/nimlsp.nim` that sets the default Nim prefix ...
   NimlspRelocatedPathLine* = "var nimpath = getAppDir().parentDir"
     ## ... and what the build makes of it.
-  NimlspNativeBuildDeps* = @NimToolNativeBuildDeps & @["grep", "sed"]
+  NimlspNativeBuildDeps* = @NimPrefixToolNativeBuildDeps & @["grep", "sed"]
 
 proc nimlspArchives*(): seq[PinnedArchive] =
   result = @[NimlspSource]
@@ -97,7 +102,8 @@ proc nimlspArchives*(): seq[PinnedArchive] =
     result.add(archive)
   result.add(nimToolsNimArchives())
 
-proc nimlspBuildScript*(buildDir, sourcesDir: string): string =
+proc nimlspBuildScript*(buildDir, sourcesDir, pcrePrefix,
+                        zstdPrefix: string): string =
   ## The build edge's program: lay nimlsp, its three dependencies and the
   ## fork's tree out side by side, make the default Nim prefix relative to
   ## the binary, compile, and stage a Nim prefix under
@@ -126,11 +132,16 @@ proc nimlspBuildScript*(buildDir, sourcesDir: string): string =
   flags.add("-d:explicitSourcePath=" & tree)
   flags.add("--path:" & tree)
   flags.add(nimToolVendoredPathFlags(tree))
+  flags.add(NimToolPcreDefines)
+  flags.add(nimToolLinkFlags(pcrePrefix, "pcre"))
+  flags.add(nimToolLinkFlags(zstdPrefix, "zstd"))
   for (archive, subdir) in NimlspDeps:
     flags.add("--path:" & (if subdir.len > 0: srcRoot / archive.name / subdir
                            else: srcRoot / archive.name))
   result.add("mkdir -p " & shellQuote(dest / "bin") & " " &
     shellQuote(buildDir / "destdir" / "usr" / "bin") & "; ")
+  result.add(nimToolLibraryCheck(pcrePrefix, "pcre.h", "pcre"))
+  result.add(nimToolLibraryCheck(zstdPrefix, "zstd.h", "zstd"))
   result.add(nimToolCompile(lsp, srcRoot, tree, buildDir / "nimcache",
     dest / "bin" / "nimlsp", "src/nimlsp.nim", flags))
   result.add(nimRuntimeTreeStage(tree, dest))
@@ -150,9 +161,10 @@ package nimlspSource:
     "gcc >=11"
     "sh"
     "cp"
-    "find"
     "mkdir"
     "rm"
+    ## Staging the Nim prefix and its command link.
+    "find"
     "ln"
     ## What the pinned fetches of the GitHub archives run.
     "curl"
@@ -164,6 +176,11 @@ package nimlspSource:
     "grep"
     "sed"
 
+  buildDeps:
+    ## What the fork's compiler modules link (``../nim_tool_sources``).
+    "pcre"
+    "zstd"
+
   config:
     discard
 
@@ -173,9 +190,13 @@ package nimlspSource:
   build:
     setCurrentOwningPackageOverride("nimlspSource")
     try:
+      let pcrePrefix = sourcePackageInstallPath("pcre", "usr")
+      let zstdPrefix = sourcePackageInstallPath("zstd", "usr")
+      proc script(buildDir, sourcesDir: string): string =
+        nimlspBuildScript(buildDir, sourcesDir, pcrePrefix, zstdPrefix)
       emitNimToolBuild("nimlspSource", "nimlsp", nimlspArchives(),
-        nimlspBuildScript, "nim/bin/nimlsp", ["sh", "nim", "gcc", "cp",
-          "find", "mkdir", "rm", "ln", "grep", "sed"])
+        script, "nim/bin/nimlsp",
+        @NimPrefixToolBuildTools & @["grep", "sed"])
     finally:
       clearCurrentOwningPackageOverride()
 

@@ -34,6 +34,10 @@
 ## has two ``nimsuggest`` commands, and prefix order picks one. Pair this
 ## one with the fork compiler, not with the standard library's ``nim``.
 ##
+## Libraries: it links ``libzstd`` and PCRE1 from the catalog's ``zstd``
+## and ``pcre`` recipes, with their ``lib/`` as its run path (see
+## ``../nim_tool_sources.nim``).
+##
 ## Digests: the ``nim-fork`` recipe's (see ``../nim_tool_sources.nim``).
 
 import std/os
@@ -41,26 +45,33 @@ import std/os
 import repro_project_dsl
 
 import ../nim_tool_sources
+import ../source_recipe_paths
 
 const
   NimsuggestVersion* = NimToolsNimVersion
-  NimsuggestNativeBuildDeps* = NimToolNativeBuildDeps
+  NimsuggestNativeBuildDeps* = NimPrefixToolNativeBuildDeps
   NimsuggestDanger* = "-d:danger"
     ## koch's flag for nimsuggest (``bundleNimsuggest``): a release build
     ## without runtime checks, as upstream ships it.
 
-proc nimsuggestBuildScript*(buildDir, sourcesDir: string): string =
-  ## The build edge's program: assemble the fork's tree, compile nimsuggest,
-  ## and stage a Nim prefix under `<buildDir>/destdir/usr/nim`. Exposed for
-  ## the tests.
+proc nimsuggestBuildScript*(buildDir, sourcesDir, pcrePrefix,
+                            zstdPrefix: string): string =
+  ## The build edge's program: assemble the fork's tree, compile nimsuggest
+  ## against the PCRE1 and zstd installed under `pcrePrefix` and
+  ## `zstdPrefix`, and stage a Nim prefix under `<buildDir>/destdir/usr/nim`.
+  ## Exposed for the tests.
   let srcRoot = buildDir / "src"
   let tree = srcRoot / "nim"
   let prefix = buildDir / "destdir" / "usr" / "nim"
   result = "set -e; rm -rf " & shellQuote(buildDir) & "; "
   result.add(nimTreeSetup(sourcesDir, tree))
+  result.add(nimToolLibraryCheck(pcrePrefix, "pcre.h", "pcre"))
+  result.add(nimToolLibraryCheck(zstdPrefix, "zstd.h", "zstd"))
   result.add(nimToolCompile(tree, srcRoot, tree, buildDir / "nimcache",
     "bin/nimsuggest", "nimsuggest/nimsuggest.nim",
-    [NimsuggestDanger, "--path:" & tree]))
+    @[NimsuggestDanger, "--path:" & tree] & @NimToolPcreDefines &
+      nimToolLinkFlags(pcrePrefix, "pcre") &
+      nimToolLinkFlags(zstdPrefix, "zstd")))
   result.add("mkdir -p " & shellQuote(prefix / "bin") & " " &
     shellQuote(buildDir / "destdir" / "usr" / "bin") & "; ")
   result.add("cp " & shellQuote(tree / "bin" / "nimsuggest") & " " &
@@ -82,9 +93,10 @@ package nimsuggestSource:
     "gcc >=11"
     "sh"
     "cp"
-    "find"
     "mkdir"
     "rm"
+    ## Staging the Nim prefix and its command link.
+    "find"
     "ln"
     ## What the pinned fetches of the fork's archives run.
     "curl"
@@ -92,6 +104,11 @@ package nimsuggestSource:
     "tar"
     "gzip"
     "mv"
+
+  buildDeps:
+    ## What the fork's compiler modules link (``../nim_tool_sources``).
+    "pcre"
+    "zstd"
 
   config:
     discard
@@ -102,9 +119,12 @@ package nimsuggestSource:
   build:
     setCurrentOwningPackageOverride("nimsuggestSource")
     try:
+      let pcrePrefix = sourcePackageInstallPath("pcre", "usr")
+      let zstdPrefix = sourcePackageInstallPath("zstd", "usr")
+      proc script(buildDir, sourcesDir: string): string =
+        nimsuggestBuildScript(buildDir, sourcesDir, pcrePrefix, zstdPrefix)
       emitNimToolBuild("nimsuggestSource", "nimsuggest", nimToolsNimArchives(),
-        nimsuggestBuildScript, "nim/bin/nimsuggest", ["sh", "nim", "gcc",
-          "cp", "find", "mkdir", "rm", "ln"])
+        script, "nim/bin/nimsuggest", NimPrefixToolBuildTools)
     finally:
       clearCurrentOwningPackageOverride()
 

@@ -7,6 +7,7 @@ import std/[sequtils, strutils, unittest]
 import repro_project_dsl
 
 import ../nim_tool_sources
+import ../nim_tool_test_support
 import ./repro
 import "../../interfaces/nimpretty/repro" as nimprettyInterface
 
@@ -52,3 +53,29 @@ suite "nimpretty interface":
     check iface[0].nixProvisioning.len == 0
     check iface[0].scoopProvisioning.len == 0
     check iface[0].environmentPrefixProvisioning.len == 0
+
+suite "nimprettySource build block":
+  test "registers the compile edge with the output its script writes":
+    resetBuildActionRegistry()
+    buildNimprettySourcePackage()
+    let compile = compileAction("nimpretty")
+    check compile.outputs.len == 1
+    check compile.outputs[0].endsWith("/destdir/usr/bin/nimpretty")
+    # The declared output is the path the build program writes.
+    check shellQuote(compile.outputs[0]) in compile.argv[^1]
+    check compile.toolIdentityRefs == @NimToolBuildTools
+    check compile.deps.len == 6
+    check compile.inputs.len == 6
+
+  test "declares exactly the tools its edges run":
+    resetBuildActionRegistry()
+    buildNimprettySourcePackage()
+    let declared = toolNames(
+      registeredAuthoredNativeBuildDeps("nimprettySource"))
+    let used = usedTools()
+    for tool in declared:
+      checkpoint("declared but run by no edge: " & tool)
+      check tool in used
+    for tool in used:
+      checkpoint("run but not declared: " & tool)
+      check tool in declared

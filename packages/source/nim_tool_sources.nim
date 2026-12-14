@@ -23,14 +23,33 @@
 ## fork is provisioned: ``--tool-provisioning=path`` with the fork first on
 ## PATH, or ``REPRO_NIM_COMPILER`` naming it. The fork hashes a type by the
 ## absolute path of the file that defines it (metacraft-labs/nim 9a49ee3c),
-## so the build root is mapped to ``/src/`` (``--typeHashPathMap``), and a
-## tool is the same bytes from any checkout.
+## so the build root is mapped to ``/src/`` (``--typeHashPathMap``), and the
+## compiled code does not depend on where the build tree is. A tool that
+## links ``pcre`` or ``zstd`` (below) still records one checkout path: its
+## run path names those siblings' install-mirror ``lib/`` directories as
+## absolute paths in this checkout, as the install mirror's own run-path
+## patch does for sibling libraries; the engine relocates such
+## sibling-mirror entries when it restores an install tree elsewhere.
 ##
 ## Every compile passes ``--skipParentCfg``, because the build tree lies
 ## inside this checkout and its ``config.nims`` (the DSL search paths, the
 ## worktree-local nimcache) is not the tool's. ``--skipUserCfg`` and
 ## ``--noNimblePath`` keep a builder's own configuration and nimble packages
 ## out.
+##
+## Libraries: the fork's compiler modules link ``libzstd`` (the CodeTracer
+## trace writer under ``dist/``) and use ``std/re``, which by default loads
+## PCRE1 by name when the program starts. A tool that links them would
+## then take whichever ``libzstd`` the build host's linker finds and
+## whichever ``libpcre`` the run host's loader finds. So such a tool links
+## both from the catalog's ``zstd`` and ``pcre`` recipes, declared as build
+## dependencies: ``NimToolPcreDefines`` binds PCRE1 at compile time, and
+## ``nimToolLinkFlags`` links each library from its sibling's install tree
+## and records that tree's ``lib/`` as the run path. The build program
+## first checks that each sibling's header and library are there
+## (``nimToolLibraryCheck``) and stops otherwise, so a missing sibling
+## build cannot fall through to a host ``libpcre`` or ``libzstd`` that the
+## C compiler finds on its default paths.
 ##
 ## Layout: a tool that reads the standard library at run time (nimsuggest,
 ## nimlsp) installs as a Nim prefix ``usr/nim/{bin/<tool>,lib,config,dist}``,
@@ -97,17 +116,33 @@ const
     ## The ``dist/`` directories a program that links the compiler's
     ## semantic pass needs on its search path (the fork's VM tracer imports
     ## them; ``nimsuggest.nim.cfg`` lists the same three).
+  NimToolPcreDefines* = ["-d:usePcreHeader",
+    "--passC:-Wno-error=incompatible-pointer-types"]
+    ## Bind ``std/re``'s PCRE1 through ``<pcre.h>`` at compile time instead
+    ## of loading it by name when the program starts. The wrapper's object
+    ## types and ``char **`` arguments differ from the header's in pointer
+    ## type only, which GCC 14 and later reject by default; the second flag
+    ## keeps that a warning.
   NimToolCommonFlags* = ["--skipUserCfg", "--skipParentCfg", "--noNimblePath",
     "--hints:off"]
     ## Every tool compile's flags beside its own (see the module header).
   NimToolTypeHashRoot* = "/src/"
     ## What the build root is hashed as (``--typeHashPathMap``).
-  NimToolNativeBuildDeps* = ["nim >=2.3", "gcc >=11", "sh", "cp", "find",
-    "mkdir", "rm", "ln", "curl", "sha256sum", "tar", "gzip", "mv"]
-    ## The build host's fork and the C compiler it runs, what the build
+  NimToolNativeBuildDeps* = ["nim >=2.3", "gcc >=11", "sh", "cp", "mkdir",
+    "rm", "curl", "sha256sum", "tar", "gzip", "mv"]
+    ## The build host's fork and the C compiler it runs, what every build
     ## program runs, and what the pinned fetches of the GitHub archives run
     ## (``operations/pinned_fetch``: a pinned fetch brings no tools of its
     ## own, and an undeclared tool is not on the edge's PATH).
+  NimToolBuildTools* = ["sh", "nim", "gcc", "cp", "mkdir", "rm"]
+    ## What every tool's compile edge runs.
+  NimPrefixToolNativeBuildDeps* = ["nim >=2.3", "gcc >=11", "sh", "cp",
+    "mkdir", "rm", "find", "ln", "curl", "sha256sum", "tar", "gzip", "mv"]
+    ## `NimToolNativeBuildDeps`, plus what staging a Nim prefix runs
+    ## (``nimRuntimeTreeStage``'s ``find`` and the command link's ``ln``).
+  NimPrefixToolBuildTools* = ["sh", "nim", "gcc", "cp", "mkdir", "rm", "find",
+    "ln"]
+    ## What the compile edge of a tool installed as a Nim prefix runs.
 
 proc shellQuote*(value: string): string =
   ## `value` as one single-quoted POSIX shell word.
@@ -134,6 +169,22 @@ proc nimToolVendoredPathFlags*(tree: string): seq[string] =
   ## ``--path`` flags for `NimToolsVendoredPaths` under `tree/dist`.
   for dir in NimToolsVendoredPaths:
     result.add("--path:" & tree / "dist" / dir)
+
+proc nimToolLinkFlags*(prefix, library: string): seq[string] =
+  ## Flags that compile against and link `library` (``-l<library>``) from
+  ## the install tree `prefix` (``include/``, ``lib/``), and record that
+  ## ``lib/`` as the program's run path, the first place the loader looks.
+  @["--passC:-I" & prefix / "include", "--passL:-L" & prefix / "lib",
+    "--passL:-l" & library, "--passL:-Wl,-rpath," & prefix / "lib"]
+
+proc nimToolLibraryCheck*(prefix, header, library: string): string =
+  ## Shell that stops the build unless `prefix` holds ``include/<header>``
+  ## and ``lib/lib<library>.so``: the sibling recipe has to be built first.
+  let h = prefix / "include" / header
+  let l = prefix / "lib" / ("lib" & library & ".so")
+  "test -f " & shellQuote(h) & " && test -e " & shellQuote(l) &
+    " || { echo " & shellQuote("missing " & h & " or " & l &
+    ": build the " & library & " recipe first") & " >&2; exit 1; }; "
 
 proc nimToolCompile*(cwd, buildRoot, tree, nimcache, output, main: string;
                      flags: openArray[string]): string =
