@@ -7,7 +7,7 @@ import ./repro
 suite "srgn source recipe":
   test "fetches the srgn crate and publishes the srgn command":
     let spec = registeredFetchSpec("srgnSource")
-    check spec.url == "https://static.crates.io/crates/srgn/srgn-0.14.4.crate"
+    check spec.url == "https://static.crates.io/crates/srgn/srgn-0.14.2.crate"
     check spec.url == SrgnCrateUrl
     check spec.hashAlg == dshaSha256
     check spec.hashHex == SrgnCrateSha256
@@ -24,13 +24,13 @@ suite "srgn source recipe":
     let vs = registeredVersions("srgnSource")
     check vs.len == 1
     check vs[0].version == SrgnVersion
-    check vs[0].sourceRevision == "srgn-v0.14.4"
+    check vs[0].sourceRevision == "srgn-v0.14.2"
     check vs[0].sourceRepository == "https://github.com/alexpovel/srgn.git"
 
   test "the Rust toolchain floor is the crate's rust-version":
     let deps = registeredNativeBuildDeps("srgnSource")
-    check "cargo >=1.99" in deps
-    check "rustc >=1.99" in deps
+    check "cargo >=1.85" in deps
+    check "rustc >=1.85" in deps
 
   test "declares the C compiler only where cc would use it":
     let deps = registeredNativeBuildDeps("srgnSource")
@@ -49,7 +49,7 @@ suite "srgn vendored closure":
 
   test "every registry crate of the release lockfile is pinned":
     let plan = parseVendorManifest(readFile(manifestPath))
-    check plan.len == 203
+    check plan.len == 194
 
   test "every entry is a full crates.io pin":
     let plan = parseVendorManifest(readFile(manifestPath))
