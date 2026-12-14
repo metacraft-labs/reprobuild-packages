@@ -22,8 +22,8 @@
 ## Built: `repro build packages/source/sdl2-mixer` with Nix-provisioned tools
 ## (`--tool-provisioning=nix`) and every catalog dependency from its own
 ## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
-## Linux, 2026-12-13, exit 0. SDL2_mixer 2.8.2 against sdl2-compat and the
-## catalog's libvorbis and libogg.
+## Linux, 2026-12-14, exit 0. SDL2_mixer 2.8.2 against sdl2-compat and the
+## catalog's libvorbis and libogg, with MP3 off.
 ## Output under `.repro/output/install/usr`:
 ## `lib/libSDL2_mixer-2.0.so.0.800.2` (SONAME `libSDL2_mixer-2.0.so.0`),
 ## `SDL2_mixer.pc`, `include/SDL2/SDL_mixer.h`.

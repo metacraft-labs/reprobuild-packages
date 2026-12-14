@@ -22,7 +22,7 @@
 ## Built: `repro build packages/source/sdl2-image` with Nix-provisioned tools
 ## (`--tool-provisioning=nix`) and every catalog dependency from its own
 ## source build (`--tool-provisioning-for <dep>=from-source`), on x86_64
-## Linux, 2026-12-13, exit 0. SDL2_image 2.8.12 against sdl2-compat and the
+## Linux, 2026-12-14, exit 0. SDL2_image 2.8.12 against sdl2-compat and the
 ## catalog's libpng, libjpeg and zlib, with the LBM and XPM source edits
 ## applied and XCF off.
 ## Output under `.repro/output/install/usr`:
