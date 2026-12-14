@@ -268,6 +268,7 @@ const sourceTestFiles* = [
   "packages/source/sed/test_sed_source.nim",
   "packages/source/serd/test_serd_source.nim",
   "packages/source/shadow-utils/test_shadow_utils_source.nim",
+  "packages/source/shellharden/test_shellharden_source.nim",
   "packages/source/shellspec/test_shellspec_source.nim",
   "packages/source/shfmt/test_shfmt_source.nim",
   "packages/source/shunit2/test_shunit2_source.nim",
