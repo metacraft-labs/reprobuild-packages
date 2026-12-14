@@ -48,11 +48,16 @@
 ## does not resolve the `Provides: sdl2` line that `sdl2-compat.pc` carries.
 ## Nixpkgs installs the same file as a symlink.
 ##
-## `libSDL2-2.0.so.0` finds `libSDL3.so.0` through the dynamic loader's
-## search path: in a composed system both live in `/usr/lib`. Nixpkgs points
-## the library's RUNPATH at SDL3's store path instead, which is specific to
-## its store layout; this recipe bakes no build-machine path into the
-## library.
+## `libSDL2-2.0.so.0` loads `libSDL3.so.0` by soname. Its RUNPATH is the one
+## the build engine writes for every catalog library (`readelf -d` on the
+## 2026-12-13 build): the toolchain's glibc store path, `$ORIGIN`,
+## `$ORIGIN/../lib` and `$ORIGIN/../lib64`, then the `.repro/output/install`
+## library directory of each build dependency, sdl3's first. So in the build
+## tree SDL3 is found through RUNPATH (the family check holds that library
+## back to prove nothing else answers); in a composed system those
+## build-tree entries do not exist and SDL3 is found in `/usr/lib` through
+## `$ORIGIN/../lib` or the loader's default path. The recipe adds no RUNPATH
+## of its own; Nixpkgs instead points RUNPATH at SDL3's store path.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/sd/sdl2-compat/package.nix` (2.32.74,
 ## with SDL3 built without tray support). Its `find-headers.patch` serves
