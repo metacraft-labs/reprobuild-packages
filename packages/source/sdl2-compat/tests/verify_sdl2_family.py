@@ -10,9 +10,10 @@ It passes only if:
 
 * the program links and runs, and reports the SDL2 API and each add-on at the
   version the recipes pin (so no other SDL2 on the host answered);
-* every library the program loads, including the SDL3 that sdl2-compat opens
-  at run time, comes from a catalog install, never from the host's /usr or
-  /lib (`ldd` and the program's own /proc/self/maps report);
+* every shared object the running program maps (the SDL libraries, what they
+  link, and what SDL3 loads at run time) comes from a catalog install or from
+  the C runtime of the compiler sdl2-compat was built with, never from the
+  host's /usr or /lib (`ldd` and the program's own /proc/self/maps report);
 * no family build's CMake cache records a header or library under the
   host's /usr or /lib;
 * with sdl2-compat's `SDL.h` held back, the same compile fails instead of
@@ -92,6 +93,20 @@ def catalog_library_dirs(source_root):
                 "*/.repro/output/install/usr/lib/*-linux-gnu*")
     return sorted({str(path) for pattern in patterns
                    for path in source_root.glob(pattern) if path.is_dir()})
+
+
+def toolchain_runtime_dirs(compiler):
+    """The directories of the C runtime the compiler links against: its
+    glibc (libc, libm, the dynamic loader) and libgcc_s."""
+    dirs = set()
+    for name in ("libc.so.6", "libm.so.6", "libgcc_s.so.1"):
+        out = subprocess.run([str(compiler), f"-print-file-name={name}"],
+                             capture_output=True, text=True, check=False)
+        path = out.stdout.strip()
+        if os.path.isabs(path) and os.path.exists(path):
+            dirs.add(os.path.dirname(os.path.realpath(path)))
+    assert dirs, f"{compiler} names no C runtime directory"
+    return sorted(dirs)
 
 
 def self_test():
@@ -181,9 +196,17 @@ def main():
     loaded = [l.split(" ", 1)[1] for l in text.splitlines() if l.startswith("loaded ")]
     assert any(p.endswith("libSDL3.so.0") or "/libSDL3.so" in p for p in loaded), (
         "sdl2-compat did not load SDL3")
+    # Every shared object the running program mapped (what SDL3 links and
+    # loads included) is a catalog library, or the C runtime of the
+    # compiler sdl2-compat's build used (glibc, libgcc_s).
+    runtime_dirs = toolchain_runtime_dirs(compiler)
     for path in loaded:
-        assert any(path.startswith(d + "/") for d in catalog_libdirs), (
-            f"{path} is not a catalog library")
+        real = os.path.realpath(path)
+        if any(real.startswith(d + "/") for d in runtime_dirs):
+            continue
+        assert any(path.startswith(d + "/") or real.startswith(d + "/")
+                   for d in catalog_libdirs), (
+            f"{path} is neither a catalog library nor the compiler's C runtime")
     code, ldd = run(["ldd", str(binary)], "ldd", env)
     assert code == 0
     for line in ldd.splitlines():
@@ -231,12 +254,14 @@ def main():
         held_sdl3.rename(sdl3_real)
 
     receipt = {
+        "verifierSha256": digest(__file__),
         "compiler": str(compiler), "compilerSha256": digest(compiler),
         "consumerSourceSha256": digest(here / "sdl2_family_consumer.c"),
         "recipes": {name: digest(source_root / name / "repro.nim")
                     for name in prefixes},
         "catalogLibraryDirs": catalog_libdirs,
-        "loadedSdlLibraries": loaded,
+        "toolchainRuntimeDirs": runtime_dirs,
+        "loadedLibraries": loaded,
         "binarySha256": digest(binary),
         "commands": outcomes,
     }

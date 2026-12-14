@@ -174,6 +174,32 @@ static void check_lbm(void) {
   CHECK(lbm_loads(12, 0) == 0, "reject an LBM image with 12 bitplanes");
 }
 
+static int xpm_loads(const char *text) {
+  SDL_RWops *rw = SDL_RWFromConstMem(text, (int)strlen(text));
+  if (rw == NULL || !IMG_isXPM(rw)) {
+    if (rw != NULL) SDL_RWclose(rw);
+    return -1;
+  }
+  SDL_Surface *image = IMG_LoadTyped_RW(rw, 1, "XPM");
+  int ok = image != NULL && image->w == 2 && image->h == 1;
+  SDL_FreeSurface(image);
+  return ok;
+}
+
+static void check_xpm(void) {
+  static const char valid[] =
+      "/* XPM */\nstatic char *x[] = {\n\"2 1 2 1\",\n"
+      "\"a c #00FF00\",\n\"b c #0000FF\",\n\"ab\"\n};\n";
+  /* The second colour line ends right after its key (upstream SDL_image
+   * 0e13757 rejects such a line). */
+  static const char truncated[] =
+      "/* XPM */\nstatic char *x[] = {\n\"2 1 2 1\",\n"
+      "\"a c #00FF00\",\n\"b\",\n\"ab\"\n};\n";
+  CHECK(xpm_loads(valid) == 1, "load an XPM image");
+  CHECK(xpm_loads(truncated) == 0,
+        "reject an XPM image with a truncated colour line");
+}
+
 /* Encode a surface as JPEG through libjpeg and decode it again. */
 static void check_jpeg(SDL_Surface *rgba) {
   SDL_RWops *out = SDL_RWFromMem(jpeg_buffer, sizeof jpeg_buffer);
@@ -212,6 +238,7 @@ static void check_image(void) {
     SDL_FreeSurface(image);
   }
   check_lbm();
+  check_xpm();
 }
 
 static void check_mixer(void) {
@@ -221,6 +248,9 @@ static void check_mixer(void) {
   print_version("SDL2_mixer (linked)", Mix_Linked_Version());
   int flags = Mix_Init(MIX_INIT_OGG);
   CHECK((flags & MIX_INIT_OGG) != 0, "Mix_Init(MIX_INIT_OGG)");
+  /* The recipe builds SDL2_mixer with SDL2MIXER_MP3=OFF. */
+  CHECK((Mix_Init(MIX_INIT_MP3) & MIX_INIT_MP3) == 0,
+        "SDL2_mixer was built without MP3, as its recipe asks");
   CHECK(Mix_OpenAudio(44100, AUDIO_S16SYS, 2, 1024) == 0,
         "open audio (dummy audio driver)");
   /* One tenth of a second of a square wave, as a WAV file in memory. */
@@ -290,18 +320,21 @@ static void check_net(void) {
   SDLNet_Quit();
 }
 
-/* Print every shared library this process mapped whose name starts with
- * "libSDL", so the caller can see which SDL3 sdl2-compat loaded at run time
- * (it opens SDL3 with dlopen, which `ldd` does not show). */
-static void print_loaded_sdl_libraries(void) {
+/* Print every shared object this process mapped (the SDL libraries, what
+ * they link and what SDL3 loaded at run time), so the caller can check that
+ * each one comes from a catalog install: sdl2-compat opens SDL3 with
+ * dlopen, which `ldd` does not show. */
+static void print_loaded_libraries(void) {
 #ifdef __linux__
   FILE *maps = fopen("/proc/self/maps", "r");
   if (maps == NULL) return;
   char line[4096], last[4096] = "";
   while (fgets(line, sizeof line, maps) != NULL) {
     char *path = strchr(line, '/');
-    if (path == NULL || strstr(path, "/libSDL") == NULL) continue;
+    if (path == NULL) continue;
     path[strcspn(path, "\n")] = '\0';
+    const char *base = strrchr(path, '/') + 1;
+    if (strstr(base, ".so") == NULL) continue;
     if (strcmp(path, last) == 0) continue;
     snprintf(last, sizeof last, "%s", path);
     printf("loaded %s\n", path);
@@ -323,7 +356,7 @@ int main(int argc, char **argv) {
   check_image();
   check_mixer();
   check_net();
-  print_loaded_sdl_libraries();
+  print_loaded_libraries();
   SDL_Quit();
   printf("%d failure(s)\n", failures);
   return failures == 0 ? 0 : 1;
