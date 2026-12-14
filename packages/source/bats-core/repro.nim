@@ -39,7 +39,11 @@
 ## and the tag's `.gitattributes` sets only line endings (`*.sh` and
 ## `libexec/*` as LF), no `export-subst` or `export-ignore`.
 ##
-## Not built.
+## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
+## from a fetch cache seeded with the archive above: this engine's
+## custom-shell fetch downloads a `gitUrl:` source with curl rather than
+## cloning it. The installed `bats --version` reported
+## 1.14.0, and it ran a `.bats` file using bats-support and bats-assert.
 
 import repro_project_dsl
 
