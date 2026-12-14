@@ -4,6 +4,12 @@ import repro_project_dsl
 import repro_project_dsl/cargo_vendor
 import ./repro
 
+proc cargoArg(action: BuildActionDef; name: string): string =
+  for arg in action.call.arguments:
+    if arg.name == name:
+      return arg.encodedValue
+  ""
+
 suite "srgn source recipe":
   test "fetches the srgn crate and publishes the srgn command":
     let spec = registeredFetchSpec("srgnSource")
@@ -43,6 +49,29 @@ suite "srgn source recipe":
 
   test "links no system library":
     check registeredBuildDeps("srgnSource").len == 0
+    check registeredRuntimeDeps("srgnSource").len == 0
+
+  test "the build is an offline, locked release cargo build of the crate":
+    resetBuildActionRegistry()
+    buildSrgnSourcePackage()
+    var build, install = 0
+    for action in registeredBuildActions():
+      if action.id.startsWith("cargo-build-"):
+        inc build
+        check action.cargoArg("locked") == "true"
+        check action.cargoArg("offline") == "true"
+        check action.cargoArg("release") == "true"
+        check action.cargoArg("manifestPath") == "src/Cargo.toml"
+        # Default features, as in Nixpkgs.
+        check action.cargoArg("features") == ""
+        check action.cargoArg("noDefaultFeatures") in ["", "false"]
+      elif action.id.startsWith("cargo-install-"):
+        inc install
+        check action.cargoArg("locked") == "true"
+        check action.cargoArg("offline") == "true"
+        check action.cargoArg("path") == "src"
+    check build == 1
+    check install == 1
 
 suite "srgn vendored closure":
   let manifestPath = currentSourcePath.parentDir / "cargo-vendor.manifest"

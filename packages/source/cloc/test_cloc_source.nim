@@ -3,6 +3,10 @@ import std/[strutils, unittest]
 import repro_project_dsl
 import ./repro
 
+proc commands(): seq[string] =
+  for action in registeredShellActions("clocSource"):
+    result.add(action.command)
+
 suite "clocSource — the released cloc script":
 
   test "fetch spec pins the 2.12 release script":
@@ -42,3 +46,13 @@ suite "clocSource — the released cloc script":
     for dep in registeredNativeBuildDeps("clocSource"):
       check not dep.startsWith("gcc")
       check not dep.startsWith("make")
+
+  test "the build installs the fetched script as an executable and checks it":
+    check commands() == @[
+      "mkdir -p $out/bin",
+      "cp $extracted/source $out/bin/cloc",
+      "chmod 0755 $out/bin/cloc",
+      "perl -c $out/bin/cloc",
+    ]
+    for action in registeredShellActions("clocSource"):
+      check action.artifactName == "cloc"
