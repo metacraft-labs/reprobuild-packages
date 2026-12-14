@@ -1,6 +1,11 @@
-## shellharden -- the corrective Bash syntax highlighter (anordal/shellharden):
-## it highlights the parts of a script that need quoting and, with
-## `--transform` or `--replace`, rewrites the script to quote them safely.
+## shellharden -- the corrective Bash syntax highlighter (anordal/shellharden).
+## By default it prints the script highlighted, with the quoting it suggests
+## (`--syntax-suggest`); `--check` only reports whether a script would
+## change. `--transform` writes the rewritten script to standard output, and
+## `--replace` alone overwrites the file in place. Upstream warns not to
+## apply `--transform` blindly: a script that relies on word splitting or
+## glob expansion of unquoted variables changes behaviour once they are
+## quoted.
 ##
 ## The canonical identity of the package. The from-source recipe
 ## `packages/source/shellharden` builds the same version from its crates.io

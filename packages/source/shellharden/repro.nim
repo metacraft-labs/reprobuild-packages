@@ -1,10 +1,15 @@
 ## `shellharden` from source.
 ##
-## The corrective bash syntax highlighter: it rewrites a script so that its
-## variable expansions and command substitutions are quoted. The crate has
-## no dependencies — its `Cargo.lock` lists `shellharden` and nothing else,
-## and the crates.io index entry for 4.3.2 has an empty `deps` — so the
-## vendor manifest beside this file is the header alone, and
+## The corrective bash syntax highlighter: by default it prints a script
+## highlighted, with the quoting of its variable expansions and command
+## substitutions it suggests. `--transform` writes the quoted script to
+## standard output and only `--replace` overwrites the file; upstream warns
+## not to apply `--transform` blindly to a script that relies on word
+## splitting.
+##
+## The crate has no dependencies — its `Cargo.lock` lists `shellharden` and
+## nothing else, and the crates.io index entry for 4.3.2 has an empty
+## `deps` — so the vendor manifest beside this file is the header alone, and
 ## `cargo build --release --locked --offline` compiles a single crate.
 ##
 ## ## What the version pins
