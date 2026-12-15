@@ -2,11 +2,37 @@
 ## digest, the declared tools, the peer dependencies upstream names, and the
 ## install layout `bats_load_library` resolves.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, tempfiles, unittest]
+
+import repro_core/ambient_execution
 
 import repro_project_dsl
 
 import ./repro
+
+
+proc failsWhenOutIsAFile(packageName: string): seq[int] =
+  ## Runs each of `packageName`'s shell actions as the engine runs a step
+  ## (`set -e; <step>; touch <stamp>`, here `true` for the stamp), with
+  ## every directory under `$out` it creates blocked by a regular file, and
+  ## returns the exit statuses: none may be zero.
+  let root = createTempDir("repro-step-", "")
+  defer: removeDir(root)
+  let source = root / "source"
+  let prefix = root / "out"
+  createDir(source)
+  writeFile(source / "load.bash", "")
+  createDir(source / "src")
+  createDir(prefix)
+  for blocked in ["usr", "share", "bin"]:
+    writeFile(prefix / blocked, "")
+  let shell = uncontrolledFindExe("sh")
+  doAssert shell.len > 0, "sh is not on PATH"
+  for action in registeredShellActions(packageName):
+    let script = dslPortSubstituteShellPlaceholders(
+      action.command, "", source, prefix)
+    result.add(uncontrolledExecArgvEx([shell, "-c",
+      "set -e; " & script & "; true"], workingDir = source).exitCode)
 
 suite "bats-assert source recipe":
   test "pins the tag's GitHub archive by its digest":
@@ -61,11 +87,11 @@ suite "bats-assert source recipe":
       check rows.allIt(it.artifactName == "batsAssertLibrary")
     check rows[0].command ==
       "mkdir -p \"$out/usr/lib/bats/bats-assert\" && " &
-      "cp -R load.bash src \"$out/usr/lib/bats/bats-assert/\""
+      "cp -R load.bash src \"$out/usr/lib/bats/bats-assert/\" || exit 1"
     check rows[1].command ==
       "mkdir -p \"$out/share\" && " &
       "ln -sf \"../usr/lib/bats/bats-assert/load.bash\" " &
-      "\"$out/share/batsAssertLibrary\""
+      "\"$out/share/batsAssertLibrary\" || exit 1"
 
   test "publishes one files member":
     let artifacts = registeredArtifacts("batsAssertSource")
@@ -79,3 +105,11 @@ suite "bats-assert source recipe":
     for dep in registeredNativeBuildDeps("batsAssertSource") &
         registeredRuntimeDeps("batsAssertSource"):
       check not dep.startsWith("coreutils")
+
+  test "each step fails, under the engine's `set -e`, when a command fails":
+    # A failure early in an `&&` list does not stop a `set -e` script; each
+    # step ends with `|| exit 1` so that it does.
+    let codes = failsWhenOutIsAFile("batsAssertSource")
+    check codes.len == registeredShellActions("batsAssertSource").len
+    for code in codes:
+      check code != 0

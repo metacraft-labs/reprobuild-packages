@@ -43,7 +43,10 @@ proc install(prefix: string): bool =
       continue
     let script = dslPortSubstituteShellPlaceholders(
       action.command, "", prefix, prefix)
-    if uncontrolledExecArgvEx([shell, "-ec", script],
+    # As the engine runs a step: `set -e; <step>; touch <stamp>`, where a
+    # failure early in an `&&` list does not stop the script.
+    if uncontrolledExecArgvEx([shell, "-c",
+      "set -e; " & script & "; true"],
         workingDir = prefix).exitCode != 0:
       return false
   true

@@ -32,7 +32,10 @@ proc writeLauncher(prefix: string): bool =
   let script = dslPortSubstituteShellPlaceholders(
     writeUsrTreeLauncher(Command), "", prefix, prefix)
   createDir(prefix)
-  uncontrolledExecArgvEx([shell, "-ec", script],
+  # As the engine runs a step: `set -e; <step>; touch <stamp>`, where a
+  # failure early in an `&&` list does not stop the script.
+  uncontrolledExecArgvEx([shell, "-c",
+      "set -e; " & script & "; true"],
     workingDir = prefix).exitCode == 0
 
 proc run(argv: openArray[string]; workingDir = ""): (string, int) =
@@ -90,6 +93,37 @@ suite "usr tree launcher":
     check run([output / Command / Command, "a b", "c"]) ==
       (ran(output / "install" / "usr" / "bin" / Command), 0)
 
+  test "as the staged copy of a --target build, runs that build's mirror":
+    let root = createTempDir("repro-launcher-", "")
+    defer: removeDir(root)
+    let prefix = root / "out"
+    check writeLauncher(prefix)
+    # `.repro/output/<command>@<triple>/<command>` and
+    # `.repro/output/install@<triple>/usr`; a native mirror beside them is
+    # not the one run.
+    let output = root / "output"
+    let triple = "armv7-unknown-linux-gnueabihf"
+    createDir(output / (Command & "@" & triple))
+    copyFileWithPermissions(prefix / "bin" / Command,
+      output / (Command & "@" & triple) / Command)
+    writeTarget(output / ("install@" & triple))
+    writeTarget(output / "install")
+    check run([output / (Command & "@" & triple) / Command, "a b", "c"]) ==
+      (ran(output / ("install@" & triple) / "usr" / "bin" / Command), 0)
+
+  test "exits 127 for a staged copy whose triple is not a plain name":
+    let root = createTempDir("repro-launcher-", "")
+    defer: removeDir(root)
+    let prefix = root / "out"
+    check writeLauncher(prefix)
+    let output = root / "output"
+    for triple in ["", "x y", "a$b"]:
+      createDir(output / (Command & "@" & triple))
+      copyFileWithPermissions(prefix / "bin" / Command,
+        output / (Command & "@" & triple) / Command)
+      writeTarget(output / ("install@" & triple))
+      check run([output / (Command & "@" & triple) / Command]) == ("", 127)
+
   test "exits 127 when started by a name without a slash":
     let root = createTempDir("repro-launcher-", "")
     defer: removeDir(root)
@@ -134,6 +168,15 @@ suite "usr tree launcher":
     createDir(prefix / "usr" / "bin")
     createSymlink(prefix / "bin" / Command, prefix / "usr" / "bin" / Command)
     check run([prefix / "bin" / Command]) == ("", 127)
+
+  test "fails the step when it cannot write the launcher":
+    let root = createTempDir("repro-launcher-", "")
+    defer: removeDir(root)
+    let prefix = root / "out"
+    createDir(prefix)
+    # `bin` is a file, so `mkdir -p` fails before the launcher is written.
+    writeFile(prefix / "bin", "")
+    check not writeLauncher(prefix)
 
   test "replaces whatever the build left at bin/<command>":
     let root = createTempDir("repro-launcher-", "")

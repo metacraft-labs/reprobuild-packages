@@ -89,7 +89,8 @@ package batsSupportSource:
     ## `load.bash` and `src/*.bash` under `usr/lib/bats/bats-support/`.
     build:
       shell "mkdir -p \"$out/" & BatsSupportInstallDir &
-        "\" && cp -R load.bash src \"$out/" & BatsSupportInstallDir & "/\""
+        "\" && cp -R load.bash src \"$out/" & BatsSupportInstallDir &
+        "/\" || exit 1"
       # The standard provider's custom-shell convention stages one regular
       # file per member from `$out/share/<member>`; the install tree itself
       # is `$out/usr`. That staged `load.bash`, alone, is not a usable
@@ -97,7 +98,7 @@ package batsSupportSource:
       # loads the library from an install tree. A build through the recipe's
       # own provider stages nothing.
       shell "mkdir -p \"$out/share\" && ln -sf \"../" & BatsSupportInstallDir &
-        "/load.bash\" \"$out/share/batsSupportLibrary\""
+        "/load.bash\" \"$out/share/batsSupportLibrary\" || exit 1"
 
   runtimeDeps:
     discard

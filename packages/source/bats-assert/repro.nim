@@ -101,7 +101,8 @@ package batsAssertSource:
     ## `load.bash` and `src/*.bash` under `usr/lib/bats/bats-assert/`.
     build:
       shell "mkdir -p \"$out/" & BatsAssertInstallDir &
-        "\" && cp -R load.bash src \"$out/" & BatsAssertInstallDir & "/\""
+        "\" && cp -R load.bash src \"$out/" & BatsAssertInstallDir &
+        "/\" || exit 1"
       # The standard provider's custom-shell convention stages one regular
       # file per member from `$out/share/<member>`; the install tree itself
       # is `$out/usr`. That staged `load.bash`, alone, is not a usable
@@ -109,7 +110,7 @@ package batsAssertSource:
       # loads the library from an install tree. A build through the recipe's
       # own provider stages nothing.
       shell "mkdir -p \"$out/share\" && ln -sf \"../" & BatsAssertInstallDir &
-        "/load.bash\" \"$out/share/batsAssertLibrary\""
+        "/load.bash\" \"$out/share/batsAssertLibrary\" || exit 1"
 
   runtimeDeps:
     discard

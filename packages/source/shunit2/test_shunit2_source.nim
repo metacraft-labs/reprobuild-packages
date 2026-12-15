@@ -30,9 +30,36 @@ proc install(root, upstream: string): tuple[output: string, code: int] =
   doAssert shell.len > 0, "sh is not on PATH"
   let script = dslPortSubstituteShellPlaceholders(Shunit2InstallCommand, "",
     root / "source", root / "out")
-  let run = uncontrolledExecArgvEx([shell, "-ec", script],
+  # As the engine runs a step: `set -e; <step>; touch <stamp>`, where a
+  # failure early in an `&&` list does not stop the script.
+  let run = uncontrolledExecArgvEx([shell, "-c",
+      "set -e; " & script & "; true"],
     workingDir = root / "source")
   (run.output, run.exitCode)
+
+
+proc failsWhenOutIsAFile(packageName: string): seq[int] =
+  ## Runs each of `packageName`'s shell actions as the engine runs a step
+  ## (`set -e; <step>; touch <stamp>`, here `true` for the stamp), with
+  ## every directory under `$out` it creates blocked by a regular file, and
+  ## returns the exit statuses: none may be zero.
+  let root = createTempDir("repro-step-", "")
+  defer: removeDir(root)
+  let source = root / "source"
+  let prefix = root / "out"
+  createDir(source)
+  writeFile(source / "load.bash", "")
+  createDir(source / "src")
+  createDir(prefix)
+  for blocked in ["usr", "share", "bin"]:
+    writeFile(prefix / blocked, "")
+  let shell = uncontrolledFindExe("sh")
+  doAssert shell.len > 0, "sh is not on PATH"
+  for action in registeredShellActions(packageName):
+    let script = dslPortSubstituteShellPlaceholders(
+      action.command, "", source, prefix)
+    result.add(uncontrolledExecArgvEx([shell, "-c",
+      "set -e; " & script & "; true"], workingDir = source).exitCode)
 
 suite "shunit2 source recipe":
   test "pins the tag's GitHub archive by its digest":
@@ -100,3 +127,11 @@ suite "shunit2 source recipe":
     for dep in registeredNativeBuildDeps("shunit2Source") &
         registeredRuntimeDeps("shunit2Source"):
       check not dep.startsWith("coreutils")
+
+  test "each step fails, under the engine's `set -e`, when a command fails":
+    # A failure early in an `&&` list does not stop a `set -e` script; each
+    # step ends with `|| exit 1` so that it does.
+    let codes = failsWhenOutIsAFile("shunit2Source")
+    check codes.len == registeredShellActions("shunit2Source").len
+    for code in codes:
+      check code != 0

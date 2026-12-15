@@ -70,7 +70,10 @@ proc buildStub(root: string; libexec = StubLibexec): Built =
   for action in registeredShellActions("batsCoreSource"):
     let script = dslPortSubstituteShellPlaceholders(
       action.command, "", extracted, result.prefix)
-    let run = uncontrolledExecArgvEx([shell, "-ec", script],
+    # As the engine runs a step: `set -e; <step>; touch <stamp>`, where a
+    # failure early in an `&&` list does not stop the script.
+    let run = uncontrolledExecArgvEx([shell, "-c",
+      "set -e; " & script & "; true"],
       workingDir = extracted)
     if run.exitCode != 0:
       result.output = run.output

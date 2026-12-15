@@ -27,10 +27,12 @@
 ## not on `PATH`: every count is an `expr`, and with `egrep` and `xargs`
 ## present but no `expr`, upstream's file printed OK and exited 2. `expr` is
 ## the one command a suite needs that has no catalog identity yet, and is
-## found on `PATH`; `tput`, for colour detection, is used when present. With
-## `PATH` holding exactly the declared commands and `expr`, a three-test suite
-## ran 3 tests and a suite with a failing test exited 1; with `expr` removed,
-## the suite stopped with status 2.
+## found on `PATH`; `tput`, for colour detection, is used when present. The
+## check looks for `expr` itself rather than `SHUNIT_CMD_EXPR`, as upstream's
+## counts run `expr` by name. With `PATH` holding the declared commands plus
+## `expr`, which has no catalog identity yet, a three-test suite ran 3 tests
+## and a suite with a failing test exited 1; with `expr` removed, the suite
+## stopped with status 2.
 ##
 ## Nixpkgs exposes no options and Spack has no package, so this recipe
 ## declares none.
@@ -50,10 +52,10 @@
 ## Built on Linux x86_64 on 2026-12-15 with `repro build
 ## --tool-provisioning=nix`, from a recipe directory with no `.repro`, so the
 ## build fetched the archive itself. The installed file holds the three edits.
-## Under `env -i`, with `PATH` holding exactly the declared run-time commands
-## and `expr`, a three-test suite ran 3 tests and a suite with a failing
-## assertion exited 1; with `PATH` holding the declared commands alone, both
-## stopped with `shunit2:FATAL` and status 2.
+## Under `env -i`, with `PATH` holding the declared run-time commands plus
+## `expr`, which has no catalog identity yet, a three-test suite ran 3 tests
+## and a suite with a failing assertion exited 1; with `PATH` holding the
+## declared commands alone, both stopped with `shunit2:FATAL` and status 2.
 
 import repro_project_dsl
 
@@ -92,9 +94,12 @@ const
     "e++; next } $0 == x_old { print x_new; x++; next } " &
     "$0 == c_old { print c_new; c++; next } { print } " &
     "END { exit !(e == 1 && x == 1 && c == 1) }' shunit2 > " &
-    "\"$out/usr/bin/shunit2\" && chmod 0755 \"$out/usr/bin/shunit2\""
+    "\"$out/usr/bin/shunit2\" && chmod 0755 \"$out/usr/bin/shunit2\" " &
+    "|| exit 1"
     ## Installs upstream's file with the three line edits, and fails unless
-    ## each applies exactly once.
+    ## each applies exactly once. Like every multi-command step here, it
+    ## ends with `|| exit 1`, as the engine's `set -e` wrapper does not stop
+    ## at a failure before the last command of an `&&` list.
   Shunit2NativeBuildDeps* = [
     "sh",
     "mkdir",
@@ -144,7 +149,8 @@ package shunit2Source:
       shell Shunit2InstallCommand
       # The custom-shell convention stages `$out/bin/<member>`; the install
       # tree itself is `$out/usr`.
-      shell "mkdir -p \"$out/bin\" && ln -sf ../usr/bin/shunit2 \"$out/bin/shunit2\""
+      shell "mkdir -p \"$out/bin\" && " &
+        "ln -sf ../usr/bin/shunit2 \"$out/bin/shunit2\" || exit 1"
 
   runtimeDeps:
     ## What a suite runs, each coreutils command under the catalog's
