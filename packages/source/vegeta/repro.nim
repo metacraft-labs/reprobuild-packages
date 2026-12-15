@@ -70,7 +70,8 @@
 ## external one).
 ##
 ## Nixpkgs (`pkgs/by-name/ve/vegeta/package.nix`) builds `subPackages
-## = [ "." ]` with `-s -w` and the same three stamps, but stamps `Version`
+## = [ "." ]` with cgo left at its default (on), `-s -w`,
+## `-extldflags '-static'` and the same three stamps, but stamps `Version`
 ## without the `v`, a fixed epoch date, and a `Commit` left at 12.12.0's
 ## (03ca49e9b419); it has no options. Spack has no vegeta package.
 
@@ -130,8 +131,9 @@ package vegetaSource:
         binaryName = "vegeta",
         # The command's main package is the module root.
         mainPackage = ".",
-        # Upstream's release tag: with cgo off it only records itself in
-        # the build information, as it does in upstream's binary.
+        # Upstream's release tag. It selects Go's own DNS resolver, which a
+        # cgo-off Linux build uses anyway, and is recorded in the build
+        # information as in upstream's binary.
         tags = @["netgo"],
         ldflags = VegetaLdflags,
       )

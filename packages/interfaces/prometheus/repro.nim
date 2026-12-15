@@ -7,8 +7,8 @@
 ##
 ## * Linux x86_64: upstream's release archive
 ##   `prometheus-3.16.0.linux-amd64.tar.gz`, static, cgo-free builds of
-##   `prometheus` and `promtool` with the web UI embedded, plus `LICENSE`,
-##   `NOTICE` and a sample `prometheus.yml`, under
+##   `prometheus` (the server, with the web UI embedded) and `promtool`,
+##   plus `LICENSE`, `NOTICE` and a sample `prometheus.yml`, under
 ##   `prometheus-3.16.0.linux-amd64/`, which `stripComponents = 1` removes.
 ##   Its SHA-256 is the one upstream's `sha256sums.txt` for the release
 ##   lists, and it matches the downloaded archive (2026-12-10).
@@ -22,8 +22,8 @@
 ##   build needs `GOWORK=off`, which the constructor does not set. The
 ##   newest release without a `go.work` is 3.9.1, which upstream no longer
 ##   maintains; the 3.13 long-term-support line has one too.
-## * Upstream's binaries embed the web UI (`-tags builtinassets`), which
-##   needs a generated `web/ui/embed.go` over the UI's compiled assets:
+## * Upstream's server binary embeds the web UI (`-tags builtinassets`),
+##   which needs a generated `web/ui/embed.go` over the UI's compiled assets:
 ##   pnpm-built, or upstream's prebuilt `prometheus-web-ui-3.16.0.tar.gz`.
 ##   The Go constructor takes one source archive and no generation step.
 ##   Without the tag the server builds, but serves its UI from a

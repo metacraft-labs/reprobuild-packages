@@ -7,8 +7,8 @@
 ##
 ## * Linux x86_64: upstream's release archive
 ##   `alertmanager-0.35.1.linux-amd64.tar.gz`, static, cgo-free builds of
-##   `alertmanager` and `amtool` with the web UI embedded, plus `LICENSE`,
-##   `NOTICE` and a sample `alertmanager.yml`, under
+##   `alertmanager` (the server, with the web UI embedded) and `amtool`,
+##   plus `LICENSE`, `NOTICE` and a sample `alertmanager.yml`, under
 ##   `alertmanager-0.35.1.linux-amd64/`, which `stripComponents = 1`
 ##   removes. Its SHA-256 is the one upstream's `sha256sums.txt` for the
 ##   release lists, and it matches the downloaded archive (2026-12-10).
@@ -17,8 +17,9 @@
 ## no longer in the repository, and the server embeds it unconditionally
 ## (`//go:embed app/dist` in `ui/web.go`), so a tree without `ui/app/dist`
 ## does not compile. Upstream ships the compiled UI as a second release
-## archive, `alertmanager-web-ui-0.35.1.tar.gz`, which distributions unpack
-## into `ui/app/` before building; building it instead needs npm and Elm.
+## archive, `alertmanager-web-ui-0.35.1.tar.gz`, which can be unpacked into
+## `ui/app/` before building; building the UI from source instead needs npm
+## and Elm.
 ## The catalog's Go constructor takes one source archive, and its Go and
 ## npm build shapes cannot yet hand one build's output to the other. The
 ## newest release with the UI committed is 0.31.1, which upstream no

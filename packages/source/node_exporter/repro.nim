@@ -24,9 +24,9 @@
 ##
 ## * Source digest: the SHA-256 of GitHub's tag archive, computed over a
 ##   byte-identical reproduction of it (`git archive` of tag `v1.13.1`,
-##   commit 0192dd896337, through `gzip -n`). It equals the digest Homebrew,
-##   Arch Linux, Alpine and openSUSE record for the same archive; the copy on
-##   Alpine's distfile mirror
+##   commit 0192dd896337, through `gzip -n`). It equals the SHA-256
+##   Homebrew, Arch Linux and openSUSE record for the same archive (Alpine
+##   records its SHA-512 instead); the copy on Alpine's distfile mirror
 ##   (https://distfiles.alpinelinux.org/distfiles/edge/node_exporter-1.13.1.tar.gz)
 ##   is byte-identical to the reproduction, and the unpacked tree equals the
 ##   source hash Nixpkgs pins.
@@ -47,9 +47,11 @@
 ## `github.com/prometheus/common/version` stamps: `Version` (the `VERSION`
 ## file), `Revision` (the commit), `Branch`, `BuildUser` (`user@host`) and
 ## `BuildDate` (the build time, as `20060102-15:04:05`). Nixpkgs
-## (`pkgs/by-name/pr/prometheus-node-exporter/package.nix`) builds the root
-## package with `-s -w`, the version, and `unknown` for the revision, branch
-## and date; it has no options, and Spack has no package.
+## (`pkgs/by-name/pr/prometheus-node-exporter/package.nix`) builds every
+## main package of the module except `docs/node-mixin`, with cgo left at
+## its default (on), `-s -w`, the version, `nix@nixpkgs` as `BuildUser`,
+## and `unknown` for the revision, branch and date; it has no options, and
+## Spack has no package.
 ##
 ## The recipe takes `-s -w` from Nixpkgs and the stamps from upstream, so
 ## `node_exporter --version` names the release's commit: `Branch` is
