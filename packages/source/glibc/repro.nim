@@ -107,14 +107,52 @@
 ##     is left out because its context is not in the 2.42 release
 ##     tarball, so the test is NOT registered and never runs; its NEWS
 ##     hunk is left out too.
+##   * ``glibc-2.42-memalign-alignment.patch`` -- GLIBC-SA-2026-0001
+##     (CVE-2026-0861, glibc bug 33796): memalign's alignment check.
+##     Commit b0ec8fb689df862171f0f78994a3bdeb51313545 (cherry-pick of
+##     master c9188d333717d3ceb7e3020011651f424f749f93), with its update
+##     to the registered malloc/tst-malloc-too-large.c.
+##   * ``glibc-2.42-scanf-mc-allocation.patch`` -- GLIBC-SA-2026-0009
+##     (CVE-2026-5450, glibc bug 34008): scanf %mc buffer allocation.
+##     Commit 4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc (cherry-pick of
+##     master 839898777226a3ed88c0859f25ffe712519b4ead), with its test
+##     stdio-common/tst-vfscanf-bz34008.c, which its Makefile hunk
+##     registers.
+##   * ``glibc-2.42-tdelete-stack.patch`` -- GLIBC-SA-2026-0018
+##     (CVE-2026-19542, glibc bug 34506): tdelete array sizing. Commit
+##     2ea357280d82dab462851419a2338d940516a37e (cherry-pick of master
+##     e2789c46e3bfdcd67a82bea9946b315c179e83d3); upstream adds no test.
+##   * ``glibc-2.42-fopen-ccs-empty.patch`` -- GLIBC-SA-2026-0015
+##     (CVE-2026-18374, glibc bug 34574): fopen rejects an empty ccs=
+##     value. Commit 2ba6f4c063e9b2d451e25e758d704f33b5d958a6 (cherry-pick
+##     of master 9765a538ebf8661a6e5578e01e35a3dd30db7eb4) and its test,
+##     commit 552849c43c8f14b35af3c0496502748b9c549a2a (libio/
+##     tst-fopen-ccs-empty.c, registered by its Makefile hunk).
+##   * ``glibc-2.42-wscanf-terminator.patch`` -- GLIBC-SA-2026-0027
+##     (CVE-2026-115819, glibc bug 34989): the terminator of wide scanf %s
+##     and %[. Commit f30ac9a9b85be387052f2eb3899fcda52f9f77a1 (cherry-pick
+##     of master 3ccbe46830772e17c460a1d28a884a7c59b03d35), with its test
+##     stdio-common/tst-wscanf-nul.c, which its Makefile hunk registers;
+##     its NEWS hunk is left out (release-branch context).
+##
+## The patches are applied in release-branch order; each applies with full
+## context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
 ##
 ## Known open items (check back by 2027-01-15):
 ##
-##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
-##     commit yet.
+##   * GLIBC-SA-2026-0034 (CVE-2026-145112), GLIBC-SA-2026-0035
+##     (CVE-2026-146837) and GLIBC-SA-2026-0037 (CVE-2026-148716): upstream
+##     has published no fix commit yet.
+##   * GLIBC-SA-2026-0011 (CVE-2026-5435): its release/2.42/master commit
+##     299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227 needs four earlier commits
+##     on that branch: three to resolv/ns_print.c (3c27e517, 509d819c,
+##     05dc6da0) and f2f55eac, which declares __p_class_syms and
+##     __p_type_syms in include/resolv.h for internal use (a change outside
+##     ns_print.c). Not carried; it waits for the release-branch snapshot.
+##   * A second batch of release-branch fixes is pending.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
 ## Suggested-by and Reported-by trailers in its header.
@@ -165,6 +203,31 @@
 ##     converted from WCHAR_T. This build meets that test's expectations
 ##     (EINVAL, 8 bytes consumed, 1 left) for both charsets; the unpatched
 ##     library does not.
+##
+##   For the fixes below the red side is a nixpkgs glibc 2.42 build from
+##   before each fix reached the branch (nixpkgs 2.42-100 already has the
+##   first three): 2.42-47 for memalign, 2.42-61 for scanf %mc, 2.42-84
+##   for fopen, and 2.42-100 for wide scanf.
+##
+##   * memalign: tst-malloc-too-large's aligned loop, which the fix extends
+##     to every power-of-2 alignment, with sizes just below PTRDIFF_MAX and
+##     just below SIZE_MAX. On this build every request returns NULL; the
+##     unpatched library does not complete the loop.
+##   * scanf %mc: tst-vfscanf-bz34008's ``sscanf (input, "%1040mc", &buf)``
+##     over 1040 bytes, with libc_malloc_debug.so preloaded and
+##     ``MALLOC_CHECK_=3``. On this build the conversion and the free
+##     complete; on the unpatched library the heap check stops the program.
+##   * wide scanf: the commit message's ``swscanf (L"abcd", L"%4s", buf)``
+##     with ``char buf[5]`` just before an inaccessible page. This build
+##     returns 1 with "abcd"; the unpatched library does not complete.
+##   * fopen: tst-fopen-ccs-empty's three modes (a blank ccs= value
+##     followed by a long mode string, "w,ccs=" and "w,ccs=,"). This build
+##     returns NULL with EINVAL for each; the unpatched library does not
+##     complete.
+##   * tdelete: not checked at run time. Reaching the changed code needs a
+##     tree path longer than the old 40-entry initial stack in a deletion
+##     that rebalances; upstream adds no test and no small reproducer is
+##     known, so only the presence of the fix is checked.
 ##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
@@ -308,6 +371,34 @@ const
       addedLines: @[
         ("iconvdata/ibm1364.c",
          "if (cmbp->res1 == ch && inend - inptr >= 8)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-memalign-alignment.patch",
+      sha256: "0f4b440adfb6b3462c4754543b398437a5406128daf0a53dba9e4367beeea4b3",
+      addedLines: @[
+        ("malloc/malloc.c", "if (nb == 0 || alignment > PTRDIFF_MAX)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-scanf-mc-allocation.patch",
+      sha256: "bc9073cd72733aba5f8c0e566adc2d6096ec7f76a3275e3e9d014f64522541bd",
+      addedLines: @[
+        ("stdio-common/vfscanf-internal.c",
+         "= strsize + (strsize >= width ? width : strsize);")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-tdelete-stack.patch",
+      sha256: "c7384cb10602b0f18a4dd94a348f78bbdca07b1211c37c8dde3339f138c977bd",
+      addedLines: @[
+        ("misc/tsearch.c", "enum { stacksize = 2 * UINTPTR_WIDTH };")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-fopen-ccs-empty.patch",
+      sha256: "6df3f505544942ec0d6b7a02837a0a2a296a5ecf554c705103226e16711deba1",
+      addedLines: @[
+        ("libio/fileops.c",
+         "if (ccs[2] == '\\0' || __wcsmbs_named_conv (&fcts, ccs) != 0)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-wscanf-terminator.patch",
+      sha256: "55740fcdb9a650ed3f76e2c6444450dc4a4b4bffa091586f6decce2d229620e4",
+      addedLines: @[
+        ("stdio-common/vfscanf-internal.c",
+         "if ((flags & MALLOC) && str - *strptr + n > strsize)")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

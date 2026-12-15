@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 7
+    check UpstreamPatches.len == 12
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -307,6 +307,36 @@ suite "glibcSource — from-source recipe smoke test":
     # The release-branch Makefile hunk is left out; the header says so.
     check "diff --git a/iconvdata/Makefile" notin ibm
     check "Makefile hunk is omitted" in ibm
+    # Batch 1 of further release-branch fixes, in release-branch order.
+    const batch1 = [
+      ("glibc-2.42-memalign-alignment.patch", "GLIBC-SA-2026-0001",
+       "b0ec8fb689df862171f0f78994a3bdeb51313545",
+       "c9188d333717d3ceb7e3020011651f424f749f93"),
+      ("glibc-2.42-scanf-mc-allocation.patch", "GLIBC-SA-2026-0009",
+       "4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc",
+       "839898777226a3ed88c0859f25ffe712519b4ead"),
+      ("glibc-2.42-tdelete-stack.patch", "GLIBC-SA-2026-0018",
+       "2ea357280d82dab462851419a2338d940516a37e",
+       "e2789c46e3bfdcd67a82bea9946b315c179e83d3"),
+      ("glibc-2.42-fopen-ccs-empty.patch", "GLIBC-SA-2026-0015",
+       "2ba6f4c063e9b2d451e25e758d704f33b5d958a6",
+       "9765a538ebf8661a6e5578e01e35a3dd30db7eb4"),
+      ("glibc-2.42-wscanf-terminator.patch", "GLIBC-SA-2026-0027",
+       "f30ac9a9b85be387052f2eb3899fcda52f9f77a1",
+       "3ccbe46830772e17c460a1d28a884a7c59b03d35"),
+    ]
+    for i, entry in batch1:
+      let (name, advisory, release, master) = entry
+      let patch = UpstreamPatches[7 + i]
+      check patch.file.endsWith(name)
+      let text = readFile(recipeDir / patch.file)
+      check advisory in text
+      check release in text
+      check master in text
+      check "diff --git a/NEWS" notin text
+    # The fopen fix carries its separate upstream test commit as well.
+    check "552849c43c8f14b35af3c0496502748b9c549a2a" in
+      readFile(recipeDir / UpstreamPatches[10].file)
     for text in [strfmon, cp1255, iso, ibm]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
@@ -397,7 +427,10 @@ suite "glibcSource — from-source recipe smoke test":
           "tst-gettext-output-charset-secure.c") and
         fileExists(root / "src" / "iconvdata" / "tst-bug35016.c") and
         fileExists(root / "src" / "stdlib" / "tst-strfmon-bug34510.c") and
-        fileExists(root / "src" / "iconvdata" / "tst-iconv-ibm1390.c")
+        fileExists(root / "src" / "iconvdata" / "tst-iconv-ibm1390.c") and
+        fileExists(root / "src" / "stdio-common" / "tst-vfscanf-bz34008.c") and
+        fileExists(root / "src" / "libio" / "tst-fopen-ccs-empty.c") and
+        fileExists(root / "src" / "stdio-common" / "tst-wscanf-nul.c")
 
     proc gitInit(dir: string) =
       createDir(dir)
