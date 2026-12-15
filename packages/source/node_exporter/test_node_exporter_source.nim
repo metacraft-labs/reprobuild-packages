@@ -6,9 +6,11 @@
 ## would still compile; each is read back below. The last suite runs a
 ## present build output.
 
-import std/[httpclient, os, osproc, strutils, unittest]
+import std/[httpclient, net, os, osproc, strutils, sysrand, times,
+            unittest]
 
 import repro_core/ambient_execution
+import repro_test_support/process_fixtures
 import repro_test_support/reasoned_skip
 
 import repro_project_dsl
@@ -67,6 +69,21 @@ suite "node_exporter source recipe":
       check p.cpu in ["", "any"]
     check "Linux" in declared.message
 
+proc freeLoopbackPort(): Port =
+  ## A port the kernel just handed out for 127.0.0.1, released again for the
+  ## exporter to bind. The exporter's own `/metrics` is told apart from
+  ## anything else on the port by the per-run marker below, not by the port.
+  let probe = newSocket()
+  try:
+    probe.bindAddr(Port(0), "127.0.0.1")
+    result = probe.getLocalAddr()[1]
+  finally:
+    probe.close()
+
+proc randomMarker(): string =
+  for b in urandom(8):
+    result.add(toHex(b.int, 2).toLowerAscii)
+
 suite "node_exporter build output":
   test "a present build output reports its stamps and serves metrics":
     let built = currentSourcePath.parentDir / ".repro" / "output" /
@@ -80,24 +97,57 @@ suite "node_exporter build output":
         " (branch: HEAD, revision: " & NodeExporterCommit & ")") in
         version.output
       check ("build date:       " & NodeExporterBuildDate) in version.output
-      # Serve on a loopback port, read one scrape, then stop the server.
-      let server = startProcess(built,
-        args = ["--web.listen-address=127.0.0.1:19111"],
-        options = {poStdErrToStdOut})
+      # A per-run marker served through the textfile collector: a scrape
+      # that carries it can only come from the exporter this test started.
+      let marker = randomMarker()
+      let textDir = getTempDir() / ("node_exporter_test_" & marker)
+      releaseDirAtProcessExit(textDir)
+      createDir(textDir)
+      writeFile(textDir / "marker.prom",
+        "reprobuild_test_marker{run=\"" & marker & "\"} 1\n")
+      let port = freeLoopbackPort()
+      let url = "http://127.0.0.1:" & $port & "/metrics"
+      let server = uncontrolledStartProcess(built,
+        args = ["--web.listen-address=127.0.0.1:" & $port,
+                "--collector.textfile.directory=" & textDir,
+                "--log.level=warn"],
+        # Its log goes to the test's own output rather than to a pipe
+        # nobody reads.
+        options = {poParentStreams})
+      # Stopped and reaped when the test process exits, however it exits.
+      when defined(posix):
+        terminateAtProcessExit(server.processID)
       try:
         var scrape = ""
-        for attempt in 0 ..< 50:
+        # Wait up to 15 s of wall-clock time for the exporter to serve.
+        let deadline = epochTime() + 15.0
+        while epochTime() < deadline:
+          # An exporter that could not bind exits; stop at once rather than
+          # read whatever else holds the port.
+          if not server.running:
+            break
           let client = newHttpClient(timeout = 2000)
           try:
-            scrape = client.getContent("http://127.0.0.1:19111/metrics")
+            scrape = client.getContent(url)
             break
           except CatchableError:
             sleep(100)
           finally:
             client.close()
-        check "node_exporter_build_info{" in scrape
+        check server.running
+        check ("reprobuild_test_marker{run=\"" & marker & "\"} 1") in scrape
+        # The build information this binary was stamped with.
+        var buildInfo = ""
+        for line in scrape.splitLines:
+          if line.startsWith("node_exporter_build_info{"):
+            buildInfo = line
+        checkpoint("build info: " & buildInfo)
+        check "branch=\"HEAD\"" in buildInfo
+        check ("revision=\"" & NodeExporterCommit & "\"") in buildInfo
+        check ("version=\"" & NodeExporterVersion & "\"") in buildInfo
         check "node_cpu_seconds_total{" in scrape
       finally:
         server.terminate()
         discard server.waitForExit()
         server.close()
+        removeDir(textDir)
