@@ -90,7 +90,7 @@ package polkitSource:
     "glib2-introspection"
     ## expat is the XML parser polkit uses to load the per-action
     ## policy files from /usr/share/polkit-1/actions/. The sibling
-    ## expatSource recipe vendors 2.7.0.
+    ## expatSource recipe builds 2.11.0.
     "expat >=2.4"
     ## duktape is the JavaScript engine that evaluates the
     ## /etc/polkit-1/rules.d/*.rules per-action authorization

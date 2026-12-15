@@ -23,10 +23,10 @@
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
-import std/[unittest]
+import std/[strutils, unittest]
 
 when defined(reproProviderMode):
-  import std/[os, strutils]
+  import std/os
   import repro_core
 
 import repro_project_dsl
@@ -37,10 +37,10 @@ import repro_project_dsl
 import ./repro
 
 const ExpectedUrl =
-  "https://github.com/libexpat/libexpat/releases/download/R_2_7_0/expat-2.7.0.tar.xz"
+  "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz"
 
 const ExpectedHash =
-  "25df13dd2819e85fb27a1ce0431772b7047d72af81ae78dc26b4c6e0805f48d1"
+  "61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa"
 
 const ExpectedConfigureFlags = @[
   "--disable-static",
@@ -51,20 +51,32 @@ const ExpectedConfigureFlags = @[
 
 suite "expatSource — from-source recipe smoke test":
 
-  test "fetch spec carries the vendored URL verbatim":
+  test "fetch spec carries the upstream release URL verbatim":
     # M9.H registry round-trip — URL is recorded exactly as declared.
     let spec = registeredFetchSpec("expatSource")
     check spec.packageName == "expatSource"
     check spec.url == ExpectedUrl
 
   test "fetch spec hash is a 64-char sha256 hex string":
-    # sha256 over the vendored 493,060-byte tarball; length check
-    # guards against a future bump that forgets to widen the hash
-    # alongside the URL.
+    # sha256 over the 559,812-byte upstream release tarball; the
+    # header records the same digest.
     let spec = registeredFetchSpec("expatSource")
     check spec.hashHex.len == 64
     check spec.hashHex == ExpectedHash
     check spec.hashAlg == dshaSha256
+    const recipe = staticRead("repro.nim")
+    check ("sha256 = " & ExpectedHash) in recipe
+
+  test "records the release signing key":
+    check ExpatReleaseKeyFingerprint ==
+      "3176EF7DB2367F1FCA4F306B1F9B0E909AF37285"
+    # The header gives the same key, in groups of four.
+    const recipe = staticRead("repro.nim")
+    var spaced = ""
+    for i in countup(0, ExpatReleaseKeyFingerprint.high, 4):
+      if spaced.len > 0: spaced.add ' '
+      spaced.add ExpatReleaseKeyFingerprint[i ..< i + 4]
+    check spaced in recipe
 
   test "fetch spec is the tarball variant with extractStrip = 1":
     # Tarball vs git-archive discriminant + the canonical
@@ -94,16 +106,15 @@ suite "expatSource — from-source recipe smoke test":
 
   test "versions block records the upstream tag + URL + repository":
     # M2 versions registry: the upstream GitHub release tag is
-    # recorded for ``repro update-source`` even though the live
-    # fetch points at the vendored copy. The repository points at
+    # recorded for ``repro update-source``; ``sourceUrl`` is the URL
+    # the fetch block downloads. The repository points at
     # the canonical GitHub project that hosts the libexpat source
     # tree.
     let vs = registeredVersions("expatSource")
     check vs.len == 1
-    check vs[0].version == "2.7.0"
-    check vs[0].sourceRevision == "R_2_7_0"
-    check vs[0].sourceUrl ==
-      "https://github.com/libexpat/libexpat/releases/download/R_2_7_0/expat-2.7.0.tar.xz"
+    check vs[0].version == "2.11.0"
+    check vs[0].sourceRevision == "R_2_11_0"
+    check vs[0].sourceUrl == ExpectedUrl
     check vs[0].sourceRepository ==
       "https://github.com/libexpat/libexpat"
 

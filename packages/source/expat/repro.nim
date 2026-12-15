@@ -26,28 +26,36 @@
 ## blocks (added when the desktop story closes), so this recipe is the
 ## upstream-source side of those dependency edges.
 ##
-## ## sha256 strategy
+## ## Source and release signing key
 ##
-## We vendor the upstream 2.7.0 .tar.xz at
-## ``recipes/packages/source/expat/vendor/expat-2.7.0.tar.xz`` and
-## reference it via a ``file://`` URL. The github.com release URL is
-## recorded as ``sourceUrl`` in the ``versions:`` block for
-## documentation and future-bump purposes, but the live ``fetch:``
-## block points at the vendored copy so the convention layer's
-## emitted fetch action is offline-reproducible.
+## expat 2.11.0, the ``expat-2.11.0.tar.xz`` asset of the upstream
+## ``R_2_11_0`` GitHub release (559,812 bytes). Its detached ``.asc``
+## signature verifies (GOODSIG/VALIDSIG) by the signing subkey
+## ``CB8D E70A 90CF BF6C 3BF5 CC56 9626 2ACF FBD3 AEC6`` of
+## ``3176 EF7D B236 7F1F CA4F 306B 1F9B 0E90 9AF3 7285``
+## (Sebastian Pipping, the libexpat maintainer). The same subkey signed
+## the 2.7.0 tarball this recipe built before, and it signed the
+## ``R_2_11_0`` tag object, which GitHub reports as verified; the GitHub
+## account that published the release lists the same key.
 ##
-## ## Version choice — 2.7.0 (current upstream stable)
+## ``ExpatReleaseKeyFingerprint`` records the primary fingerprint: a
+## future release is to be checked against this record by hand (nothing
+## in the build verifies signatures).
+##
+## sha256 = 61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa
+##
+## ## Version choice — 2.11.0 (current upstream release)
 ##
 ## libexpat releases are cut on GitHub under tags of the form
-## ``R_<major>_<minor>_<patch>``. The ``R_2_7_0`` tag is the current
-## stable in the 2.7.x line as of mid-2026 and the ABI is stable
-## since the 2.6 cut — anything ``>=2.6`` covers the dbus-broker +
-## fontconfig + shared-mime-info consumption.
-##
-## sha256 = 25df13dd2819e85fb27a1ce0431772b7047d72af81ae78dc26b4c6e0805f48d1
-##  (computed locally over the vendored ``expat-2.7.0.tar.xz``,
-##  493,060 bytes; downloaded once from the upstream URL recorded in
-##  ``versions:`` above).
+## ``R_<major>_<minor>_<patch>``; ``R_2_11_0`` (2026-11-23) is the
+## newest. The shared library keeps the ``libexpat.so.1`` soname
+## (libtool version 15:0:14, ``libexpat.so.1.14.0``), so ``>=2.4`` and
+## ``>=2.6`` consumers are unaffected by the move from 2.7.0. Between
+## the two releases upstream removed the off-by-default attribute-info
+## and minimum-size build features (neither is used here), restored
+## ``-fno-strict-aliasing`` in its own build flags, and made its
+## Automake minimum (1.13) explicit; the configure flags below are
+## unchanged.
 ##
 ## ## Build shape
 ##
@@ -108,6 +116,10 @@ import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
+const ExpatReleaseKeyFingerprint* = "3176EF7DB2367F1FCA4F306B1F9B0E909AF37285"
+  ## Sebastian Pipping; signs releases with subkey
+  ## CB8DE70A90CFBF6C3BF5CC5696262ACFFBD3AEC6.
+
 # ---------------------------------------------------------------------------
 # Package declaration
 # ---------------------------------------------------------------------------
@@ -127,30 +139,22 @@ package expatSource:
 
   versions:
     ## Pinned upstream tag. ``sourceUrl`` records the canonical
-    ## github.com release tarball URL so a future maintainer running
-    ## ``repro update-source`` can re-fetch from upstream; the live
-    ## ``fetch:`` block below points at the vendored copy for
-    ## deterministic offline test reproduction.
+    ## github.com release tarball URL, the same one the ``fetch:``
+    ## block below downloads.
     ##
     ## ``sourceRepository`` points at the canonical GitHub project
     ## that hosts the libexpat source tree.
-    "2.7.0":
-      sourceRevision = "R_2_7_0"
-      sourceUrl = "https://github.com/libexpat/libexpat/releases/download/R_2_7_0/expat-2.7.0.tar.xz"
+    "2.11.0":
+      sourceRevision = "R_2_11_0"
+      sourceUrl = "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz"
       sourceRepository = "https://github.com/libexpat/libexpat"
 
   fetch:
-    ## Vendored tarball (option 1 per the M9.K acceptance plan).
-    ## ``file://`` URL keeps the build deterministic when the network
-    ## is unavailable; the convention layer's argv carries this URL
-    ## verbatim so the engine's content-addressed cache fingerprint
-    ## stays stable across rebuilds.
-    ##
-    ## sha256 was computed over the vendored 493,060-byte tarball
-    ## downloaded once from the upstream URL recorded in
-    ## ``versions:`` above.
-    url: "https://github.com/libexpat/libexpat/releases/download/R_2_7_0/expat-2.7.0.tar.xz"
-    sha256: "25df13dd2819e85fb27a1ce0431772b7047d72af81ae78dc26b4c6e0805f48d1"
+    ## The upstream release tarball; the convention layer's argv
+    ## carries this URL verbatim and the sha256 pins its content (see
+    ## the header for how it was verified).
+    url: "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz"
+    sha256: "61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa"
     extractStrip: 1
 
   nativeBuildDeps:
