@@ -56,6 +56,17 @@ suite "node_exporter source recipe":
         "github.com/prometheus/common/version.BuildDate=20261119-17:31:41"]:
       check ("-X " & stamp) in NodeExporterLdflags
 
+  test "is declared for Linux only":
+    # Upstream builds its macOS releases with cgo; with cgo off, as
+    # `go_package` builds it, the tree does not compile for darwin.
+    let declared = declaredPackagePlatforms("nodeExporterSource")
+    check declared.declared
+    check declared.platforms.len == 1
+    for p in declared.platforms:
+      check p.os == "linux"
+      check p.cpu in ["", "any"]
+    check "Linux" in declared.message
+
 suite "node_exporter build output":
   test "a present build output reports its stamps and serves metrics":
     let built = currentSourcePath.parentDir / ".repro" / "output" /
