@@ -4,9 +4,10 @@
 ## The tag archive, the commit it names and the three version stamps cannot
 ## be derived from one another, and a bump that edited one and not the
 ## others would still compile; each is read back below. The last suite runs
-## a present build output.
+## a present build output against a loopback HTTP responder the test starts
+## itself, so it depends on no port or service outside the test.
 
-import std/[os, strutils, unittest]
+import std/[atomics, json, net, os, strutils, unittest]
 
 import repro_core/ambient_execution
 import repro_test_support/reasoned_skip
@@ -54,8 +55,61 @@ suite "vegeta source recipe":
         " -X main.Commit=507c4f028fbad80168f3b734dab9530d3aabfefa" &
         " -X main.Date=2025-10-31T11:29:56Z+0000"
 
+type Responder = object
+  ## A loopback HTTP/1.1 server on an ephemeral port that answers every
+  ## request with `200 OK` and counts what it answered.
+  listener: Socket
+  port: Port
+  served: Atomic[int]
+  stopping: Atomic[bool]
+  thread: Thread[ptr Responder]
+
+proc serve(r: ptr Responder) {.thread.} =
+  while not r.stopping.load:
+    var client: Socket
+    try:
+      r.listener.accept(client)
+    except CatchableError:
+      continue
+    if r.stopping.load:
+      client.close()
+      break
+    try:
+      # One request per connection: read the request head, answer, close.
+      while true:
+        let line = client.recvLine(timeout = 5000)
+        if line.len == 0 or line == "\r\n":
+          break
+      discard r.served.fetchAdd(1)
+      client.send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n" &
+        "Connection: close\r\n\r\nok")
+    except CatchableError:
+      discard
+    finally:
+      client.close()
+
+proc start(r: var Responder) =
+  r.listener = newSocket()
+  r.listener.setSockOpt(OptReuseAddr, true)
+  # Port 0: the kernel picks a free port, so nothing else can be listening.
+  r.listener.bindAddr(Port(0), "127.0.0.1")
+  r.listener.listen()
+  r.port = r.listener.getLocalAddr()[1]
+  createThread(r.thread, serve, addr r)
+
+proc stop(r: var Responder) =
+  r.stopping.store(true)
+  # Wake the blocked `accept` so the thread sees the flag and returns.
+  try:
+    let wake = dial("127.0.0.1", r.port)
+    wake.close()
+  except CatchableError:
+    discard
+  joinThread(r.thread)
+  r.listener.close()
+
 suite "vegeta build output":
-  test "a present build output reports its stamps and runs an attack":
+  test "a present build output reports its stamps and attacks a local listener":
     let built = currentSourcePath.parentDir / ".repro" / "output" /
       "install" / "usr" / "bin" / "vegeta"
     if not fileExists(built):
@@ -66,10 +120,21 @@ suite "vegeta build output":
       check "Version: v" & VegetaVersion in version.output
       check "Commit: " & VegetaCommit in version.output
       check "Date: " & VegetaCommitDate in version.output
-      # Five requests at a port nothing listens on: every one fails to
-      # connect, and the report still counts all five.
-      let attack = uncontrolledExecCmdEx("echo 'GET http://127.0.0.1:9/' | " &
-        quoteShell(built) & " attack -rate=5 -duration=1s | " &
-        quoteShell(built) & " report -type=json")
-      check attack.exitCode == 0
-      check "\"requests\":5" in attack.output
+      var responder: Responder
+      responder.start()
+      try:
+        # Five requests in one second against the responder: every one is
+        # answered 200, and the responder saw each of them.
+        let target = "GET http://127.0.0.1:" & $responder.port & "/"
+        let attack = uncontrolledExecCmdEx("echo " & quoteShell(target) &
+          " | " & quoteShell(built) & " attack -rate=5 -duration=1s | " &
+          quoteShell(built) & " report -type=json")
+        checkpoint("vegeta report: " & attack.output)
+        check attack.exitCode == 0
+        let report = parseJson(attack.output)
+        check report["requests"].getInt == 5
+        check report["success"].getFloat == 1.0
+        check report["status_codes"] == %*{"200": 5}
+        check responder.served.load == 5
+      finally:
+        responder.stop()
