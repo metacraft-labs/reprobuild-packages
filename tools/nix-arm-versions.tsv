@@ -157,7 +157,7 @@ qt6-positioning	qt6.qtpositioning	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.
 qt6-svg	qt6.qtsvg	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
 qt6-tools	qt6.qttools	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
 readline	readline	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	8.3p1	-	-
-rsync	rsync	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.4.1	3.4.1..3.4.4	tracked: reprobuild-pm issue 2026-12-15-stdlib-rsync-nix-arm-behind-source-recipe.md
+rsync	rsync	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.4.1	3.4.1..3.5.2	tracked: reprobuild-pm issue 2026-12-15-stdlib-rsync-nix-arm-behind-source-recipe.md
 sed	gnused	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.9	-	-
 shfmt	shfmt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.12.0	-	-
 sonnet	kdePackages.sonnet	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
