@@ -9,7 +9,26 @@
 ## `global-6.7.tar.gz.sig` (key 7DBA3739EB138CA75E6CA55E2AF9977BDA5E41B1 from
 ## the GNU keyring).
 ##
-## Status: not built.
+## Status: waits on the catalog's ncurses building with GCC 15. At this
+## catalog revision the ncurses recipe fails to build with GCC 15 (its C++
+## binding does not compile), so this recipe cannot build here yet; it
+## lands with that dependency open, like the other ncurses consumers.
+##
+## Evidence so far: built with the engine on x86_64 Linux (`repro build
+## packages/source/global`, tools from PATH, the catalog's ctags built from
+## its recipe) against the catalog's ncurses built with a LOCAL change,
+## `--without-cxx-binding`, which is NOT part of this recipe or the
+## catalog. Building against the Nix arm's ncurses instead fails: its
+## headers are not found (`ncurses.h: No such file or directory`). With the
+## local ncurses, `gtags-cscope` links libncursesw and libtinfow from it.
+## The installed `gtags.conf` carries `ctagscom=ctags` and names the plugin
+## as `$libdir/gtags/universal-ctags.la`, with `$libdir` compiled in as
+## `/usr/lib`, so the universal-ctags label works when GLOBAL is installed
+## at `/usr`; the build tree was checked by pointing `GTAGSCONF` at a copy
+## of `gtags.conf` with the plugin path rewritten to the tree. That way,
+## `gtags --gtagslabel=universal-ctags` with the catalog's ctags on PATH
+## indexes C and Python sources through the plugin parser, and fails with
+## "cannot execute 'ctags'" when no ctags is on PATH.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/gl/global/package.nix` and Spack
 ## `_global/package.py`. Mirrored:
@@ -44,7 +63,15 @@
 ##   catalog's `ctags`, a runtime dependency below). The Exuberant Ctags
 ##   label is left without a command: Exuberant Ctags is unmaintained and
 ##   the catalog's `ctags` is Universal Ctags.
+## * `ac_cv_path_PERL=/usr/bin/perl` and `ac_cv_path_LID=no`: configure
+##   would otherwise bake the absolute path of the first `perl` (the
+##   shebang of the installed `global.cgi` and `completion.cgi`) and `lid`
+##   (global's `--idutils` fallback) on the build host's PATH into the
+##   output. With `LID` set to `no`, global finds `lid` on PATH at run time.
 ## * No Emacs Lisp or Pygments wrappers (Nixpkgs' post-install steps).
+## * After the ncurses link patch edits `configure`, its release timestamp
+##   is restored, so `make install` keeps the shipped `global.info` instead
+##   of regenerating it with makeinfo.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -72,6 +99,11 @@ const
   GlobalNcursesLinkCheck* =
     "grep -q -e 'CURSES_LIBS=\"$LIBS -lncursesw -ltinfow\"' src/configure"
     ## Fails the configure step if a future configure no longer matches.
+  GlobalConfigureMtimeRestore* = "touch -r src/aclocal.m4 src/configure"
+    ## Gives the patched configure back the release's timestamp (the one it
+    ## shares with aclocal.m4). The doc Makefile's `stamp-vti` depends on
+    ## configure, so a newer configure makes `make install` rebuild
+    ## `global.info` with makeinfo, which the build does not have.
 
 func globalConfigureOptions*(cscope, sqlite3: bool): seq[string] =
   ## The configure flags for the given feature selection. Pure, so the build
@@ -82,6 +114,9 @@ func globalConfigureOptions*(cscope, sqlite3: bool): seq[string] =
     # Bare command names, looked up on PATH at run time (see the header).
     "--with-universal-ctags=ctags",
     "--with-exuberant-ctags=no",
+    # Fixed values instead of configure's PATH probes (see the header).
+    "ac_cv_path_PERL=/usr/bin/perl",
+    "ac_cv_path_LID=no",
   ]
   if cscope:
     result.add("--with-ncurses=/usr")
@@ -93,7 +128,8 @@ func globalConfigureOptions*(cscope, sqlite3: bool): seq[string] =
 func globalSourcePatches*(cscope: bool): seq[string] =
   ## Commands run in the recipe root before configure.
   if cscope:
-    @[GlobalNcursesLinkPatch, GlobalNcursesLinkCheck]
+    @[GlobalNcursesLinkPatch, GlobalNcursesLinkCheck,
+      GlobalConfigureMtimeRestore]
   else:
     @[]
 
