@@ -21,10 +21,12 @@
 ## introspection XML parser, fontconfig's font-cache XML reader,
 ## shared-mime-info's MIME-database parser, and the GNOME accessibility
 ## stack's at-spi XML message decoder. It is a transitive dependency
-## of every modern Linux desktop. The sibling ``dbusBrokerSource`` +
-## ``fontconfig`` consumers pin ``expat >=2.6`` in their ``uses:``
-## blocks (added when the desktop story closes), so this recipe is the
-## upstream-source side of those dependency edges.
+## of every modern Linux desktop. In this catalog, ``dbus`` builds
+## against ``expat >=2.6``, ``polkit`` and ``wayland`` against
+## ``expat >=2.4``, and ``dbus-broker``, ``mesa`` and ``python3``
+## (``--with-system-expat``) against ``expat``; this recipe is the
+## upstream-source side of those dependency edges. (The catalog's
+## fontconfig parses its configuration with libxml2, not expat.)
 ##
 ## ## Source and release signing key
 ##
@@ -38,9 +40,17 @@
 ## ``R_2_11_0`` tag object, which GitHub reports as verified; the GitHub
 ## account that published the release lists the same key.
 ##
-## ``ExpatReleaseKeyFingerprint`` records the primary fingerprint: a
-## future release is to be checked against this record by hand (nothing
-## in the build verifies signatures).
+## ``ExpatReleaseKeyFingerprint`` records the primary fingerprint and
+## ``ExpatReleaseSigningSubkey`` the signing subkey: a future release is
+## to be checked against this record by hand (nothing in the build
+## verifies signatures).
+##
+## Key expiry: the primary key and its signing subkey expire on
+## 2026-12-28. The next bump must expect a renewed or rotated key and
+## establish its provenance (a renewal of the same primary key
+## ``3176 EF7D ...``, or a new key cross-signed by it or announced by
+## upstream) before recording it here; a different signer is never
+## swapped in silently.
 ##
 ## sha256 = 61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa
 ##
@@ -51,11 +61,51 @@
 ## newest. The shared library keeps the ``libexpat.so.1`` soname
 ## (libtool version 15:0:14, ``libexpat.so.1.14.0``), so ``>=2.4`` and
 ## ``>=2.6`` consumers are unaffected by the move from 2.7.0. Between
-## the two releases upstream removed the off-by-default attribute-info
-## and minimum-size build features (neither is used here), restored
-## ``-fno-strict-aliasing`` in its own build flags, and made its
-## Automake minimum (1.13) explicit; the configure flags below are
-## unchanged.
+## the two releases upstream:
+##
+##   * dropped libbsd support and added symbol versioning, off by
+##     default (2.7.4);
+##   * added ``getentropy`` as an entropy source and the
+##     ``--without-arc4random`` / ``--without-arc4random-buf`` switches
+##     (2.8.0);
+##   * stopped using ``/dev/urandom`` by default: the fallback is used
+##     only with ``--with-dev-urandom`` (2.8.2);
+##   * removed the off-by-default attribute-info and minimum-size build
+##     features (2.9.0; neither is used here);
+##   * restored ``-fno-strict-aliasing`` in its own build flags and made
+##     its Automake minimum (1.13) explicit.
+##
+## The configure flags used for 2.7.0 still apply; with 2.11.0 the
+## recipe adds ``--with-arc4random-buf`` (see Configurables).
+##
+## ## Hash-salt entropy source
+##
+## The parser seeds its hash salt from ``arc4random_buf``. configure
+## picks the source by link tests against the toolchain's C library (the
+## pinned glibc 2.40, which has ``arc4random_buf`` since 2.36), not
+## against the host, and ``--with-arc4random-buf`` makes it fail if the
+## function is missing. With ``HAVE_ARC4RANDOM_BUF`` defined,
+## ``xmlparse.c``'s ``generate_hash_secret_salt`` calls only
+## ``arc4random_buf`` and compiles out every other source; the
+## ``/dev/urandom`` reader is also guarded by ``XML_DEV_URANDOM``, which
+## stays undefined without ``--with-dev-urandom``. The readers for the
+## other sources (``/dev/urandom``, ``getrandom``, ``getentropy``,
+## ``arc4random``) are still linked into the library, but nothing calls
+## them. The built ``expat_config.h`` defines ``HAVE_ARC4RANDOM_BUF`` and
+## leaves ``XML_DEV_URANDOM`` undefined, and in the built
+## ``libexpat.so.1`` the only calls to an entropy reader go to
+## ``writeRandomBytes_arc4random_buf``.
+## CVE-2026-139881 (a short read from ``/dev/urandom``) therefore does
+## not apply to this build.
+##
+## ## Advisories tracked against 2.11.0
+##
+## CVE-2026-137951, CVE-2026-137992, CVE-2026-139881, CVE-2026-141595
+## and CVE-2026-141596 are listed as affecting 2.11.0, and their fixes
+## are not yet in an upstream release. Tracked under SEC-830 and the
+## reprobuild-pm issue
+## ``2026-12-15-expat-2-11-0-advisories-fixed-upstream-unreleased.md``;
+## to be checked again at the next expat release.
 ##
 ## ## Build shape
 ##
@@ -107,6 +157,10 @@
 ##                              ``BUILD_TESTING=OFF`` json-c precedent
 ##                              and the ``-Dtests=disabled`` cairo
 ##                              precedent.
+##   * ``--with-arc4random-buf`` — require ``arc4random_buf`` as the
+##                              hash-salt entropy source; configure
+##                              fails when the C library lacks it (see
+##                              "Hash-salt entropy source").
 ##
 ## Downstream configuration knobs would live here when the per-distro
 ## variants need different strategies (e.g. a developer variant that
@@ -117,8 +171,11 @@ import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
 
 const ExpatReleaseKeyFingerprint* = "3176EF7DB2367F1FCA4F306B1F9B0E909AF37285"
-  ## Sebastian Pipping; signs releases with subkey
-  ## CB8DE70A90CFBF6C3BF5CC5696262ACFFBD3AEC6.
+  ## Sebastian Pipping's primary key; expires 2026-12-28.
+
+const ExpatReleaseSigningSubkey* = "CB8DE70A90CFBF6C3BF5CC5696262ACFFBD3AEC6"
+  ## The subkey of ``ExpatReleaseKeyFingerprint`` that signed 2.7.0 and
+  ## 2.11.0; expires 2026-12-28.
 
 # ---------------------------------------------------------------------------
 # Package declaration
@@ -204,6 +261,7 @@ package expatSource:
         "--without-docbook",
         "--without-examples",
         "--without-tests",
+        "--with-arc4random-buf",
       ]
       let pkg = autotools_package(srcDir = "./src", configureOptions = opts)
       discard pkg.library("libExpat")

@@ -47,6 +47,7 @@ const ExpectedConfigureFlags = @[
   "--without-docbook",
   "--without-examples",
   "--without-tests",
+  "--with-arc4random-buf",
 ]
 
 suite "expatSource — from-source recipe smoke test":
@@ -67,16 +68,32 @@ suite "expatSource — from-source recipe smoke test":
     const recipe = staticRead("repro.nim")
     check ("sha256 = " & ExpectedHash) in recipe
 
-  test "records the release signing key":
+  test "records the release signing key and subkey":
     check ExpatReleaseKeyFingerprint ==
       "3176EF7DB2367F1FCA4F306B1F9B0E909AF37285"
-    # The header gives the same key, in groups of four.
+    check ExpatReleaseSigningSubkey ==
+      "CB8DE70A90CFBF6C3BF5CC5696262ACFFBD3AEC6"
+    # The header gives the same keys, in groups of four.
     const recipe = staticRead("repro.nim")
-    var spaced = ""
-    for i in countup(0, ExpatReleaseKeyFingerprint.high, 4):
-      if spaced.len > 0: spaced.add ' '
-      spaced.add ExpatReleaseKeyFingerprint[i ..< i + 4]
-    check spaced in recipe
+    for fingerprint in [ExpatReleaseKeyFingerprint, ExpatReleaseSigningSubkey]:
+      var spaced = ""
+      for i in countup(0, fingerprint.high, 4):
+        if spaced.len > 0: spaced.add ' '
+        spaced.add fingerprint[i ..< i + 4]
+      check spaced in recipe
+
+  test "header records the signing key's expiry":
+    const recipe = staticRead("repro.nim")
+    check "expire on\n## 2026-12-28" in recipe.replace("\r\n", "\n")
+
+  test "header tracks the advisories open against 2.11.0":
+    const recipe = staticRead("repro.nim")
+    for id in ["CVE-2026-137951", "CVE-2026-137992", "CVE-2026-139881",
+               "CVE-2026-141595", "CVE-2026-141596"]:
+      check id in recipe
+    check "SEC-830" in recipe
+    check "2026-12-15-expat-2-11-0-advisories-fixed-upstream-unreleased.md" in
+      recipe
 
   test "fetch spec is the tarball variant with extractStrip = 1":
     # Tarball vs git-archive discriminant + the canonical
