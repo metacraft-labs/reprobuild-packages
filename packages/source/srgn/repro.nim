@@ -7,17 +7,18 @@
 ## every registry crate of that lockfile (all from crates.io, none from git)
 ## for the offline `cargo build --locked`.
 ##
-## Status: not built.
+## Status: built with the engine on x86_64 Linux (`repro build
+## packages/source/srgn`, the catalog's Rust 1.94.0 release archives and
+## GCC from PATH); the binary reports `srgn 0.14.2` and rewrites a Python
+## comment through its `--python comments` scope. It links only libc and
+## libgcc_s.
 ##
 ## Version: 0.14.2 is the newest srgn release the catalog's Rust toolchain
 ## builds. srgn 0.14.3 and 0.14.4 raise `rust-version` to 1.99.0, and the
 ## catalog's newest rustc is 1.97.1. Those two releases add a formatting
 ## fix, the normalization of leading-zero capture references and the Rust
 ## test/non-test scopes; neither carries a security fix. Move to the newest
-## release once the catalog has rustc 1.99. The build was checked outside
-## the engine: `cargo build --locked --release` of this crate with the
-## catalog's Rust 1.97.1 release archive and GCC as the C compiler finishes,
-## and the binary reports `srgn 0.14.2`.
+## release once the catalog has rustc 1.99.
 ##
 ## Advisories in the locked closure (upstream's `Cargo.lock`, linked into
 ## the binary): serde_json 1.0.140 (RUSTSEC-2026-0649, RUSTSEC-2026-0650,

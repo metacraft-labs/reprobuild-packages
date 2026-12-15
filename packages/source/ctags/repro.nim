@@ -10,7 +10,13 @@
 ## below was computed over the tarball downloaded from the release URL;
 ## upstream publishes no checksum file for its release assets.
 ##
-## Status: not built.
+## Status: built with the engine on x86_64 Linux (`repro build
+## packages/source/ctags`, tools from PATH, with the catalog's libxml2,
+## PCRE2 and libseccomp built from their recipes). `ctags --version` lists
+## the xpath, pcre2 and sandbox features and no build date; ctags tags C,
+## Python and a Maven POM (through libxml2), and runs a `{pcre2}` regex.
+## ctags and optscript link those three libraries from their recipes'
+## install trees; readtags links only libc.
 ##
 ## Prior art: Nixpkgs `pkgs/by-name/un/universal-ctags/package.nix` and
 ## Spack `universal_ctags/package.py`. Mirrored from Nixpkgs:

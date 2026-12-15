@@ -13,7 +13,9 @@
 ## crafted archive (zip, tar, rpm, whl, gem, ...) with an earlier version can
 ## lead to remote code execution.
 ##
-## Status: not built.
+## Status: built with the engine on x86_64 Linux (`repro build
+## packages/source/cloc`); the installed script reports 2.12 and counts a
+## small C and Python tree with only Perl on PATH.
 ##
 ## Prior art: Spack's `cloc/package.py` installs this same top-level script
 ## and depends on Perl only; this recipe does the same (without Spack's
