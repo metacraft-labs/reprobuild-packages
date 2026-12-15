@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 12
+    check UpstreamPatches.len == 13
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -337,7 +337,13 @@ suite "glibcSource — from-source recipe smoke test":
     # The fopen fix carries its separate upstream test commit as well.
     check "552849c43c8f14b35af3c0496502748b9c549a2a" in
       readFile(recipeDir / UpstreamPatches[10].file)
-    for text in [strfmon, cp1255, iso, ibm]:
+    let origin = readFile(recipeDir / UpstreamPatches[12].file)
+    check UpstreamPatches[12].file.endsWith("glibc-2.42-origin-secure.patch")
+    check "GLIBC-SA-2026-0022" in origin
+    check "58927d6ca643e6c5b00625d7b5b323f7e14dc791" in origin
+    check "ed0c137b97eb940b4b64981e84ed806d3276edd9" in origin
+    check "diff --git a/elf/tst-origin-secure.c " in origin
+    for text in [strfmon, cp1255, iso, ibm, origin]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc
@@ -430,7 +436,8 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "iconvdata" / "tst-iconv-ibm1390.c") and
         fileExists(root / "src" / "stdio-common" / "tst-vfscanf-bz34008.c") and
         fileExists(root / "src" / "libio" / "tst-fopen-ccs-empty.c") and
-        fileExists(root / "src" / "stdio-common" / "tst-wscanf-nul.c")
+        fileExists(root / "src" / "stdio-common" / "tst-wscanf-nul.c") and
+        fileExists(root / "src" / "elf" / "tst-origin-secure.c")
 
     proc gitInit(dir: string) =
       createDir(dir)

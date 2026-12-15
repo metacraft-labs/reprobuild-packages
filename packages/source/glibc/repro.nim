@@ -134,6 +134,13 @@
 ##     of master 3ccbe46830772e17c460a1d28a884a7c59b03d35), with its test
 ##     stdio-common/tst-wscanf-nul.c, which its Makefile hunk registers;
 ##     its NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-origin-secure.patch`` -- GLIBC-SA-2026-0022
+##     (CVE-2026-86805, glibc bug 34360): AT_SECURE programs open the
+##     normalized $ORIGIN rpath. Commit
+##     58927d6ca643e6c5b00625d7b5b323f7e14dc791 (cherry-pick of master
+##     ed0c137b97eb940b4b64981e84ed806d3276edd9), with its tests
+##     elf/tst-origin-secure and elf/tst-dl-path-normalize, which its
+##     Makefile hunk registers. It applies last.
 ##
 ## The patches are applied in release-branch order; each applies with full
 ## context (some at a line offset, none with fuzz).
@@ -228,6 +235,12 @@
 ##     tree path longer than the old 40-entry initial stack in a deletion
 ##     that rebalances; upstream adds no test and no small reproducer is
 ##     known, so only the presence of the fix is checked.
+##   * $ORIGIN in AT_SECURE programs: not checked at run time. The loader
+##     honours $ORIGIN for such programs only below its trusted system
+##     directories (this build's /lib64 and /usr/lib64), so a check needs
+##     a setuid or setgid program installed there, which an unprivileged
+##     user cannot do; upstream's tst-origin-secure runs in glibc's test
+##     container. Only the presence of the fix is checked.
 ##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
@@ -399,6 +412,11 @@ const
       addedLines: @[
         ("stdio-common/vfscanf-internal.c",
          "if ((flags & MALLOC) && str - *strptr + n > strsize)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-origin-secure.patch",
+      sha256: "8146774194a106bf3181cd93628c3f94b3638001e2ffa4f35dce74c2d9e8895d",
+      addedLines: @[
+        ("elf/dl-load.c", "#include <dl-path-normalize.h>")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
