@@ -1,0 +1,180 @@
+# The release each `nixpkgs#` arm provides, for every package that also has
+# a source recipe under packages/source/.
+#
+# Read by scripts/check_catalog.py, which fails when a package's Nix arm
+# provides an OLDER release than its source recipe builds, unless the row
+# declares the skew: `accepted` names the pair of versions the declaration
+# covers (`<nix version>..<source version>`), and `skew` reads either
+#
+#   advisories checked YYYY-MM-DD: <what was found>
+#
+# recording that the releases between the two versions were checked for
+# security fixes (and what nixpkgs backports, if that is why the skew is
+# acceptable), or
+#
+#   tracked: reprobuild-pm issue YYYY-MM-DD-<slug>.md
+#
+# naming the issue that tracks bringing the two together; only the packages
+# check_catalog.py lists in TRACKED_PACKAGES may use it, and the row fails once
+# the issue file is gone from a reprobuild-pm checkout found beside this one
+# (without a checkout only the name's form is checked, with a notice). A declaration stops
+# holding when either version moves, and a declared skew that no longer
+# exists fails too. Rows without a skew carry `-` in both fields.
+#
+# One row per (package, nixpkgs attribute), across the arms in
+# packages/interfaces/ and in reprobuild's repro_dsl_stdlib. `nixpkgs-rev` is
+# the revision the arm pins (the catalog's canonical pin unless the arm names
+# its own) and `version` is `<attribute>.version` there. Neither is typed by
+# hand: `python3 scripts/nix_arm_versions.py` evaluates nixpkgs and reports
+# any row that differs; `--write` rewrites the rows, keeping a declaration
+# only while both versions it accepted still hold. Rerun it
+# when the canonical pin moves; check_catalog.py fails until the revisions
+# match the pin again.
+#
+# The header line that follows is required verbatim, tabs included.
+# package	attribute	nixpkgs-rev	version	accepted	skew
+accountsservice	accountsservice	5ab036a8d97cb9476fbe81b09076e6e91d15e1b6	23.13.9	-	-
+addlicense	addlicense	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.2.0	-	-
+attica	kdePackages.attica^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+audit	audit	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.1.2-unstable-2025-09-06	-	-
+autoconf	autoconf	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.72	-	-
+automake	automake	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.18.1	-	-
+bash	bash	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	5.3p3	-	-
+binutils	binutils	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.44	-	-
+breeze	kdePackages.breeze	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+bzip2	bzip2	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.0.8	-	-
+cargo-nextest	cargo-nextest	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.9.114	0.9.114..0.9.124	advisories checked 2026-12-15: no security fix between 0.9.114 and 0.9.124
+cargo-sort	cargo-sort	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.0.2	-	-
+clingo	clingo	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	5.8.0	-	-
+cmake	cmake	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.1.2	-	-
+colord	colord	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.4.6	-	-
+create-dmg	create-dmg	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.2.2	1.2.2..1.2.3	advisories checked 2026-12-15: no security fix between 1.2.2 and 1.2.3
+curl	curl	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	8.17.0	-	-
+ffmpeg	ffmpeg^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	8.0	-	-
+find	findutils	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.10.0	-	-
+fribidi	fribidi.dev	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.0.16	-	-
+gcc	gcc	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	14.3.0	-	-
+gettext	gettext	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.25.1	0.25.1..1.0	advisories checked 2026-12-15: no security fix between 0.25.1 and 1.0
+gjs	gjs	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.86.0	-	-
+gmp	gmp	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.3.0	-	-
+grep	gnugrep	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.12	-	-
+gsettings-desktop-schemas	gsettings-desktop-schemas	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	49.1	-	-
+gusb	gusb	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.4.9	-	-
+gzip	gzip	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.14	-	-
+hwdata	hwdata	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.401	-	-
+jq	jq	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.8.1	-	-
+json-c	json_c	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.18	0.18..0.18-20240915	advisories checked 2026-12-15: no security fix between 0.18 and 0.18-20240915, the same release under upstream's dated tag
+json-glib	json-glib	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.10.8	-	-
+just	just	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.43.1	1.43.1..1.51.0	advisories checked 2026-12-15: no security fix between 1.43.1 and 1.51.0
+karchive	kdePackages.karchive	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kbookmarks	kdePackages.kbookmarks	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kcodecs	kdePackages.kcodecs	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kcolorscheme	kdePackages.kcolorscheme	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kcompletion	kdePackages.kcompletion	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kconfigwidgets	kdePackages.kconfigwidgets	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kcrash	kdePackages.kcrash	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kdbusaddons	kdePackages.kdbusaddons	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kdecoration2	kdePackages.kdecoration	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+kglobalacceld	kdePackages.kglobalacceld	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+kguiaddons	kdePackages.kguiaddons	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kiconthemes	kdePackages.kiconthemes	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kitemviews	kdePackages.kitemviews	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kjobwidgets	kdePackages.kjobwidgets	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+knotifyconfig	kdePackages.knotifyconfig	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kparts	kdePackages.kparts	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kpipewire	kdePackages.kpipewire	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+kprison	kdePackages.prison	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+krunner	kdePackages.krunner	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kscreen	kdePackages.libkscreen	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+kscreenlocker	kdePackages.kscreenlocker	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+kstatusnotifieritem	kdePackages.kstatusnotifieritem	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+ksysguard	kdePackages.libksysguard	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+ktexteditor	kdePackages.ktexteditor	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+ktextwidgets	kdePackages.ktextwidgets	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kunitconversion	kdePackages.kunitconversion	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kwallet	kdePackages.kwallet	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+kwayland	kdePackages.kwayland	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+kwindowsystem	kdePackages.kwindowsystem	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+layer-shell-qt	kdePackages.layer-shell-qt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+lcms2	lcms2	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.17	-	-
+ldd	glibc^bin	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.40	2.40..2.42	advisories checked 2026-12-15: the security fixes between 2.40 and 2.42 are in nixpkgs' 2.40 release-branch patch (2.40-master.patch)
+libacl	acl	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.3.2	-	-
+libaio	libaio	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.3.113	-	-
+libattr	attr	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.5.2	-	-
+libblake3	libblake3	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.8.2	1.8.2..1.8.5	advisories checked 2026-12-15: no security fix between 1.8.2 and 1.8.5
+libbsd	libbsd	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.12.2	-	-
+libbsd	libbsd.dev	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.12.2	-	-
+libcanberra	libcanberra^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.30	-	-
+libcap	libcap	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.77	-	-
+libdisplay-info	libdisplay-info^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.3.0	-	-
+libei	libei	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.5.0	-	-
+libepoxy	libepoxy^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.5.10	-	-
+libfontenc	libfontenc	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.1.8	-	-
+libgcrypt	libgcrypt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.11.2	-	-
+libgpg-error	libgpg-error.dev	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.55	-	-
+libjpeg	libjpeg	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.1.2	-	-
+libmd	libmd	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.1.0	-	-
+libseccomp	libseccomp	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.6.0	-	-
+libtiff	libtiff	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.7.1	-	-
+libtool	libtool	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.5.4	-	-
+libusb	libusb1	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.0.29	-	-
+libva	libva^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.22.0	-	-
+libx11	xorg.libX11^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.8.12	-	-
+libxau	xorg.libXau^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.0.12	-	-
+libxcb	xorg.libxcb^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.17.0	-	-
+libxcrypt	libxcrypt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.5.2	-	-
+libxcvt	libxcvt^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.1.3	-	-
+libxdmcp	xorg.libXdmcp^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.1.5	-	-
+libxext	xorg.libXext^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.3.6	-	-
+libxfixes	xorg.libXfixes^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.0.2	-	-
+libxrender	xorg.libXrender^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.9.12	-	-
+linux-headers	linuxHeaders	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.16.7	-	-
+lm-sensors	lm_sensors^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.6.2	-	-
+lzo	lzo	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.10	-	-
+make	gnumake	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.4.1	-	-
+meson	meson	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.9.1	-	-
+mpc	libmpc	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.3.1	1.3.1..1.4.0	advisories checked 2026-12-15: no security fix between 1.3.1 and 1.4.0
+mpfr	mpfr	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.2.2	-	-
+mtdev	mtdev	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.1.7	-	-
+ncurses	ncurses	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5	-	-
+ninja	ninja	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.13.1	-	-
+nixfmt	nixfmt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.1.0	1.1.0..1.2.0	advisories checked 2026-12-15: no security fix between 1.1.0 and 1.2.0
+openssl	openssl^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.6.0	-	-
+pam	linux-pam	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.7.1	-	-
+patchelf	patchelf	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.15.2	-	-
+pcre2	pcre2.out	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	10.46	-	-
+perl	perl	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	5.40.0	-	-
+phonon4qt6	kdePackages.phonon	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.12.0	-	-
+pkgconf	pkgconf	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.4.3	-	-
+plasma-activities-stats	kdePackages.plasma-activities-stats	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+plasma5support	kdePackages.plasma5support	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
+popt	popt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.19	-	-
+python3	python3	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.13.9	3.13.9..3.13.12	tracked: reprobuild-pm issue 2026-12-15-stdlib-python3-nix-arm-behind-source-recipe.md
+qcoro6	kdePackages.qcoro	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.12.0	-	-
+qrencode	qrencode^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.1.1	-	-
+qt6-declarative	qt6.qtdeclarative	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
+qt6-positioning	qt6.qtpositioning	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
+qt6-svg	qt6.qtsvg	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
+qt6-tools	qt6.qttools	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
+readline	readline	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	8.3p1	-	-
+rsync	rsync	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.4.1	3.4.1..3.4.4	tracked: reprobuild-pm issue 2026-12-15-stdlib-rsync-nix-arm-behind-source-recipe.md
+sed	gnused	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.9	-	-
+shfmt	shfmt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.12.0	-	-
+sonnet	kdePackages.sonnet	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.20.0	-	-
+sqlite	sqlite	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.50.4	-	-
+taplo	taplo	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.10.0	-	-
+tar	gnutar	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.35	-	-
+util-linux	util-linux	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.41.2	-	-
+vim	vim	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	9.1.1869	-	-
+xcb-proto	xcb-proto	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.17.0	-	-
+xcb-util	xorg.xcbutil^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.4.1	-	-
+xcb-util-cursor	xorg.xcbutilcursor^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.1.6	-	-
+xcb-util-image	xorg.xcbutilimage^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.4.1	-	-
+xcb-util-keysyms	xorg.xcbutilkeysyms^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.4.1	-	-
+xcb-util-renderutil	xorg.xcbutilrenderutil^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.3.10	-	-
+xcb-util-wm	xorg.xcbutilwm^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.4.2	-	-
+xorgproto	xorg.xorgproto	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2024.1	-	-
+xxhash	xxHash	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.8.3	-	-
+xz	xz	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	5.8.1	-	-
+zlib	zlib	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.3.1	-	-
+zstd	zstd	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.5.7	-	-
