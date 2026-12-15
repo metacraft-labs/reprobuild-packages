@@ -72,6 +72,22 @@
 ## times. The tag and commit named here are documentation: what the recipe
 ## pins is the tag's archive by that digest, so an archive whose bytes change,
 ## for a moved tag or otherwise, fails the fetch.
+##
+## Built on Linux x86_64 on 2026-12-15 with `repro build
+## --tool-provisioning=nix`, from a recipe directory with no `.repro`, so the
+## build fetched the archive itself. Each run below had `env -i` and a `PATH`
+## holding exactly the declared run-time commands plus `nl` and `uniq`. `bats
+## --version` reported 1.14.0, and a `.bats` file ran from the install
+## mirror's `usr/bin/bats` and from `$out/bin/bats`, each with `BATS_LIB_PATH`
+## defaulting to the `usr/lib/bats` of the tree it ran from. In one prefix
+## holding bats-core's tree and the two libraries as their recipes lay them
+## out, a suite using both passed with no `BATS_LIB_PATH` set, and a failing
+## `assert_output` printed its report and exited 1. Without `nl` and `uniq`
+## the same suite ran no tests and exited 1 (`Executed 0 instead of expected 3
+## tests`). An earlier build that day, before the run-time list was narrowed,
+## also ran a copy of `$out/bin/bats` beside a copy of the mirror, and a link
+## to it, the same way; from bats-core's own tree alone, `bats_load_library
+## bats-support` failed.
 
 import repro_project_dsl
 

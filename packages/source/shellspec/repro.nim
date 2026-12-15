@@ -51,6 +51,16 @@
 ## times. The tag and commit named here are documentation: what the recipe
 ## pins is the tag's archive by that digest, so an archive whose bytes change,
 ## for a moved tag or otherwise, fails the fetch.
+##
+## Built on Linux x86_64 on 2026-12-15 with `repro build
+## --tool-provisioning=nix`, from a recipe directory with no `.repro`, so the
+## build fetched the archive itself. Under `env -i`, with `HOME` set and a
+## `PATH` holding exactly the declared run-time commands, `shellspec
+## --version` reported 0.28.1, and a spec directory with a plain example, a
+## function redefined in an example and a `Mock` of a command passed under
+## `--shell sh`, under `--shell bash` and with `--jobs 2`, run from the
+## install mirror's `usr/bin/shellspec`, from `$out/bin/shellspec` and through
+## a link to it; a failing spec exited 101.
 
 import repro_project_dsl
 

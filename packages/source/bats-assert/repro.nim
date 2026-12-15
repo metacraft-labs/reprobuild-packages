@@ -39,6 +39,13 @@
 ## times. The tag and commit named here are documentation: what the recipe
 ## pins is the tag's archive by that digest, so an archive whose bytes change,
 ## for a moved tag or otherwise, fails the fetch.
+##
+## Built on Linux x86_64 on 2026-12-15 with `repro build
+## --tool-provisioning=nix`, from a recipe directory with no `.repro`, so the
+## build fetched the archive itself. The `bats` of one prefix holding it,
+## bats-core and bats-support loaded it with `bats_load_library bats-assert`
+## under `env -i`, with no `BATS_LIB_PATH` set; its assertions passed a suite,
+## and a failing `assert_output` printed its report.
 
 import repro_project_dsl
 

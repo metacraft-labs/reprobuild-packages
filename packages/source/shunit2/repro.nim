@@ -46,6 +46,14 @@
 ## times. The tag and commit named here are documentation: what the recipe
 ## pins is the tag's archive by that digest, so an archive whose bytes change,
 ## for a moved tag or otherwise, fails the fetch.
+##
+## Built on Linux x86_64 on 2026-12-15 with `repro build
+## --tool-provisioning=nix`, from a recipe directory with no `.repro`, so the
+## build fetched the archive itself. The installed file holds the three edits.
+## Under `env -i`, with `PATH` holding exactly the declared run-time commands
+## and `expr`, a three-test suite ran 3 tests and a suite with a failing
+## assertion exited 1; with `PATH` holding the declared commands alone, both
+## stopped with `shunit2:FATAL` and status 2.
 
 import repro_project_dsl
 
