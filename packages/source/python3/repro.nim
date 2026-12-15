@@ -4,6 +4,11 @@
 ## iproute2, and other source-built packages. Keeping Python itself in
 ## the source suite prevents those runtime tools from depending on a
 ## bootstrap interpreter.
+##
+## Source archive check for 3.13.18: the release manager's OpenPGP signature
+## (key 7169605F62C751356D054A26A821E680E5FA6305) was verified. The Sigstore
+## bundle's digest and certificate identity were compared, but the bundle was
+## not cryptographically verified (no Sigstore tool was available).
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
@@ -11,14 +16,14 @@ import repro_dsl_stdlib/types/package_result
 
 package python3Source:
   versions:
-    "3.13.12":
-      sourceRevision = "v3.13.12"
-      sourceUrl = "https://www.python.org/ftp/python/3.13.12/Python-3.13.12.tgz"
+    "3.13.18":
+      sourceRevision = "v3.13.18"
+      sourceUrl = "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz"
       sourceRepository = "https://github.com/python/cpython"
 
   fetch:
-    url: "https://www.python.org/ftp/python/3.13.12/Python-3.13.12.tgz"
-    sha256: "12e7cb170ad2d1a69aee96a1cc7fc8de5b1e97a2bdac51683a3db016ec9a2996"
+    url: "https://www.python.org/ftp/python/3.13.18/Python-3.13.18.tgz"
+    sha256: "99dbc847fb6a3fb26358370fb4c591215864116ebb584f2b89ab0b74c51dfa2a"
     extractStrip: 1
 
   nativeBuildDeps:
