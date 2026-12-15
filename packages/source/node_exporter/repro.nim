@@ -7,6 +7,13 @@
 ## `from-source-go` shape: one command, no cgo. No Linux collector needs
 ## cgo; the collectors that do are for the BSDs, macOS, AIX and Solaris.
 ##
+## The recipe is Linux-only, and declares so (`platforms [linux]`).
+## Upstream builds its macOS releases with cgo on (`.promu-cgo.yml`); with
+## cgo off, as `go_package` builds by default, the tree does not compile
+## for darwin (the filesystem, meminfo, diskstats and power-supply
+## collectors are left with undefined symbols). A macOS build would need
+## `cgo = true` and a C toolchain, which this recipe does not provide.
+##
 ## ## What the version pins
 ##
 ## 1.13.1, upstream's latest release, the same version the
@@ -84,6 +91,10 @@ const
         NodeExporterBuildDate
 
 package nodeExporterSource:
+  ## Linux only: with cgo off, as `go_package` builds it, node_exporter's
+  ## darwin collectors do not compile; upstream builds macOS with cgo.
+  platforms [linux]
+
   versions:
     "1.13.1":
       sourceRevision = "v" & NodeExporterVersion
