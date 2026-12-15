@@ -23,7 +23,10 @@
 ## Version 4.3.2. The SHA-256 below was computed over the archive downloaded
 ## from the GitHub release (2026-12-10); its SHA-512 matches the
 ## `shellharden-x86_64-unknown-linux-musl.sha512` file upstream publishes
-## beside it. The binary in it was not run here.
+## beside it. Downloaded again on 2026-12-15, the archive had the same
+## SHA-256, and its binary, run under `env -i` on Linux x86_64, reported
+## 4.3.2 and checked, transformed and replaced a script as the source build
+## does.
 
 import repro_project_dsl
 

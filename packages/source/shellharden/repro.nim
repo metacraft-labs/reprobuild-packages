@@ -40,8 +40,12 @@
 ## no configuration options.
 ##
 ## Built in the cloud sandbox (V2) with `repro build --tool-provisioning=path`,
-## with cargo and rustc 1.97.0. The built `shellharden --version` reported
-## 4.3.2, and `--transform` quoted a script that `--check` then accepted.
+## with cargo and rustc 1.97.0, and again on Linux x86_64 on 2026-12-15 with
+## `repro build --tool-provisioning=nix` from a recipe directory with no
+## `.repro`. Under `env -i` with only `PATH` set, the built `shellharden
+## --version` reported 4.3.2; `--check` exited 2 on a script with unquoted
+## expansions, `--transform` printed it quoted, and after `--replace`
+## rewrote it in place `--check` exited 0.
 
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
