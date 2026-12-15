@@ -97,6 +97,16 @@
 ##     170ee485fa89b95c3bb7d5606c9812c6c100c9be), with the cases it adds to
 ##     the already registered iconvdata/tst-iconv-iso-2022-cn-ext.c; its
 ##     NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-ibm1390-combining.patch`` -- GLIBC-SA-2026-0031
+##     (CVE-2026-124024, glibc bug 34914): the IBM1390/IBM1399 encoders'
+##     check after a combining base. The iconvdata/ibm1364.c hunk and the
+##     new test file iconvdata/tst-iconv-ibm1390.c of commit
+##     47559c920d1fb3b870589afb98a4b28c90b00765 (cherry-pick of master
+##     77fe280828e85ac329e5644e8546440e9c1b0453). Its iconvdata/Makefile
+##     hunk, which only registers that test and its gconv dependencies,
+##     is left out because its context is not in the 2.42 release
+##     tarball, so the test is NOT registered and never runs; its NEWS
+##     hunk is left out too.
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -105,11 +115,6 @@
 ##
 ##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
 ##     commit yet.
-##   * GLIBC-SA-2026-0031 (CVE-2026-124024, glibc bug 34914): the
-##     release/2.42/master commit 47559c920d1fb3b870589afb98a4b28c90b00765
-##     (cherry-pick of master 77fe280828e85ac329e5644e8546440e9c1b0453)
-##     is not carried: its iconvdata/Makefile hunk does not apply to the
-##     2.42 release tarball.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
 ## Suggested-by and Reported-by trailers in its header.
@@ -139,9 +144,10 @@
 ##     input bytes consumed); the unpatched library does not.
 ##   * strfmon: upstream's tst-strfmon-bug34510 call,
 ##     ``strfmon (buf, 100, "%100n", 1.23)`` with the 100-byte buffer just
-##     before an inaccessible page, and the same field in a 101-byte
-##     buffer. This build returns -1 with E2BIG and then the field
-##     right-justified, as that test expects. nixpkgs 2.42-100 already
+##     before an inaccessible page, and (our addition; upstream checks
+##     only the 100-byte case) the same field in a 101-byte buffer. This
+##     build returns -1 with E2BIG, as that test expects, and then the
+##     field right-justified. nixpkgs 2.42-100 already
 ##     carries this fix, so the red side is nixpkgs 2.42-84, which does
 ##     not meet the expectation.
 ##   * ISO-2022-CN-EXT: two cases from the extended upstream test, a lone
@@ -154,6 +160,11 @@
 ##     ``wcrtomb`` over U+05D0, U+FB2E, 'A' on this build. With the fixed
 ##     charmap no call writes more than MB_CUR_MAX bytes; with the old one
 ##     MB_CUR_MAX is lower than what a call writes.
+##   * IBM1390/IBM1399: upstream's tst-iconv-ibm1390 input, L"a\x00E6"
+##     plus one byte, placed just before an inaccessible page and
+##     converted from WCHAR_T. This build meets that test's expectations
+##     (EINVAL, 8 bytes consumed, 1 left) for both charsets; the unpatched
+##     library does not.
 ##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
@@ -291,6 +302,12 @@ const
       addedLines: @[
         ("iconvdata/iso-2022-cn-ext.c",
          "treat such a lone SO as an illegal sequence.")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ibm1390-combining.patch",
+      sha256: "c13e5378b2447c639c70b3b2e10bd3b9e909815aa72ef77b6cb6db5901536fd8",
+      addedLines: @[
+        ("iconvdata/ibm1364.c",
+         "if (cmbp->res1 == ch && inend - inptr >= 8)")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

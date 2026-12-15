@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 6
+    check UpstreamPatches.len == 7
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -298,7 +298,16 @@ suite "glibcSource — from-source recipe smoke test":
     check "170ee485fa89b95c3bb7d5606c9812c6c100c9be" in iso
     check "GLIBC-SA-2026-0030" in iso
     check "Signed-off-by: JT Wang <skyman-wftw@hotmail.com>" in iso
-    for text in [strfmon, cp1255, iso]:
+    let ibm = readFile(recipeDir / UpstreamPatches[6].file)
+    check UpstreamPatches[6].file.endsWith("glibc-2.42-ibm1390-combining.patch")
+    check "47559c920d1fb3b870589afb98a4b28c90b00765" in ibm
+    check "77fe280828e85ac329e5644e8546440e9c1b0453" in ibm
+    check "GLIBC-SA-2026-0031" in ibm
+    check "diff --git a/iconvdata/tst-iconv-ibm1390.c " in ibm
+    # The release-branch Makefile hunk is left out; the header says so.
+    check "diff --git a/iconvdata/Makefile" notin ibm
+    check "Makefile hunk is omitted" in ibm
+    for text in [strfmon, cp1255, iso, ibm]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc
@@ -387,7 +396,8 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "intl" /
           "tst-gettext-output-charset-secure.c") and
         fileExists(root / "src" / "iconvdata" / "tst-bug35016.c") and
-        fileExists(root / "src" / "stdlib" / "tst-strfmon-bug34510.c")
+        fileExists(root / "src" / "stdlib" / "tst-strfmon-bug34510.c") and
+        fileExists(root / "src" / "iconvdata" / "tst-iconv-ibm1390.c")
 
     proc gitInit(dir: string) =
       createDir(dir)
