@@ -1,4 +1,4 @@
-import std/unittest
+import std/[strutils, unittest]
 
 import repro_project_dsl
 
@@ -27,10 +27,21 @@ when defined(reproProviderMode):
           return action
     raise newException(ValueError, "rsync configure action is missing")
 
+  proc configureScript(action: BuildActionDef): string =
+    for arg in action.call.arguments:
+      if arg.name == "argv":
+        let argv = arg.encodedValue.split("\x1f")
+        if argv.len >= 3:
+          return argv[2]
+    raise newException(ValueError, "rsync configure command is missing")
+
 const ExpectedUrl =
-  "https://download.samba.org/pub/rsync/src/rsync-3.4.4.tar.gz"
+  "https://download.samba.org/pub/rsync/src/rsync-3.5.2.tar.gz"
 const ExpectedHash =
-  "bd88cf82fa653da32314fb229136407c5c90f80d1758d8f4b091767877d8fa96"
+  "a10d591825251e070f74c98df3daad195def4ed81b4a2de16169026aea33f6c8"
+const ExpectedConfigureFlags = [
+  "--disable-xxhash", "--disable-zstd", "--disable-lz4", "--disable-openssl",
+  "--disable-idn", "--disable-md2man"]
 
 suite "rsyncSource from-source recipe":
   test "pins the official release tarball":
@@ -40,6 +51,19 @@ suite "rsyncSource from-source recipe":
     check spec.hashAlg == dshaSha256
     check spec.hashHex == ExpectedHash
     check spec.extractStrip == 1
+
+  test "records both release signing keys":
+    check RsyncReleaseKeyFingerprints.len == 2
+    check "C0E1054505704F757D925AB26A64E8AA2EFBCF5D" in RsyncReleaseKeyFingerprints
+    check "9FEF112DCE19A0DC7E882CB81BB24997A8535F6F" in RsyncReleaseKeyFingerprints
+    # The header gives the same keys, in groups of four.
+    const recipe = staticRead("repro.nim")
+    for fingerprint in RsyncReleaseKeyFingerprints:
+      var spaced = ""
+      for i in countup(0, fingerprint.high, 4):
+        if spaced.len > 0: spaced.add ' '
+        spaced.add fingerprint[i ..< i + 4]
+      check spaced in recipe
 
   test "declares the text tools used by configure and config.status":
     let dependencies = registeredAuthoredNativeBuildDeps("rsyncSource")
@@ -51,3 +75,8 @@ suite "rsyncSource from-source recipe":
       let action = configureAction()
       for tool in ["awk", "diff"]:
         check tool in action.toolIdentityRefs
+
+    test "configure turns off every optional library it would probe for":
+      let script = configureAction().configureScript()
+      for flag in ExpectedConfigureFlags:
+        check (" " & flag & " ") in (script & " ")
