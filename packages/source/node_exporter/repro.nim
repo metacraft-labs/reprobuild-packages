@@ -19,9 +19,19 @@
 ##   byte-identical reproduction of it (`git archive` of tag `v1.13.1`,
 ##   commit 0192dd896337, through `gzip -n`). It equals the digest Homebrew,
 ##   Arch Linux, Alpine and openSUSE record for the same archive; the copy on
-##   Alpine's distfile mirror is byte-identical to the reproduction, and the
-##   unpacked tree equals the source hash Nixpkgs pins.
-## * Build: not built.
+##   Alpine's distfile mirror
+##   (https://distfiles.alpinelinux.org/distfiles/edge/node_exporter-1.13.1.tar.gz)
+##   is byte-identical to the reproduction, and the unpacked tree equals the
+##   source hash Nixpkgs pins.
+## * Build: built on 2026-12-10 (x86_64 Linux) with `repro build
+##   --tool-provisioning=path packages/source/node_exporter`, reprobuild
+##   053c9e1a27d2 and go.dev's Go 1.26.10: a static binary with SHA-256
+##   d1265763809030886e77e1da8d7c0671c75a7eb951d22b9a4be58d7256434cea.
+##   Rebuilt on 2026-12-15 (x86_64 Linux) with `--tool-provisioning=nix`
+##   and reprobuild 7925def1228c (0.2.38), where `go >=1.26` resolves to
+##   the `go` identity's Go 1.26.10 tarball arm: the same SHA-256. The
+##   build-output test checks the version stamps and scrapes `/metrics`
+##   from the exporter it starts.
 ##
 ## ## Prior art
 ##

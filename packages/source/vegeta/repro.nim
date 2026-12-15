@@ -34,9 +34,21 @@
 ##   byte-identical reproduction of it (`git archive` of tag `v12.13.0`,
 ##   commit 507c4f028fba, through `gzip -n`). It equals the digest Homebrew,
 ##   Void Linux and MacPorts record for the same archive; the copies on
-##   Void's and MacPorts' distfile mirrors are byte-identical to the
-##   reproduction, and the unpacked tree equals the source hash Nixpkgs pins.
-## * Build: not built.
+##   Void's and MacPorts' distfile mirrors
+##   (https://sources.voidlinux.org/vegeta-12.13.0/v12.13.0.tar.gz and
+##   https://distfiles.macports.org/go/vegeta-12.13.0.tar.gz) are
+##   byte-identical to the reproduction, and the unpacked tree equals the
+##   source hash Nixpkgs pins.
+## * Build: built on 2026-12-10 (x86_64 Linux) with `repro build
+##   --tool-provisioning=path packages/source/vegeta`, reprobuild
+##   053c9e1a27d2 and go.dev's Go 1.26.10: a static binary with SHA-256
+##   19be6e9a55274b24eafaf55f874c534dda9ac03866965e8890e19f4c470b1166,
+##   which a second build from another checkout, with fresh caches,
+##   reproduced. Rebuilt on 2026-12-15 (x86_64 Linux) with
+##   `--tool-provisioning=nix` and reprobuild 7925def1228c (0.2.38), where
+##   `go >=1.26` resolves to the `go` identity's Go 1.26.10 tarball arm:
+##   the same SHA-256. The build-output test checks the stamps and attacks
+##   a loopback HTTP listener it starts.
 ##
 ## ## Prior art
 ##

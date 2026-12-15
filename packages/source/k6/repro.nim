@@ -19,9 +19,20 @@
 ##   byte-identical reproduction of it (`git archive` of tag `v2.4.0`,
 ##   commit dd9395906d48, through `gzip -n`). It equals the digest Homebrew,
 ##   MacPorts and the AUR record for the same archive; the copy on MacPorts'
-##   distfile mirror is byte-identical to the reproduction, and the unpacked
-##   tree equals the source hash Nixpkgs pins.
-## * Build: not built.
+##   distfile mirror (https://distfiles.macports.org/go/k6-2.4.0.tar.gz) is
+##   byte-identical to the reproduction, and the unpacked tree equals the
+##   source hash Nixpkgs pins.
+## * Build: built on 2026-12-10 (x86_64 Linux) with `repro build
+##   --tool-provisioning=path packages/source/k6`, reprobuild 053c9e1a27d2
+##   and go.dev's Go 1.26.10: a static binary with SHA-256
+##   e736dd13493874f2895390de933525ca5da3cd0589e56760adcf89ef0772e717.
+##   Rebuilt on 2026-12-15 (x86_64 Linux) with `--tool-provisioning=nix`
+##   and reprobuild 7925def1228c (0.2.38), where `go >=1.26` resolves to
+##   the `go` identity's Go 1.26.10 tarball arm: the same SHA-256. `k6 version`
+##   prints `k6 v2.4.0 (commit/devel, go1.26.10, linux/amd64)`: k6 reads its
+##   commit only from Go's VCS build information, which a build from a tag
+##   archive does not have. The build-output test checks the version and
+##   runs a script.
 ##
 ## ## Prior art
 ##
