@@ -23,8 +23,16 @@
 ##     the dynamic linker), all in the same package's artifact set.
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
+##   * The vendored upstream fixes (SEC-830: GLIBC-SA-2026-0025,
+##     GLIBC-SA-2026-0033 and GLIBC-SA-2026-0029): their recorded sha256s,
+##     and the emitted configure script's patch commands run against
+##     scratch trees. They apply every fix to a pre-image tree, also when the inherited
+##     environment names another git repository; and a tampered patch, an
+##     already-patched tree, or a recipe path git cannot use as a
+##     discovery ceiling stops the script before its next command, never
+##     leaving it running on unpatched source.
 
-import std/[strutils, unittest]
+import std/[os, osproc, strutils, tempfiles, unittest]
 
 import repro_project_dsl
 
@@ -33,8 +41,14 @@ import repro_project_dsl
 # artifacts under ``glibcSource`` at module init time.
 import ./repro
 
+const recipeDir = currentSourcePath.parentDir
+
+proc fileSha256(path: string): string =
+  let (output, code) = execCmdEx("sha256sum " & quoteShell(path))
+  doAssert code == 0, output
+  output.splitWhitespace()[0]
+
 when defined(reproProviderMode):
-  import std/os
   import repro_core
 
   proc emittedActions(): seq[BuildActionDef] =
@@ -113,7 +127,8 @@ suite "glibcSource — from-source recipe smoke test":
 
   test "declares build-machine tools and target Linux headers":
     let dependencies = registeredAuthoredNativeBuildDeps("glibcSource")
-    for tool in ["awk", "diff", "gzip", "python3 >=3.9"]:
+    for tool in ["awk", "diff", "gzip", "python3 >=3.9", "sha256sum",
+        "git", "env", "dirname", "grep"]:
       check tool in dependencies
     check registeredBuildDeps("glibcSource") == @["linux-headers >=4.19"]
 
@@ -132,7 +147,8 @@ suite "glibcSource — from-source recipe smoke test":
           actions.actionById("autotools-make-build-glibcSource-build"),
           actions.actionById("autotools-make-install-glibcSource-build")]:
         require action.toolIdentityRefKinds.len == action.toolIdentityRefs.len
-        for tool in ["awk", "diff", "gzip", "python3"]:
+        for tool in ["awk", "diff", "gzip", "python3", "sha256sum", "git",
+            "env", "dirname", "grep"]:
           let index = action.toolIdentityRefs.find(tool)
           require index >= 0
           check action.toolIdentityRefKinds[index] == tirkNative
@@ -227,3 +243,201 @@ suite "glibcSource — from-source recipe smoke test":
     check comparatorSource.contains("_dl_cache_libcmp")
     check recipeSource.contains(
       "postConfigureCommands = @[\"mkdir -p elf\"]")
+
+  test "upstream patches are the recorded upstream fixes":
+    check UpstreamPatches.len == 3
+    for patch in UpstreamPatches:
+      check fileSha256(recipeDir / patch.file) == patch.sha256
+    let language = readFile(recipeDir / UpstreamPatches[0].file)
+    check UpstreamPatches[0].file.endsWith("glibc-2.42-language-path.patch")
+    check "f4fa8bf4cd845d837a44e11cbc1f301b3c390735" in language
+    check "03067f3c5e39aec5ec250a44bc1b395a1afd45e8" in language
+    check "GLIBC-SA-2026-0025" in language
+    check "+\t  if (IS_PATH_WITH_DIR (single_locale)\n" &
+      "+\t      || strcmp (single_locale, \"..\") == 0)\n" in language
+    check "-\t  if (ENABLE_SECURE && IS_PATH_WITH_DIR (single_locale))" in
+      language
+    # The release tarball has no 2.42.1 NEWS section for upstream's note.
+    check "diff --git a/NEWS" notin language
+    let charset = readFile(recipeDir / UpstreamPatches[1].file)
+    check UpstreamPatches[1].file.endsWith(
+      "glibc-2.42-output-charset-secure.patch")
+    check "52413b8eddd0e14bd558a4e20a50639867972717" in charset
+    check "8b25d5a7c2940f0058a5274006f9ca337824e455" in charset
+    check "GLIBC-SA-2026-0033" in charset
+    check "+  \"OUTPUT_CHARSET\\0\"" in charset
+    check "+\t  const char *value = __libc_secure_getenv (\"OUTPUT_CHARSET\");" in
+      charset
+    check "-\t  const char *value = getenv (\"OUTPUT_CHARSET\");" in charset
+    let uhc = readFile(recipeDir / UpstreamPatches[2].file)
+    check UpstreamPatches[2].file.endsWith("glibc-2.42-uhc-decode-error.patch")
+    check "35ddda351d47eefacbae47d2c42674694b0470ec" in uhc
+    check "ceaaea8ac1c18c829db40be6cee4895d03d905b3" in uhc
+    check "GLIBC-SA-2026-0029" in uhc
+    check "+\t\tinptr = oldinptr;" in uhc
+    check "diff --git a/iconvdata/tst-bug35016.c " in uhc
+    # Release-branch NEWS and Makefile context is not in the 2.42 tarball.
+    check "diff --git a/NEWS" notin uhc
+    check "diff --git a/iconvdata/Makefile" notin uhc
+    # Every post-check line is one the patch adds.
+    for patch in UpstreamPatches:
+      let text = readFile(recipeDir / patch.file)
+      for (file, line) in patch.addedLines:
+        check ("diff --git a/" & file & " ") in text
+        var added = false
+        for patchLine in text.splitLines():
+          if patchLine.startsWith("+") and line in patchLine:
+            added = true
+        check added
+
+  when defined(reproProviderMode):
+    proc patchPrefix(): string =
+      ## The emitted configure script up to (not including) the ldconfig
+      ## transformation: `set -e;` plus the upstream patch commands.
+      let script = emittedActions().configureAction().configureScript()
+      let stop = script.find("python3 ./patches/enable-dynamic-ldconfig.py")
+      doAssert stop > 0, script
+      result = script[0 ..< stop]
+      doAssert result.startsWith("set -e; "), result
+
+    proc writePreImage(srcRoot: string) =
+      ## Rebuild, from the patches' own hunks, the text of every file they
+      ## modify: context plus removed lines, hunk after hunk, patch after
+      ## patch, each hunk's text marked off as its own region.
+      var files: seq[(string, string)]
+      for patch in UpstreamPatches:
+        var current = -1
+        var inHunk = false
+        for line in readFile(recipeDir / patch.file).splitLines():
+          if line.startsWith("diff --git"):
+            inHunk = false
+          elif line.startsWith("--- a/"):
+            let name = line[6 .. ^1]
+            current = -1
+            for i, (existing, _) in files:
+              if existing == name: current = i
+            if current < 0:
+              files.add((name, ""))
+              current = files.high
+            inHunk = false
+          elif line.startsWith("--- /dev/null"):
+            current = -1
+            inHunk = false
+          elif line.startsWith("@@"):
+            inHunk = current >= 0
+            if inHunk: files[current][1].add("/* fixture region */\n")
+          elif inHunk and (line.startsWith(" ") or line.startsWith("-")):
+            files[current][1].add(line[1 .. ^1] & "\n")
+          elif inHunk and line.len == 0:
+            files[current][1].add("\n")
+      for (name, body) in files:
+        createDir(parentDir(srcRoot / name))
+        writeFile(srcRoot / name, body)
+
+    proc makeRecipeRoot(root: string; tamper = false) =
+      createDir(root / "patches")
+      for patch in UpstreamPatches:
+        var text = readFile(recipeDir / patch.file)
+        if tamper:
+          text = text.replace("single_locale, \"..\"", "single_locale, \".\"")
+        writeFile(root / patch.file, text)
+      writePreImage(root / "src")
+
+    proc runPrefix(root, prefix: string; env = ""): (string, int) =
+      ## Mirror the constructor's `set -e; <patches>; <next command>`.
+      let marker = root / "next-command-ran"
+      result = execCmdEx("cd " & quoteShell(root) & " && " & env & "sh -c " &
+        quoteShell(prefix & ": > " & quoteShell(marker)))
+
+    proc fullyPatched(root: string): bool =
+      for patch in UpstreamPatches:
+        for (file, line) in patch.addedLines:
+          if line notin readFile(root / "src" / file):
+            return false
+      fileExists(root / "src" / "intl" / "tst-gettext-path-traversal.c") and
+        fileExists(root / "src" / "intl" /
+          "tst-gettext-output-charset-secure.c") and
+        fileExists(root / "src" / "iconvdata" / "tst-bug35016.c")
+
+    proc gitInit(dir: string) =
+      createDir(dir)
+      let (output, code) = execCmdEx("env -u GIT_DIR -u GIT_WORK_TREE " &
+        "git init -q " & quoteShell(dir))
+      doAssert code == 0, output
+
+    test "emitted patch commands apply the fixes and stop on any failure":
+      let prefix = patchPrefix()
+      for patch in UpstreamPatches:
+        check patch.sha256 in prefix
+        check ("git -C ./src apply -p1 --whitespace=nowarn \"$PWD\"/" &
+          patch.file & "; ") in prefix
+        for (file, _) in patch.addedLines:
+          check (" ./src/" & file & "; ") in prefix
+      check "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " in prefix
+      # Each patch command is `;`-terminated, never `&&`-joined, so
+      # `set -e` stops the script at the first failing one.
+      check " && git " notin prefix
+      check " && grep " notin prefix
+      check " && env " notin prefix
+
+      let scratch = createTempDir("repro-glibc-patches-", "")
+      defer: removeDir(scratch)
+
+      # Green: the pre-image tree gets both fixes and the script continues.
+      let good = scratch / "good"
+      makeRecipeRoot(good)
+      var (output, code) = runPrefix(good, prefix)
+      check code == 0
+      check fileExists(good / "next-command-ran")
+      check fullyPatched(good)
+      let patched = readFile(good / "src" / "intl" / "dcigettext.c")
+      check "if (ENABLE_SECURE && IS_PATH_WITH_DIR" notin patched
+
+      # An already-patched tree does not take the patches again: stop.
+      removeFile(good / "next-command-ran")
+      (output, code) = runPrefix(good, prefix)
+      check code != 0
+      check "patch does not apply" in output or "already exists" in output
+      check not fileExists(good / "next-command-ran")
+
+      # A vendored patch that no longer matches its recorded hash: stop.
+      let tampered = scratch / "tampered"
+      makeRecipeRoot(tampered, tamper = true)
+      (output, code) = runPrefix(tampered, prefix)
+      check code != 0
+      check "FAILED" in output
+      check not fileExists(tampered / "next-command-ran")
+      check not fullyPatched(tampered)
+
+    test "patch commands never continue on unpatched source":
+      let prefix = patchPrefix()
+      let scratch = createTempDir("repro-glibc-patches-", "")
+      defer: removeDir(scratch)
+
+      # A recipe inside a git checkout, under a directory whose name holds
+      # ':'. git cannot take that path as a discovery ceiling, finds the
+      # enclosing repository and skips the hunks with status 0; the
+      # added-line checks must stop the script.
+      let outer = scratch / "outer"
+      gitInit(outer)
+      let colon = outer / "with:colon"
+      makeRecipeRoot(colon)
+      var (output, code) = runPrefix(colon, prefix)
+      check (code != 0 and not fileExists(colon / "next-command-ran")) or
+        (code == 0 and fullyPatched(colon))
+      check not (code == 0 and not fullyPatched(colon))
+
+      # Inherited GIT_DIR / GIT_WORK_TREE naming an enclosing repository
+      # would make git skip the hunks the same way. The commands drop
+      # them, so the fixes apply.
+      let repo = scratch / "repo"
+      gitInit(repo)
+      let nested = repo / "recipe"
+      makeRecipeRoot(nested)
+      (output, code) = runPrefix(nested, prefix,
+        env = "GIT_DIR=" & quoteShell(repo / ".git") & " GIT_WORK_TREE=" &
+          quoteShell(repo) & " GIT_INDEX_FILE=" &
+          quoteShell(repo / ".git" / "index") & " ")
+      check code == 0
+      check fileExists(nested / "next-command-ran")
+      check fullyPatched(nested)

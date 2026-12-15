@@ -53,6 +53,36 @@
 ## sha256 = d1775e32e4628e64ef930f435b67bb63af7599acb6be2b335b9f19f16509f17f
 ##  (computed locally over the upstream ``glibc-2.42.tar.xz`` release).
 ##
+## ## Upstream fixes carried on top of 2.42 (SEC-830)
+##
+## All are commits from sourceware glibc's release/2.42/master branch,
+## vendored under ``patches/`` and applied in this order:
+##
+##   * ``glibc-2.42-language-path.patch`` -- GLIBC-SA-2026-0025
+##     (CVE-2026-84243, glibc bug 17142): validates LANGUAGE entries so
+##     locale lookups stay within the locale directories. Commit
+##     f4fa8bf4cd845d837a44e11cbc1f301b3c390735 (cherry-pick of master
+##     03067f3c5e39aec5ec250a44bc1b395a1afd45e8); its NEWS hunk is left out
+##     because the 2.42 release tarball has no 2.42.1 section for it.
+##   * ``glibc-2.42-output-charset-secure.patch`` -- GLIBC-SA-2026-0033
+##     (CVE-2026-136270): AT_SECURE programs ignore OUTPUT_CHARSET.
+##     Commit 52413b8eddd0e14bd558a4e20a50639867972717 (cherry-pick of
+##     master 360590d3b2339f1418e82806c334a3dffc7313e7) and its test,
+##     commit 8b25d5a7c2940f0058a5274006f9ca337824e455.
+##   * ``glibc-2.42-uhc-decode-error.patch`` -- GLIBC-SA-2026-0029
+##     (CVE-2026-121757, glibc bug 35016): the UHC/CP949 decoder reports an
+##     invalid sequence from its original input position. Commit
+##     35ddda351d47eefacbae47d2c42674694b0470ec (cherry-pick of master
+##     ceaaea8ac1c18c829db40be6cee4895d03d905b3); it carries upstream's
+##     test file, while the NEWS and iconvdata/Makefile hunks are left out
+##     because their context is not in the 2.42 release tarball.
+##
+## For each patch the build checks the vendored file's sha256, applies it
+## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
+## line the patch adds is present in the source, so a hash mismatch, a
+## patch that does not apply, or a ``git apply`` that skipped the hunks
+## stops the build.
+##
 ## ## Build shape
 ##
 ## The c_cpp_autotools convention (M9.K) reads both the M9.H ``fetch:``
@@ -129,9 +159,67 @@
 ##                                       Plasma/GNOME stacks use
 ##                                       PolicyKit + AppArmor instead).
 
+import std/strutils
+
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
+
+type
+  UpstreamPatch* = object
+    ## A vendored upstream commit (see the header above): the recipe-relative
+    ## patch file, its sha256, and lines the patch adds, each with the
+    ## source-relative file that must contain it once the patch applied.
+    file*: string
+    sha256*: string
+    addedLines*: seq[(string, string)]
+
+const
+  UpstreamPatches* = [
+    UpstreamPatch(
+      file: "patches/glibc-2.42-language-path.patch",
+      sha256: "320ff642fd8c6815fa10eca832af896682fd9ea143b5603955fc37acb0abc4a2",
+      addedLines: @[
+        ("intl/dcigettext.c", "|| strcmp (single_locale, \"..\") == 0)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-output-charset-secure.patch",
+      sha256: "65933e8a4d38b8efd6c50db8697fb77928222001ad1a9a430d51b659867a2b33",
+      addedLines: @[
+        ("sysdeps/generic/unsecvars.h", "\"OUTPUT_CHARSET\\0\""),
+        ("intl/dcigettext.c",
+         "= __libc_secure_getenv (\"OUTPUT_CHARSET\");")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-uhc-decode-error.patch",
+      sha256: "9abb626a23d491168cab9fbb7acd127dd6cc7010f053445d1d58c64a86e3f460",
+      addedLines: @[
+        ("iconvdata/uhc.c", "const unsigned char *oldinptr = inptr;"),
+        ("iconvdata/uhc.c", "inptr = oldinptr;")]),
+  ]
+
+proc shellSingleQuoted(text: string): string =
+  "'" & text.replace("'", "'\\''") & "'"
+
+proc upstreamPatchCommands*(): seq[string] =
+  ## The constructor runs ``srcPatches`` as ``set -e; cmd; cmd; ...`` from
+  ## the recipe root, so every check is its own ``;``-terminated command:
+  ## a check joined with ``&&`` would not stop the script when it failed.
+  ## git runs without inherited repository variables and with discovery
+  ## stopped above the source tree. A path that git cannot take as a
+  ## ceiling (one containing ':') lets it find an enclosing repository
+  ## and silently skip the hunks; the added-line checks then fail.
+  for patch in UpstreamPatches:
+    result.add("printf '%s  %s\\n' " & patch.sha256 & " " & patch.file &
+      " | sha256sum -c --quiet -")
+    result.add("env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " &
+      "-u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES " &
+      "-u GIT_COMMON_DIR -u GIT_NAMESPACE -u GIT_CONFIG_PARAMETERS " &
+      # GIT_CONFIG_KEY_<n>/VALUE_<n> are read only up to GIT_CONFIG_COUNT.
+      "GIT_CONFIG_COUNT=0 " &
+      "GIT_CEILING_DIRECTORIES=\"$(dirname \"$(cd ./src && pwd -P)\")\" " &
+      "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null " &
+      "git -C ./src apply -p1 --whitespace=nowarn \"$PWD\"/" & patch.file)
+    for (file, line) in patch.addedLines:
+      result.add("grep -qF -- " & shellSingleQuoted(line) & " ./src/" & file)
 
 # ---------------------------------------------------------------------------
 # Package declaration
@@ -199,6 +287,15 @@ package glibcSource:
     ## python is required by the build for the misc/syscall-list code
     ## generators glibc 2.x switched to in the 2.32 cut.
     "python3 >=3.9"
+    ## The vendored upstream patches: sha256sum checks each against its
+    ## recorded hash, `git apply` applies it (all hunks or none, no fuzz)
+    ## under `env` with repository variables removed (`dirname` names the
+    ## discovery ceiling), and grep checks that its added lines are present.
+    "sha256sum"
+    "git"
+    "env"
+    "dirname"
+    "grep"
 
   buildDeps:
     ## Linux kernel headers — glibc's syscall layer pulls
@@ -287,7 +384,9 @@ package glibcSource:
          "stackclashprotection strictflexarrays1 strictoverflow " &
          "zerocallusedregs"),
       ]
-      let glibcSourcePatches = @[
+      # Upstream fixes first (SEC-830; see the header), then the ldconfig
+      # transformation.
+      let glibcSourcePatches = upstreamPatchCommands() & @[
         # Upstream intentionally builds ldconfig as a static utility. ReproOS
         # runs it while composing the image, where a dynamic main executable
         # lets io-mon observe the complete cache-generation closure. Keep the
