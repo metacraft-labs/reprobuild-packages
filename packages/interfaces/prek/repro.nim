@@ -27,9 +27,13 @@
 ## downloaded archive and matches the digest GitHub's release API reports for
 ## the asset (2026-09-30); the two Windows digests are also the ones the stdlib
 ## copy carried.
+##
+## No Nix realization: a `nixpkgs#prek` arm is omitted until the pinned
+## nixpkgs provides prek 0.3.2 or later. Every platform above is realized
+## from its release archive, and `packages/source/prek` builds the same
+## version from source.
 
 import repro_project_dsl
-import repro_dsl_stdlib/nixpkgs_pin
 
 const
   PrekVersion = "0.3.2"
@@ -38,10 +42,6 @@ const
 
 package prek:
   provisioning:
-    nixPackage "nixpkgs#prek", executablePath = "bin/prek",
-      nixpkgsRev = CanonicalNixpkgsRev,
-      nixpkgsNarHash = CanonicalNixpkgsNarHash
-
     tarball url = PrekBase & "x86_64-pc-windows-msvc.zip",
       sha256 = "4aaf87523d3588090a6f547a5eca379264ddb287e3a424a1fab73aca6cd9c0c0",
       archiveType = "zip",

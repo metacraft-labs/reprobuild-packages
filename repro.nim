@@ -94,7 +94,7 @@ package reprobuildPackages:
     let catalog = buildAction(
       id = "packages.check-catalog",
       call = inlineExecCall(["python3", "scripts/check_catalog.py"]),
-      inputs = ["scripts/check_catalog.py"],
+      inputs = ["scripts/check_catalog.py", "tools/nix-arm-versions.tsv"],
       toolIdentityRefs = ["python3"],
       dependencyPolicy = automaticMonitorPolicy(),
       cacheable = false)
@@ -102,6 +102,17 @@ package reprobuildPackages:
       id = "packages.test-catalog",
       call = inlineExecCall(["python3", "scripts/test_check_catalog.py"]),
       inputs = ["scripts/check_catalog.py", "scripts/test_check_catalog.py"],
+      toolIdentityRefs = ["python3"],
+      dependencyPolicy = automaticMonitorPolicy(),
+      cacheable = false)
+    ## The evaluation that verifies tools/nix-arm-versions.tsv, against a
+    ## local nixpkgs stand-in; its evaluation cases skip without
+    ## `nix-instantiate`.
+    let nixArmVersionTests = buildAction(
+      id = "packages.test-nix-arm-versions",
+      call = inlineExecCall(["python3", "scripts/test_nix_arm_versions.py"]),
+      inputs = ["scripts/check_catalog.py", "scripts/nix_arm_versions.py",
+                "scripts/test_check_catalog.py", "scripts/test_nix_arm_versions.py"],
       toolIdentityRefs = ["python3"],
       dependencyPolicy = automaticMonitorPolicy(),
       cacheable = false)
@@ -413,6 +424,7 @@ package reprobuildPackages:
 
     discard target("check-catalog", catalog)
     discard target("test-catalog", catalogTests)
+    discard target("test-nix-arm-versions", nixArmVersionTests)
     discard target("test-consumer-audit", consumerAuditTests)
     discard target("test-ci-workflow", ciWorkflowTests)
     discard target("check-source-tests", inventory)
@@ -430,7 +442,7 @@ package reprobuildPackages:
     discard collect("test-source-recipes", actions = sourceTests)
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
-      @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
+      @[catalogTests, nixArmVersionTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
         coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
         transferInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
