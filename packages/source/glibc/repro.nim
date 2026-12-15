@@ -79,6 +79,37 @@
 ##     in the 2.42 release tarball, so that test is NOT registered with
 ##     glibc's test suite and never runs (the recipe does not run the
 ##     suite either).
+##   * ``glibc-2.42-strfmon-justification.patch`` -- GLIBC-SA-2026-0017
+##     (CVE-2026-19499, glibc bug 34510): right-justification in strfmon.
+##     Commit 6ad255db1dad9f2761935d3125b5bc7fa0e6128f (cherry-pick of
+##     master b090cf226ff65b913e41536f1f573f500855615c), with its test
+##     stdlib/tst-strfmon-bug34510.c, which its Makefile hunk registers.
+##   * ``glibc-2.42-cp1255-mb-cur-max.patch`` -- GLIBC-SA-2026-0036
+##     (CVE-2026-146838, glibc bug 35092): the CP1255 and CP1258 charmaps
+##     declare their MB_CUR_MAX. Commit
+##     9e2dfdbdc76198af6aeb8d50ecb264f869694181 (cherry-pick of master
+##     622b721b2376ca512bcc4e671c26f1de9555d9a8); upstream adds no test,
+##     and its NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-iso-2022-cn-ext-so.patch`` -- GLIBC-SA-2026-0030
+##     (CVE-2026-121758, glibc bug 34774): ISO-2022-CN-EXT handling of an
+##     SO byte without a designation. Commit
+##     85a0a0562a51c7778918f77ae4bf82e3459eefc0 (cherry-pick of master
+##     170ee485fa89b95c3bb7d5606c9812c6c100c9be), with the cases it adds to
+##     the already registered iconvdata/tst-iconv-iso-2022-cn-ext.c; its
+##     NEWS hunk is left out (release-branch context).
+##
+## glibc's test suite does not run in this recipe, so none of the upstream
+## tests above runs here.
+##
+## Known open items (check back by 2027-01-15):
+##
+##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
+##     commit yet.
+##   * GLIBC-SA-2026-0031 (CVE-2026-124024, glibc bug 34914): the
+##     release/2.42/master commit 47559c920d1fb3b870589afb98a4b28c90b00765
+##     (cherry-pick of master 77fe280828e85ac329e5644e8546440e9c1b0453)
+##     is not carried: its iconvdata/Makefile hunk does not apply to the
+##     2.42 release tarball.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
 ## Suggested-by and Reported-by trailers in its header.
@@ -106,6 +137,23 @@
 ##     UTF-8//IGNORE. This build meets that test's expectations (EILSEQ
 ##     with the input position unchanged; with //IGNORE exactly the two
 ##     input bytes consumed); the unpatched library does not.
+##   * strfmon: upstream's tst-strfmon-bug34510 call,
+##     ``strfmon (buf, 100, "%100n", 1.23)`` with the 100-byte buffer just
+##     before an inaccessible page, and the same field in a 101-byte
+##     buffer. This build returns -1 with E2BIG and then the field
+##     right-justified, as that test expects. nixpkgs 2.42-100 already
+##     carries this fix, so the red side is nixpkgs 2.42-84, which does
+##     not meet the expectation.
+##   * ISO-2022-CN-EXT: two cases from the extended upstream test, a lone
+##     SO byte (to UTF-8) and "A" followed by SO just before an
+##     inaccessible page (to UTF-8//IGNORE). This build gives the
+##     expected input positions (0 and 2 bytes consumed); the unpatched
+##     library does not.
+##   * CP1255: he_IL.CP1255 compiled with this build's localedef from this
+##     build's charmap and from the unpatched library's charmap, then
+##     ``wcrtomb`` over U+05D0, U+FB2E, 'A' on this build. With the fixed
+##     charmap no call writes more than MB_CUR_MAX bytes; with the old one
+##     MB_CUR_MAX is lower than what a call writes.
 ##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
@@ -224,6 +272,25 @@ const
       addedLines: @[
         ("iconvdata/uhc.c", "const unsigned char *oldinptr = inptr;"),
         ("iconvdata/uhc.c", "inptr = oldinptr;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-strfmon-justification.patch",
+      sha256: "6f6a8dcb3aa770dad521ee788307af54a5dd68fca2e95b378314d0432c5e8561",
+      addedLines: @[
+        ("stdlib/strfmon_l.c", "size_t pad_width = width - written_width;"),
+        ("stdlib/strfmon_l.c",
+         "memmove (startp + pad_width, startp, written_width);")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-cp1255-mb-cur-max.patch",
+      sha256: "c01490b8663ceca18a2d3e0b44c0e15e79152e35096410f95de0854e0db7c137",
+      addedLines: @[
+        ("localedata/charmaps/CP1255", "<mb_cur_max> 3"),
+        ("localedata/charmaps/CP1258", "<mb_cur_max> 2")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-iso-2022-cn-ext-so.patch",
+      sha256: "acba95472db5214a41a253328c933dd2df6145de2a7d4bb97a308a14d63f8b5a",
+      addedLines: @[
+        ("iconvdata/iso-2022-cn-ext.c",
+         "treat such a lone SO as an illegal sequence.")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

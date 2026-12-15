@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 3
+    check UpstreamPatches.len == 6
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -279,6 +279,27 @@ suite "glibcSource — from-source recipe smoke test":
     check "Signed-off-by: Avinal Kumar <avinal.xlvii@gmail.com>" in language
     check "Reviewed-by: Carlos O'Donell <carlos@redhat.com>" in charset
     check "it is not registered with" in uhc
+    let strfmon = readFile(recipeDir / UpstreamPatches[3].file)
+    check UpstreamPatches[3].file.endsWith(
+      "glibc-2.42-strfmon-justification.patch")
+    check "6ad255db1dad9f2761935d3125b5bc7fa0e6128f" in strfmon
+    check "b090cf226ff65b913e41536f1f573f500855615c" in strfmon
+    check "GLIBC-SA-2026-0017" in strfmon
+    check "diff --git a/stdlib/tst-strfmon-bug34510.c " in strfmon
+    let cp1255 = readFile(recipeDir / UpstreamPatches[4].file)
+    check UpstreamPatches[4].file.endsWith("glibc-2.42-cp1255-mb-cur-max.patch")
+    check "9e2dfdbdc76198af6aeb8d50ecb264f869694181" in cp1255
+    check "622b721b2376ca512bcc4e671c26f1de9555d9a8" in cp1255
+    check "GLIBC-SA-2026-0036" in cp1255
+    check "+<mb_cur_max> 3" in cp1255
+    let iso = readFile(recipeDir / UpstreamPatches[5].file)
+    check UpstreamPatches[5].file.endsWith("glibc-2.42-iso-2022-cn-ext-so.patch")
+    check "85a0a0562a51c7778918f77ae4bf82e3459eefc0" in iso
+    check "170ee485fa89b95c3bb7d5606c9812c6c100c9be" in iso
+    check "GLIBC-SA-2026-0030" in iso
+    check "Signed-off-by: JT Wang <skyman-wftw@hotmail.com>" in iso
+    for text in [strfmon, cp1255, iso]:
+      check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc
     # Release-branch NEWS and Makefile context is not in the 2.42 tarball.
@@ -330,7 +351,10 @@ suite "glibcSource — from-source recipe smoke test":
             inHunk = false
           elif line.startsWith("@@"):
             inHunk = current >= 0
-            if inHunk: files[current][1].add("/* fixture region */\n")
+            # A hunk at line 1 must start the file: git applies a hunk with
+            # less leading context than usual only at the beginning.
+            if inHunk and not line.startsWith("@@ -1,"):
+              files[current][1].add("/* fixture region */\n")
           elif inHunk and (line.startsWith(" ") or line.startsWith("-")):
             files[current][1].add(line[1 .. ^1] & "\n")
           elif inHunk and line.len == 0:
@@ -362,7 +386,8 @@ suite "glibcSource — from-source recipe smoke test":
       fileExists(root / "src" / "intl" / "tst-gettext-path-traversal.c") and
         fileExists(root / "src" / "intl" /
           "tst-gettext-output-charset-secure.c") and
-        fileExists(root / "src" / "iconvdata" / "tst-bug35016.c")
+        fileExists(root / "src" / "iconvdata" / "tst-bug35016.c") and
+        fileExists(root / "src" / "stdlib" / "tst-strfmon-bug34510.c")
 
     proc gitInit(dir: string) =
       createDir(dir)
