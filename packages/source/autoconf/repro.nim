@@ -95,6 +95,13 @@ const AutoconfTools = [
   "ifnames",
 ]
 
+# Keep host programs that are only used when present out of the installed
+# files: no ``share/info/dir`` index from install-info, no Emacs modes.
+const AutoconfOptionalToolEnv* = @[
+  ("AM_UPDATE_INFO_DIR", "no"),
+  ("EMACS", "no"),
+]
+
 proc shellSingleQuoted(value: string): string =
   "'" & value.replace("'", "'\"'\"'") & "'"
 
@@ -143,6 +150,55 @@ package autoconfSource:
     ## convention's compile action invokes ``make`` after
     ## ``./configure``.
     "make"
+    ## A build step's PATH holds only the tools declared here. These are
+    ## the programs configure, make, ``make install`` and the relocation
+    ## step run, recorded by running every step with each tool behind a
+    ## logging wrapper (configure finds awk as ``gawk``, in the awk tool's
+    ## directory). Without awk, config.status stops at "awk: command not
+    ## found".
+    ##
+    ## The steps also run programs with no tool identity of their own:
+    ## expr, install and rmdir are coreutils programs, found in the
+    ## coreutils directory the entries below put on PATH. configure runs
+    ## ``hostname`` only to log the build host (config.log's header falls
+    ## back to ``uname -n``; the "autobuild hostname" line is skipped), so
+    ## it is not declared. config.guess compiles a libc probe with
+    ## ``gcc`` (CC_FOR_BUILD) and reports the same build triplet without
+    ## it; the triplet does not reach the installed files, so gcc is not
+    ## declared.
+    ##
+    ## Two optional programs would change the installed files when a host
+    ## provides them: ``make install`` runs ``install-info`` when it is
+    ## found, writing ``share/info/dir``, and configure looks for
+    ## ``emacs`` to byte-compile and install the Emacs modes. The build
+    ## step environment below sets ``AM_UPDATE_INFO_DIR=no`` and
+    ## ``EMACS=no``, so neither runs and the installed files do not depend
+    ## on whether the host has them.
+    "sh"
+    "awk"
+    "sed"
+    "grep"
+    "diff"
+    "basename"
+    "cat"
+    "chmod"
+    "date"
+    "dirname"
+    "env"
+    "find"
+    "gzip"
+    "ln"
+    "ls"
+    "mkdir"
+    "mktemp"
+    "mv"
+    "rm"
+    "sleep"
+    "sort"
+    "touch"
+    "tr"
+    "true"
+    "uname"
 
   config:
     ## No prefix lifted from `configureFlags:`; flags inlined in the `build:` block.
@@ -223,7 +279,8 @@ for my $tool (@tools) {
       let pkg = autotools_package(
         srcDir = "./src",
         configureOptions = opts,
-        postInstallCommands = @[relocationCommand])
+        postInstallCommands = @[relocationCommand],
+        extraEnv = AutoconfOptionalToolEnv)
       discard pkg.executable("autoconf")
       discard pkg.executable("autoheader")
       discard pkg.executable("autom4te")

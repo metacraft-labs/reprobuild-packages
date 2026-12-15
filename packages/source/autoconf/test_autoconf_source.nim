@@ -138,6 +138,38 @@ suite "autoconfSource — from-source recipe smoke test":
     check cleanupCommand.contains("autoconf autoheader autom4te autoreconf")
     check registeredRuntimeDeps("autoconfSource") == @["perl >=5.32", "m4"]
 
+  test "build steps declare the tools configure, make and install run":
+    # A build step's PATH holds only its package's declared tools, so a
+    # tool missing here fails the build (config.status: "awk: command not
+    # found").
+    var declared: seq[string] = @[]
+    for dep in registeredAuthoredNativeBuildDeps("autoconfSource"):
+      declared.add(dep.split(' ')[0])
+    for tool in ["m4", "perl", "make", "sh", "awk", "sed", "grep", "diff",
+                 "basename", "cat", "chmod", "date", "dirname", "env", "find",
+                 "gzip", "ln", "ls", "mkdir", "mktemp", "mv", "rm", "sleep",
+                 "sort", "touch", "tr", "true", "uname"]:
+      check tool in declared
+
+  test "configure, make and install run with install-info and emacs off":
+    # A host install-info would write share/info/dir and a host emacs
+    # would add byte-compiled Emacs modes to the installed files.
+    var configureSeen, buildSeen, installSeen = false
+    for action in registeredBuildActions():
+      let isConfigure = action.call.executableName == "exec" and
+        action.id.startsWith("exec-")
+      let isBuild = action.id == "autotools-make-build-autoconfSource-build"
+      let isInstall = action.id == "autotools-make-install-autoconfSource-build"
+      if isConfigure or isBuild or isInstall:
+        check ("AM_UPDATE_INFO_DIR", "no") in action.env
+        check ("EMACS", "no") in action.env
+        if isConfigure: configureSeen = true
+        if isBuild: buildSeen = true
+        if isInstall: installSeen = true
+    check configureSeen
+    check buildSeen
+    check installSeen
+
   test "versions block records the upstream tag + URL + repository":
     # M2 versions registry: the upstream ftp.gnu.org release tag is
     # recorded for ``repro update-source``. The repository points at
