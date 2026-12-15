@@ -209,6 +209,16 @@ binary and execution edge; the root graph does not import the recipe modules.
 | `repro build test-tier-realizations` | Check that each pinned CLI tool's from-source recipe and its canonical release-archive interface publish the same command at the same version |
 | `repro build test-platform-coverage` | Check that every (package, platform) cell is either realized or declared |
 | `repro build test-consumer-audit` | Run the consumer audit's regression tests |
+| `repro build test-nix-arm-versions` | Run the Nix-arm version table's evaluation tests |
+
+`repro lint` also holds each package's `nixpkgs#` arm to its source recipe:
+it fails when the arm provides an older release than the recipe builds and
+`tools/nix-arm-versions.tsv` does not declare the skew for that pair of
+versions, with an `advisories checked YYYY-MM-DD: ...` note or, for the few
+packages the check allows, the reprobuild-pm issue that tracks it. That table
+records the release each arm gives at the nixpkgs revision it pins;
+`python3 scripts/nix_arm_versions.py` verifies it by evaluating nixpkgs, and
+`--write` refreshes it when the pin moves.
 
 Source tests live beside their recipe as `packages/source/<selector>/test_*.nim`;
 shared source tests may live directly under `packages/source`. The generated

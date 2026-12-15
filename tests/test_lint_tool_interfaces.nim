@@ -42,7 +42,9 @@ const Interfaces = [
 ## Interfaces with no Nix realization. nixpkgs's `oq` attribute is a
 ## different program that happens to share the name (Blacksmoke16's jq
 ## wrapper for YAML and XML), so `nixpkgs#oq` would realize the wrong tool.
-const TarballOnly = ["oq"]
+## prek's Nix arm is omitted until the pinned nixpkgs provides prek 0.3.2 or
+## later.
+const TarballOnly = ["oq", "prek"]
 
 proc interfaceNamed(name: string): PackageDef =
   let hits = registeredPackages().filterIt(it.packageName == name)
