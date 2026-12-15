@@ -41,8 +41,16 @@
 ## marks the binary as an official upstream build in k6's anonymous usage
 ## report and nothing else. Nixpkgs (`pkgs/by-name/k6/k6/package.nix`)
 ## builds `subPackages = [ "./" ]` from the vendored tree with no stamp and
-## no options; Spack has no k6 package. The recipe matches both: no stamp,
-## because this is not upstream's official build, and no build tags.
+## no options; Spack has no k6 package. The recipe matches both in the
+## build itself: no stamp, because this is not upstream's official build,
+## and no build tags.
+##
+## One deviation from Nixpkgs: its package also generates bash, fish and
+## zsh completions after the build (`k6 completion <shell>`) and installs
+## them. This recipe installs only the `k6` binary: `go_package` has no
+## post-build step to run the built binary, and no source recipe in the
+## catalog installs completions. `k6 completion <shell>` prints them at
+## run time.
 ##
 ## The tree also vendors its dependencies (`vendor/`, consistent with
 ## `go.mod`). `go_package` builds from the module cache instead: its
