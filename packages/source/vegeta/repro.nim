@@ -52,8 +52,14 @@
 ##
 ## ## Prior art
 ##
-## Upstream's release build (`make vegeta`) is `CGO_ENABLED=0 go build -a
-## -tags=netgo` with `-s -w -extldflags "-static"` and three stamps:
+## Upstream's release build (`make vegeta`) first runs its `generate`
+## target: it installs the latest easyjson and vfsgen (`go install
+## …@latest`, and `go get` for vfsgen, which edits `go.mod`) and reruns
+## `go generate ./...`. Those generators are unpinned, so the recipe skips
+## that step and builds the generated sources the tag commits
+## (`lib/*_easyjson.go`) as they are. The build itself is
+## `CGO_ENABLED=0 go build -a -tags=netgo` with
+## `-s -w -extldflags "-static"` and three stamps:
 ## `main.Version` from `git describe` (`v12.13.0`), `main.Commit` (the full
 ## commit) and `main.Date` (the build time, as `date +'%FT%TZ%z'`). The
 ## recipe keeps the tag, the strip flags and the stamps, but stamps the
