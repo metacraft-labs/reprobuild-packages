@@ -149,7 +149,7 @@ pkgconf	pkgconf	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	2.4.3	-	-
 plasma-activities-stats	kdePackages.plasma-activities-stats	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
 plasma5support	kdePackages.plasma5support	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.5.3	-	-
 popt	popt	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	1.19	-	-
-python3	python3	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.13.9	3.13.9..3.13.12	tracked: reprobuild-pm issue 2026-12-15-stdlib-python3-nix-arm-behind-source-recipe.md
+python3	python3	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	3.13.9	3.13.9..3.13.18	tracked: reprobuild-pm issue 2026-12-15-stdlib-python3-nix-arm-behind-source-recipe.md
 qcoro6	kdePackages.qcoro	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	0.12.0	-	-
 qrencode	qrencode^*	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	4.1.1	-	-
 qt6-declarative	qt6.qtdeclarative	addf7cf5f383a3101ecfba091b98d0a1263dc9b8	6.10.1	-	-
