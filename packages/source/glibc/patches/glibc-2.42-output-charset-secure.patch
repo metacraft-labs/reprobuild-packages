@@ -10,10 +10,16 @@ Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
   commit 52413b8eddd0e14bd558a4e20a50639867972717 (the fix; cherry-pick
     of master commit 360590d3b2339f1418e82806c334a3dffc7313e7)
     Author: Ozgun Kultekin <ozgunkultekin@gmail.com>, 2026-11-09
+    Signed-off-by: Ozgun Kultekin <ozgunkultekin@gmail.com>
+    Reviewed-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>
+    Reviewed-by: Carlos O'Donell <carlos@redhat.com>
+    Reviewed-by: Siddhesh Poyarekar <siddhesh@gotplt.org>
   commit 8b25d5a7c2940f0058a5274006f9ca337824e455 (its test,
     intl/tst-gettext-output-charset-secure; cherry-pick of master
     commit 1f8c1acf541900086c021a7f8d885a2545f1d637)
     Author: Ozgun Kultekin <ozgunkultekin@gmail.com>, 2026-11-25
+    Signed-off-by: Ozgun Kultekin <ozgunkultekin@gmail.com>
+    Reviewed-by: Siddhesh Poyarekar <siddhesh@gotplt.org>
 
 The hunks below are upstream's, byte for byte, the fix first and then
 its test. Both apply on top of glibc-2.42-language-path.patch.

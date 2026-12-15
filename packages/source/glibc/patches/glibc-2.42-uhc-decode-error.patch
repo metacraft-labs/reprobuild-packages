@@ -9,13 +9,16 @@ Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
   commit 35ddda351d47eefacbae47d2c42674694b0470ec (cherry-pick of master
   commit ceaaea8ac1c18c829db40be6cee4895d03d905b3)
   Author: Florian Weimer <fweimer@redhat.com>, 2026-12-04
+  Reported-by: Dickson Wu (SEAL & CertiK)
+  Reviewed-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>
 
 The iconvdata/uhc.c hunk and the new upstream test iconvdata/tst-bug35016.c
 are upstream's, byte for byte. The NEWS and iconvdata/Makefile hunks are
 omitted: their context is release-branch text that the 2.42 release
 tarball does not have, so they would not apply. The test file is carried
-for reference only; without the Makefile hunk it is not registered with
-glibc's test suite (which the recipe does not run).
+for reference only: without the Makefile hunk it is not registered with
+glibc's test suite, and the recipe does not run that suite, so it never
+runs. The fix was checked by hand instead (see packages/source/glibc/repro.nim).
 
 diff --git a/iconvdata/tst-bug35016.c b/iconvdata/tst-bug35016.c
 new file mode 100644

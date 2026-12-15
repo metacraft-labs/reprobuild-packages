@@ -73,9 +73,39 @@
 ##     (CVE-2026-121757, glibc bug 35016): the UHC/CP949 decoder reports an
 ##     invalid sequence from its original input position. Commit
 ##     35ddda351d47eefacbae47d2c42674694b0470ec (cherry-pick of master
-##     ceaaea8ac1c18c829db40be6cee4895d03d905b3); it carries upstream's
-##     test file, while the NEWS and iconvdata/Makefile hunks are left out
-##     because their context is not in the 2.42 release tarball.
+##     ceaaea8ac1c18c829db40be6cee4895d03d905b3). It carries upstream's
+##     test file, iconvdata/tst-bug35016.c, but the NEWS and
+##     iconvdata/Makefile hunks are left out because their context is not
+##     in the 2.42 release tarball, so that test is NOT registered with
+##     glibc's test suite and never runs (the recipe does not run the
+##     suite either).
+##
+## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
+## Suggested-by and Reported-by trailers in its header.
+##
+## ## How the fixes were checked
+##
+## Neither glibc's test suite nor the catalog tests exercise the fixed
+## behaviour (the catalog tests check that each fix is in the patched
+## source), so each was checked by hand against a ``repro build`` of this
+## recipe (red: an unpatched glibc 2.42, nixpkgs 2.42-100; green: this
+## build), with small C programs run through the built dynamic loader:
+##
+##   * LANGUAGE: with an en_US.UTF-8 locale, a domain bound to a locale
+##     directory and a catalog planted beside it, ``LANGUAGE=../planted``
+##     makes gettext return the planted translation on the unpatched
+##     library and the untranslated message on this build, while
+##     ``LANGUAGE=good`` still finds the catalog inside the directory.
+##   * OUTPUT_CHARSET: a copy of the program made setgid to a second group
+##     of the invoking user (AT_SECURE without root) is run with
+##     ``OUTPUT_CHARSET=ANSI_X3.4-1968//TRANSLIT``. On this build the
+##     variable is removed and a UTF-8 translation stays UTF-8; on the
+##     unpatched library it is kept and the translation is converted.
+##   * UHC/CP949: upstream's tst-bug35016 input, ``"\xa2\xe8"``, placed
+##     just before an inaccessible page and converted to UTF-8 and
+##     UTF-8//IGNORE. This build meets that test's expectations (EILSEQ
+##     with the input position unchanged; with //IGNORE exactly the two
+##     input bytes consumed); the unpatched library does not.
 ##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
@@ -178,19 +208,19 @@ const
   UpstreamPatches* = [
     UpstreamPatch(
       file: "patches/glibc-2.42-language-path.patch",
-      sha256: "320ff642fd8c6815fa10eca832af896682fd9ea143b5603955fc37acb0abc4a2",
+      sha256: "4dd54c42655433e597a39daaef4bab362a64fd502772605c1d5fba3684e811eb",
       addedLines: @[
         ("intl/dcigettext.c", "|| strcmp (single_locale, \"..\") == 0)")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-output-charset-secure.patch",
-      sha256: "65933e8a4d38b8efd6c50db8697fb77928222001ad1a9a430d51b659867a2b33",
+      sha256: "1a3f5ab7dd33b2ac8f7929ba990d0769f3d475cf3c3d78dd8a07ca4c4b499ad7",
       addedLines: @[
         ("sysdeps/generic/unsecvars.h", "\"OUTPUT_CHARSET\\0\""),
         ("intl/dcigettext.c",
          "= __libc_secure_getenv (\"OUTPUT_CHARSET\");")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-uhc-decode-error.patch",
-      sha256: "9abb626a23d491168cab9fbb7acd127dd6cc7010f053445d1d58c64a86e3f460",
+      sha256: "5bd2c4263ef28d97ad5d250223fab24cdac6e979788135e5cea29b4ddd5e933c",
       addedLines: @[
         ("iconvdata/uhc.c", "const unsigned char *oldinptr = inptr;"),
         ("iconvdata/uhc.c", "inptr = oldinptr;")]),
@@ -292,7 +322,9 @@ package glibcSource:
     ## under `env` with repository variables removed (`dirname` names the
     ## discovery ceiling), and grep checks that its added lines are present.
     "sha256sum"
-    "git"
+    ## 2.32 is the first git that reads GIT_CONFIG_COUNT, which the patch
+    ## commands set to 0 to drop inherited command-line configuration.
+    "git >=2.32"
     "env"
     "dirname"
     "grep"

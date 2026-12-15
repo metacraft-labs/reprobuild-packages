@@ -9,6 +9,9 @@ Upstream: https://sourceware.org/git/glibc.git
   release/2.42/master commit f4fa8bf4cd845d837a44e11cbc1f301b3c390735
   (cherry-pick of master commit 03067f3c5e39aec5ec250a44bc1b395a1afd45e8)
   Author: Avinal Kumar <avinal.xlvii@gmail.com>, 2026-11-02
+  Suggested-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>
+  Signed-off-by: Avinal Kumar <avinal.xlvii@gmail.com>
+  Reviewed-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>
 
 The intl/ hunks are upstream's, byte for byte. The NEWS hunk is omitted:
 it adds a "Version 2.42.1" release note that the glibc-2.42 release

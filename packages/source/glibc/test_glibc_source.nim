@@ -128,7 +128,7 @@ suite "glibcSource — from-source recipe smoke test":
   test "declares build-machine tools and target Linux headers":
     let dependencies = registeredAuthoredNativeBuildDeps("glibcSource")
     for tool in ["awk", "diff", "gzip", "python3 >=3.9", "sha256sum",
-        "git", "env", "dirname", "grep"]:
+        "git >=2.32", "env", "dirname", "grep"]:
       check tool in dependencies
     check registeredBuildDeps("glibcSource") == @["linux-headers >=4.19"]
 
@@ -274,6 +274,11 @@ suite "glibcSource — from-source recipe smoke test":
     check "35ddda351d47eefacbae47d2c42674694b0470ec" in uhc
     check "ceaaea8ac1c18c829db40be6cee4895d03d905b3" in uhc
     check "GLIBC-SA-2026-0029" in uhc
+    # Upstream's credits stay with each vendored commit.
+    check "Reported-by: Dickson Wu (SEAL & CertiK)" in uhc
+    check "Signed-off-by: Avinal Kumar <avinal.xlvii@gmail.com>" in language
+    check "Reviewed-by: Carlos O'Donell <carlos@redhat.com>" in charset
+    check "it is not registered with" in uhc
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc
     # Release-branch NEWS and Makefile context is not in the 2.42 tarball.
