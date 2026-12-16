@@ -135,30 +135,50 @@
 ##     stdio-common/tst-wscanf-nul.c, which its Makefile hunk registers;
 ##     its NEWS hunk is left out (release-branch context).
 ##   * ``glibc-2.42-origin-secure.patch`` -- GLIBC-SA-2026-0022
-##     (CVE-2026-86805, glibc bug 34360): AT_SECURE programs open the
+##     (CVE-2026-86805, glibc bug 34360) and GLIBC-SA-2026-0023
+##     (CVE-2026-95818), whose advisory names the same fix commit:
+##     AT_SECURE programs open the
 ##     normalized $ORIGIN rpath. Commit
 ##     58927d6ca643e6c5b00625d7b5b323f7e14dc791 (cherry-pick of master
 ##     ed0c137b97eb940b4b64981e84ed806d3276edd9), with its tests
 ##     elf/tst-origin-secure and elf/tst-dl-path-normalize, which its
-##     Makefile hunk registers. It applies last.
+##     Makefile hunk registers.
+##   * ``glibc-2.42-ns-sprintrrf-unknown.patch`` -- GLIBC-SA-2026-0011
+##     (CVE-2026-5435): ns_sprintrrf formats CERT, TKEY, TSIG and OPT
+##     records as unknown. Commit 299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227
+##     (cherry-pick of master ca44a6609c29a683b03575fa035c6d17aa591e72),
+##     preceded by the four earlier release-branch commits it needs to
+##     apply and build, all carried byte for byte in branch order:
+##     f2f55eac9e6f1167486f2694dea88adf87c77fdd "resolv: Declare
+##     __p_class_syms, __p_type_syms for internal use",
+##     3c27e5170c456a69807348de8586c123f62a51f6 "resolv: Fix ns_sprintrrf
+##     formatting of class, type values (bug 34289)",
+##     509d819cea20f5d6c615eed1f869cc930effd9d2 "resolv: Improve formatting
+##     of unknown records in ns_sprintrrf" and
+##     05dc6da0b4e12dbc60d3705e4961b823d3f7026d "resolv: Check for
+##     inet_ntop failure in ns_sprintrrf". The last three only touch
+##     resolv/ns_print.c; f2f55eac is accepted as a declaration-only
+##     exception: it moves the two declarations from resolv/res_debug.c
+##     (-4 lines) to include/resolv.h (+5 lines). Upstream adds no test.
+##     It applies after the others; no other patch touches these files.
 ##
-## The patches are applied in release-branch order; each applies with full
-## context (some at a line offset, none with fuzz).
+## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
+## -0009, -0018, -0015 and -0027 in the order of their commits on
+## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
+## GLIBC-SA-2026-0011 with its prerequisites, which touch files no other
+## patch touches. Each applies with full context (some at a line offset,
+## none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
 ##
 ## Known open items (check back by 2027-01-15):
 ##
-##   * GLIBC-SA-2026-0034 (CVE-2026-145112), GLIBC-SA-2026-0035
-##     (CVE-2026-146837) and GLIBC-SA-2026-0037 (CVE-2026-148716): upstream
-##     has published no fix commit yet.
-##   * GLIBC-SA-2026-0011 (CVE-2026-5435): its release/2.42/master commit
-##     299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227 needs four earlier commits
-##     on that branch: three to resolv/ns_print.c (3c27e517, 509d819c,
-##     05dc6da0) and f2f55eac, which declares __p_class_syms and
-##     __p_type_syms in include/resolv.h for internal use (a change outside
-##     ns_print.c). Not carried; it waits for the release-branch snapshot.
+##   * GLIBC-SA-2026-0034 (CVE-2026-145112) and GLIBC-SA-2026-0037
+##     (CVE-2026-148716): fixed on release/2.42/master (0034 by f972f705,
+##     0037 by 22bacba4), not yet carried: second batch.
+##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
+##     commit yet.
 ##   * A second batch of release-branch fixes is pending.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
@@ -213,8 +233,9 @@
 ##
 ##   For the fixes below the red side is a nixpkgs glibc 2.42 build from
 ##   before each fix reached the branch (nixpkgs 2.42-100 already has the
-##   first three): 2.42-47 for memalign, 2.42-61 for scanf %mc, 2.42-84
-##   for fopen, and 2.42-100 for wide scanf.
+##   memalign, scanf %mc, tdelete and fopen fixes): 2.42-47 for memalign,
+##   2.42-61 for scanf %mc, 2.42-84 for fopen, and 2.42-100 for wide
+##   scanf.
 ##
 ##   * memalign: tst-malloc-too-large's aligned loop, which the fix extends
 ##     to every power-of-2 alignment, with sizes just below PTRDIFF_MAX and
@@ -231,10 +252,11 @@
 ##     followed by a long mode string, "w,ccs=" and "w,ccs=,"). This build
 ##     returns NULL with EINVAL for each; the unpatched library does not
 ##     complete.
-##   * tdelete: not checked at run time. Reaching the changed code needs a
-##     tree path longer than the old 40-entry initial stack in a deletion
-##     that rebalances; upstream adds no test and no small reproducer is
-##     known, so only the presence of the fix is checked.
+##   * ns_sprintrrf (GLIBC-SA-2026-0011): not checked at run time;
+##     upstream adds no test, so only the presence of the change is checked.
+##   * tdelete (GLIBC-SA-2026-0018, the stack sizing in tdelete): not
+##     checked at run time; upstream adds no test, so only the presence of
+##     the fix is checked.
 ##   * $ORIGIN in AT_SECURE programs: not checked at run time. The loader
 ##     honours $ORIGIN for such programs only below its trusted system
 ##     directories (this build's /lib64 and /usr/lib64), so a check needs
@@ -408,7 +430,7 @@ const
          "if (ccs[2] == '\\0' || __wcsmbs_named_conv (&fcts, ccs) != 0)")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-wscanf-terminator.patch",
-      sha256: "55740fcdb9a650ed3f76e2c6444450dc4a4b4bffa091586f6decce2d229620e4",
+      sha256: "4c3d08b2eb0ed8dc6f0b0ed39bde44422408d4635cf09b8ccc196d2195bc3bb2",
       addedLines: @[
         ("stdio-common/vfscanf-internal.c",
          "if ((flags & MALLOC) && str - *strptr + n > strsize)")]),
@@ -417,6 +439,15 @@ const
       sha256: "8146774194a106bf3181cd93628c3f94b3638001e2ffa4f35dce74c2d9e8895d",
       addedLines: @[
         ("elf/dl-load.c", "#include <dl-path-normalize.h>")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ns-sprintrrf-unknown.patch",
+      sha256: "a782260b85f7e5fe6e9dd46520250880f753acddeda7aac55336430f743e5e8f",
+      addedLines: @[
+        ("include/resolv.h", "extern const struct res_sym __p_class_syms[];"),
+        # The fix itself only removes code; git apply takes the patch as a
+        # whole, so a line an earlier commit in it adds shows it applied.
+        ("resolv/ns_print.c",
+         "addsym (const struct res_sym *syms, int number, const char *prefix,")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

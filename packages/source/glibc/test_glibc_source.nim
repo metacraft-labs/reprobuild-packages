@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 13
+    check UpstreamPatches.len == 14
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -343,7 +343,19 @@ suite "glibcSource — from-source recipe smoke test":
     check "58927d6ca643e6c5b00625d7b5b323f7e14dc791" in origin
     check "ed0c137b97eb940b4b64981e84ed806d3276edd9" in origin
     check "diff --git a/elf/tst-origin-secure.c " in origin
-    for text in [strfmon, cp1255, iso, ibm, origin]:
+    let nsPrint = readFile(recipeDir / UpstreamPatches[13].file)
+    check UpstreamPatches[13].file.endsWith(
+      "glibc-2.42-ns-sprintrrf-unknown.patch")
+    check "GLIBC-SA-2026-0011" in nsPrint
+    for commit in ["f2f55eac9e6f1167486f2694dea88adf87c77fdd",
+        "3c27e5170c456a69807348de8586c123f62a51f6",
+        "509d819cea20f5d6c615eed1f869cc930effd9d2",
+        "05dc6da0b4e12dbc60d3705e4961b823d3f7026d",
+        "299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227",
+        "ca44a6609c29a683b03575fa035c6d17aa591e72"]:
+      check commit in nsPrint
+    check "diff --git a/include/resolv.h " in nsPrint
+    for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc

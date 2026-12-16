@@ -1,4 +1,4 @@
-stdio-common: Fix double null terminator in wide scanf %s and %[ (BZ 34989, CVE-2026-115819)
+stdio-common: the terminator of wide scanf %s and %[ (BZ 34989, CVE-2026-115819)
 (GLIBC-SA-2026-0027; tracked as SEC-830)
 
 Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
