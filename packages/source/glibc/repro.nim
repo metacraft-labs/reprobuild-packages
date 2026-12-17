@@ -53,6 +53,125 @@
 ## sha256 = d1775e32e4628e64ef930f435b67bb63af7599acb6be2b335b9f19f16509f17f
 ##  (computed locally over the upstream ``glibc-2.42.tar.xz`` release).
 ##
+## ## Upstream fixes carried on top of 2.42 (SEC-830)
+##
+## All are commits from sourceware glibc's release/2.42/master branch,
+## vendored under ``patches/`` and applied in this order:
+##
+##   * ``glibc-2.42-language-path.patch`` -- GLIBC-SA-2026-0025
+##     (CVE-2026-84243, glibc bug 17142): validates LANGUAGE entries so
+##     locale lookups stay within the locale directories. Commit
+##     f4fa8bf4cd845d837a44e11cbc1f301b3c390735 (cherry-pick of master
+##     03067f3c5e39aec5ec250a44bc1b395a1afd45e8); its NEWS hunk is left out
+##     because the 2.42 release tarball has no 2.42.1 section for it.
+##   * ``glibc-2.42-output-charset-secure.patch`` -- GLIBC-SA-2026-0033
+##     (CVE-2026-136270): AT_SECURE programs ignore OUTPUT_CHARSET.
+##     Commit 52413b8eddd0e14bd558a4e20a50639867972717 (cherry-pick of
+##     master 360590d3b2339f1418e82806c334a3dffc7313e7) and its test,
+##     commit 8b25d5a7c2940f0058a5274006f9ca337824e455.
+##   * ``glibc-2.42-uhc-decode-error.patch`` -- GLIBC-SA-2026-0029
+##     (CVE-2026-121757, glibc bug 35016): the UHC/CP949 decoder reports an
+##     invalid sequence from its original input position. Commit
+##     35ddda351d47eefacbae47d2c42674694b0470ec (cherry-pick of master
+##     ceaaea8ac1c18c829db40be6cee4895d03d905b3). It carries upstream's
+##     test file, iconvdata/tst-bug35016.c, but the NEWS and
+##     iconvdata/Makefile hunks are left out because their context is not
+##     in the 2.42 release tarball, so that test is NOT registered with
+##     glibc's test suite and never runs (the recipe does not run the
+##     suite either).
+##   * ``glibc-2.42-strfmon-justification.patch`` -- GLIBC-SA-2026-0017
+##     (CVE-2026-19499, glibc bug 34510): right-justification in strfmon.
+##     Commit 6ad255db1dad9f2761935d3125b5bc7fa0e6128f (cherry-pick of
+##     master b090cf226ff65b913e41536f1f573f500855615c), with its test
+##     stdlib/tst-strfmon-bug34510.c, which its Makefile hunk registers.
+##   * ``glibc-2.42-cp1255-mb-cur-max.patch`` -- GLIBC-SA-2026-0036
+##     (CVE-2026-146838, glibc bug 35092): the CP1255 and CP1258 charmaps
+##     declare their MB_CUR_MAX. Commit
+##     9e2dfdbdc76198af6aeb8d50ecb264f869694181 (cherry-pick of master
+##     622b721b2376ca512bcc4e671c26f1de9555d9a8); upstream adds no test,
+##     and its NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-iso-2022-cn-ext-so.patch`` -- GLIBC-SA-2026-0030
+##     (CVE-2026-121758, glibc bug 34774): ISO-2022-CN-EXT handling of an
+##     SO byte without a designation. Commit
+##     85a0a0562a51c7778918f77ae4bf82e3459eefc0 (cherry-pick of master
+##     170ee485fa89b95c3bb7d5606c9812c6c100c9be), with the cases it adds to
+##     the already registered iconvdata/tst-iconv-iso-2022-cn-ext.c; its
+##     NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-ibm1390-combining.patch`` -- GLIBC-SA-2026-0031
+##     (CVE-2026-124024, glibc bug 34914): the IBM1390/IBM1399 encoders'
+##     check after a combining base. The iconvdata/ibm1364.c hunk and the
+##     new test file iconvdata/tst-iconv-ibm1390.c of commit
+##     47559c920d1fb3b870589afb98a4b28c90b00765 (cherry-pick of master
+##     77fe280828e85ac329e5644e8546440e9c1b0453). Its iconvdata/Makefile
+##     hunk, which only registers that test and its gconv dependencies,
+##     is left out because its context is not in the 2.42 release
+##     tarball, so the test is NOT registered and never runs; its NEWS
+##     hunk is left out too.
+##
+## glibc's test suite does not run in this recipe, so none of the upstream
+## tests above runs here.
+##
+## Known open items (check back by 2027-01-15):
+##
+##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
+##     commit yet.
+##
+## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
+## Suggested-by and Reported-by trailers in its header.
+##
+## ## How the fixes were checked
+##
+## Neither glibc's test suite nor the catalog tests exercise the fixed
+## behaviour (the catalog tests check that each fix is in the patched
+## source), so each was checked by hand against a ``repro build`` of this
+## recipe (red: an unpatched glibc 2.42, nixpkgs 2.42-100; green: this
+## build), with small C programs run through the built dynamic loader:
+##
+##   * LANGUAGE: with an en_US.UTF-8 locale, a domain bound to a locale
+##     directory and a catalog planted beside it, ``LANGUAGE=../planted``
+##     makes gettext return the planted translation on the unpatched
+##     library and the untranslated message on this build, while
+##     ``LANGUAGE=good`` still finds the catalog inside the directory.
+##   * OUTPUT_CHARSET: a copy of the program made setgid to a second group
+##     of the invoking user (AT_SECURE without root) is run with
+##     ``OUTPUT_CHARSET=ANSI_X3.4-1968//TRANSLIT``. On this build the
+##     variable is removed and a UTF-8 translation stays UTF-8; on the
+##     unpatched library it is kept and the translation is converted.
+##   * UHC/CP949: upstream's tst-bug35016 input, ``"\xa2\xe8"``, placed
+##     just before an inaccessible page and converted to UTF-8 and
+##     UTF-8//IGNORE. This build meets that test's expectations (EILSEQ
+##     with the input position unchanged; with //IGNORE exactly the two
+##     input bytes consumed); the unpatched library does not.
+##   * strfmon: upstream's tst-strfmon-bug34510 call,
+##     ``strfmon (buf, 100, "%100n", 1.23)`` with the 100-byte buffer just
+##     before an inaccessible page, and (our addition; upstream checks
+##     only the 100-byte case) the same field in a 101-byte buffer. This
+##     build returns -1 with E2BIG, as that test expects, and then the
+##     field right-justified. nixpkgs 2.42-100 already
+##     carries this fix, so the red side is nixpkgs 2.42-84, which does
+##     not meet the expectation.
+##   * ISO-2022-CN-EXT: two cases from the extended upstream test, a lone
+##     SO byte (to UTF-8) and "A" followed by SO just before an
+##     inaccessible page (to UTF-8//IGNORE). This build gives the
+##     expected input positions (0 and 2 bytes consumed); the unpatched
+##     library does not.
+##   * CP1255: he_IL.CP1255 compiled with this build's localedef from this
+##     build's charmap and from the unpatched library's charmap, then
+##     ``wcrtomb`` over U+05D0, U+FB2E, 'A' on this build. With the fixed
+##     charmap no call writes more than MB_CUR_MAX bytes; with the old one
+##     MB_CUR_MAX is lower than what a call writes.
+##   * IBM1390/IBM1399: upstream's tst-iconv-ibm1390 input, L"a\x00E6"
+##     plus one byte, placed just before an inaccessible page and
+##     converted from WCHAR_T. This build meets that test's expectations
+##     (EINVAL, 8 bytes consumed, 1 left) for both charsets; the unpatched
+##     library does not.
+##
+## For each patch the build checks the vendored file's sha256, applies it
+## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
+## line the patch adds is present in the source, so a hash mismatch, a
+## patch that does not apply, or a ``git apply`` that skipped the hunks
+## stops the build.
+##
 ## ## Build shape
 ##
 ## The c_cpp_autotools convention (M9.K) reads both the M9.H ``fetch:``
@@ -129,9 +248,92 @@
 ##                                       Plasma/GNOME stacks use
 ##                                       PolicyKit + AppArmor instead).
 
+import std/strutils
+
 import repro_project_dsl
 import repro_dsl_stdlib/constructors
 import repro_dsl_stdlib/types/package_result
+
+type
+  UpstreamPatch* = object
+    ## A vendored upstream commit (see the header above): the recipe-relative
+    ## patch file, its sha256, and lines the patch adds, each with the
+    ## source-relative file that must contain it once the patch applied.
+    file*: string
+    sha256*: string
+    addedLines*: seq[(string, string)]
+
+const
+  UpstreamPatches* = [
+    UpstreamPatch(
+      file: "patches/glibc-2.42-language-path.patch",
+      sha256: "4dd54c42655433e597a39daaef4bab362a64fd502772605c1d5fba3684e811eb",
+      addedLines: @[
+        ("intl/dcigettext.c", "|| strcmp (single_locale, \"..\") == 0)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-output-charset-secure.patch",
+      sha256: "1a3f5ab7dd33b2ac8f7929ba990d0769f3d475cf3c3d78dd8a07ca4c4b499ad7",
+      addedLines: @[
+        ("sysdeps/generic/unsecvars.h", "\"OUTPUT_CHARSET\\0\""),
+        ("intl/dcigettext.c",
+         "= __libc_secure_getenv (\"OUTPUT_CHARSET\");")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-uhc-decode-error.patch",
+      sha256: "5bd2c4263ef28d97ad5d250223fab24cdac6e979788135e5cea29b4ddd5e933c",
+      addedLines: @[
+        ("iconvdata/uhc.c", "const unsigned char *oldinptr = inptr;"),
+        ("iconvdata/uhc.c", "inptr = oldinptr;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-strfmon-justification.patch",
+      sha256: "6f6a8dcb3aa770dad521ee788307af54a5dd68fca2e95b378314d0432c5e8561",
+      addedLines: @[
+        ("stdlib/strfmon_l.c", "size_t pad_width = width - written_width;"),
+        ("stdlib/strfmon_l.c",
+         "memmove (startp + pad_width, startp, written_width);")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-cp1255-mb-cur-max.patch",
+      sha256: "c01490b8663ceca18a2d3e0b44c0e15e79152e35096410f95de0854e0db7c137",
+      addedLines: @[
+        ("localedata/charmaps/CP1255", "<mb_cur_max> 3"),
+        ("localedata/charmaps/CP1258", "<mb_cur_max> 2")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-iso-2022-cn-ext-so.patch",
+      sha256: "acba95472db5214a41a253328c933dd2df6145de2a7d4bb97a308a14d63f8b5a",
+      addedLines: @[
+        ("iconvdata/iso-2022-cn-ext.c",
+         "treat such a lone SO as an illegal sequence.")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ibm1390-combining.patch",
+      sha256: "c13e5378b2447c639c70b3b2e10bd3b9e909815aa72ef77b6cb6db5901536fd8",
+      addedLines: @[
+        ("iconvdata/ibm1364.c",
+         "if (cmbp->res1 == ch && inend - inptr >= 8)")]),
+  ]
+
+proc shellSingleQuoted(text: string): string =
+  "'" & text.replace("'", "'\\''") & "'"
+
+proc upstreamPatchCommands*(): seq[string] =
+  ## The constructor runs ``srcPatches`` as ``set -e; cmd; cmd; ...`` from
+  ## the recipe root, so every check is its own ``;``-terminated command:
+  ## a check joined with ``&&`` would not stop the script when it failed.
+  ## git runs without inherited repository variables and with discovery
+  ## stopped above the source tree. A path that git cannot take as a
+  ## ceiling (one containing ':') lets it find an enclosing repository
+  ## and silently skip the hunks; the added-line checks then fail.
+  for patch in UpstreamPatches:
+    result.add("printf '%s  %s\\n' " & patch.sha256 & " " & patch.file &
+      " | sha256sum -c --quiet -")
+    result.add("env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " &
+      "-u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES " &
+      "-u GIT_COMMON_DIR -u GIT_NAMESPACE -u GIT_CONFIG_PARAMETERS " &
+      # GIT_CONFIG_KEY_<n>/VALUE_<n> are read only up to GIT_CONFIG_COUNT.
+      "GIT_CONFIG_COUNT=0 " &
+      "GIT_CEILING_DIRECTORIES=\"$(dirname \"$(cd ./src && pwd -P)\")\" " &
+      "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null " &
+      "git -C ./src apply -p1 --whitespace=nowarn \"$PWD\"/" & patch.file)
+    for (file, line) in patch.addedLines:
+      result.add("grep -qF -- " & shellSingleQuoted(line) & " ./src/" & file)
 
 # ---------------------------------------------------------------------------
 # Package declaration
@@ -199,6 +401,17 @@ package glibcSource:
     ## python is required by the build for the misc/syscall-list code
     ## generators glibc 2.x switched to in the 2.32 cut.
     "python3 >=3.9"
+    ## The vendored upstream patches: sha256sum checks each against its
+    ## recorded hash, `git apply` applies it (all hunks or none, no fuzz)
+    ## under `env` with repository variables removed (`dirname` names the
+    ## discovery ceiling), and grep checks that its added lines are present.
+    "sha256sum"
+    ## 2.32 is the first git that reads GIT_CONFIG_COUNT, which the patch
+    ## commands set to 0 to drop inherited command-line configuration.
+    "git >=2.32"
+    "env"
+    "dirname"
+    "grep"
 
   buildDeps:
     ## Linux kernel headers — glibc's syscall layer pulls
@@ -287,7 +500,9 @@ package glibcSource:
          "stackclashprotection strictflexarrays1 strictoverflow " &
          "zerocallusedregs"),
       ]
-      let glibcSourcePatches = @[
+      # Upstream fixes first (SEC-830; see the header), then the ldconfig
+      # transformation.
+      let glibcSourcePatches = upstreamPatchCommands() & @[
         # Upstream intentionally builds ldconfig as a static utility. ReproOS
         # runs it while composing the image, where a dynamic main executable
         # lets io-mon observe the complete cache-generation closure. Keep the

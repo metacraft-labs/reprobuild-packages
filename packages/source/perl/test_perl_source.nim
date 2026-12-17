@@ -19,6 +19,20 @@ suite "perlSource from-source recipe smoke test":
     check actions[^1].command.contains("-Mstrict")
     check actions[^1].command.contains("source-perl-ok")
 
+  test "Configure searches only the build compiler's library directories":
+    let actions = registeredShellActions("perlSource")
+    check actions.len >= 1
+    let configure = actions[0].command
+    check configure.contains("./Configure")
+    check configure.contains("gcc -print-search-dirs")
+    check configure.contains("-Dplibpth=\"$libdirs\"")
+    check configure.contains("-Dlibpth=\"$libdirs\"")
+    # Configure ignores an empty -D symbol=; only -U symbol= empties it.
+    check configure.contains("-Uloclibpth= ")
+    check configure.endsWith("-Ulocincpth=")
+    check not configure.contains("-Dloclibpth=")
+    check not configure.contains("-Dlocincpth=")
+
 when defined(linux):
   # `env` by its own name: a multi-call coreutils behind a symbolic
   # link reads its applet from argv[0].

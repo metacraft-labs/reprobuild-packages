@@ -1952,6 +1952,9 @@ _NSS_BUILD = ("nss/repro.nim", "5320065593e778f5b0b74eefc388da56"
               "a4ff8515edce19038692e3e42a52a1f6")
 _NIM_FORK_TREE = ("nim-fork/repro.nim", "85a7a776b17dd6cc062c8be83a3bb24d"
                   "de4859a3519602e09bec1f5e73f051ae")
+_PERL_MODULE_STEPS = ("perl_module_support.nim",
+                      "818c414ae7ca4ac6c4cba07930996fde"
+                      "7257bc597a712652366def19dc568eaf")
 _REBUILD = ("guarding it changes the step's action identity and so rebuilds "
             "the whole package")
 EXEMPT_COPIES: dict[tuple[str, str, str], str] = {
@@ -1972,6 +1975,14 @@ EXEMPT_COPIES: dict[tuple[str, str, str], str] = {
     _NIM_FORK_TREE + ("cp -a " + NIM_LITERAL + "/. " + NIM_LITERAL + "/",):
         "the quoted path ends in a fixed archive name, so it cannot be "
         "empty; " + _REBUILD,
+    _PERL_MODULE_STEPS + ('export PERL5LIB="$perl_search_path"',):
+        "the CPAN steps' PERL5LIB comes from their Perl module dependencies' "
+        "commands, checked at run time by perlModuleDepsCommand before use: "
+        "each command is resolved with readlink -f to <prefix>/bin, and every "
+        "entry it prints must be absolute, non-empty, free of ':' and "
+        "newlines, and an existing directory whose physical path lies under "
+        "that prefix, or the step stops naming the command; the inherited "
+        "PERL5LIB's empty entries are dropped",
     _NSS_BUILD + ('ln -sf "$(command -v python3)" .repro-build-bin/python',):
         "a build-time `python` name for upstream's build.sh, in the build "
         "tree only; " + _REBUILD,

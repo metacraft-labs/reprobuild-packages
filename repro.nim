@@ -207,6 +207,10 @@ package reprobuildPackages:
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "sed", "grep"])
+      elif name == "test-glibc-source":
+        # Runs the upstream patch commands against fixture trees.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "sha256sum", "git", "env", "dirname", "grep"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
       elif integration:
