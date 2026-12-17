@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 24
+    check UpstreamPatches.len == 27
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -430,6 +430,18 @@ suite "glibcSource — from-source recipe smoke test":
        "cf16a6933ca5cb55928fe39cd3d50530a7a7237f",
        "b21dfcc4121b9a1b46e6f3cdafa6994824ed6fb0",
        "posix/tst-glob-nospace.c"),
+      ("glibc-2.42-wordexp-reuse.patch", "GLIBC-SA-2026-0003",
+       "cbf39c26b25801e9bc88499b4fd361ac172d4125",
+       "80cc58ea2de214f85b0a1d902a3b668ad2ecb302",
+       "posix/tst-wordexp-reuse.c"),
+      ("glibc-2.42-wordexp-tilde.patch", "GLIBC-SA-2026-0013",
+       "7414631f8aec8b9cee1a8311506e1fdcd9b94c0d",
+       "07c24f35392b727e6100d33edfdf811a6c68c218",
+       "posix/tst-wordexp-tilde.c"),
+      ("glibc-2.42-wordexp-append.patch", "GLIBC-SA-2026-0014",
+       "8be3551ccb4e17e93ad82152de56d2c90de21f97",
+       "e2cefe16c37a617df9f11407cb00a272a6098823",
+       "posix/tst-wordexp-append.c"),
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry
@@ -482,39 +494,64 @@ suite "glibcSource — from-source recipe smoke test":
     proc writePreImage(srcRoot: string) =
       ## Rebuild, from the patches' own hunks, the text of every file they
       ## modify: context plus removed lines, hunk after hunk, patch after
-      ## patch, each hunk's text marked off as its own region.
-      var files: seq[(string, string)]
+      ## patch, each hunk's text marked off as its own region. git applies a
+      ## hunk with less leading context than usual only at the start of a
+      ## file, and one with less trailing context than leading only at its
+      ## end, so those regions go first and last.
+      var names: seq[string]
+      var bodies, tails: seq[string]
+      var current = -1
+      var hunk = ""
+      var inHunk, atStart, sawChange = false
+      var leading, trailing = 0
+      template flushHunk() =
+        if inHunk:
+          if atStart:
+            bodies[current].add(hunk)
+          elif trailing < leading:
+            tails[current].add("/* fixture region */\n" & hunk)
+          else:
+            bodies[current].add("/* fixture region */\n" & hunk)
+        inHunk = false
       for patch in UpstreamPatches:
-        var current = -1
-        var inHunk = false
         for line in readFile(recipeDir / patch.file).splitLines():
           if line.startsWith("diff --git"):
-            inHunk = false
+            flushHunk()
           elif line.startsWith("--- a/"):
+            flushHunk()
             let name = line[6 .. ^1]
-            current = -1
-            for i, (existing, _) in files:
-              if existing == name: current = i
+            current = names.find(name)
             if current < 0:
-              files.add((name, ""))
-              current = files.high
-            inHunk = false
+              names.add(name)
+              bodies.add("")
+              tails.add("")
+              current = names.high
           elif line.startsWith("--- /dev/null"):
+            flushHunk()
             current = -1
-            inHunk = false
           elif line.startsWith("@@"):
-            inHunk = current >= 0
-            # A hunk at line 1 must start the file: git applies a hunk with
-            # less leading context than usual only at the beginning.
-            if inHunk and not line.startsWith("@@ -1,"):
-              files[current][1].add("/* fixture region */\n")
-          elif inHunk and (line.startsWith(" ") or line.startsWith("-")):
-            files[current][1].add(line[1 .. ^1] & "\n")
-          elif inHunk and line.len == 0:
-            files[current][1].add("\n")
-      for (name, body) in files:
+            flushHunk()
+            if current >= 0:
+              inHunk = true
+              atStart = line.startsWith("@@ -1,")
+              hunk = ""
+              leading = 0
+              trailing = 0
+              sawChange = false
+          elif inHunk and (line.len == 0 or line[0] in {' ', '-', '+'}):
+            if line.len == 0 or line[0] == ' ':
+              if sawChange: inc trailing
+              else: inc leading
+              hunk.add((if line.len == 0: "" else: line[1 .. ^1]) & "\n")
+            else:
+              sawChange = true
+              trailing = 0
+              if line[0] == '-':
+                hunk.add(line[1 .. ^1] & "\n")
+        flushHunk()
+      for i, name in names:
         createDir(parentDir(srcRoot / name))
-        writeFile(srcRoot / name, body)
+        writeFile(srcRoot / name, bodies[i] & tails[i])
 
     proc makeRecipeRoot(root: string; tamper = false) =
       createDir(root / "patches")
@@ -553,7 +590,10 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "posix" / "tst-regexec-regs-free.c") and
         fileExists(root / "src" / "resolv" / "tst-resolv-noaaaa-truncated.c") and
         fileExists(root / "src" / "iconvdata" / "tst-jisx0213-progress.c") and
-        fileExists(root / "src" / "posix" / "tst-glob-nospace.c")
+        fileExists(root / "src" / "posix" / "tst-glob-nospace.c") and
+        fileExists(root / "src" / "posix" / "tst-wordexp-reuse.c") and
+        fileExists(root / "src" / "posix" / "tst-wordexp-tilde.c") and
+        fileExists(root / "src" / "posix" / "tst-wordexp-append.c")
 
     proc gitInit(dir: string) =
       createDir(dir)

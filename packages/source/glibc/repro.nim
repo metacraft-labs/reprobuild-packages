@@ -232,6 +232,28 @@
 ##     (cherry-pick of master b21dfcc4121b9a1b46e6f3cdafa6994824ed6fb0),
 ##     with its test posix/tst-glob-nospace.c, which its Makefile hunk
 ##     registers; its NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-wordexp-reuse.patch`` -- GLIBC-SA-2026-0003
+##     (CVE-2025-15281, glibc bug 33814): wordexp resets the wordexp_t
+##     fields with WRDE_REUSE. Commit
+##     cbf39c26b25801e9bc88499b4fd361ac172d4125 (cherry-pick of master
+##     80cc58ea2de214f85b0a1d902a3b668ad2ecb302), with its test
+##     posix/tst-wordexp-reuse.c, which its Makefile hunks register; its
+##     NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-wordexp-tilde.patch`` -- GLIBC-SA-2026-0013
+##     (CVE-2026-6791, glibc bug 34091): wordexp tilde expansion of long
+##     user names. Commit 7414631f8aec8b9cee1a8311506e1fdcd9b94c0d
+##     (cherry-pick of master 07c24f35392b727e6100d33edfdf811a6c68c218),
+##     with its test posix/tst-wordexp-tilde.c and its
+##     posix/tst-wordexp-tilde.root/ files, which its Makefile hunk
+##     registers.
+##   * ``glibc-2.42-wordexp-append.patch`` -- GLIBC-SA-2026-0014
+##     (CVE-2026-6368, glibc bug 34090): wordexp with WRDE_APPEND keeps the
+##     caller's word list when it fails. Commit
+##     8be3551ccb4e17e93ad82152de56d2c90de21f97 (cherry-pick of master
+##     e2cefe16c37a617df9f11407cb00a272a6098823), with its test
+##     posix/tst-wordexp-append.c, which its Makefile hunk registers. The
+##     three wordexp patches apply in release-branch order; this one's
+##     Makefile hunk needs the line the GLIBC-SA-2026-0003 patch adds.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -239,8 +261,8 @@
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
-## listed above (GLIBC-SA-2026-0028 and -0032). Each applies with full
-## context (some at a line offset, none with fuzz).
+## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013 and -0014). Each
+## applies with full context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -253,8 +275,6 @@
 ##     SEC-830):
 ##       - GLIBC-SA-2026-0002 (CVE-2026-0915): commit
 ##         453e6b8dbab935257eb0802b0c97bca6b67ba30e
-##       - GLIBC-SA-2026-0003 (CVE-2025-15281): commit
-##         cbf39c26b25801e9bc88499b4fd361ac172d4125
 ##       - GLIBC-SA-2026-0005 (CVE-2026-4437): commit
 ##         8e863fb1c92360520704a69dc948be6bb4a17cb3
 ##       - GLIBC-SA-2026-0006 (CVE-2026-4438): commit
@@ -263,10 +283,6 @@
 ##         f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a
 ##       - GLIBC-SA-2026-0010 (CVE-2026-5928): commit
 ##         b4bca35ab9e76890504c4dbdd5eaf15a93514580
-##       - GLIBC-SA-2026-0013 (CVE-2026-6791): commit
-##         7414631f8aec8b9cee1a8311506e1fdcd9b94c0d
-##       - GLIBC-SA-2026-0014 (CVE-2026-6368): commit
-##         8be3551ccb4e17e93ad82152de56d2c90de21f97
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
 ##     fix commit e39d4ded3f28903fd2a504da8dfd136bcd285477) affects POWER8
 ##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42;
@@ -360,11 +376,13 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch (GLIBC-SA-2026-0028 and -0032): after the build, outside
-##     the recipe, upstream's tests for these fixes are run from the build
-##     tree one at a time with glibc's ``make test t=<subdir>/<test>``:
-##     posix/tst-regcomp-bracket-free and posix/tst-glob-nospace. Each
-##     passes on this build.
+##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013 and -0014):
+##     after the build, outside the recipe, upstream's tests for these fixes
+##     are run from the build tree one at a time with glibc's ``make test
+##     t=<subdir>/<test>``: posix/tst-regcomp-bracket-free,
+##     posix/tst-glob-nospace, posix/tst-wordexp-reuse,
+##     posix/tst-wordexp-tilde and posix/tst-wordexp-append. Each passes on
+##     this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -631,6 +649,20 @@ const
         ("posix/glob.c",
          "original ones after them, so the caller can free all of them with")],
       removedLines: @[("posix/glob.c", "free (array[--i]);")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-wordexp-reuse.patch",
+      sha256: "1eefec80a7c7d85f1ce3ae7adf04a66ba70bbdec853eb1d8be89c1b967c11688",
+      addedLines: @[("posix/wordexp.c", "old_word.we_wordc = 0;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-wordexp-tilde.patch",
+      sha256: "d17907e98dd48faa36b8a335c5ba0536484947a3bf522651af1ea793e9ff2d59",
+      addedLines: @[
+        ("posix/wordexp.c", "size_t userlen = i - (1 + *offset);")],
+      removedLines: @[("posix/wordexp.c", "strndupa (&words[1 + *offset]")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-wordexp-append.patch",
+      sha256: "85a3b99a43ddc570450504dce232ae5e27edcb06931038be87e02ed747981be3",
+      addedLines: @[("posix/wordexp.c", "char **saved_wordv = NULL;")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
