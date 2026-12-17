@@ -12,13 +12,12 @@
 ## -d:nimKochBootstrap --skipUserCfg --skipParentCfg --noNimblePath``), for
 ## the target when one is active. The installation tree -- ``lib/``,
 ## ``config/`` and the vendored ``dist/`` -- is target-neutral and is copied
-## from the sources. One ``dist/`` tree is committed in the fork itself
-## rather than pinned here: ``dist/nim-exec-protocols``, the writer and
-## registry ``std/unittest`` imports in a test-only build
-## (``-d:entrypoint=tests``) to write the program's Executable Protocol Note;
-## it arrives with the fork's archive. No csources stage 0: the build host's
-## fork already is a compiler of this revision. No ``nimpretty``: an
-## appliance formats nothing.
+## from the sources. The fork commits no ``dist/`` tree of its own: a
+## test-only ``std/unittest`` program (``-d:entrypoint=tests``) gets its
+## Executable Protocol Note from the separate ``nim-unittest-entry`` package,
+## which the program's build imports, not from the compiler's tree. No
+## csources stage 0: the build host's fork already is a compiler of this
+## revision. No ``nimpretty``: an appliance formats nothing.
 ##
 ## The sources are the trees reprobuild's own fork derivation builds from,
 ## as GitHub archives pinned by sha256: ``flake.lock``'s ``nim-fork-src``,
@@ -51,13 +50,13 @@ import repro_dsl_stdlib/types/package_result
 import ../source_recipe_paths
 
 const
-  NimForkRevision* = "10fef47b85dc02d4b09b5ae023a0f6dd84b5b93a"
+  NimForkRevision* = "2fa8536ae8151a27e4fefbaf7ae4450988e74160"
     ## reprobuild `flake.lock`, input `nim-fork-src`.
   NimForkVersion* = "2.3.1"
   NimForkSource* = PinnedArchive(name: "nim",
     url: "https://github.com/metacraft-labs/nim/archive/" & NimForkRevision &
       ".tar.gz",
-    sha256: "def2d4854b79aa892a6b8c24afb5055d1926dbf3a582a5a9558a6e2997c7517f",
+    sha256: "dbdc071d3f7c42371642c1ad7a516a66f248fa342241631c75430018c746656c",
     kind: pakTarball, stripComponents: 1)
   NimForkDist* = [
     ## `(dist/<directory>, archive)`: the trees the fork compiler imports,
