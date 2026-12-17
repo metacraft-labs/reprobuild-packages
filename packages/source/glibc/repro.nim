@@ -265,6 +265,12 @@
 ##     query for network 0. Commit 453e6b8dbab935257eb0802b0c97bca6b67ba30e
 ##     (cherry-pick of master e56ff82d5034ec66c6a78f517af6faa427f65b0b),
 ##     with the case it adds to the registered resolv/tst-resolv-network.c.
+##   * ``glibc-2.42-dns-ptr-record-count.patch`` -- GLIBC-SA-2026-0005
+##     (CVE-2026-4437): the DNS backend of gethostbyaddr counts answer
+##     records correctly. Commit 8e863fb1c92360520704a69dc948be6bb4a17cb3
+##     (cherry-pick of master 9f5f18aab40ec6b61fa49a007615e6077e9a979b),
+##     with its test resolv/tst-resolv-dns-section.c, which its Makefile
+##     hunks register.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -272,9 +278,9 @@
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
-## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010 and
-## -0002). Each applies with full context (some at a line offset, none with
-## fuzz).
+## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
+## -0002 and -0005). Each applies with full context (some at a line offset,
+## none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -285,8 +291,6 @@
 ##     commit yet.
 ##   * Fixed on release/2.42/master, not yet carried (tracked under
 ##     SEC-830):
-##       - GLIBC-SA-2026-0005 (CVE-2026-4437): commit
-##         8e863fb1c92360520704a69dc948be6bb4a17cb3
 ##       - GLIBC-SA-2026-0006 (CVE-2026-4438): commit
 ##         426378547e6ddead92f28f5558a124eb0821d2f9
 ##       - GLIBC-SA-2026-0007 (CVE-2026-4046): commit
@@ -384,14 +388,15 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010
-##     and -0002): after the build, outside the recipe, upstream's tests for
-##     these fixes are run from the build tree one at a time with glibc's
-##     ``make test t=<subdir>/<test>``: posix/tst-regcomp-bracket-free,
-##     posix/tst-glob-nospace, posix/tst-wordexp-reuse,
-##     posix/tst-wordexp-tilde, posix/tst-wordexp-append,
-##     libio/bug-wgenops-bz33998 and resolv/tst-resolv-network. Each passes
-##     on this build.
+##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
+##     -0002 and -0005): after the build, outside the recipe, upstream's
+##     tests for these fixes are run from the build tree one at a time with
+##     glibc's ``make test t=<subdir>/<test>``:
+##     posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
+##     posix/tst-wordexp-reuse, posix/tst-wordexp-tilde,
+##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
+##     resolv/tst-resolv-network and resolv/tst-resolv-dns-section. Each
+##     passes on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -684,6 +689,15 @@ const
       addedLines: @[
         ("resolv/nss_dns/dns-network.c",
          "strcpy (qbuf, \"0.0.0.0.in-addr.arpa\");")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-dns-ptr-record-count.patch",
+      sha256: "15dc49f84ed09711af02659e81fb99eaa843a636fa8738d5c5a8ccc4b06a15eb",
+      # The line the fix adds is already elsewhere in dns-host.c, so the
+      # fix is checked by the loop it replaces being gone.
+      addedLines: @[
+        ("resolv/Makefile",
+         "$(objpfx)tst-resolv-dns-section: $(objpfx)libresolv.so")],
+      removedLines: @[("resolv/nss_dns/dns-host.c", "while (ancount > 0)")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

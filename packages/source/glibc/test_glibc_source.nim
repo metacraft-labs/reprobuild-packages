@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 29
+    check UpstreamPatches.len == 30
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -450,6 +450,10 @@ suite "glibcSource — from-source recipe smoke test":
        "453e6b8dbab935257eb0802b0c97bca6b67ba30e",
        "e56ff82d5034ec66c6a78f517af6faa427f65b0b",
        "resolv/tst-resolv-network.c"),
+      ("glibc-2.42-dns-ptr-record-count.patch", "GLIBC-SA-2026-0005",
+       "8e863fb1c92360520704a69dc948be6bb4a17cb3",
+       "9f5f18aab40ec6b61fa49a007615e6077e9a979b",
+       "resolv/tst-resolv-dns-section.c"),
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry
@@ -602,7 +606,8 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "posix" / "tst-wordexp-reuse.c") and
         fileExists(root / "src" / "posix" / "tst-wordexp-tilde.c") and
         fileExists(root / "src" / "posix" / "tst-wordexp-append.c") and
-        fileExists(root / "src" / "libio" / "bug-wgenops-bz33998.c")
+        fileExists(root / "src" / "libio" / "bug-wgenops-bz33998.c") and
+        fileExists(root / "src" / "resolv" / "tst-resolv-dns-section.c")
 
     proc gitInit(dir: string) =
       createDir(dir)
