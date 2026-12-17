@@ -6,18 +6,37 @@ Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
   commit 77fe280828e85ac329e5644e8546440e9c1b0453)
   Author: Andreas Schwab <schwab@suse.de>, 2026-11-12
 
-This patch deviates from that commit. The iconvdata/ibm1364.c hunk (the
-fix) and the new test file iconvdata/tst-iconv-ibm1390.c are upstream's,
-byte for byte. The commit's iconvdata/Makefile hunk is omitted because
-its context is release-branch text that the 2.42 release tarball does
-not have. That hunk only adds tst-iconv-ibm1390 to the iconvdata
-"tests" list and declares that the test's output depends on the gconv
-module configuration and modules; it changes no build flags and adds no
-module. Without it the test file is not registered with glibc's test
-suite, and the recipe does not run that suite, so it never runs. The
-fix was checked by hand instead (see packages/source/glibc/repro.nim).
-The NEWS hunk is omitted as well (release-branch context).
+The iconvdata/ibm1364.c hunk (the fix), the new test file
+iconvdata/tst-iconv-ibm1390.c and the iconvdata/Makefile hunks, which
+register that test and its gconv dependencies, are upstream's, byte for
+byte (the recipe does not run glibc's test suite). The Makefile hunks'
+context is the lines glibc-2.42-ibm1390-pending.patch and
+glibc-2.42-jisx0213-progress-test.patch add, so this patch applies after
+them, as on the release branch. The NEWS hunk is omitted (release-branch
+context).
 
+diff --git a/iconvdata/Makefile b/iconvdata/Makefile
+index 36f48749d2..526f418c74 100644
+--- a/iconvdata/Makefile
++++ b/iconvdata/Makefile
+@@ -76,7 +76,7 @@ tests = bug-iconv1 bug-iconv2 tst-loading tst-e2big tst-iconv4 bug-iconv4 \
+ 	tst-iconv6 bug-iconv5 bug-iconv6 tst-iconv7 bug-iconv8 bug-iconv9 \
+ 	bug-iconv10 bug-iconv11 bug-iconv12 tst-iconv-big5-hkscs-to-2ucs4 \
+ 	bug-iconv13 bug-iconv14 bug-iconv15 \
+-	tst-iconv-iso-2022-cn-ext tst-bug33980 \
++	tst-iconv-ibm1390 tst-iconv-iso-2022-cn-ext tst-bug33980 \
+ 	tst-jisx0213-progress
+ ifeq ($(have-thread-library),yes)
+ tests += bug-iconv3
+@@ -338,6 +338,8 @@ $(objpfx)tst-bug33980.out: $(addprefix $(objpfx), $(gconv-modules)) \
+ 			   $(addprefix $(objpfx),$(modules.so))
+ $(objpfx)tst-jisx0213-progress.out: \
+   $(addprefix $(objpfx), $(gconv-modules)) $(addprefix $(objpfx),$(modules.so))
++$(objpfx)tst-iconv-ibm1390.out: $(addprefix $(objpfx), $(gconv-modules)) \
++				$(addprefix $(objpfx),$(modules.so))
+ 
+ $(objpfx)iconv-test.out: run-iconv-test.sh \
+ 			 $(addprefix $(objpfx), $(gconv-modules)) \
 diff --git a/iconvdata/ibm1364.c b/iconvdata/ibm1364.c
 index 244c61ad7a..3173b9f589 100644
 --- a/iconvdata/ibm1364.c

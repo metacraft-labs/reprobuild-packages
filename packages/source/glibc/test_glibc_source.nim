@@ -43,6 +43,16 @@ import ./repro
 
 const recipeDir = currentSourcePath.parentDir
 
+proc idx(name: string): int =
+  ## Position of the vendored patch NAME in UpstreamPatches.
+  for i, patch in UpstreamPatches:
+    if patch.file.endsWith(name):
+      return i
+  raise newException(KeyError, "no upstream patch " & name)
+
+proc patchText(name: string): string =
+  readFile(recipeDir / UpstreamPatches[idx(name)].file)
+
 proc fileSha256(path: string): string =
   let (output, code) = execCmdEx("sha256sum " & quoteShell(path))
   doAssert code == 0, output
@@ -246,10 +256,46 @@ suite "glibcSource — from-source recipe smoke test":
 
   test "upstream patches are the recorded upstream fixes":
     check UpstreamPatches.len == 32
+    # Apply order (see the header).
+    const applyOrder = [
+      "glibc-2.42-language-path.patch",
+      "glibc-2.42-output-charset-secure.patch",
+      "glibc-2.42-strfmon-justification.patch",
+      "glibc-2.42-cp1255-mb-cur-max.patch",
+      "glibc-2.42-iso-2022-cn-ext-so.patch",
+      "glibc-2.42-memalign-alignment.patch",
+      "glibc-2.42-scanf-mc-allocation.patch",
+      "glibc-2.42-tdelete-stack.patch",
+      "glibc-2.42-fopen-ccs-empty.patch",
+      "glibc-2.42-wscanf-terminator.patch",
+      "glibc-2.42-origin-secure.patch",
+      "glibc-2.42-ns-sprintrrf-unknown.patch",
+      "glibc-2.42-ns-sprintrrf-rdata.patch",
+      "glibc-2.42-regexec-copy-regs.patch",
+      "glibc-2.42-shift-jisx0213-pending.patch",
+      "glibc-2.42-euc-jisx0213-pending.patch",
+      "glibc-2.42-resolv-search-truncation.patch",
+      "glibc-2.42-nscd-alloca.patch",
+      "glibc-2.42-regex-allocation-failure.patch",
+      "glibc-2.42-glob-allocation-failure.patch",
+      "glibc-2.42-wordexp-reuse.patch",
+      "glibc-2.42-wordexp-tilde.patch",
+      "glibc-2.42-wordexp-append.patch",
+      "glibc-2.42-ungetwc-wide-stream.patch",
+      "glibc-2.42-getnetbyaddr-default-network.patch",
+      "glibc-2.42-dns-ptr-record-count.patch",
+      "glibc-2.42-dns-ptr-hostname-check.patch",
+      "glibc-2.42-ibm1390-pending.patch",
+      "glibc-2.42-jisx0213-progress-test.patch",
+      "glibc-2.42-ibm1390-combining.patch",
+      "glibc-2.42-uhc-decode-error.patch",
+      "glibc-2.42-res-noaaaa-overlong.patch",
+    ]
+    for i, name in applyOrder:
+      check UpstreamPatches[i].file.endsWith(name)
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
-    let language = readFile(recipeDir / UpstreamPatches[0].file)
-    check UpstreamPatches[0].file.endsWith("glibc-2.42-language-path.patch")
+    let language = patchText("glibc-2.42-language-path.patch")
     check "f4fa8bf4cd845d837a44e11cbc1f301b3c390735" in language
     check "03067f3c5e39aec5ec250a44bc1b395a1afd45e8" in language
     check "GLIBC-SA-2026-0025" in language
@@ -259,9 +305,7 @@ suite "glibcSource — from-source recipe smoke test":
       language
     # The release tarball has no 2.42.1 NEWS section for upstream's note.
     check "diff --git a/NEWS" notin language
-    let charset = readFile(recipeDir / UpstreamPatches[1].file)
-    check UpstreamPatches[1].file.endsWith(
-      "glibc-2.42-output-charset-secure.patch")
+    let charset = patchText("glibc-2.42-output-charset-secure.patch")
     check "52413b8eddd0e14bd558a4e20a50639867972717" in charset
     check "8b25d5a7c2940f0058a5274006f9ca337824e455" in charset
     check "GLIBC-SA-2026-0033" in charset
@@ -269,8 +313,7 @@ suite "glibcSource — from-source recipe smoke test":
     check "+\t  const char *value = __libc_secure_getenv (\"OUTPUT_CHARSET\");" in
       charset
     check "-\t  const char *value = getenv (\"OUTPUT_CHARSET\");" in charset
-    let uhc = readFile(recipeDir / UpstreamPatches[2].file)
-    check UpstreamPatches[2].file.endsWith("glibc-2.42-uhc-decode-error.patch")
+    let uhc = patchText("glibc-2.42-uhc-decode-error.patch")
     check "35ddda351d47eefacbae47d2c42674694b0470ec" in uhc
     check "ceaaea8ac1c18c829db40be6cee4895d03d905b3" in uhc
     check "GLIBC-SA-2026-0029" in uhc
@@ -278,35 +321,30 @@ suite "glibcSource — from-source recipe smoke test":
     check "Reported-by: Dickson Wu (SEAL & CertiK)" in uhc
     check "Signed-off-by: Avinal Kumar <avinal.xlvii@gmail.com>" in language
     check "Reviewed-by: Carlos O'Donell <carlos@redhat.com>" in charset
-    check "it is not registered with" in uhc
-    let strfmon = readFile(recipeDir / UpstreamPatches[3].file)
-    check UpstreamPatches[3].file.endsWith(
-      "glibc-2.42-strfmon-justification.patch")
+    check "diff --git a/iconvdata/Makefile " in uhc
+    check "\n+$(objpfx)tst-bug35016.out: " in uhc
+    let strfmon = patchText("glibc-2.42-strfmon-justification.patch")
     check "6ad255db1dad9f2761935d3125b5bc7fa0e6128f" in strfmon
     check "b090cf226ff65b913e41536f1f573f500855615c" in strfmon
     check "GLIBC-SA-2026-0017" in strfmon
     check "diff --git a/stdlib/tst-strfmon-bug34510.c " in strfmon
-    let cp1255 = readFile(recipeDir / UpstreamPatches[4].file)
-    check UpstreamPatches[4].file.endsWith("glibc-2.42-cp1255-mb-cur-max.patch")
+    let cp1255 = patchText("glibc-2.42-cp1255-mb-cur-max.patch")
     check "9e2dfdbdc76198af6aeb8d50ecb264f869694181" in cp1255
     check "622b721b2376ca512bcc4e671c26f1de9555d9a8" in cp1255
     check "GLIBC-SA-2026-0036" in cp1255
     check "+<mb_cur_max> 3" in cp1255
-    let iso = readFile(recipeDir / UpstreamPatches[5].file)
-    check UpstreamPatches[5].file.endsWith("glibc-2.42-iso-2022-cn-ext-so.patch")
+    let iso = patchText("glibc-2.42-iso-2022-cn-ext-so.patch")
     check "85a0a0562a51c7778918f77ae4bf82e3459eefc0" in iso
     check "170ee485fa89b95c3bb7d5606c9812c6c100c9be" in iso
     check "GLIBC-SA-2026-0030" in iso
     check "Signed-off-by: JT Wang <skyman-wftw@hotmail.com>" in iso
-    let ibm = readFile(recipeDir / UpstreamPatches[6].file)
-    check UpstreamPatches[6].file.endsWith("glibc-2.42-ibm1390-combining.patch")
+    let ibm = patchText("glibc-2.42-ibm1390-combining.patch")
     check "47559c920d1fb3b870589afb98a4b28c90b00765" in ibm
     check "77fe280828e85ac329e5644e8546440e9c1b0453" in ibm
     check "GLIBC-SA-2026-0031" in ibm
     check "diff --git a/iconvdata/tst-iconv-ibm1390.c " in ibm
-    # The release-branch Makefile hunk is left out; the header says so.
-    check "diff --git a/iconvdata/Makefile" notin ibm
-    check "Makefile hunk is omitted" in ibm
+    # Its iconvdata/Makefile hunks register the test.
+    check "\n+$(objpfx)tst-iconv-ibm1390.out: " in ibm
     # Batch 1 of further release-branch fixes, in release-branch order.
     const batch1 = [
       ("glibc-2.42-memalign-alignment.patch", "GLIBC-SA-2026-0001",
@@ -327,7 +365,7 @@ suite "glibcSource — from-source recipe smoke test":
     ]
     for i, entry in batch1:
       let (name, advisory, release, master) = entry
-      let patch = UpstreamPatches[7 + i]
+      let patch = UpstreamPatches[idx(name)]
       check patch.file.endsWith(name)
       let text = readFile(recipeDir / patch.file)
       check advisory in text
@@ -336,16 +374,13 @@ suite "glibcSource — from-source recipe smoke test":
       check "diff --git a/NEWS" notin text
     # The fopen fix carries its separate upstream test commit as well.
     check "552849c43c8f14b35af3c0496502748b9c549a2a" in
-      readFile(recipeDir / UpstreamPatches[10].file)
-    let origin = readFile(recipeDir / UpstreamPatches[12].file)
-    check UpstreamPatches[12].file.endsWith("glibc-2.42-origin-secure.patch")
+      patchText("glibc-2.42-fopen-ccs-empty.patch")
+    let origin = patchText("glibc-2.42-origin-secure.patch")
     check "GLIBC-SA-2026-0022" in origin
     check "58927d6ca643e6c5b00625d7b5b323f7e14dc791" in origin
     check "ed0c137b97eb940b4b64981e84ed806d3276edd9" in origin
     check "diff --git a/elf/tst-origin-secure.c " in origin
-    let nsPrint = readFile(recipeDir / UpstreamPatches[13].file)
-    check UpstreamPatches[13].file.endsWith(
-      "glibc-2.42-ns-sprintrrf-unknown.patch")
+    let nsPrint = patchText("glibc-2.42-ns-sprintrrf-unknown.patch")
     check "GLIBC-SA-2026-0011" in nsPrint
     for commit in ["f2f55eac9e6f1167486f2694dea88adf87c77fdd",
         "3c27e5170c456a69807348de8586c123f62a51f6",
@@ -364,10 +399,8 @@ suite "glibcSource — from-source recipe smoke test":
     check "\n-\tcase ns_t_tsig: {\n" in nsPrint[fixSection .. ^1]
     # ...and the recipe checks that the line is gone after the patch.
     check ("resolv/ns_print.c", "case ns_t_tsig: {") in
-      UpstreamPatches[13].removedLines
-    let rdata = readFile(recipeDir / UpstreamPatches[14].file)
-    check UpstreamPatches[14].file.endsWith(
-      "glibc-2.42-ns-sprintrrf-rdata.patch")
+      UpstreamPatches[idx("glibc-2.42-ns-sprintrrf-unknown.patch")].removedLines
+    let rdata = patchText("glibc-2.42-ns-sprintrrf-rdata.patch")
     check "GLIBC-SA-2026-0012" in rdata
     for commit in ["cb4c62448047c043981deea84e5e01eccf8b36d4",
         "a7b60d23bbb56eaef59f4962e4140062e552600a",
@@ -397,7 +430,7 @@ suite "glibcSource — from-source recipe smoke test":
     ]
     for i, entry in batch2:
       let (name, advisory, release, master) = entry
-      let patch = UpstreamPatches[15 + i]
+      let patch = UpstreamPatches[idx(name)]
       check patch.file.endsWith(name)
       let text = readFile(recipeDir / patch.file)
       check advisory in text
@@ -459,7 +492,7 @@ suite "glibcSource — from-source recipe smoke test":
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry
-      let patch = UpstreamPatches[20 + i]
+      let patch = UpstreamPatches[idx(name)]
       check patch.file.endsWith(name)
       let text = readFile(recipeDir / patch.file)
       check advisory in text
@@ -468,24 +501,23 @@ suite "glibcSource — from-source recipe smoke test":
       check ("diff --git a/" & testFile & " ") in text
       check "diff --git a/NEWS" notin text
     # The two tests left unregistered in the second batch are registered now.
-    let jisTest = readFile(recipeDir / UpstreamPatches[30].file)
+    let jisTest = patchText("glibc-2.42-jisx0213-progress-test.patch")
     check "+\ttst-jisx0213-progress\n" in jisTest
     check "+$(objpfx)tst-jisx0213-progress.out: \\\n" in jisTest
-    let noaaaa = readFile(recipeDir / UpstreamPatches[31].file)
+    let noaaaa = patchText("glibc-2.42-res-noaaaa-overlong.patch")
     check "+  tst-resolv-noaaaa-truncated \\\n" in noaaaa
     check "+$(objpfx)tst-resolv-noaaaa-truncated: $(objpfx)libresolv.so \\\n" in
       noaaaa
     check "Upstream adds no test" notin
-      readFile(recipeDir / UpstreamPatches[16].file)
+      patchText("glibc-2.42-shift-jisx0213-pending.patch")
     check "Upstream adds no test" notin
-      readFile(recipeDir / UpstreamPatches[13].file)
+      patchText("glibc-2.42-ns-sprintrrf-unknown.patch")
     for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc
-    # Release-branch NEWS and Makefile context is not in the 2.42 tarball.
+    # Release-branch NEWS context is not in the 2.42 tarball.
     check "diff --git a/NEWS" notin uhc
-    check "diff --git a/iconvdata/Makefile" notin uhc
     # Every post-check line is one the patch adds (or, for removedLines,
     # one it removes).
     for patch in UpstreamPatches:

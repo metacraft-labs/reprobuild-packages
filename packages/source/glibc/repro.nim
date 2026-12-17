@@ -69,16 +69,6 @@
 ##     Commit 52413b8eddd0e14bd558a4e20a50639867972717 (cherry-pick of
 ##     master 360590d3b2339f1418e82806c334a3dffc7313e7) and its test,
 ##     commit 8b25d5a7c2940f0058a5274006f9ca337824e455.
-##   * ``glibc-2.42-uhc-decode-error.patch`` -- GLIBC-SA-2026-0029
-##     (CVE-2026-121757, glibc bug 35016): the UHC/CP949 decoder reports an
-##     invalid sequence from its original input position. Commit
-##     35ddda351d47eefacbae47d2c42674694b0470ec (cherry-pick of master
-##     ceaaea8ac1c18c829db40be6cee4895d03d905b3). It carries upstream's
-##     test file, iconvdata/tst-bug35016.c, but the NEWS and
-##     iconvdata/Makefile hunks are left out because their context is not
-##     in the 2.42 release tarball, so that test is NOT registered with
-##     glibc's test suite and never runs (the recipe does not run the
-##     suite either).
 ##   * ``glibc-2.42-strfmon-justification.patch`` -- GLIBC-SA-2026-0017
 ##     (CVE-2026-19499, glibc bug 34510): right-justification in strfmon.
 ##     Commit 6ad255db1dad9f2761935d3125b5bc7fa0e6128f (cherry-pick of
@@ -97,16 +87,6 @@
 ##     170ee485fa89b95c3bb7d5606c9812c6c100c9be), with the cases it adds to
 ##     the already registered iconvdata/tst-iconv-iso-2022-cn-ext.c; its
 ##     NEWS hunk is left out (release-branch context).
-##   * ``glibc-2.42-ibm1390-combining.patch`` -- GLIBC-SA-2026-0031
-##     (CVE-2026-124024, glibc bug 34914): the IBM1390/IBM1399 encoders'
-##     check after a combining base. The iconvdata/ibm1364.c hunk and the
-##     new test file iconvdata/tst-iconv-ibm1390.c of commit
-##     47559c920d1fb3b870589afb98a4b28c90b00765 (cherry-pick of master
-##     77fe280828e85ac329e5644e8546440e9c1b0453). Its iconvdata/Makefile
-##     hunk, which only registers that test and its gconv dependencies,
-##     is left out because its context is not in the 2.42 release
-##     tarball, so the test is NOT registered and never runs; its NEWS
-##     hunk is left out too.
 ##   * ``glibc-2.42-memalign-alignment.patch`` -- GLIBC-SA-2026-0001
 ##     (CVE-2026-0861, glibc bug 33796): memalign's alignment check.
 ##     Commit b0ec8fb689df862171f0f78994a3bdeb51313545 (cherry-pick of
@@ -272,6 +252,25 @@
 ##     iconvdata/Makefile hunks, which register the test and its gconv
 ##     dependencies. Their context is the line the GLIBC-SA-2026-0007 patch
 ##     adds, so this patch applies after it.
+##   * ``glibc-2.42-ibm1390-combining.patch`` -- GLIBC-SA-2026-0031
+##     (CVE-2026-124024, glibc bug 34914): the IBM1390/IBM1399 encoders'
+##     check after a combining base. Commit
+##     47559c920d1fb3b870589afb98a4b28c90b00765 (cherry-pick of master
+##     77fe280828e85ac329e5644e8546440e9c1b0453), with its test
+##     iconvdata/tst-iconv-ibm1390.c, which its iconvdata/Makefile hunks
+##     register. Their context is the lines the GLIBC-SA-2026-0007 patch and
+##     the JISX0213 test patch add, so this patch applies after them, at its
+##     place on the release branch; its NEWS hunk is left out
+##     (release-branch context).
+##   * ``glibc-2.42-uhc-decode-error.patch`` -- GLIBC-SA-2026-0029
+##     (CVE-2026-121757, glibc bug 35016): the UHC/CP949 decoder reports an
+##     invalid sequence from its original input position. Commit
+##     35ddda351d47eefacbae47d2c42674694b0470ec (cherry-pick of master
+##     ceaaea8ac1c18c829db40be6cee4895d03d905b3), with its test
+##     iconvdata/tst-bug35016.c, which its iconvdata/Makefile hunks
+##     register. Their context is the line the GLIBC-SA-2026-0031 patch
+##     adds, so this patch applies after it; its NEWS hunk is left out
+##     (release-branch context).
 ##   * ``glibc-2.42-res-noaaaa-overlong.patch`` -- GLIBC-SA-2026-0037
 ##     (CVE-2026-148716, glibc bug 35140): RES_NOAAAA handling of overlong
 ##     server responses. Commit 22bacba48f19ed4d61bf840429f0b304429a2c0c
@@ -284,17 +283,17 @@
 ##     commit on the release branch, df784c0c (bug 35149, no advisory), is
 ##     not needed for this fix to apply or build and is not carried.
 ##
-## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
+## Apply order: the five patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
 ## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0019, -0020,
 ## -0021, -0016), then the third batch in the order listed above
 ## (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010, -0002, -0005,
-## -0006, -0007), and last the test for GLIBC-SA-2026-0019/-0020 and the
-## GLIBC-SA-2026-0037 fix, whose Makefile hunks need lines the third batch
-## adds. Each applies with full context (some at a line offset, none with
-## fuzz).
+## -0006, -0007), and last, in their release-branch order, the test for
+## GLIBC-SA-2026-0019/-0020 and the GLIBC-SA-2026-0031, -0029 and -0037
+## fixes, whose Makefile hunks need lines the patches before them add. Each
+## applies with full context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -396,8 +395,9 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch, RES_NOAAAA (GLIBC-SA-2026-0037) and the JISX0213
-##     decoders (GLIBC-SA-2026-0019, -0020): after the build, outside the
+##   * Third batch, RES_NOAAAA (GLIBC-SA-2026-0037), the JISX0213 decoders
+##     (GLIBC-SA-2026-0019, -0020), UHC (GLIBC-SA-2026-0029) and
+##     IBM1390/IBM1399 (GLIBC-SA-2026-0031): after the build, outside the
 ##     recipe, upstream's tests for these fixes are run from the build tree
 ##     one at a time with glibc's ``make test t=<subdir>/<test>``
 ##     (tst-wordexp-tilde in glibc's test container, whose root is prepared
@@ -406,13 +406,15 @@
 ##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
 ##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section,
 ##     resolv/tst-resolv-invalid-ptr, iconvdata/tst-bug33980,
-##     iconvdata/tst-jisx0213-progress and
-##     resolv/tst-resolv-noaaaa-truncated. Each passes on this build. The
-##     same test binaries run against an unpatched glibc 2.42 (nixpkgs
-##     2.42-47; tst-wordexp-tilde again in the test container) all fail:
-##     tst-regcomp-bracket-free, tst-glob-nospace, tst-wordexp-reuse,
-##     tst-wordexp-tilde, tst-wordexp-append and tst-bug33980 do not
-##     complete, and the other six report failed checks.
+##     iconvdata/tst-jisx0213-progress, iconvdata/tst-iconv-ibm1390,
+##     iconvdata/tst-bug35016 and resolv/tst-resolv-noaaaa-truncated. Each
+##     passes on this build. The same test binaries run against an unpatched
+##     glibc 2.42 (nixpkgs 2.42-47; tst-wordexp-tilde again in the test
+##     container) all fail: tst-regcomp-bracket-free, tst-glob-nospace,
+##     tst-wordexp-reuse, tst-wordexp-tilde, tst-wordexp-append,
+##     tst-bug33980, tst-iconv-ibm1390 and tst-bug35016 stop with a signal
+##     (an abort or a segmentation fault), and the other six report failed
+##     checks.
 ##   * nscd (GLIBC-SA-2026-0016): not checked at run time; that needs a
 ##     running nscd, so only the presence of the fix is checked.
 ##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
@@ -549,12 +551,6 @@ const
         ("intl/dcigettext.c",
          "= __libc_secure_getenv (\"OUTPUT_CHARSET\");")]),
     UpstreamPatch(
-      file: "patches/glibc-2.42-uhc-decode-error.patch",
-      sha256: "5bd2c4263ef28d97ad5d250223fab24cdac6e979788135e5cea29b4ddd5e933c",
-      addedLines: @[
-        ("iconvdata/uhc.c", "const unsigned char *oldinptr = inptr;"),
-        ("iconvdata/uhc.c", "inptr = oldinptr;")]),
-    UpstreamPatch(
       file: "patches/glibc-2.42-strfmon-justification.patch",
       sha256: "6f6a8dcb3aa770dad521ee788307af54a5dd68fca2e95b378314d0432c5e8561",
       addedLines: @[
@@ -577,27 +573,31 @@ const
       # added, so the count stays 3 only with both hunks.
       countedLines: @[("iconvdata/iso-2022-cn-ext.c", "++inptr;", 3)]),
     UpstreamPatch(
-      file: "patches/glibc-2.42-ibm1390-combining.patch",
-      sha256: "c13e5378b2447c639c70b3b2e10bd3b9e909815aa72ef77b6cb6db5901536fd8",
-      addedLines: @[
-        ("iconvdata/ibm1364.c",
-         "if (cmbp->res1 == ch && inend - inptr >= 8)")]),
-    UpstreamPatch(
       file: "patches/glibc-2.42-memalign-alignment.patch",
       sha256: "0f4b440adfb6b3462c4754543b398437a5406128daf0a53dba9e4367beeea4b3",
       addedLines: @[
-        ("malloc/malloc.c", "if (nb == 0 || alignment > PTRDIFF_MAX)")]),
+        ("malloc/malloc.c", "if (nb == 0 || alignment > PTRDIFF_MAX)"),
+        ("malloc/malloc.c",
+         "power of 2, so it tops out at (PTRDIFF_MAX >> 1) + 1")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-scanf-mc-allocation.patch",
       sha256: "bc9073cd72733aba5f8c0e566adc2d6096ec7f76a3275e3e9d014f64522541bd",
       addedLines: @[
         ("stdio-common/vfscanf-internal.c",
-         "= strsize + (strsize >= width ? width : strsize);")]),
+         "= strsize + (strsize >= width ? width : strsize);")],
+      countedLines: @[
+        ("stdio-common/vfscanf-internal.c",
+         "= strsize + (strsize >= width ? width : strsize);", 3)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-tdelete-stack.patch",
       sha256: "c7384cb10602b0f18a4dd94a348f78bbdca07b1211c37c8dde3339f138c977bd",
       addedLines: @[
-        ("misc/tsearch.c", "enum { stacksize = 2 * UINTPTR_WIDTH };")]),
+        ("misc/tsearch.c", "enum { stacksize = 2 * UINTPTR_WIDTH };"),
+        ("misc/tsearch.c", "#include <stdint.h>")],
+      removedLines: @[
+        ("misc/tsearch.c", "newstack = alloca (sizeof (node *) * stacksize);")],
+      countedLines: @[
+        ("misc/tsearch.c", "assert (sp < stacksize);", 4)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-fopen-ccs-empty.patch",
       sha256: "6df3f505544942ec0d6b7a02837a0a2a296a5ecf554c705103226e16711deba1",
@@ -609,12 +609,19 @@ const
       sha256: "4c3d08b2eb0ed8dc6f0b0ed39bde44422408d4635cf09b8ccc196d2195bc3bb2",
       addedLines: @[
         ("stdio-common/vfscanf-internal.c",
-         "if ((flags & MALLOC) && str - *strptr + n > strsize)")]),
+         "if ((flags & MALLOC) && str - *strptr + n > strsize)")],
+      removedLines: @[
+        ("stdio-common/vfscanf-internal.c",
+         "newstr = (char *) realloc (*strptr, strleng + n + 1);"),
+        ("stdio-common/vfscanf-internal.c", "strsize = strleng + n + 1;")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-origin-secure.patch",
       sha256: "8146774194a106bf3181cd93628c3f94b3638001e2ffa4f35dce74c2d9e8895d",
       addedLines: @[
-        ("elf/dl-load.c", "#include <dl-path-normalize.h>")]),
+        ("elf/dl-load.c", "#include <dl-path-normalize.h>"),
+        ("elf/dl-load.c", "path_is_trusted (const char *npath, size_t nlen)"),
+        ("elf/dl-load.c", "size_t nlen = _dl_normalize_path (result);"),
+        ("elf/dl-path-normalize.h", "_dl_normalize_path (char *path)")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ns-sprintrrf-unknown.patch",
       sha256: "0c71be8b11bb2dee49a971dfa0cbbb43b7854e4b03448e6484311f324cf4b69a",
@@ -623,12 +630,24 @@ const
         # The fix itself only removes code; git apply takes the patch as a
         # whole, so a line an earlier commit in it adds shows it applied.
         ("resolv/ns_print.c",
-         "addsym (const struct res_sym *syms, int number, const char *prefix,")],
+         "addsym (const struct res_sym *syms, int number, const char *prefix,"),
+        ("resolv/ns_print.c",
+         "T (addsym (__p_class_syms, class, \"CLASS\", &buf, &buflen));"),
+        ("resolv/ns_print.c",
+         "if (inet_ntop (AF_INET6, rdata, buf, buflen) == NULL)"),
+        ("resolv/ns_print.c",
+         "if (inet_ntop (AF_INET6, &a, buf, buflen) == NULL)")],
       # The fix's own change (299e1d25): the per-type TSIG and OPT formatting
       # is gone (one check per hunk of the fix).
       removedLines: @[
         ("resolv/ns_print.c", "case ns_t_tsig: {"),
-        ("resolv/ns_print.c", "case ns_t_opt: {")]),
+        ("resolv/ns_print.c", "case ns_t_opt: {"),
+        ("resolv/res_debug.c", "libresolv_hidden_proto (__p_class_syms)"),
+        ("resolv/res_debug.c", "libresolv_hidden_proto (__p_type_syms)"),
+        ("resolv/ns_print.c", "char errbuf[40];")],
+      countedLines: @[
+        ("resolv/ns_print.c",
+         "if (inet_ntop (AF_INET, rdata, buf, buflen) == NULL)", 2)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ns-sprintrrf-rdata.patch",
       sha256: "b69bf0c27af2b43bee53da27063b331cc9dacd87c2ad38255a091c2c37fc35f8",
@@ -639,7 +658,9 @@ const
     UpstreamPatch(
       file: "patches/glibc-2.42-regexec-copy-regs.patch",
       sha256: "4b08c23708cde4f6667b6578f7b5e74f38e86c3b3dc93c3e46d81f48d4f93c6d",
-      addedLines: @[("posix/regexec.c", "if (new_start != NULL)")]),
+      addedLines: @[
+        ("posix/regexec.c", "if (new_start != NULL)"),
+        ("posix/regexec.c", "regs->start = NULL;")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-shift-jisx0213-pending.patch",
       sha256: "37920982888e5b51790035a57936e1bc21a683a43235be3984c2f5de4a0a800d",
@@ -656,13 +677,33 @@ const
       file: "patches/glibc-2.42-resolv-search-truncation.patch",
       sha256: "d88db1fdb9c6ad8042c5ecfb58b6a654a69d6dd52deed85c2db34f3e94305167",
       addedLines: @[
-        ("resolv/resolv_conf.c", "> sizeof (resp->defdname)));")]),
+        ("resolv/resolv_conf.c", "> sizeof (resp->defdname)));"),
+        ("resolv/resolv_conf.c",
+         "|| (search_list_size + strlen (conf->search_list[i]) + 1")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-nscd-alloca.patch",
       sha256: "8aabfd8ef5184241aaa6ad1bd068ea4e64732a992ce230ed58c934c55a62bc1f",
       addedLines: @[
         ("nscd/aicache.c", "void *dataset_alloc = NULL;"),
-        ("nscd/hstcache.c", "void *dataset_alloc = NULL;")]),
+        ("nscd/hstcache.c", "void *dataset_alloc = NULL;"),
+        ("nscd/aicache.c", "if (dataset != NULL && dataset_alloc == NULL)"),
+        ("nscd/hstcache.c", "uint32_t *h_aliases_len = NULL;"),
+        ("nscd/hstcache.c", "if (h_aliases_len == NULL)"),
+        ("nscd/hstcache.c", "dataset_alloc = dataset;"),
+        ("nscd/hstcache.c", "if (dataset_alloc == NULL)")],
+      removedLines: @[
+        ("nscd/aicache.c", "alloca_used = true;"),
+        ("nscd/aicache.c", "alloca_used = false;"),
+        ("nscd/aicache.c", "allocated on the stack and need not be freed.  */"),
+        ("nscd/hstcache.c", "#include <alloca.h>"),
+        ("nscd/hstcache.c", "alloca_used = false;"),
+        ("nscd/hstcache.c",
+         "allocated on the stack and need not be freed.  */")],
+      countedLines: @[
+        ("nscd/aicache.c", "free (dataset_alloc);", 2),
+        ("nscd/hstcache.c", "free (h_aliases_len);", 3),
+        ("nscd/hstcache.c", "if (h_aliases_cnt > 0)", 2),
+        ("nscd/hstcache.c", "dataset_alloc = NULL;", 3)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-regex-allocation-failure.patch",
       sha256: "fd3d2d5660e44c27857721de6fa2b216604dfa6f6ab98b8c0954cd3b4ff55951",
@@ -751,12 +792,27 @@ const
          "on retry, so that the conversion makes progress and terminates.  */"),
         ("iconvdata/Makefile", "$(objpfx)tst-jisx0213-progress.out:")]),
     UpstreamPatch(
+      file: "patches/glibc-2.42-ibm1390-combining.patch",
+      sha256: "bb1863f202832197274afeff8e63877e5171566d096fd004b3db1213a1557067",
+      addedLines: @[
+        ("iconvdata/ibm1364.c",
+         "if (cmbp->res1 == ch && inend - inptr >= 8)"),
+        ("iconvdata/Makefile", "$(objpfx)tst-iconv-ibm1390.out:")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-uhc-decode-error.patch",
+      sha256: "1ac5c2b444ef4a0206c0253cb655869faa1a42c5b1ce29cb7986d42d2cb99612",
+      addedLines: @[
+        ("iconvdata/uhc.c", "const unsigned char *oldinptr = inptr;"),
+        ("iconvdata/uhc.c", "inptr = oldinptr;"),
+        ("iconvdata/Makefile", "$(objpfx)tst-bug35016.out:")]),
+    UpstreamPatch(
       file: "patches/glibc-2.42-res-noaaaa-overlong.patch",
       sha256: "83f64e7cfffee33f8e8a8f22ceca0e7593de1419826403320cb760039ff4c9ac",
       addedLines: @[
         ("resolv/res-noaaaa.c", "assert (ret >= sizeof (HEADER));"),
         ("resolv/Makefile",
-         "$(objpfx)tst-resolv-noaaaa-truncated: $(objpfx)libresolv.so")]),
+         "$(objpfx)tst-resolv-noaaaa-truncated: $(objpfx)libresolv.so"),
+        ("resolv/res-noaaaa.c", "#include <assert.h>")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

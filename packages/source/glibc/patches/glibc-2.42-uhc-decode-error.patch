@@ -12,14 +12,35 @@ Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
   Reported-by: Dickson Wu (SEAL & CertiK)
   Reviewed-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>
 
-The iconvdata/uhc.c hunk and the new upstream test iconvdata/tst-bug35016.c
-are upstream's, byte for byte. The NEWS and iconvdata/Makefile hunks are
-omitted: their context is release-branch text that the 2.42 release
-tarball does not have, so they would not apply. The test file is carried
-for reference only: without the Makefile hunk it is not registered with
-glibc's test suite, and the recipe does not run that suite, so it never
-runs. The fix was checked by hand instead (see packages/source/glibc/repro.nim).
+The iconvdata/uhc.c hunk, the new upstream test iconvdata/tst-bug35016.c
+and the iconvdata/Makefile hunks, which register that test and its gconv
+dependencies, are upstream's, byte for byte (the recipe does not run
+glibc's test suite). The Makefile hunks' context is the line
+glibc-2.42-ibm1390-combining.patch adds, so this patch applies after it.
+The NEWS hunk is omitted (release-branch context).
 
+diff --git a/iconvdata/Makefile b/iconvdata/Makefile
+index 526f418c74..4a685b0db7 100644
+--- a/iconvdata/Makefile
++++ b/iconvdata/Makefile
+@@ -77,7 +77,7 @@ tests = bug-iconv1 bug-iconv2 tst-loading tst-e2big tst-iconv4 bug-iconv4 \
+ 	bug-iconv10 bug-iconv11 bug-iconv12 tst-iconv-big5-hkscs-to-2ucs4 \
+ 	bug-iconv13 bug-iconv14 bug-iconv15 \
+ 	tst-iconv-ibm1390 tst-iconv-iso-2022-cn-ext tst-bug33980 \
+-	tst-jisx0213-progress
++	tst-jisx0213-progress tst-bug35016
+ ifeq ($(have-thread-library),yes)
+ tests += bug-iconv3
+ endif
+@@ -336,6 +336,8 @@ $(objpfx)tst-iconv-iso-2022-cn-ext.out: $(addprefix $(objpfx), $(gconv-modules))
+ 					$(addprefix $(objpfx),$(modules.so))
+ $(objpfx)tst-bug33980.out: $(addprefix $(objpfx), $(gconv-modules)) \
+ 			   $(addprefix $(objpfx),$(modules.so))
++$(objpfx)tst-bug35016.out: $(addprefix $(objpfx), $(gconv-modules)) \
++			   $(addprefix $(objpfx),$(modules.so))
+ $(objpfx)tst-jisx0213-progress.out: \
+   $(addprefix $(objpfx), $(gconv-modules)) $(addprefix $(objpfx),$(modules.so))
+ $(objpfx)tst-iconv-ibm1390.out: $(addprefix $(objpfx), $(gconv-modules)) \
 diff --git a/iconvdata/tst-bug35016.c b/iconvdata/tst-bug35016.c
 new file mode 100644
 index 0000000000..aa443f17aa
