@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 28
+    check UpstreamPatches.len == 29
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -446,6 +446,10 @@ suite "glibcSource — from-source recipe smoke test":
        "b4bca35ab9e76890504c4dbdd5eaf15a93514580",
        "ef3bfb5f910011f3780cb06aa47e730035f53285",
        "libio/bug-wgenops-bz33998.c"),
+      ("glibc-2.42-getnetbyaddr-default-network.patch", "GLIBC-SA-2026-0002",
+       "453e6b8dbab935257eb0802b0c97bca6b67ba30e",
+       "e56ff82d5034ec66c6a78f517af6faa427f65b0b",
+       "resolv/tst-resolv-network.c"),
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry

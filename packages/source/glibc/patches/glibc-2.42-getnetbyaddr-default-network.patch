@@ -1,0 +1,52 @@
+resolv: Fix NSS DNS backend for getnetbyaddr (CVE-2026-0915)
+(GLIBC-SA-2026-0002; tracked as SEC-830)
+
+Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
+  commit 453e6b8dbab935257eb0802b0c97bca6b67ba30e (cherry-pick of master
+    commit e56ff82d5034ec66c6a78f517af6faa427f65b0b)
+    Author: Carlos O'Donell <carlos@redhat.com>, 2026-01-15
+    Reviewed-by: Florian Weimer <fweimer@redhat.com>
+
+The resolv/nss_dns/dns-network.c fix and the case it adds to the
+already registered test resolv/tst-resolv-network.c are upstream's,
+byte for byte (the recipe does not run glibc's test suite).
+
+diff --git a/resolv/nss_dns/dns-network.c b/resolv/nss_dns/dns-network.c
+index 519f8422ca..e14e959d7c 100644
+--- a/resolv/nss_dns/dns-network.c
++++ b/resolv/nss_dns/dns-network.c
+@@ -207,6 +207,10 @@ _nss_dns_getnetbyaddr_r (uint32_t net, int type, struct netent *result,
+       sprintf (qbuf, "%u.%u.%u.%u.in-addr.arpa", net_bytes[3], net_bytes[2],
+ 	       net_bytes[1], net_bytes[0]);
+       break;
++    default:
++      /* Default network (net is originally zero).  */
++      strcpy (qbuf, "0.0.0.0.in-addr.arpa");
++      break;
+     }
+ 
+   net_buffer.buf = orig_net_buffer = (querybuf *) alloca (1024);
+diff --git a/resolv/tst-resolv-network.c b/resolv/tst-resolv-network.c
+index d9f69649d0..181be80835 100644
+--- a/resolv/tst-resolv-network.c
++++ b/resolv/tst-resolv-network.c
+@@ -46,6 +46,9 @@ handle_code (const struct resolv_response_context *ctx,
+ {
+   switch (code)
+     {
++    case 0:
++      send_ptr (b, qname, qclass, qtype, "0.in-addr.arpa");
++      break;
+     case 1:
+       send_ptr (b, qname, qclass, qtype, "1.in-addr.arpa");
+       break;
+@@ -265,6 +268,9 @@ do_test (void)
+                 "error: TRY_AGAIN\n");
+ 
+   /* Lookup by address, success cases.  */
++  check_reverse (0,
++                 "name: 0.in-addr.arpa\n"
++                 "net: 0x00000000\n");
+   check_reverse (1,
+                  "name: 1.in-addr.arpa\n"
+                  "net: 0x00000001\n");

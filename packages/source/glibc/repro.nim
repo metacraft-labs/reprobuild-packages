@@ -260,6 +260,11 @@
 ##     (cherry-pick of master ef3bfb5f910011f3780cb06aa47e730035f53285),
 ##     with its test libio/bug-wgenops-bz33998.c, which its Makefile hunk
 ##     registers.
+##   * ``glibc-2.42-getnetbyaddr-default-network.patch`` --
+##     GLIBC-SA-2026-0002 (CVE-2026-0915): the DNS backend's getnetbyaddr
+##     query for network 0. Commit 453e6b8dbab935257eb0802b0c97bca6b67ba30e
+##     (cherry-pick of master e56ff82d5034ec66c6a78f517af6faa427f65b0b),
+##     with the case it adds to the registered resolv/tst-resolv-network.c.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -267,8 +272,9 @@
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
-## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014 and -0010).
-## Each applies with full context (some at a line offset, none with fuzz).
+## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010 and
+## -0002). Each applies with full context (some at a line offset, none with
+## fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -279,8 +285,6 @@
 ##     commit yet.
 ##   * Fixed on release/2.42/master, not yet carried (tracked under
 ##     SEC-830):
-##       - GLIBC-SA-2026-0002 (CVE-2026-0915): commit
-##         453e6b8dbab935257eb0802b0c97bca6b67ba30e
 ##       - GLIBC-SA-2026-0005 (CVE-2026-4437): commit
 ##         8e863fb1c92360520704a69dc948be6bb4a17cb3
 ##       - GLIBC-SA-2026-0006 (CVE-2026-4438): commit
@@ -380,13 +384,14 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014 and
-##     -0010): after the build, outside the recipe, upstream's tests for
+##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010
+##     and -0002): after the build, outside the recipe, upstream's tests for
 ##     these fixes are run from the build tree one at a time with glibc's
 ##     ``make test t=<subdir>/<test>``: posix/tst-regcomp-bracket-free,
 ##     posix/tst-glob-nospace, posix/tst-wordexp-reuse,
-##     posix/tst-wordexp-tilde, posix/tst-wordexp-append and
-##     libio/bug-wgenops-bz33998. Each passes on this build.
+##     posix/tst-wordexp-tilde, posix/tst-wordexp-append,
+##     libio/bug-wgenops-bz33998 and resolv/tst-resolv-network. Each passes
+##     on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -673,6 +678,12 @@ const
       addedLines: @[
         ("libio/wgenops.c",
          "&& (wint_t) fp->_wide_data->_IO_read_ptr[-1] == c)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-getnetbyaddr-default-network.patch",
+      sha256: "097efbcd62b51368a52f927653eff426ed0d5f29dd0c7af6429f3936a2e56804",
+      addedLines: @[
+        ("resolv/nss_dns/dns-network.c",
+         "strcpy (qbuf, \"0.0.0.0.in-addr.arpa\");")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
