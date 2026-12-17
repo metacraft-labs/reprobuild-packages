@@ -399,14 +399,20 @@
 ##   * Third batch, RES_NOAAAA (GLIBC-SA-2026-0037) and the JISX0213
 ##     decoders (GLIBC-SA-2026-0019, -0020): after the build, outside the
 ##     recipe, upstream's tests for these fixes are run from the build tree
-##     one at a time with glibc's ``make test t=<subdir>/<test>``:
-##     posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
+##     one at a time with glibc's ``make test t=<subdir>/<test>``
+##     (tst-wordexp-tilde in glibc's test container, whose root is prepared
+##     first): posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
 ##     posix/tst-wordexp-reuse, posix/tst-wordexp-tilde,
 ##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
 ##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section,
 ##     resolv/tst-resolv-invalid-ptr, iconvdata/tst-bug33980,
 ##     iconvdata/tst-jisx0213-progress and
-##     resolv/tst-resolv-noaaaa-truncated. Each passes on this build.
+##     resolv/tst-resolv-noaaaa-truncated. Each passes on this build. The
+##     same test binaries run against an unpatched glibc 2.42 (nixpkgs
+##     2.42-47; tst-wordexp-tilde again in the test container) all fail:
+##     tst-regcomp-bracket-free, tst-glob-nospace, tst-wordexp-reuse,
+##     tst-wordexp-tilde, tst-wordexp-append and tst-bug33980 do not
+##     complete, and the other six report failed checks.
 ##   * nscd (GLIBC-SA-2026-0016): not checked at run time; that needs a
 ##     running nscd, so only the presence of the fix is checked.
 ##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
@@ -426,9 +432,10 @@
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
 ## line the patch adds is present in the source (and, where a fix only
-## removes code, that a line it removes is gone), so a hash mismatch, a
-## patch that does not apply, or a ``git apply`` that skipped the hunks
-## stops the build.
+## removes code, that a line it removes is gone, or, where such a line also
+## occurs elsewhere, that it occurs the expected number of times), so a
+## hash mismatch, a patch that does not apply, or a ``git apply`` that
+## skipped the hunks stops the build.
 ##
 ## ## Build shape
 ##
@@ -517,11 +524,15 @@ type
     ## A vendored upstream commit (see the header above): the recipe-relative
     ## patch file, its sha256, and lines the patch adds, each with the
     ## source-relative file that must contain it once the patch applied;
-    ## ``removedLines`` are lines a fix removes, which must then be absent.
+    ## ``removedLines`` are lines a fix removes, which must then be absent;
+    ## ``countedLines`` are lines that must then occur exactly the given
+    ## number of times (for a line that also occurs outside the fix, or
+    ## that a fix adds in more than one place).
     file*: string
     sha256*: string
     addedLines*: seq[(string, string)]
     removedLines*: seq[(string, string)]
+    countedLines*: seq[(string, string, int)]
 
 const
   UpstreamPatches* = [
@@ -649,9 +660,14 @@ const
     UpstreamPatch(
       file: "patches/glibc-2.42-regex-allocation-failure.patch",
       sha256: "fd3d2d5660e44c27857721de6fa2b216604dfa6f6ab98b8c0954cd3b4ff55951",
-      addedLines: @[
-        ("posix/regcomp.c", "if (new_array_start != NULL)"),
-        ("posix/regex_internal.c", "if (new_eclosures != NULL)")]),
+      addedLines: @[("posix/regex_internal.c", "if (new_eclosures != NULL)")],
+      # The fix adds each regcomp.c line twice (one copy is in code built
+      # only without _LIBC), and its regexec.c hunk only removes lines; the
+      # removed re_free call stays once elsewhere in regexec.c.
+      countedLines: @[
+        ("posix/regcomp.c", "if (new_array_start != NULL)", 2),
+        ("posix/regcomp.c", "if (new_array_end != NULL)", 2),
+        ("posix/regexec.c", "re_free (mctx->bkref_ents);", 1)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-glob-allocation-failure.patch",
       sha256: "466476c6e5ef7efdc31ee2406458ad1f5c7a7417e2d3420c603c9ddb8d16b18d",
@@ -672,7 +688,18 @@ const
     UpstreamPatch(
       file: "patches/glibc-2.42-wordexp-append.patch",
       sha256: "85a3b99a43ddc570450504dce232ae5e27edcb06931038be87e02ed747981be3",
-      addedLines: @[("posix/wordexp.c", "char **saved_wordv = NULL;")]),
+      # A line from each hunk of the fix.
+      addedLines: @[
+        ("posix/wordexp.c", "#include <intprops.h>"),
+        ("posix/wordexp.c", "char **saved_wordv = NULL;"),
+        ("posix/wordexp.c",
+         "memcpy (dup, pwordexp->we_wordv, num_p * sizeof *dup);"),
+        ("posix/wordexp.c", "pwordexp->we_wordv = saved_wordv;")],
+      # Two hunks each replace one "return error;"; another adds a second
+      # copy of the w_addword line.
+      countedLines: @[
+        ("posix/wordexp.c", "return error;", 13),
+        ("posix/wordexp.c", "error = w_addword (pwordexp, word);", 2)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ungetwc-wide-stream.patch",
       sha256: "7fbfb05fb6c07a9c0bf756e28c9bad0fe219ce1bbbdb950978fce3a85a04e961",
@@ -702,9 +729,14 @@ const
     UpstreamPatch(
       file: "patches/glibc-2.42-ibm1390-pending.patch",
       sha256: "de0020dfa681afe6da6f4a1f1fd692dae1f3e1dda922adddbc76e968d9e18780",
+      # A line from each hunk of the fix.
       addedLines: @[
         ("iconvdata/ibm1364.c",
-         "uint32_t ch = data->__statep->__count >> 7;")]),
+         "uint32_t ch = data->__statep->__count >> 7;"),
+        ("iconvdata/ibm1364.c", "a pending UCS-4 code point if non-zero.  */"),
+        ("iconvdata/ibm1364.c", "curcs |= cmbp->res2 << 7;"),
+        ("iconvdata/ibm1364.c",
+         "/* Remove the pending character, but preserve state bits.  */")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-jisx0213-progress-test.patch",
       sha256: "04cfe4459abc60ba93c24f2ab7f81afcd6bc3afd3b657206724df8c0e93a80ee",
@@ -749,6 +781,9 @@ proc upstreamPatchCommands*(): seq[string] =
     for (file, line) in patch.removedLines:
       result.add("test \"$(grep -cF -- " & shellSingleQuoted(line) &
         " ./src/" & file & ")\" = 0")
+    for (file, line, count) in patch.countedLines:
+      result.add("test \"$(grep -cF -- " & shellSingleQuoted(line) &
+        " ./src/" & file & ")\" = " & $count)
 
 # ---------------------------------------------------------------------------
 # Package declaration

@@ -504,6 +504,14 @@ suite "glibcSource — from-source recipe smoke test":
           if patchLine.startsWith("-") and line in patchLine:
             removed = true
         check removed
+      for (file, line, _) in patch.countedLines:
+        check ("diff --git a/" & file & " ") in text
+        var changed = false
+        for patchLine in text.splitLines():
+          if (patchLine.startsWith("+") or patchLine.startsWith("-")) and
+              line in patchLine:
+            changed = true
+        check changed
 
   when defined(reproProviderMode):
     proc patchPrefix(): string =
@@ -573,6 +581,28 @@ suite "glibcSource — from-source recipe smoke test":
               if line[0] == '-':
                 hunk.add(line[1 .. ^1] & "\n")
         flushHunk()
+      # A count check also counts copies of its line outside the patches'
+      # hunks (glibc has them; the fixture does not). Add such copies, each
+      # in its own region, so the patched fixture has the checked counts.
+      for patch in UpstreamPatches:
+        for (file, line, count) in patch.countedLines:
+          var seen = 0
+          for other in UpstreamPatches:
+            var current = ""
+            for patchLine in readFile(recipeDir / other.file).splitLines():
+              if patchLine.startsWith("--- a/"):
+                current = patchLine[6 .. ^1]
+              elif patchLine.startsWith("--- "):
+                current = ""
+              elif patchLine.startsWith("+++ "):
+                discard
+              elif current == file and patchLine.len > 0 and
+                  patchLine[0] in {' ', '+'} and line in patchLine:
+                inc seen
+          let i = names.find(file)
+          doAssert i >= 0 and seen <= count, file & ": " & line
+          for _ in seen ..< count:
+            bodies[i].add("/* fixture region */\n" & line & "\n")
       for i, name in names:
         createDir(parentDir(srcRoot / name))
         writeFile(srcRoot / name, bodies[i] & tails[i])
@@ -599,6 +629,9 @@ suite "glibcSource — from-source recipe smoke test":
             return false
         for (file, line) in patch.removedLines:
           if line in readFile(root / "src" / file):
+            return false
+        for (file, line, count) in patch.countedLines:
+          if readFile(root / "src" / file).count(line) != count:
             return false
       fileExists(root / "src" / "intl" / "tst-gettext-path-traversal.c") and
         fileExists(root / "src" / "intl" /
@@ -639,6 +672,10 @@ suite "glibcSource — from-source recipe smoke test":
           check (" ./src/" & file & "; ") in prefix
       check ("test \"$(grep -cF -- 'case ns_t_tsig: {' " &
         "./src/resolv/ns_print.c)\" = 0; ") in prefix
+      check ("test \"$(grep -cF -- 'if (new_array_start != NULL)' " &
+        "./src/posix/regcomp.c)\" = 2; ") in prefix
+      check ("test \"$(grep -cF -- 're_free (mctx->bkref_ents);' " &
+        "./src/posix/regexec.c)\" = 1; ") in prefix
       check "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " in prefix
       # Each patch command is `;`-terminated, never `&&`-joined, so
       # `set -e` stops the script at the first failing one.
