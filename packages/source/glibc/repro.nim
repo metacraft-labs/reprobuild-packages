@@ -271,6 +271,13 @@
 ##     (cherry-pick of master 9f5f18aab40ec6b61fa49a007615e6077e9a979b),
 ##     with its test resolv/tst-resolv-dns-section.c, which its Makefile
 ##     hunks register.
+##   * ``glibc-2.42-dns-ptr-hostname-check.patch`` -- GLIBC-SA-2026-0006
+##     (CVE-2026-4438): the DNS backend of gethostbyaddr checks the host
+##     name it returns. Commit 426378547e6ddead92f28f5558a124eb0821d2f9
+##     (cherry-pick of master e10977481f4db4b2a3ce34fa4c3a1e26651ae312),
+##     with its test resolv/tst-resolv-invalid-ptr.c, which its Makefile
+##     hunks register; their context needs the GLIBC-SA-2026-0005 patch's
+##     Makefile change.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -279,8 +286,8 @@
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
 ## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
-## -0002 and -0005). Each applies with full context (some at a line offset,
-## none with fuzz).
+## -0002, -0005 and -0006). Each applies with full context (some at a line
+## offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -291,8 +298,6 @@
 ##     commit yet.
 ##   * Fixed on release/2.42/master, not yet carried (tracked under
 ##     SEC-830):
-##       - GLIBC-SA-2026-0006 (CVE-2026-4438): commit
-##         426378547e6ddead92f28f5558a124eb0821d2f9
 ##       - GLIBC-SA-2026-0007 (CVE-2026-4046): commit
 ##         f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
@@ -389,14 +394,14 @@
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
 ##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
-##     -0002 and -0005): after the build, outside the recipe, upstream's
-##     tests for these fixes are run from the build tree one at a time with
-##     glibc's ``make test t=<subdir>/<test>``:
+##     -0002, -0005 and -0006): after the build, outside the recipe,
+##     upstream's tests for these fixes are run from the build tree one at a
+##     time with glibc's ``make test t=<subdir>/<test>``:
 ##     posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
 ##     posix/tst-wordexp-reuse, posix/tst-wordexp-tilde,
 ##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
-##     resolv/tst-resolv-network and resolv/tst-resolv-dns-section. Each
-##     passes on this build.
+##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section and
+##     resolv/tst-resolv-invalid-ptr. Each passes on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -698,6 +703,11 @@ const
         ("resolv/Makefile",
          "$(objpfx)tst-resolv-dns-section: $(objpfx)libresolv.so")],
       removedLines: @[("resolv/nss_dns/dns-host.c", "while (ancount > 0)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-dns-ptr-hostname-check.patch",
+      sha256: "953131cc3b302f840baa8c836f505b98f0d148a88f04c87262ac80dd7e336fe2",
+      addedLines: @[
+        ("resolv/nss_dns/dns-host.c", "|| !__res_binary_hnok (name_buffer)")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
