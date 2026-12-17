@@ -23,7 +23,8 @@ Reviewed-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>:
 The first four are on the release branch before the fix, which needs
 them to apply and build; the first only moves the two declarations from
 resolv/res_debug.c to include/resolv.h. All hunks are upstream's, byte for
-byte, in branch order. Upstream adds no test.
+byte, in branch order. Upstream's test for this code, resolv/tst-ns_sprintrr.c
+(296fb7f4a2b3), is carried in glibc-2.42-ns-sprintrrf-rdata.patch.
 
 diff --git a/include/resolv.h b/include/resolv.h
 index 4dbbac3800..d5ad9994b9 100644

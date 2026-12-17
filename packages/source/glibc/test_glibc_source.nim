@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 15
+    check UpstreamPatches.len == 22
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -377,6 +377,51 @@ suite "glibcSource — from-source recipe smoke test":
     check "diff --git a/resolv/tst-ns_sprintrr.c " in rdata
     check "diff --git a/resolv/Makefile " in rdata
     check "diff --git a/NEWS" notin rdata
+    # Second batch, in apply order.
+    const batch2 = [
+      ("glibc-2.42-regexec-copy-regs.patch", "GLIBC-SA-2026-0034",
+       "f972f705f27ec11547f163cdd6e10b5074cc463d",
+       "99fe2488cf890734b900bc825183f80e59c62fa8"),
+      ("glibc-2.42-res-noaaaa-overlong.patch", "GLIBC-SA-2026-0037",
+       "22bacba48f19ed4d61bf840429f0b304429a2c0c",
+       "6aa93817a5ed753f1cf00a082b68cab455786452"),
+      ("glibc-2.42-shift-jisx0213-pending.patch", "GLIBC-SA-2026-0019",
+       "67db60ee152d221782d2ae915268871d3e06a007",
+       "68d94bbe50b7577d48998107d632ef3a0df050e3"),
+      ("glibc-2.42-euc-jisx0213-pending.patch", "GLIBC-SA-2026-0020",
+       "87c2795cf6a7584e351036ab43e74b03ccc54a83",
+       "4dafa087ff5fe7df45bd37dc727e988da6b8c935"),
+      ("glibc-2.42-jisx0213-progress-test.patch", "GLIBC-SA-2026-0020",
+       "0afd4d5feb591512629d5f46ceab310b54a06034",
+       "35efcffa97553df071bc37ab31fd7dc2c634e7da"),
+      ("glibc-2.42-resolv-search-truncation.patch", "GLIBC-SA-2026-0021",
+       "c0c8a45dee30c8089822d859575a3ad4324b15ff",
+       "506ea57086bfb9ce3daff1c14246a1cb532aba0a"),
+      ("glibc-2.42-nscd-alloca.patch", "GLIBC-SA-2026-0016",
+       "9ff7ecb4cd1c12c6b8b24653ecf44841fb866be5",
+       "cbf59b836645b6ac69ad8c47a560598bc4942ecc"),
+    ]
+    for i, entry in batch2:
+      let (name, advisory, release, master) = entry
+      let patch = UpstreamPatches[15 + i]
+      check patch.file.endsWith(name)
+      let text = readFile(recipeDir / patch.file)
+      check advisory in text
+      check release in text
+      check master in text
+      check "diff --git a/NEWS" notin text
+    # Makefile hunks left out (the headers say so); the tests are carried
+    # unregistered.
+    let noaaaa = readFile(recipeDir / UpstreamPatches[16].file)
+    check "diff --git a/resolv/Makefile" notin noaaaa
+    check "diff --git a/resolv/tst-resolv-noaaaa-truncated.c " in noaaaa
+    let jisTest = readFile(recipeDir / UpstreamPatches[19].file)
+    check "diff --git a/iconvdata/Makefile" notin jisTest
+    check "diff --git a/iconvdata/tst-jisx0213-progress.c " in jisTest
+    check "Upstream adds no test" notin
+      readFile(recipeDir / UpstreamPatches[17].file)
+    check "Upstream adds no test" notin
+      readFile(recipeDir / UpstreamPatches[13].file)
     for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
@@ -472,7 +517,10 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "libio" / "tst-fopen-ccs-empty.c") and
         fileExists(root / "src" / "stdio-common" / "tst-wscanf-nul.c") and
         fileExists(root / "src" / "elf" / "tst-origin-secure.c") and
-        fileExists(root / "src" / "resolv" / "tst-ns_sprintrr.c")
+        fileExists(root / "src" / "resolv" / "tst-ns_sprintrr.c") and
+        fileExists(root / "src" / "posix" / "tst-regexec-regs-free.c") and
+        fileExists(root / "src" / "resolv" / "tst-resolv-noaaaa-truncated.c") and
+        fileExists(root / "src" / "iconvdata" / "tst-jisx0213-progress.c")
 
     proc gitInit(dir: string) =
       createDir(dir)

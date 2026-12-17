@@ -14,8 +14,9 @@ commits of 2026-06-19 by Florian Weimer <fweimer@redhat.com>:
     Reviewed-by: Carlos O'Donell <carlos@redhat.com>
     Reviewed-by: Adhemerval Zanella <adhemerval.zanella@linaro.org>
 
-Both change the code glibc-2.42-ns-sprintrrf-unknown.patch (GLIBC-SA-2026-0011)
-changes, and apply after it. The hunks are upstream's, byte for byte, the
+Both follow glibc-2.42-ns-sprintrrf-unknown.patch (GLIBC-SA-2026-0011): the
+fix changes the same function, and the test covers it. They apply after it.
+The hunks are upstream's, byte for byte, the
 fix first and then the test, resolv/tst-ns_sprintrr.c, which the
 resolv/Makefile hunk registers (the recipe does not run glibc's test
 suite).

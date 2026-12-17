@@ -170,28 +170,69 @@
 ##     which its resolv/Makefile hunk registers (the recipe does not run
 ##     glibc's test suite). Upstream pairs this fix with
 ##     GLIBC-SA-2026-0011's: both change ns_sprintrrf.
+##   * ``glibc-2.42-regexec-copy-regs.patch`` -- GLIBC-SA-2026-0034
+##     (CVE-2026-145112, glibc bug 35136): re_copy_regs register handling
+##     when an allocation fails. Commit
+##     f972f705f27ec11547f163cdd6e10b5074cc463d (cherry-pick of master
+##     99fe2488cf890734b900bc825183f80e59c62fa8), with its test
+##     posix/tst-regexec-regs-free.c, which its Makefile hunk registers.
+##   * ``glibc-2.42-res-noaaaa-overlong.patch`` -- GLIBC-SA-2026-0037
+##     (CVE-2026-148716, glibc bug 35140): RES_NOAAAA handling of overlong
+##     server responses. Commit 22bacba48f19ed4d61bf840429f0b304429a2c0c
+##     (cherry-pick of master 6aa93817a5ed753f1cf00a082b68cab455786452),
+##     with its new test resolv/tst-resolv-noaaaa-truncated.c. Its
+##     resolv/Makefile hunk is left out because its context lists
+##     release-branch tests (from the GLIBC-SA-2026-0005 and -0006 fixes)
+##     that the 2.42 release tarball does not have, so that test is NOT
+##     registered and never runs. The later release-branch commit df784c0c
+##     (bug 35149, no advisory) is not needed for this fix to apply or
+##     build and is not carried.
+##   * ``glibc-2.42-shift-jisx0213-pending.patch`` -- GLIBC-SA-2026-0019
+##     (CVE-2026-77117, glibc bug 34556) and
+##     ``glibc-2.42-euc-jisx0213-pending.patch`` -- GLIBC-SA-2026-0020
+##     (CVE-2026-80489, glibc bug 34568): the SHIFT_JISX0213 and
+##     EUC-JISX0213 decoders reset a pending character. Commits
+##     67db60ee152d221782d2ae915268871d3e06a007 and
+##     87c2795cf6a7584e351036ab43e74b03ccc54a83 (cherry-picks of master
+##     68d94bbe50b7577d48998107d632ef3a0df050e3 and
+##     4dafa087ff5fe7df45bd37dc727e988da6b8c935).
+##   * ``glibc-2.42-jisx0213-progress-test.patch``: upstream's test for
+##     those two fixes, iconvdata/tst-jisx0213-progress.c, commit
+##     0afd4d5feb591512629d5f46ceab310b54a06034 (cherry-pick of master
+##     35efcffa97553df071bc37ab31fd7dc2c634e7da). Its iconvdata/Makefile
+##     hunk, which only registers the test and its gconv dependencies, is
+##     left out because its context is not in the 2.42 release tarball, so
+##     the test is NOT registered and never runs.
+##   * ``glibc-2.42-resolv-search-truncation.patch`` -- GLIBC-SA-2026-0021
+##     (CVE-2026-8674, glibc bug 31026): resolver search list truncation.
+##     Commit c0c8a45dee30c8089822d859575a3ad4324b15ff (cherry-pick of
+##     master 506ea57086bfb9ce3daff1c14246a1cb532aba0a), with the cases it
+##     adds to the registered resolv/tst-resolv-res_init-skeleton.c.
+##   * ``glibc-2.42-nscd-alloca.patch`` -- GLIBC-SA-2026-0016
+##     (CVE-2026-89092, glibc bug 34624): nscd's aicache and hstcache use
+##     malloc instead of alloca. Commit
+##     9ff7ecb4cd1c12c6b8b24653ecf44841fb866be5 (cherry-pick of master
+##     cbf59b836645b6ac69ad8c47a560598bc4942ecc); upstream adds no test.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
 ## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
-## with its test, which touch files no other patch touches. Each applies
-## with full context (some at a line offset, none with fuzz).
+## with its test, then the second batch in the order listed above
+## (GLIBC-SA-2026-0034, -0037, -0019, -0020 and their test, -0021, -0016).
+## Each applies with full context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
 ##
 ## Known open items (check back by 2027-01-15):
 ##
-##   * GLIBC-SA-2026-0034 (CVE-2026-145112) and GLIBC-SA-2026-0037
-##     (CVE-2026-148716): fixed on release/2.42/master (0034 by f972f705,
-##     0037 by 22bacba4), not yet carried: second batch.
 ##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
 ##     commit yet.
-##   * A second batch of release-branch fixes is pending.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
-## Suggested-by and Reported-by trailers in its header.
+## Suggested-by, Reported-by, Co-authored-by and Assisted-by trailers in
+## its header.
 ##
 ## ## How the fixes were checked
 ##
@@ -242,9 +283,10 @@
 ##
 ##   For the fixes below the red side is a nixpkgs glibc 2.42 build from
 ##   before each fix reached the branch (nixpkgs 2.42-100 already has the
-##   memalign, scanf %mc, tdelete and fopen fixes): 2.42-47 for memalign,
-##   2.42-61 for scanf %mc, 2.42-84 for fopen, and 2.42-100 for wide
-##   scanf.
+##   memalign, scanf %mc, ns_sprintrrf (2.42-80), tdelete, fopen, SHIFT and
+##   EUC JISX0213 and search list fixes): 2.42-47 for memalign, 2.42-61 for
+##   scanf %mc, 2.42-84 for fopen and the JISX0213 and search list checks,
+##   and 2.42-100 for wide scanf and regexec.
 ##
 ##   * memalign: tst-malloc-too-large's aligned loop, which the fix extends
 ##     to every power-of-2 alignment, with sizes just below PTRDIFF_MAX and
@@ -253,7 +295,7 @@
 ##   * scanf %mc: tst-vfscanf-bz34008's ``sscanf (input, "%1040mc", &buf)``
 ##     over 1040 bytes, with libc_malloc_debug.so preloaded and
 ##     ``MALLOC_CHECK_=3``. On this build the conversion and the free
-##     complete; on the unpatched library the heap check stops the program.
+##     complete; the unpatched library does not complete.
 ##   * wide scanf: the commit message's ``swscanf (L"abcd", L"%4s", buf)``
 ##     with ``char buf[5]`` just before an inaccessible page. This build
 ##     returns 1 with "abcd"; the unpatched library does not complete.
@@ -261,6 +303,26 @@
 ##     followed by a long mode string, "w,ccs=" and "w,ccs=,"). This build
 ##     returns NULL with EINVAL for each; the unpatched library does not
 ##     complete.
+##   * regexec (GLIBC-SA-2026-0034): tst-regexec-regs-free's loops, with
+##     an interposed allocator that fails one allocation per call and
+##     records frees. This build reports no repeated free; the unpatched
+##     library does.
+##   * SHIFT_JISX0213 and EUC-JISX0213 (GLIBC-SA-2026-0019, -0020): as in
+##     upstream's tst-jisx0213-progress, a character that decodes to
+##     U+304B U+309A, then "A", converted to UCS-4 through a 4-byte output
+##     buffer. This build consumes the input in three calls (U+304B
+##     U+309A U+0041); the unpatched library repeats U+309A and never
+##     consumes the rest (the check stops after 1000 calls).
+##   * resolver search list (GLIBC-SA-2026-0021): ``res_init`` with
+##     LOCALDOMAIN set to the two search lists of the new
+##     tst-resolv-res_init-skeleton cases (a 244-character entry after
+##     example.com, and a 256-character first entry). This build returns
+##     0; the unpatched library does not complete.
+##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
+##     checked at run time; the first needs a DNS server that sends
+##     crafted responses (upstream's test uses glibc's resolver test
+##     framework) and the second a running nscd, so only the presence of
+##     the fixes is checked.
 ##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
 ##     upstream's test tst-ns_sprintrr is carried and registered but the
 ##     recipe does not run glibc's test suite, so the build checks lines
@@ -455,7 +517,7 @@ const
         ("elf/dl-load.c", "#include <dl-path-normalize.h>")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ns-sprintrrf-unknown.patch",
-      sha256: "a782260b85f7e5fe6e9dd46520250880f753acddeda7aac55336430f743e5e8f",
+      sha256: "0c71be8b11bb2dee49a971dfa0cbbb43b7854e4b03448e6484311f324cf4b69a",
       addedLines: @[
         ("include/resolv.h", "extern const struct res_sym __p_class_syms[];"),
         # The fix itself only removes code; git apply takes the patch as a
@@ -466,9 +528,45 @@ const
       removedLines: @[("resolv/ns_print.c", "case ns_t_tsig: {")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ns-sprintrrf-rdata.patch",
-      sha256: "b3d76f044ad143bc0d5798d8488d1032c44adde37ddadc400230554dada92dba",
+      sha256: "b69bf0c27af2b43bee53da27063b331cc9dacd87c2ad38255a091c2c37fc35f8",
       addedLines: @[
         ("resolv/ns_print.c", "unsigned int bytelen = sizeof(a) - pbyte;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-regexec-copy-regs.patch",
+      sha256: "4b08c23708cde4f6667b6578f7b5e74f38e86c3b3dc93c3e46d81f48d4f93c6d",
+      addedLines: @[("posix/regexec.c", "if (new_start != NULL)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-res-noaaaa-overlong.patch",
+      sha256: "c6a4b46b9caa43fdadeeb773ca356198c05fbdda8e42b57a9f612bcc3306e7af",
+      addedLines: @[
+        ("resolv/res-noaaaa.c", "assert (ret >= sizeof (HEADER));")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-shift-jisx0213-pending.patch",
+      sha256: "37920982888e5b51790035a57936e1bc21a683a43235be3984c2f5de4a0a800d",
+      addedLines: @[
+        ("iconvdata/shift_jisx0213.c",
+         "/* There was a pending character.  Clear it.  */")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-euc-jisx0213-pending.patch",
+      sha256: "38c4b6e839ffea323e9cdc385fad13f5dbc2fb6f0c6704a53c90960097e58eb0",
+      addedLines: @[
+        ("iconvdata/euc-jisx0213.c",
+         "/* There was a pending character.  Clear it.  */")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-jisx0213-progress-test.patch",
+      sha256: "a1e16a2371b683ec8dc62309de9f9940f360712a99ae1535f45a603df38fba28",
+      addedLines: @[
+        ("iconvdata/tst-jisx0213-progress.c",
+         "on retry, so that the conversion makes progress and terminates.  */")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-resolv-search-truncation.patch",
+      sha256: "d88db1fdb9c6ad8042c5ecfb58b6a654a69d6dd52deed85c2db34f3e94305167",
+      addedLines: @[
+        ("resolv/resolv_conf.c", "> sizeof (resp->defdname)));")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-nscd-alloca.patch",
+      sha256: "8aabfd8ef5184241aaa6ad1bd068ea4e64732a992ce230ed58c934c55a62bc1f",
+      addedLines: @[("nscd/aicache.c", "void *dataset_alloc = NULL;")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

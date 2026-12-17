@@ -1,0 +1,27 @@
+iconvdata: EUC_JISX0213 decoding lacks pending character reset (CVE-2026-80489)
+(GLIBC-SA-2026-0020, glibc bug 34568; tracked as SEC-830)
+
+Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
+  commit 87c2795cf6a7584e351036ab43e74b03ccc54a83 (cherry-pick of master
+    commit 4dafa087ff5fe7df45bd37dc727e988da6b8c935)
+    Author: Florian Weimer <fweimer@redhat.com>, 2026-08-28
+    Reviewed-by: Carlos O'Donell <carlos@redhat.com>
+
+The iconvdata/euc-jisx0213.c hunk is upstream's, byte for byte.
+Upstream's test for this fix, tst-jisx0213-progress (0afd4d5feb59), is
+carried in glibc-2.42-jisx0213-progress-test.patch.
+
+diff --git a/iconvdata/euc-jisx0213.c b/iconvdata/euc-jisx0213.c
+index 9c3f28da2d..f0305c113a 100644
+--- a/iconvdata/euc-jisx0213.c
++++ b/iconvdata/euc-jisx0213.c
+@@ -224,6 +224,9 @@
+ 	    STANDARD_FROM_LOOP_ERR_HANDLER (1);				      \
+ 	  }								      \
+       }									      \
++    else 								      \
++      /* There was a pending character.  Clear it.  */			      \
++      *statep = 0;							      \
+ 									      \
+     put32 (outptr, ch);							      \
+     outptr += 4;							      \
