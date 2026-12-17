@@ -182,9 +182,10 @@
 ##     (cherry-pick of master 6aa93817a5ed753f1cf00a082b68cab455786452),
 ##     with its new test resolv/tst-resolv-noaaaa-truncated.c. Its
 ##     resolv/Makefile hunk is left out because its context lists
-##     release-branch tests (from the GLIBC-SA-2026-0005 and -0006 fixes)
-##     that the 2.42 release tarball does not have, so that test is NOT
-##     registered and never runs. The later release-branch commit df784c0c
+##     tst-resolv-invalid-ptr, a release-branch test from the
+##     GLIBC-SA-2026-0006 fix (whose own resolv/Makefile change in turn
+##     needs the GLIBC-SA-2026-0005 fix's), which the 2.42 release tarball
+##     does not have, so that test is NOT registered and never runs. The later release-branch commit df784c0c
 ##     (bug 35149, no advisory) is not needed for this fix to apply or
 ##     build and is not carried.
 ##   * ``glibc-2.42-shift-jisx0213-pending.patch`` -- GLIBC-SA-2026-0019
@@ -207,7 +208,9 @@
 ##     (CVE-2026-8674, glibc bug 31026): resolver search list truncation.
 ##     Commit c0c8a45dee30c8089822d859575a3ad4324b15ff (cherry-pick of
 ##     master 506ea57086bfb9ce3daff1c14246a1cb532aba0a), with the cases it
-##     adds to the registered resolv/tst-resolv-res_init-skeleton.c.
+##     adds to resolv/tst-resolv-res_init-skeleton.c, which the registered
+##     tests resolv/tst-resolv-res_init and tst-resolv-res_init-thread
+##     include.
 ##   * ``glibc-2.42-nscd-alloca.patch`` -- GLIBC-SA-2026-0016
 ##     (CVE-2026-89092, glibc bug 34624): nscd's aicache and hstcache use
 ##     malloc instead of alloca. Commit
@@ -229,6 +232,31 @@
 ##
 ##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
 ##     commit yet.
+##   * Fixed on release/2.42/master, not yet carried (tracked under
+##     SEC-830):
+##       - GLIBC-SA-2026-0002 (CVE-2026-0915): commit
+##         453e6b8dbab935257eb0802b0c97bca6b67ba30e
+##       - GLIBC-SA-2026-0003 (CVE-2025-15281): commit
+##         cbf39c26b25801e9bc88499b4fd361ac172d4125
+##       - GLIBC-SA-2026-0005 (CVE-2026-4437): commit
+##         8e863fb1c92360520704a69dc948be6bb4a17cb3
+##       - GLIBC-SA-2026-0006 (CVE-2026-4438): commit
+##         426378547e6ddead92f28f5558a124eb0821d2f9
+##       - GLIBC-SA-2026-0007 (CVE-2026-4046): commit
+##         f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a
+##       - GLIBC-SA-2026-0010 (CVE-2026-5928): commit
+##         b4bca35ab9e76890504c4dbdd5eaf15a93514580
+##       - GLIBC-SA-2026-0013 (CVE-2026-6791): commit
+##         7414631f8aec8b9cee1a8311506e1fdcd9b94c0d
+##       - GLIBC-SA-2026-0014 (CVE-2026-6368): commit
+##         8be3551ccb4e17e93ad82152de56d2c90de21f97
+##       - GLIBC-SA-2026-0028 (CVE-2026-100290): commit
+##         93816c09e29f356e0ad2871a487f0ae8e0582445
+##       - GLIBC-SA-2026-0032 (CVE-2026-126765): commit
+##         cf16a6933ca5cb55928fe39cd3d50530a7a7237f
+##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
+##     fix commit e39d4ded3f28903fd2a504da8dfd136bcd285477) affects POWER8
+##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
 ## Suggested-by, Reported-by, Co-authored-by and Assisted-by trailers in
@@ -305,8 +333,8 @@
 ##     complete.
 ##   * regexec (GLIBC-SA-2026-0034): tst-regexec-regs-free's loops, with
 ##     an interposed allocator that fails one allocation per call and
-##     records frees. This build reports no repeated free; the unpatched
-##     library does.
+##     records frees. This build meets that test's expectations; the
+##     unpatched library does not.
 ##   * SHIFT_JISX0213 and EUC-JISX0213 (GLIBC-SA-2026-0019, -0020): as in
 ##     upstream's tst-jisx0213-progress, a character that decodes to
 ##     U+304B U+309A, then "A", converted to UCS-4 through a 4-byte output
