@@ -1,0 +1,13 @@
+# Build dependencies glib2-introspection takes from this catalog's source
+# recipes under every provisioning mode.
+#
+# libffi: no Nix realization reaches this recipe. The name resolves to its
+# sibling source recipe (packages/source/libffi) and the lookup stops there,
+# so packages/interfaces is never consulted and the source recipe is what
+# realizes it. Remove this override once the engine falls through to the
+# catalog (reprobuild-packages#30; reprobuild-pm
+# issues/2026-12-16-sibling-source-recipe-shadows-catalog-interface.md).
+schema = "reprobuild.project.tool-provisioning.v1"
+
+[tool-provisioning.overrides]
+libffi = "from-source"
