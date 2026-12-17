@@ -143,20 +143,38 @@ suite "expatSource — from-source recipe smoke test":
       check "diff --git a/.github/" notin text
 
   test "each post-check line the applier reads is a line its patch adds":
-    # The applier reads post-checks.tsv (patch, file, line); check that very
-    # file: one row per patch, and each line is one the patch adds.
+    # The applier reads post-checks.tsv (patch, file, count in 2.11.0,
+    # count after patching, line); check that very file: rows in patch
+    # order, at least one per patch, each line one its patch adds (absent
+    # from 2.11.0, present after).
     let patches = currentSourcePath.parentDir / "patches"
-    var rows: seq[string]
+    var names: seq[string]
     for row in readFile(patches / "post-checks.tsv").splitLines():
-      if row.len > 0: rows.add(row)
-    check rows.len == UpstreamFixPatches.len
-    for i, row in rows:
+      if row.len == 0: continue
       let fields = row.split('\t')
-      check fields.len == 3
-      check fields[0] == UpstreamFixPatches[i][0]
+      check fields.len == 5
+      if fields.len != 5: continue
+      if names.len == 0 or names[^1] != fields[0]: names.add(fields[0])
+      check fields[2] == "0"
+      check fields[3] == "1"
       let text = readFile(patches / fields[0])
-      check ("\n+" & fields[2] & "\n") in text
+      check ("\n+" & fields[4] & "\n") in text
       check ("+++ b/expat/" & fields[1] & "\n") in text
+    var expected: seq[string]
+    for (name, _) in UpstreamFixPatches: expected.add(name)
+    check names == expected
+
+  test "the fix hunks of 04 and 05 have their own post-checks":
+    let tsv = readFile(currentSourcePath.parentDir / "patches" /
+      "post-checks.tsv")
+    for line in [
+        "04-expat-pr1535-d6febd894fd9.patch\tlib/xmlparse.c\t0\t1\t" &
+          "  for (size_t i = 0; i < elementType->nValueDefaultIndex; i++) {",
+        "05-expat-pr1545-c878885fe8fb.patch\tlib/xmlparse.c\t0\t1\t" &
+          "          openEntity->entity->insideCdata = true;",
+        "05-expat-pr1545-c878885fe8fb.patch\tlib/xmlparse.c\t0\t1\t" &
+          "      if (entity->insideCdata) {"]:
+      check line in tsv
     const script = staticRead("patches/apply-upstream-fixes.sh")
     check "post-checks.tsv" in script
 

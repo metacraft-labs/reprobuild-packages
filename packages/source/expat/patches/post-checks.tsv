@@ -1,7 +1,10 @@
-01-expat-pr1534-e263ba0223b8.patch	lib/xmlparse.c	  const XML_Char entity_end[] = {ASCII_SEMI, '\0'};
-02-expat-pr1537-ae1ada35c871.patch	lib/xmlparse.c	  if (isId && ! type->idAtt && ! attId->xmlns)
-03-expat-pr1542-506dc1424afc.patch	lib/random_dev_urandom.c	  } while (! success && (bytesWrittenMore > 0 || errno == EINTR));
-04-expat-pr1535-d6febd894fd9.patch	lib/xmlparse.c	    type->valueDefaultIndex[type->nValueDefaultIndex++] = type->nDefaultAtts;
-05-expat-pr1545-c878885fe8fb.patch	lib/entities.h	  bool insideCdata;
-06-expat-pr1545-c878885fe8fb-tests-reanchored.patch	tests/misc_tests.c	START_TEST(test_misc_cdata_entity_suspend_wellformed) {
-07-expat-pr1543-ed7fd9b9f5f6.patch	lib/xmlparse.c	  const bool usableSalt = (hash_salt != 0); // to remain backwards compatible
+01-expat-pr1534-e263ba0223b8.patch	lib/xmlparse.c	0	1	  const XML_Char entity_end[] = {ASCII_SEMI, '\0'};
+02-expat-pr1537-ae1ada35c871.patch	lib/xmlparse.c	0	1	  if (isId && ! type->idAtt && ! attId->xmlns)
+03-expat-pr1542-506dc1424afc.patch	lib/random_dev_urandom.c	0	1	  } while (! success && (bytesWrittenMore > 0 || errno == EINTR));
+04-expat-pr1535-d6febd894fd9.patch	lib/xmlparse.c	0	1	    type->valueDefaultIndex[type->nValueDefaultIndex++] = type->nDefaultAtts;
+04-expat-pr1535-d6febd894fd9.patch	lib/xmlparse.c	0	1	  for (size_t i = 0; i < elementType->nValueDefaultIndex; i++) {
+05-expat-pr1545-c878885fe8fb.patch	lib/entities.h	0	1	  bool insideCdata;
+05-expat-pr1545-c878885fe8fb.patch	lib/xmlparse.c	0	1	          openEntity->entity->insideCdata = true;
+05-expat-pr1545-c878885fe8fb.patch	lib/xmlparse.c	0	1	      if (entity->insideCdata) {
+06-expat-pr1545-c878885fe8fb-tests-reanchored.patch	tests/misc_tests.c	0	1	START_TEST(test_misc_cdata_entity_suspend_wellformed) {
+07-expat-pr1543-ed7fd9b9f5f6.patch	lib/xmlparse.c	0	1	  const bool usableSalt = (hash_salt != 0); // to remain backwards compatible

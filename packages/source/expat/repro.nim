@@ -106,27 +106,28 @@
 ## carries them as patches in ``patches/`` (tracked under SEC-830 and the
 ## reprobuild-pm issue
 ## ``2026-12-15-expat-2-11-0-advisories-fixed-upstream-unreleased.md``),
-## together with PR #1543 (``XML_SetHashSalt(0)`` after a non-zero salt).
+## together with libexpat PR 1543 (``XML_SetHashSalt(0)`` after a
+## non-zero salt).
 ## CVE-2026-154165 (GHSA-fc85-fwhq-fx96): not yet carried.
 ##
 ## Each patch numbered 01-05 and 07 is ``git diff <merge>^1 <merge>`` of
 ## the upstream merge commit, limited to the paths listed, byte for byte:
 ##
-##   * ``01-expat-pr1534-e263ba0223b8.patch``: PR #1534, merge
+##   * ``01-expat-pr1534-e263ba0223b8.patch``: libexpat PR 1534, merge
 ##     ``e263ba0223b802e24d2541f6140f667cef505e86``, ``expat/lib``
 ##     (CVE-2026-137951). Left out: ``.github/workflows/mingw-clang.yml``
 ##     (a CI job).
-##   * ``02-expat-pr1537-ae1ada35c871.patch``: PR #1537, merge
+##   * ``02-expat-pr1537-ae1ada35c871.patch``: libexpat PR 1537, merge
 ##     ``ae1ada35c87169f48202ac37b007c27c92cc5a61``, ``expat/lib``
 ##     (CVE-2026-137992). Nothing left out.
-##   * ``03-expat-pr1542-506dc1424afc.patch``: PR #1542, merge
+##   * ``03-expat-pr1542-506dc1424afc.patch``: libexpat PR 1542, merge
 ##     ``506dc1424afcfea4837f3b402aa9de0ce44e08b4``, ``expat/lib``
 ##     (CVE-2026-139881). Nothing left out.
-##   * ``04-expat-pr1535-d6febd894fd9.patch``: PR #1535, merge
+##   * ``04-expat-pr1535-d6febd894fd9.patch``: libexpat PR 1535, merge
 ##     ``d6febd894fd9e1df62af203d16bd478f7e7e50b4``, ``expat/lib`` and
 ##     ``expat/tests`` (CVE-2026-141595, with its upstream tests). Nothing
 ##     left out.
-##   * ``05-expat-pr1545-c878885fe8fb.patch``: PR #1545, merge
+##   * ``05-expat-pr1545-c878885fe8fb.patch``: libexpat PR 1545, merge
 ##     ``c878885fe8fbee8b63ab2d7068be70c83cd7f1b4``, ``expat/lib``
 ##     (CVE-2026-141596).
 ##   * ``06-expat-pr1545-c878885fe8fb-tests-reanchored.patch``: the same
@@ -134,11 +135,11 @@
 ##     non-byte-identical patch, and it touches only that test file. Its
 ##     added lines are byte-identical to upstream's; its context lines and
 ##     hunk headers come from 2.11.0. Upstream's context is a test that a
-##     later, unrelated master commit
-##     (8ee5a2dfffad1349432953e9ba0fce171ec15bfe, PR #1538, a library fix
-##     this recipe does not carry) added and 2.11.0 lacks, so upstream's
-##     hunks do not apply to 2.11.0.
-##   * ``07-expat-pr1543-ed7fd9b9f5f6.patch``: PR #1543, merge
+##     later, unrelated master commit added
+##     (8ee5a2dfffad1349432953e9ba0fce171ec15bfe, the test commit of libexpat
+##     PR 1538, whose library fix this recipe does not carry) and 2.11.0
+##     lacks, so upstream's hunks do not apply to 2.11.0.
+##   * ``07-expat-pr1543-ed7fd9b9f5f6.patch``: libexpat PR 1543, merge
 ##     ``ed7fd9b9f5f6c1cf6186e6a6b2e52b648f4e5c19``, ``expat/lib``. Nothing
 ##     left out (the PR has no tests).
 ##
@@ -150,12 +151,15 @@
 ## ``patches/post-checks.tsv`` must match its pinned sha256; every file the
 ## patches touch must be byte-identical to 2.11.0 (or to the pinned
 ## patched result, when the step re-runs on a tree it already patched;
-## then nothing is applied twice); no post-check line (one line each patch
-## adds, listed in ``post-checks.tsv``) may be present beforehand; every
-## hunk must apply (``git apply``, no fuzz, run without inherited git
-## repository or configuration variables and with discovery stopped above
-## the source tree); and after patching every post-check line
-## (``grep -qxF``) and every patched file's sha256 must match. The build
+## then nothing is applied twice); each post-check line in
+## ``post-checks.tsv`` (lines the patches add, at least one per patch and
+## one in each library hunk that carries the fix itself, with their
+## counts in 2.11.0 and after patching) must occur exactly its 2.11.0
+## count beforehand; every hunk must apply (``git apply``, no fuzz, run
+## without inherited git repository or configuration variables and with
+## discovery stopped above the source tree); and after patching every
+## post-check line must occur exactly its patched count and every
+## patched file's sha256 must match. The build
 ## block also refuses any recipe version other than
 ## ``ExpatUpstreamFixesBase``.
 ##

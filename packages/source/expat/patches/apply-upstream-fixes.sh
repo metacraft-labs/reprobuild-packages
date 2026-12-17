@@ -7,9 +7,10 @@
 # sha256; every file the patches touch must be byte-identical to expat 2.11.0
 # (or, when the configure step runs again on a tree this script already
 # patched, byte-identical to the patched result, in which case nothing is
-# applied twice); no post-check line may be present before patching; every
-# hunk must apply (`git apply`, no fuzz); every post-check line and every
-# patched file's sha256 is verified after.
+# applied twice); each post-check line (post-checks.tsv: patch, file, count
+# in 2.11.0, count after patching, line) must occur exactly its "before"
+# count before patching and its "after" count after; every hunk must apply
+# (`git apply`, no fuzz); every patched file's sha256 is verified after.
 #
 # git runs without inherited repository or configuration variables, with
 # GIT_CEILING_DIRECTORIES stopping discovery above the source tree, so it
@@ -39,7 +40,7 @@ ddc8e1b78d4c6d426c2165d943125f575960ed4f3453d2c3e9e8801ff8fd51fb  03-expat-pr154
 66a116a334f50354cf654bf39ee764a12e21981866c07af7233f4d0696669603  06-expat-pr1545-c878885fe8fb-tests-reanchored.patch
 1692d676d698b12cde22ca9a43daae7b4c44e5e66117ce0741fb1a7fcf5fe5fa  07-expat-pr1543-ed7fd9b9f5f6.patch
 '
-post_checks_sha=c6650fcf8ffd82d8e690e01336fb614e96187ae57939e29553d02867d2ff8dbf
+post_checks_sha=fcfaaaf6aa182e80315ff37ee29e440ad6d1ba198e54d84a790d948ee1c7f6b4
 
 # Files the patches touch: expat 2.11.0 sha256, patched sha256, path.
 file_list='
@@ -80,14 +81,17 @@ done
 case $state in
   patched) say "already applied to this tree (patched sha256s match)"; exit 0 ;;
   pristine) ;;
-  *) die "source files match neither expat 2.11.0 nor the patched result: the base release changed; drop or rebase these patches" ;;
+  *) die "the tree is neither the pinned 2.11.0 release nor the fully patched tree (a different base release, or a partly applied earlier run): re-extract the source, or drop or rebase these patches" ;;
 esac
 
-# 3. No post-check line is present before patching.
-while IFS=$tab read -r name f l; do
-  if grep -qxF -- "$l" "$src/$f"; then
-    die "post-check line of $name already in pristine $f: the base already carries this fix; drop the patch"
-  fi
+line_count() { grep -cxF -- "$1" "$2" || true; }
+
+# 3. Each post-check line occurs its "before" count before patching (0 for
+#    a line the patch adds: more means the base already carries the fix).
+while IFS=$tab read -r name f before after l; do
+  n=$(line_count "$l" "$src/$f")
+  [ "$n" = "$before" ] ||
+    die "post-check line of $name occurs $n times in pristine $f, expected $before: the base already carries this fix, or the list is stale"
 done < "$patches/post-checks.tsv"
 
 # 4. Apply, in order.
@@ -106,8 +110,10 @@ printf '%s\n' "$patch_list" | while read -r sum name; do
 done
 
 # 5. Every post-check line is present, and every patched file is the pinned result.
-while IFS=$tab read -r name f l; do
-  grep -qxF -- "$l" "$src/$f" || die "post-check line of $name missing from $f after patching"
+while IFS=$tab read -r name f before after l; do
+  n=$(line_count "$l" "$src/$f")
+  [ "$n" = "$after" ] ||
+    die "post-check line of $name occurs $n times in $f after patching, expected $after"
 done < "$patches/post-checks.tsv"
 printf '%s\n' "$file_list" | while read -r p q f; do
   [ -n "$f" ] || continue
