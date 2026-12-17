@@ -162,8 +162,11 @@
 ##     Upstream's test for this code is carried with the next patch.
 ##   * ``glibc-2.42-ns-sprintrrf-rdata.patch`` -- GLIBC-SA-2026-0012
 ##     (CVE-2026-6238): ns_sprintrrf checks the RDATA length of A6 and LOC
-##     records. Commit cb4c62448047c043981deea84e5e01eccf8b36d4 (cherry-pick
-##     of master a7b60d23bbb56eaef59f4962e4140062e552600a), then upstream's
+##     records. The advisory names two release-branch commits as the fix:
+##     299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227, carried in the previous
+##     patch (it is also GLIBC-SA-2026-0011's fix), and
+##     cb4c62448047c043981deea84e5e01eccf8b36d4 (cherry-pick of master
+##     a7b60d23bbb56eaef59f4962e4140062e552600a), then upstream's
 ##     test for this function, commit
 ##     296fb7f4a2b35db13efef52609f8efc00291b2a8 (resolv/tst-ns_sprintrr.c,
 ##     cherry-pick of master 4ba0b79b9596e5a4951cc9eaa1546a55e543e083),
@@ -185,9 +188,10 @@
 ##     tst-resolv-invalid-ptr, a release-branch test from the
 ##     GLIBC-SA-2026-0006 fix (whose own resolv/Makefile change in turn
 ##     needs the GLIBC-SA-2026-0005 fix's), which the 2.42 release tarball
-##     does not have, so that test is NOT registered and never runs. The later release-branch commit df784c0c
-##     (bug 35149, no advisory) is not needed for this fix to apply or
-##     build and is not carried.
+##     does not have, so that test is NOT registered and never runs. The
+##     fix's parent commit on the release branch, df784c0c (bug 35149, no
+##     advisory), is not needed for this fix to apply or build and is not
+##     carried.
 ##   * ``glibc-2.42-shift-jisx0213-pending.patch`` -- GLIBC-SA-2026-0019
 ##     (CVE-2026-77117, glibc bug 34556) and
 ##     ``glibc-2.42-euc-jisx0213-pending.patch`` -- GLIBC-SA-2026-0020
@@ -256,7 +260,8 @@
 ##         cf16a6933ca5cb55928fe39cd3d50530a7a7237f
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
 ##     fix commit e39d4ded3f28903fd2a504da8dfd136bcd285477) affects POWER8
-##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42.
+##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42;
+##     GLIBC-SA-2026-0008 (CVE-2026-5358) was rejected upstream.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
 ## Suggested-by, Reported-by, Co-authored-by and Assisted-by trailers in
@@ -558,7 +563,9 @@ const
       file: "patches/glibc-2.42-ns-sprintrrf-rdata.patch",
       sha256: "b69bf0c27af2b43bee53da27063b331cc9dacd87c2ad38255a091c2c37fc35f8",
       addedLines: @[
-        ("resolv/ns_print.c", "unsigned int bytelen = sizeof(a) - pbyte;")]),
+        ("resolv/ns_print.c", "unsigned int bytelen = sizeof(a) - pbyte;"),
+        # cb4c6244's LOC hunk.
+        ("resolv/ns_print.c", "if (rdlen != 16)")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-regexec-copy-regs.patch",
       sha256: "4b08c23708cde4f6667b6578f7b5e74f38e86c3b3dc93c3e46d81f48d4f93c6d",
@@ -594,7 +601,9 @@ const
     UpstreamPatch(
       file: "patches/glibc-2.42-nscd-alloca.patch",
       sha256: "8aabfd8ef5184241aaa6ad1bd068ea4e64732a992ce230ed58c934c55a62bc1f",
-      addedLines: @[("nscd/aicache.c", "void *dataset_alloc = NULL;")]),
+      addedLines: @[
+        ("nscd/aicache.c", "void *dataset_alloc = NULL;"),
+        ("nscd/hstcache.c", "void *dataset_alloc = NULL;")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
