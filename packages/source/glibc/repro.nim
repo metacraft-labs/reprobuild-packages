@@ -572,7 +572,10 @@ const
       sha256: "acba95472db5214a41a253328c933dd2df6145de2a7d4bb97a308a14d63f8b5a",
       addedLines: @[
         ("iconvdata/iso-2022-cn-ext.c",
-         "treat such a lone SO as an illegal sequence.")]),
+         "treat such a lone SO as an illegal sequence.")],
+      # The fix moves "++inptr;" after the error handler: one removed, one
+      # added, so the count stays 3 only with both hunks.
+      countedLines: @[("iconvdata/iso-2022-cn-ext.c", "++inptr;", 3)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ibm1390-combining.patch",
       sha256: "c13e5378b2447c639c70b3b2e10bd3b9e909815aa72ef77b6cb6db5901536fd8",
@@ -621,8 +624,11 @@ const
         # whole, so a line an earlier commit in it adds shows it applied.
         ("resolv/ns_print.c",
          "addsym (const struct res_sym *syms, int number, const char *prefix,")],
-      # The fix's own change (299e1d25): the per-type TSIG formatting is gone.
-      removedLines: @[("resolv/ns_print.c", "case ns_t_tsig: {")]),
+      # The fix's own change (299e1d25): the per-type TSIG and OPT formatting
+      # is gone (one check per hunk of the fix).
+      removedLines: @[
+        ("resolv/ns_print.c", "case ns_t_tsig: {"),
+        ("resolv/ns_print.c", "case ns_t_opt: {")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-ns-sprintrrf-rdata.patch",
       sha256: "b69bf0c27af2b43bee53da27063b331cc9dacd87c2ad38255a091c2c37fc35f8",
