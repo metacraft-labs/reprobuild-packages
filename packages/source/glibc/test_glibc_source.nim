@@ -382,18 +382,12 @@ suite "glibcSource — from-source recipe smoke test":
       ("glibc-2.42-regexec-copy-regs.patch", "GLIBC-SA-2026-0034",
        "f972f705f27ec11547f163cdd6e10b5074cc463d",
        "99fe2488cf890734b900bc825183f80e59c62fa8"),
-      ("glibc-2.42-res-noaaaa-overlong.patch", "GLIBC-SA-2026-0037",
-       "22bacba48f19ed4d61bf840429f0b304429a2c0c",
-       "6aa93817a5ed753f1cf00a082b68cab455786452"),
       ("glibc-2.42-shift-jisx0213-pending.patch", "GLIBC-SA-2026-0019",
        "67db60ee152d221782d2ae915268871d3e06a007",
        "68d94bbe50b7577d48998107d632ef3a0df050e3"),
       ("glibc-2.42-euc-jisx0213-pending.patch", "GLIBC-SA-2026-0020",
        "87c2795cf6a7584e351036ab43e74b03ccc54a83",
        "4dafa087ff5fe7df45bd37dc727e988da6b8c935"),
-      ("glibc-2.42-jisx0213-progress-test.patch", "GLIBC-SA-2026-0020",
-       "0afd4d5feb591512629d5f46ceab310b54a06034",
-       "35efcffa97553df071bc37ab31fd7dc2c634e7da"),
       ("glibc-2.42-resolv-search-truncation.patch", "GLIBC-SA-2026-0021",
        "c0c8a45dee30c8089822d859575a3ad4324b15ff",
        "506ea57086bfb9ce3daff1c14246a1cb532aba0a"),
@@ -410,17 +404,9 @@ suite "glibcSource — from-source recipe smoke test":
       check release in text
       check master in text
       check "diff --git a/NEWS" notin text
-    # Makefile hunks left out (the headers say so); the tests are carried
-    # unregistered.
-    let noaaaa = readFile(recipeDir / UpstreamPatches[16].file)
-    check "diff --git a/resolv/Makefile" notin noaaaa
-    check "diff --git a/resolv/tst-resolv-noaaaa-truncated.c " in noaaaa
-    let jisTest = readFile(recipeDir / UpstreamPatches[19].file)
-    check "diff --git a/iconvdata/Makefile" notin jisTest
-    check "diff --git a/iconvdata/tst-jisx0213-progress.c " in jisTest
-    check "Upstream adds no test" notin
-      readFile(recipeDir / UpstreamPatches[17].file)
-    # Third batch, in apply order, each with its upstream test file.
+    # Third batch, in apply order, each with its upstream test file;
+    # then the test for GLIBC-SA-2026-0019/-0020 and the GLIBC-SA-2026-0037
+    # fix, whose Makefile hunks need lines the third batch adds.
     const batch3 = [
       ("glibc-2.42-regex-allocation-failure.patch", "GLIBC-SA-2026-0028",
        "93816c09e29f356e0ad2871a487f0ae8e0582445",
@@ -462,10 +448,18 @@ suite "glibcSource — from-source recipe smoke test":
        "f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a",
        "d6f08d1cf027f4eb2ba289a6cc66853722d4badc",
        "iconvdata/tst-bug33980.c"),
+      ("glibc-2.42-jisx0213-progress-test.patch", "GLIBC-SA-2026-0020",
+       "0afd4d5feb591512629d5f46ceab310b54a06034",
+       "35efcffa97553df071bc37ab31fd7dc2c634e7da",
+       "iconvdata/tst-jisx0213-progress.c"),
+      ("glibc-2.42-res-noaaaa-overlong.patch", "GLIBC-SA-2026-0037",
+       "22bacba48f19ed4d61bf840429f0b304429a2c0c",
+       "6aa93817a5ed753f1cf00a082b68cab455786452",
+       "resolv/tst-resolv-noaaaa-truncated.c"),
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry
-      let patch = UpstreamPatches[22 + i]
+      let patch = UpstreamPatches[20 + i]
       check patch.file.endsWith(name)
       let text = readFile(recipeDir / patch.file)
       check advisory in text
@@ -473,6 +467,16 @@ suite "glibcSource — from-source recipe smoke test":
       check master in text
       check ("diff --git a/" & testFile & " ") in text
       check "diff --git a/NEWS" notin text
+    # The two tests left unregistered in the second batch are registered now.
+    let jisTest = readFile(recipeDir / UpstreamPatches[30].file)
+    check "+\ttst-jisx0213-progress\n" in jisTest
+    check "+$(objpfx)tst-jisx0213-progress.out: \\\n" in jisTest
+    let noaaaa = readFile(recipeDir / UpstreamPatches[31].file)
+    check "+  tst-resolv-noaaaa-truncated \\\n" in noaaaa
+    check "+$(objpfx)tst-resolv-noaaaa-truncated: $(objpfx)libresolv.so \\\n" in
+      noaaaa
+    check "Upstream adds no test" notin
+      readFile(recipeDir / UpstreamPatches[16].file)
     check "Upstream adds no test" notin
       readFile(recipeDir / UpstreamPatches[13].file)
     for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:

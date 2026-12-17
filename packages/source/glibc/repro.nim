@@ -179,19 +179,6 @@
 ##     f972f705f27ec11547f163cdd6e10b5074cc463d (cherry-pick of master
 ##     99fe2488cf890734b900bc825183f80e59c62fa8), with its test
 ##     posix/tst-regexec-regs-free.c, which its Makefile hunk registers.
-##   * ``glibc-2.42-res-noaaaa-overlong.patch`` -- GLIBC-SA-2026-0037
-##     (CVE-2026-148716, glibc bug 35140): RES_NOAAAA handling of overlong
-##     server responses. Commit 22bacba48f19ed4d61bf840429f0b304429a2c0c
-##     (cherry-pick of master 6aa93817a5ed753f1cf00a082b68cab455786452),
-##     with its new test resolv/tst-resolv-noaaaa-truncated.c. Its
-##     resolv/Makefile hunk is left out because its context lists
-##     tst-resolv-invalid-ptr, a release-branch test from the
-##     GLIBC-SA-2026-0006 fix (whose own resolv/Makefile change in turn
-##     needs the GLIBC-SA-2026-0005 fix's), which the 2.42 release tarball
-##     does not have, so that test is NOT registered and never runs. The
-##     fix's parent commit on the release branch, df784c0c (bug 35149, no
-##     advisory), is not needed for this fix to apply or build and is not
-##     carried.
 ##   * ``glibc-2.42-shift-jisx0213-pending.patch`` -- GLIBC-SA-2026-0019
 ##     (CVE-2026-77117, glibc bug 34556) and
 ##     ``glibc-2.42-euc-jisx0213-pending.patch`` -- GLIBC-SA-2026-0020
@@ -201,13 +188,6 @@
 ##     87c2795cf6a7584e351036ab43e74b03ccc54a83 (cherry-picks of master
 ##     68d94bbe50b7577d48998107d632ef3a0df050e3 and
 ##     4dafa087ff5fe7df45bd37dc727e988da6b8c935).
-##   * ``glibc-2.42-jisx0213-progress-test.patch``: upstream's test for
-##     those two fixes, iconvdata/tst-jisx0213-progress.c, commit
-##     0afd4d5feb591512629d5f46ceab310b54a06034 (cherry-pick of master
-##     35efcffa97553df071bc37ab31fd7dc2c634e7da). Its iconvdata/Makefile
-##     hunk, which only registers the test and its gconv dependencies, is
-##     left out because its context is not in the 2.42 release tarball, so
-##     the test is NOT registered and never runs.
 ##   * ``glibc-2.42-resolv-search-truncation.patch`` -- GLIBC-SA-2026-0021
 ##     (CVE-2026-8674, glibc bug 31026): resolver search list truncation.
 ##     Commit c0c8a45dee30c8089822d859575a3ad4324b15ff (cherry-pick of
@@ -284,16 +264,37 @@
 ##     f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a (cherry-pick of master
 ##     d6f08d1cf027f4eb2ba289a6cc66853722d4badc), with its test
 ##     iconvdata/tst-bug33980.c, which its Makefile hunks register.
+##   * ``glibc-2.42-jisx0213-progress-test.patch``: upstream's test for the
+##     GLIBC-SA-2026-0019 and -0020 fixes,
+##     iconvdata/tst-jisx0213-progress.c, commit
+##     0afd4d5feb591512629d5f46ceab310b54a06034 (cherry-pick of master
+##     35efcffa97553df071bc37ab31fd7dc2c634e7da), with its
+##     iconvdata/Makefile hunks, which register the test and its gconv
+##     dependencies. Their context is the line the GLIBC-SA-2026-0007 patch
+##     adds, so this patch applies after it.
+##   * ``glibc-2.42-res-noaaaa-overlong.patch`` -- GLIBC-SA-2026-0037
+##     (CVE-2026-148716, glibc bug 35140): RES_NOAAAA handling of overlong
+##     server responses. Commit 22bacba48f19ed4d61bf840429f0b304429a2c0c
+##     (cherry-pick of master 6aa93817a5ed753f1cf00a082b68cab455786452),
+##     with its test resolv/tst-resolv-noaaaa-truncated.c, which its
+##     resolv/Makefile hunks register. Their context has the lines the
+##     GLIBC-SA-2026-0006 patch adds, whose own Makefile change needs the
+##     GLIBC-SA-2026-0005 patch's, so this patch applies after both. Its
+##     NEWS hunk is left out (release-branch context). The fix's parent
+##     commit on the release branch, df784c0c (bug 35149, no advisory), is
+##     not needed for this fix to apply or build and is not carried.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
 ## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
-## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
-## -0020 and their test, -0021, -0016), then the third batch in the order
-## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
-## -0002, -0005, -0006 and -0007). Each applies with full context (some at a
-## line offset, none with fuzz).
+## with its test, then the second batch (GLIBC-SA-2026-0034, -0019, -0020,
+## -0021, -0016), then the third batch in the order listed above
+## (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010, -0002, -0005,
+## -0006, -0007), and last the test for GLIBC-SA-2026-0019/-0020 and the
+## GLIBC-SA-2026-0037 fix, whose Makefile hunks need lines the third batch
+## adds. Each applies with full context (some at a line offset, none with
+## fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -395,21 +396,19 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
-##     -0002, -0005, -0006 and -0007): after the build, outside the recipe,
-##     upstream's tests for these fixes are run from the build tree one at a
-##     time with glibc's ``make test t=<subdir>/<test>``:
+##   * Third batch, RES_NOAAAA (GLIBC-SA-2026-0037) and the JISX0213
+##     decoders (GLIBC-SA-2026-0019, -0020): after the build, outside the
+##     recipe, upstream's tests for these fixes are run from the build tree
+##     one at a time with glibc's ``make test t=<subdir>/<test>``:
 ##     posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
 ##     posix/tst-wordexp-reuse, posix/tst-wordexp-tilde,
 ##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
 ##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section,
-##     resolv/tst-resolv-invalid-ptr and iconvdata/tst-bug33980. Each passes
-##     on this build.
-##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
-##     checked at run time; the first needs a DNS server that sends
-##     crafted responses (upstream's test uses glibc's resolver test
-##     framework) and the second a running nscd, so only the presence of
-##     the fixes is checked.
+##     resolv/tst-resolv-invalid-ptr, iconvdata/tst-bug33980,
+##     iconvdata/tst-jisx0213-progress and
+##     resolv/tst-resolv-noaaaa-truncated. Each passes on this build.
+##   * nscd (GLIBC-SA-2026-0016): not checked at run time; that needs a
+##     running nscd, so only the presence of the fix is checked.
 ##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
 ##     upstream's test tst-ns_sprintrr is carried and registered but the
 ##     recipe does not run glibc's test suite, so the build checks lines
@@ -625,11 +624,6 @@ const
       sha256: "4b08c23708cde4f6667b6578f7b5e74f38e86c3b3dc93c3e46d81f48d4f93c6d",
       addedLines: @[("posix/regexec.c", "if (new_start != NULL)")]),
     UpstreamPatch(
-      file: "patches/glibc-2.42-res-noaaaa-overlong.patch",
-      sha256: "c6a4b46b9caa43fdadeeb773ca356198c05fbdda8e42b57a9f612bcc3306e7af",
-      addedLines: @[
-        ("resolv/res-noaaaa.c", "assert (ret >= sizeof (HEADER));")]),
-    UpstreamPatch(
       file: "patches/glibc-2.42-shift-jisx0213-pending.patch",
       sha256: "37920982888e5b51790035a57936e1bc21a683a43235be3984c2f5de4a0a800d",
       addedLines: @[
@@ -641,12 +635,6 @@ const
       addedLines: @[
         ("iconvdata/euc-jisx0213.c",
          "/* There was a pending character.  Clear it.  */")]),
-    UpstreamPatch(
-      file: "patches/glibc-2.42-jisx0213-progress-test.patch",
-      sha256: "a1e16a2371b683ec8dc62309de9f9940f360712a99ae1535f45a603df38fba28",
-      addedLines: @[
-        ("iconvdata/tst-jisx0213-progress.c",
-         "on retry, so that the conversion makes progress and terminates.  */")]),
     UpstreamPatch(
       file: "patches/glibc-2.42-resolv-search-truncation.patch",
       sha256: "d88db1fdb9c6ad8042c5ecfb58b6a654a69d6dd52deed85c2db34f3e94305167",
@@ -717,6 +705,20 @@ const
       addedLines: @[
         ("iconvdata/ibm1364.c",
          "uint32_t ch = data->__statep->__count >> 7;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-jisx0213-progress-test.patch",
+      sha256: "04cfe4459abc60ba93c24f2ab7f81afcd6bc3afd3b657206724df8c0e93a80ee",
+      addedLines: @[
+        ("iconvdata/tst-jisx0213-progress.c",
+         "on retry, so that the conversion makes progress and terminates.  */"),
+        ("iconvdata/Makefile", "$(objpfx)tst-jisx0213-progress.out:")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-res-noaaaa-overlong.patch",
+      sha256: "83f64e7cfffee33f8e8a8f22ceca0e7593de1419826403320cb760039ff4c9ac",
+      addedLines: @[
+        ("resolv/res-noaaaa.c", "assert (ret >= sizeof (HEADER));"),
+        ("resolv/Makefile",
+         "$(objpfx)tst-resolv-noaaaa-truncated: $(objpfx)libresolv.so")]),
   ]
 
 proc shellSingleQuoted(text: string): string =

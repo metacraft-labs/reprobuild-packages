@@ -8,14 +8,37 @@ Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
     Assisted-by: LLM
     Reviewed-by: Carlos O'Donell <carlos@redhat.com>
 
-The new test file iconvdata/tst-jisx0213-progress.c is upstream's, byte
-for byte. The commit's iconvdata/Makefile hunk is omitted: its context
-lists release-branch tests that the 2.42 release tarball does not have,
-so it would not apply. That hunk only adds tst-jisx0213-progress to the
-iconvdata tests and declares its gconv dependencies; without it the test
-is not registered and never runs (the recipe does not run glibc's test
-suite either). It applies after glibc-2.42-euc-jisx0213-pending.patch.
+The new test file iconvdata/tst-jisx0213-progress.c and the
+iconvdata/Makefile hunks, which add it to the iconvdata tests and
+declare its gconv dependencies, are upstream's, byte for byte (the
+recipe does not run glibc's test suite). The Makefile hunks' context
+is the line glibc-2.42-ibm1390-pending.patch (GLIBC-SA-2026-0007)
+adds, so this patch applies after it, and after
+glibc-2.42-euc-jisx0213-pending.patch.
 
+diff --git a/iconvdata/Makefile b/iconvdata/Makefile
+index cc689f63e9..36f48749d2 100644
+--- a/iconvdata/Makefile
++++ b/iconvdata/Makefile
+@@ -76,7 +76,8 @@ tests = bug-iconv1 bug-iconv2 tst-loading tst-e2big tst-iconv4 bug-iconv4 \
+ 	tst-iconv6 bug-iconv5 bug-iconv6 tst-iconv7 bug-iconv8 bug-iconv9 \
+ 	bug-iconv10 bug-iconv11 bug-iconv12 tst-iconv-big5-hkscs-to-2ucs4 \
+ 	bug-iconv13 bug-iconv14 bug-iconv15 \
+-	tst-iconv-iso-2022-cn-ext tst-bug33980
++	tst-iconv-iso-2022-cn-ext tst-bug33980 \
++	tst-jisx0213-progress
+ ifeq ($(have-thread-library),yes)
+ tests += bug-iconv3
+ endif
+@@ -335,6 +336,8 @@ $(objpfx)tst-iconv-iso-2022-cn-ext.out: $(addprefix $(objpfx), $(gconv-modules))
+ 					$(addprefix $(objpfx),$(modules.so))
+ $(objpfx)tst-bug33980.out: $(addprefix $(objpfx), $(gconv-modules)) \
+ 			   $(addprefix $(objpfx),$(modules.so))
++$(objpfx)tst-jisx0213-progress.out: \
++  $(addprefix $(objpfx), $(gconv-modules)) $(addprefix $(objpfx),$(modules.so))
+ 
+ $(objpfx)iconv-test.out: run-iconv-test.sh \
+ 			 $(addprefix $(objpfx), $(gconv-modules)) \
 diff --git a/iconvdata/tst-jisx0213-progress.c b/iconvdata/tst-jisx0213-progress.c
 new file mode 100644
 index 0000000000..7b2073be1f

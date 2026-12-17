@@ -9,15 +9,38 @@ Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
     Reported-by: Ekalabya Ghosh
     Reviewed-by: Adhemerval Zanella  adhemerval.zanella@linaro.org
 
-The resolv/res-noaaaa.c fix and its new test
-resolv/tst-resolv-noaaaa-truncated.c are upstream's, byte for byte. The
-resolv/Makefile hunk is omitted: its context lists release-branch tests
-(from the GLIBC-SA-2026-0005 and -0006 fixes) that the 2.42 release tarball
-does not have, so it would not apply. That hunk only registers the test
-and its link dependencies; without it the test is not registered and
-never runs (the recipe does not run glibc's test suite). The NEWS hunk is
-omitted as well (release-branch context).
+The resolv/res-noaaaa.c fix, its new test
+resolv/tst-resolv-noaaaa-truncated.c and the resolv/Makefile hunks,
+which register that test and its link dependencies, are upstream's,
+byte for byte (the recipe does not run glibc's test suite). The
+Makefile hunks' context has the lines
+glibc-2.42-dns-ptr-hostname-check.patch (GLIBC-SA-2026-0006) adds,
+whose own resolv/Makefile change needs
+glibc-2.42-dns-ptr-record-count.patch's (GLIBC-SA-2026-0005), so this
+patch applies after both. The NEWS hunk is omitted (release-branch
+context).
 
+diff --git a/resolv/Makefile b/resolv/Makefile
+index c6d73b411c..d401e065e4 100644
+--- a/resolv/Makefile
++++ b/resolv/Makefile
+@@ -111,6 +111,7 @@ tests += \
+   tst-resolv-invalid-ptr \
+   tst-resolv-network \
+   tst-resolv-noaaaa \
++  tst-resolv-noaaaa-truncated \
+   tst-resolv-noaaaa-vc \
+   tst-resolv-nondecimal \
+   tst-resolv-res_init-multi \
+@@ -311,6 +312,8 @@ $(objpfx)tst-resolv-invalid-cname: $(objpfx)libresolv.so \
+ $(objpfx)tst-resolv-invalid-ptr: $(objpfx)libresolv.so \
+   $(shared-thread-library)
+ $(objpfx)tst-resolv-noaaaa: $(objpfx)libresolv.so $(shared-thread-library)
++$(objpfx)tst-resolv-noaaaa-truncated: $(objpfx)libresolv.so \
++  $(shared-thread-library)
+ $(objpfx)tst-resolv-noaaaa-vc: $(objpfx)libresolv.so $(shared-thread-library)
+ $(objpfx)tst-resolv-nondecimal: $(objpfx)libresolv.so $(shared-thread-library)
+ $(objpfx)tst-resolv-qtypes: $(objpfx)libresolv.so $(shared-thread-library)
 diff --git a/resolv/res-noaaaa.c b/resolv/res-noaaaa.c
 index 3366bb7ac8..eedca5089e 100644
 --- a/resolv/res-noaaaa.c
