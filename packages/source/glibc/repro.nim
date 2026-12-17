@@ -107,14 +107,88 @@
 ##     is left out because its context is not in the 2.42 release
 ##     tarball, so the test is NOT registered and never runs; its NEWS
 ##     hunk is left out too.
+##   * ``glibc-2.42-memalign-alignment.patch`` -- GLIBC-SA-2026-0001
+##     (CVE-2026-0861, glibc bug 33796): memalign's alignment check.
+##     Commit b0ec8fb689df862171f0f78994a3bdeb51313545 (cherry-pick of
+##     master c9188d333717d3ceb7e3020011651f424f749f93), with its update
+##     to the registered malloc/tst-malloc-too-large.c.
+##   * ``glibc-2.42-scanf-mc-allocation.patch`` -- GLIBC-SA-2026-0009
+##     (CVE-2026-5450, glibc bug 34008): scanf %mc buffer allocation.
+##     Commit 4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc (cherry-pick of
+##     master 839898777226a3ed88c0859f25ffe712519b4ead), with its test
+##     stdio-common/tst-vfscanf-bz34008.c, which its Makefile hunk
+##     registers.
+##   * ``glibc-2.42-tdelete-stack.patch`` -- GLIBC-SA-2026-0018
+##     (CVE-2026-19542, glibc bug 34506): tdelete array sizing. Commit
+##     2ea357280d82dab462851419a2338d940516a37e (cherry-pick of master
+##     e2789c46e3bfdcd67a82bea9946b315c179e83d3); upstream adds no test.
+##   * ``glibc-2.42-fopen-ccs-empty.patch`` -- GLIBC-SA-2026-0015
+##     (CVE-2026-18374, glibc bug 34574): fopen rejects an empty ccs=
+##     value. Commit 2ba6f4c063e9b2d451e25e758d704f33b5d958a6 (cherry-pick
+##     of master 9765a538ebf8661a6e5578e01e35a3dd30db7eb4) and its test,
+##     commit 552849c43c8f14b35af3c0496502748b9c549a2a (libio/
+##     tst-fopen-ccs-empty.c, registered by its Makefile hunk).
+##   * ``glibc-2.42-wscanf-terminator.patch`` -- GLIBC-SA-2026-0027
+##     (CVE-2026-115819, glibc bug 34989): the terminator of wide scanf %s
+##     and %[. Commit f30ac9a9b85be387052f2eb3899fcda52f9f77a1 (cherry-pick
+##     of master 3ccbe46830772e17c460a1d28a884a7c59b03d35), with its test
+##     stdio-common/tst-wscanf-nul.c, which its Makefile hunk registers;
+##     its NEWS hunk is left out (release-branch context).
+##   * ``glibc-2.42-origin-secure.patch`` -- GLIBC-SA-2026-0022
+##     (CVE-2026-86805, glibc bug 34360) and GLIBC-SA-2026-0023
+##     (CVE-2026-95818), whose advisory names the same fix commit:
+##     AT_SECURE programs open the
+##     normalized $ORIGIN rpath. Commit
+##     58927d6ca643e6c5b00625d7b5b323f7e14dc791 (cherry-pick of master
+##     ed0c137b97eb940b4b64981e84ed806d3276edd9), with its tests
+##     elf/tst-origin-secure and elf/tst-dl-path-normalize, which its
+##     Makefile hunk registers.
+##   * ``glibc-2.42-ns-sprintrrf-unknown.patch`` -- GLIBC-SA-2026-0011
+##     (CVE-2026-5435): ns_sprintrrf formats CERT, TKEY, TSIG and OPT
+##     records as unknown. Commit 299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227
+##     (cherry-pick of master ca44a6609c29a683b03575fa035c6d17aa591e72),
+##     preceded by the four earlier release-branch commits it needs to
+##     apply and build, all carried byte for byte in branch order:
+##     f2f55eac9e6f1167486f2694dea88adf87c77fdd "resolv: Declare
+##     __p_class_syms, __p_type_syms for internal use",
+##     3c27e5170c456a69807348de8586c123f62a51f6 "resolv: Fix ns_sprintrrf
+##     formatting of class, type values (bug 34289)",
+##     509d819cea20f5d6c615eed1f869cc930effd9d2 "resolv: Improve formatting
+##     of unknown records in ns_sprintrrf" and
+##     05dc6da0b4e12dbc60d3705e4961b823d3f7026d "resolv: Check for
+##     inet_ntop failure in ns_sprintrrf". The last three only touch
+##     resolv/ns_print.c; f2f55eac only moves two declarations, from
+##     resolv/res_debug.c (-4 lines) to include/resolv.h (+5 lines).
+##     Upstream's test for this code is carried with the next patch.
+##   * ``glibc-2.42-ns-sprintrrf-rdata.patch`` -- GLIBC-SA-2026-0012
+##     (CVE-2026-6238): ns_sprintrrf checks the RDATA length of A6 and LOC
+##     records. Commit cb4c62448047c043981deea84e5e01eccf8b36d4 (cherry-pick
+##     of master a7b60d23bbb56eaef59f4962e4140062e552600a), then upstream's
+##     test for this function, commit
+##     296fb7f4a2b35db13efef52609f8efc00291b2a8 (resolv/tst-ns_sprintrr.c,
+##     cherry-pick of master 4ba0b79b9596e5a4951cc9eaa1546a55e543e083),
+##     which its resolv/Makefile hunk registers (the recipe does not run
+##     glibc's test suite). Upstream pairs this fix with
+##     GLIBC-SA-2026-0011's: both change ns_sprintrrf.
+##
+## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
+## -0009, -0018, -0015 and -0027 in the order of their commits on
+## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
+## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
+## with its test, which touch files no other patch touches. Each applies
+## with full context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
 ##
 ## Known open items (check back by 2027-01-15):
 ##
+##   * GLIBC-SA-2026-0034 (CVE-2026-145112) and GLIBC-SA-2026-0037
+##     (CVE-2026-148716): fixed on release/2.42/master (0034 by f972f705,
+##     0037 by 22bacba4), not yet carried: second batch.
 ##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
 ##     commit yet.
+##   * A second batch of release-branch fixes is pending.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
 ## Suggested-by and Reported-by trailers in its header.
@@ -166,9 +240,45 @@
 ##     (EINVAL, 8 bytes consumed, 1 left) for both charsets; the unpatched
 ##     library does not.
 ##
+##   For the fixes below the red side is a nixpkgs glibc 2.42 build from
+##   before each fix reached the branch (nixpkgs 2.42-100 already has the
+##   memalign, scanf %mc, tdelete and fopen fixes): 2.42-47 for memalign,
+##   2.42-61 for scanf %mc, 2.42-84 for fopen, and 2.42-100 for wide
+##   scanf.
+##
+##   * memalign: tst-malloc-too-large's aligned loop, which the fix extends
+##     to every power-of-2 alignment, with sizes just below PTRDIFF_MAX and
+##     just below SIZE_MAX. On this build every request returns NULL; the
+##     unpatched library does not complete the loop.
+##   * scanf %mc: tst-vfscanf-bz34008's ``sscanf (input, "%1040mc", &buf)``
+##     over 1040 bytes, with libc_malloc_debug.so preloaded and
+##     ``MALLOC_CHECK_=3``. On this build the conversion and the free
+##     complete; on the unpatched library the heap check stops the program.
+##   * wide scanf: the commit message's ``swscanf (L"abcd", L"%4s", buf)``
+##     with ``char buf[5]`` just before an inaccessible page. This build
+##     returns 1 with "abcd"; the unpatched library does not complete.
+##   * fopen: tst-fopen-ccs-empty's three modes (a blank ccs= value
+##     followed by a long mode string, "w,ccs=" and "w,ccs=,"). This build
+##     returns NULL with EINVAL for each; the unpatched library does not
+##     complete.
+##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
+##     upstream's test tst-ns_sprintrr is carried and registered but the
+##     recipe does not run glibc's test suite, so the build checks lines
+##     each fix adds or removes.
+##   * tdelete (GLIBC-SA-2026-0018, the stack sizing in tdelete): not
+##     checked at run time; upstream adds no test, so only the presence of
+##     the fix is checked.
+##   * $ORIGIN in AT_SECURE programs: not checked at run time. The loader
+##     honours $ORIGIN for such programs only below its trusted system
+##     directories (this build's /lib64 and /usr/lib64), so a check needs
+##     a setuid or setgid program installed there, which an unprivileged
+##     user cannot do; upstream's tst-origin-secure runs in glibc's test
+##     container. Only the presence of the fix is checked.
+##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
-## line the patch adds is present in the source, so a hash mismatch, a
+## line the patch adds is present in the source (and, where a fix only
+## removes code, that a line it removes is gone), so a hash mismatch, a
 ## patch that does not apply, or a ``git apply`` that skipped the hunks
 ## stops the build.
 ##
@@ -258,10 +368,12 @@ type
   UpstreamPatch* = object
     ## A vendored upstream commit (see the header above): the recipe-relative
     ## patch file, its sha256, and lines the patch adds, each with the
-    ## source-relative file that must contain it once the patch applied.
+    ## source-relative file that must contain it once the patch applied;
+    ## ``removedLines`` are lines a fix removes, which must then be absent.
     file*: string
     sha256*: string
     addedLines*: seq[(string, string)]
+    removedLines*: seq[(string, string)]
 
 const
   UpstreamPatches* = [
@@ -308,6 +420,55 @@ const
       addedLines: @[
         ("iconvdata/ibm1364.c",
          "if (cmbp->res1 == ch && inend - inptr >= 8)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-memalign-alignment.patch",
+      sha256: "0f4b440adfb6b3462c4754543b398437a5406128daf0a53dba9e4367beeea4b3",
+      addedLines: @[
+        ("malloc/malloc.c", "if (nb == 0 || alignment > PTRDIFF_MAX)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-scanf-mc-allocation.patch",
+      sha256: "bc9073cd72733aba5f8c0e566adc2d6096ec7f76a3275e3e9d014f64522541bd",
+      addedLines: @[
+        ("stdio-common/vfscanf-internal.c",
+         "= strsize + (strsize >= width ? width : strsize);")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-tdelete-stack.patch",
+      sha256: "c7384cb10602b0f18a4dd94a348f78bbdca07b1211c37c8dde3339f138c977bd",
+      addedLines: @[
+        ("misc/tsearch.c", "enum { stacksize = 2 * UINTPTR_WIDTH };")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-fopen-ccs-empty.patch",
+      sha256: "6df3f505544942ec0d6b7a02837a0a2a296a5ecf554c705103226e16711deba1",
+      addedLines: @[
+        ("libio/fileops.c",
+         "if (ccs[2] == '\\0' || __wcsmbs_named_conv (&fcts, ccs) != 0)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-wscanf-terminator.patch",
+      sha256: "4c3d08b2eb0ed8dc6f0b0ed39bde44422408d4635cf09b8ccc196d2195bc3bb2",
+      addedLines: @[
+        ("stdio-common/vfscanf-internal.c",
+         "if ((flags & MALLOC) && str - *strptr + n > strsize)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-origin-secure.patch",
+      sha256: "8146774194a106bf3181cd93628c3f94b3638001e2ffa4f35dce74c2d9e8895d",
+      addedLines: @[
+        ("elf/dl-load.c", "#include <dl-path-normalize.h>")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ns-sprintrrf-unknown.patch",
+      sha256: "a782260b85f7e5fe6e9dd46520250880f753acddeda7aac55336430f743e5e8f",
+      addedLines: @[
+        ("include/resolv.h", "extern const struct res_sym __p_class_syms[];"),
+        # The fix itself only removes code; git apply takes the patch as a
+        # whole, so a line an earlier commit in it adds shows it applied.
+        ("resolv/ns_print.c",
+         "addsym (const struct res_sym *syms, int number, const char *prefix,")],
+      # The fix's own change (299e1d25): the per-type TSIG formatting is gone.
+      removedLines: @[("resolv/ns_print.c", "case ns_t_tsig: {")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ns-sprintrrf-rdata.patch",
+      sha256: "b3d76f044ad143bc0d5798d8488d1032c44adde37ddadc400230554dada92dba",
+      addedLines: @[
+        ("resolv/ns_print.c", "unsigned int bytelen = sizeof(a) - pbyte;")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
@@ -334,6 +495,10 @@ proc upstreamPatchCommands*(): seq[string] =
       "git -C ./src apply -p1 --whitespace=nowarn \"$PWD\"/" & patch.file)
     for (file, line) in patch.addedLines:
       result.add("grep -qF -- " & shellSingleQuoted(line) & " ./src/" & file)
+    # `test` (not `! grep`): set -e ignores the status of a `!` command.
+    for (file, line) in patch.removedLines:
+      result.add("test \"$(grep -cF -- " & shellSingleQuoted(line) &
+        " ./src/" & file & ")\" = 0")
 
 # ---------------------------------------------------------------------------
 # Package declaration

@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 7
+    check UpstreamPatches.len == 15
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -307,7 +307,77 @@ suite "glibcSource — from-source recipe smoke test":
     # The release-branch Makefile hunk is left out; the header says so.
     check "diff --git a/iconvdata/Makefile" notin ibm
     check "Makefile hunk is omitted" in ibm
-    for text in [strfmon, cp1255, iso, ibm]:
+    # Batch 1 of further release-branch fixes, in release-branch order.
+    const batch1 = [
+      ("glibc-2.42-memalign-alignment.patch", "GLIBC-SA-2026-0001",
+       "b0ec8fb689df862171f0f78994a3bdeb51313545",
+       "c9188d333717d3ceb7e3020011651f424f749f93"),
+      ("glibc-2.42-scanf-mc-allocation.patch", "GLIBC-SA-2026-0009",
+       "4ebd33dd77eabe8d4c45232bed4b42a31d2f9edc",
+       "839898777226a3ed88c0859f25ffe712519b4ead"),
+      ("glibc-2.42-tdelete-stack.patch", "GLIBC-SA-2026-0018",
+       "2ea357280d82dab462851419a2338d940516a37e",
+       "e2789c46e3bfdcd67a82bea9946b315c179e83d3"),
+      ("glibc-2.42-fopen-ccs-empty.patch", "GLIBC-SA-2026-0015",
+       "2ba6f4c063e9b2d451e25e758d704f33b5d958a6",
+       "9765a538ebf8661a6e5578e01e35a3dd30db7eb4"),
+      ("glibc-2.42-wscanf-terminator.patch", "GLIBC-SA-2026-0027",
+       "f30ac9a9b85be387052f2eb3899fcda52f9f77a1",
+       "3ccbe46830772e17c460a1d28a884a7c59b03d35"),
+    ]
+    for i, entry in batch1:
+      let (name, advisory, release, master) = entry
+      let patch = UpstreamPatches[7 + i]
+      check patch.file.endsWith(name)
+      let text = readFile(recipeDir / patch.file)
+      check advisory in text
+      check release in text
+      check master in text
+      check "diff --git a/NEWS" notin text
+    # The fopen fix carries its separate upstream test commit as well.
+    check "552849c43c8f14b35af3c0496502748b9c549a2a" in
+      readFile(recipeDir / UpstreamPatches[10].file)
+    let origin = readFile(recipeDir / UpstreamPatches[12].file)
+    check UpstreamPatches[12].file.endsWith("glibc-2.42-origin-secure.patch")
+    check "GLIBC-SA-2026-0022" in origin
+    check "58927d6ca643e6c5b00625d7b5b323f7e14dc791" in origin
+    check "ed0c137b97eb940b4b64981e84ed806d3276edd9" in origin
+    check "diff --git a/elf/tst-origin-secure.c " in origin
+    let nsPrint = readFile(recipeDir / UpstreamPatches[13].file)
+    check UpstreamPatches[13].file.endsWith(
+      "glibc-2.42-ns-sprintrrf-unknown.patch")
+    check "GLIBC-SA-2026-0011" in nsPrint
+    for commit in ["f2f55eac9e6f1167486f2694dea88adf87c77fdd",
+        "3c27e5170c456a69807348de8586c123f62a51f6",
+        "509d819cea20f5d6c615eed1f869cc930effd9d2",
+        "05dc6da0b4e12dbc60d3705e4961b823d3f7026d",
+        "299e1d25c32c5f9ef78ddd6cbfd0c6a09a1f4227",
+        "ca44a6609c29a683b03575fa035c6d17aa591e72"]:
+      check commit in nsPrint
+    check "diff --git a/include/resolv.h " in nsPrint
+    # The recipe's grep checks use lines the prerequisites add; check here
+    # that the fix's own section (the last of the ns_print.c diffs, from
+    # 299e1d25) is present: it removes the per-type TSIG formatting.
+    let fixSection = nsPrint.rfind("diff --git a/resolv/ns_print.c ")
+    require fixSection > 0
+    check nsPrint.count("diff --git a/resolv/ns_print.c ") == 4
+    check "\n-\tcase ns_t_tsig: {\n" in nsPrint[fixSection .. ^1]
+    # ...and the recipe checks that the line is gone after the patch.
+    check ("resolv/ns_print.c", "case ns_t_tsig: {") in
+      UpstreamPatches[13].removedLines
+    let rdata = readFile(recipeDir / UpstreamPatches[14].file)
+    check UpstreamPatches[14].file.endsWith(
+      "glibc-2.42-ns-sprintrrf-rdata.patch")
+    check "GLIBC-SA-2026-0012" in rdata
+    for commit in ["cb4c62448047c043981deea84e5e01eccf8b36d4",
+        "a7b60d23bbb56eaef59f4962e4140062e552600a",
+        "296fb7f4a2b35db13efef52609f8efc00291b2a8",
+        "4ba0b79b9596e5a4951cc9eaa1546a55e543e083"]:
+      check commit in rdata
+    check "diff --git a/resolv/tst-ns_sprintrr.c " in rdata
+    check "diff --git a/resolv/Makefile " in rdata
+    check "diff --git a/NEWS" notin rdata
+    for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
     check "diff --git a/iconvdata/tst-bug35016.c " in uhc
@@ -397,7 +467,12 @@ suite "glibcSource — from-source recipe smoke test":
           "tst-gettext-output-charset-secure.c") and
         fileExists(root / "src" / "iconvdata" / "tst-bug35016.c") and
         fileExists(root / "src" / "stdlib" / "tst-strfmon-bug34510.c") and
-        fileExists(root / "src" / "iconvdata" / "tst-iconv-ibm1390.c")
+        fileExists(root / "src" / "iconvdata" / "tst-iconv-ibm1390.c") and
+        fileExists(root / "src" / "stdio-common" / "tst-vfscanf-bz34008.c") and
+        fileExists(root / "src" / "libio" / "tst-fopen-ccs-empty.c") and
+        fileExists(root / "src" / "stdio-common" / "tst-wscanf-nul.c") and
+        fileExists(root / "src" / "elf" / "tst-origin-secure.c") and
+        fileExists(root / "src" / "resolv" / "tst-ns_sprintrr.c")
 
     proc gitInit(dir: string) =
       createDir(dir)
@@ -413,6 +488,8 @@ suite "glibcSource — from-source recipe smoke test":
           patch.file & "; ") in prefix
         for (file, _) in patch.addedLines:
           check (" ./src/" & file & "; ") in prefix
+      check ("test \"$(grep -cF -- 'case ns_t_tsig: {' " &
+        "./src/resolv/ns_print.c)\" = 0; ") in prefix
       check "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " in prefix
       # Each patch command is `;`-terminated, never `&&`-joined, so
       # `set -e` stops the script at the first failing one.
