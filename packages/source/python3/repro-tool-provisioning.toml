@@ -1,0 +1,19 @@
+# Build dependencies python3 takes from this catalog's source recipes under
+# every provisioning mode.
+#
+# expat: a library with a security history whose nixpkgs version is older
+# than the release our source recipe builds is not taken from Nix; it uses
+# our source build (or gets a tracked skew row with the security reviewer's
+# approval). nixpkgs at the canonical pin carries expat 2.7.3, older than
+# packages/source/expat. The recipe's post-install check verifies the version
+# pyexpat reports against that recipe.
+#
+# libffi, gawk: no Nix realization reaches this recipe. Each name resolves to
+# its sibling source recipe (packages/source/<name>), so the source recipe is
+# what realizes it.
+schema = "reprobuild.project.tool-provisioning.v1"
+
+[tool-provisioning.overrides]
+expat = "from-source"
+libffi = "from-source"
+gawk = "from-source"

@@ -168,6 +168,11 @@ package reprobuildPackages:
       elif name == "test-python3-with-modules-source":
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
+      elif name == "test-python3-source":
+        # Runs the recipe's post-install script against fixture installs,
+        # and the interpreter-side expat report against a fixture memory map.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "find", "python3"])
       elif name == "test-gmp-source":
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,
