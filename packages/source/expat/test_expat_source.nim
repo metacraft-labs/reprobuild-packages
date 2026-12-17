@@ -23,10 +23,9 @@
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
-import std/[strutils, unittest]
+import std/[os, strutils, unittest]
 
 when defined(reproProviderMode):
-  import std/os
   import repro_core
 
 import repro_project_dsl
@@ -41,6 +40,23 @@ const ExpectedUrl =
 
 const ExpectedHash =
   "61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa"
+
+const UpstreamFixPatches = [
+  ("01-expat-pr1534-e263ba0223b8.patch",
+   "e263ba0223b802e24d2541f6140f667cef505e86"),
+  ("02-expat-pr1537-ae1ada35c871.patch",
+   "ae1ada35c87169f48202ac37b007c27c92cc5a61"),
+  ("03-expat-pr1542-506dc1424afc.patch",
+   "506dc1424afcfea4837f3b402aa9de0ce44e08b4"),
+  ("04-expat-pr1535-d6febd894fd9.patch",
+   "d6febd894fd9e1df62af203d16bd478f7e7e50b4"),
+  ("05-expat-pr1545-c878885fe8fb.patch",
+   "c878885fe8fbee8b63ab2d7068be70c83cd7f1b4"),
+  ("06-expat-pr1545-c878885fe8fb-tests-reanchored.patch",
+   "c878885fe8fbee8b63ab2d7068be70c83cd7f1b4"),
+  ("07-expat-pr1543-ed7fd9b9f5f6.patch",
+   "ed7fd9b9f5f6c1cf6186e6a6b2e52b648f4e5c19"),
+]
 
 const ExpectedConfigureFlags = @[
   "--disable-static",
@@ -94,6 +110,66 @@ suite "expatSource — from-source recipe smoke test":
     check "SEC-830" in recipe
     check "2026-12-15-expat-2-11-0-advisories-fixed-upstream-unreleased.md" in
       recipe
+
+  test "carries the pinned upstream fix patches, in order":
+    const recipe = staticRead("repro.nim")
+    const script = staticRead("patches/apply-upstream-fixes.sh")
+    var previous = -1
+    for (name, merge) in UpstreamFixPatches:
+      # The header names each patch and the merge commit it comes from;
+      # the applier lists each patch, in this order.
+      check name in recipe
+      check merge in recipe
+      let position = script.find("  " & name & "\n")
+      check position > previous
+      previous = position
+    # The non-library hunks left out are named.
+    check ".github/workflows/mingw-clang.yml" in recipe
+    # The advisory whose fix is not carried is named as such.
+    check "CVE-2026-154165 (GHSA-fc85-fwhq-fx96): not yet carried." in recipe
+    # The patch files exist next to the recipe.
+    const patchTexts = [
+      staticRead("patches/01-expat-pr1534-e263ba0223b8.patch"),
+      staticRead("patches/02-expat-pr1537-ae1ada35c871.patch"),
+      staticRead("patches/03-expat-pr1542-506dc1424afc.patch"),
+      staticRead("patches/04-expat-pr1535-d6febd894fd9.patch"),
+      staticRead("patches/05-expat-pr1545-c878885fe8fb.patch"),
+      staticRead("patches/06-expat-pr1545-c878885fe8fb-tests-reanchored.patch"),
+      staticRead("patches/07-expat-pr1543-ed7fd9b9f5f6.patch"),
+    ]
+    for text in patchTexts:
+      check text.startsWith("diff --git a/expat/")
+      # Upstream's CI files are not carried.
+      check "diff --git a/.github/" notin text
+
+  test "each post-check line the applier reads is a line its patch adds":
+    # The applier reads post-checks.tsv (patch, file, line); check that very
+    # file: one row per patch, and each line is one the patch adds.
+    let patches = currentSourcePath.parentDir / "patches"
+    var rows: seq[string]
+    for row in readFile(patches / "post-checks.tsv").splitLines():
+      if row.len > 0: rows.add(row)
+    check rows.len == UpstreamFixPatches.len
+    for i, row in rows:
+      let fields = row.split('\t')
+      check fields.len == 3
+      check fields[0] == UpstreamFixPatches[i][0]
+      let text = readFile(patches / fields[0])
+      check ("\n+" & fields[2] & "\n") in text
+      check ("+++ b/expat/" & fields[1] & "\n") in text
+    const script = staticRead("patches/apply-upstream-fixes.sh")
+    check "post-checks.tsv" in script
+
+  test "the fixes apply only to the version they were made for":
+    let vs = registeredVersions("expatSource")
+    check vs.len == 1
+    check vs[0].version == ExpatUpstreamFixesBase
+    checkUpstreamFixesBase(ExpatUpstreamFixesBase)
+    expect ValueError:
+      checkUpstreamFixesBase("2.12.0")
+    const recipe = staticRead("repro.nim")
+    check "at the first expat release that contains\n## all six merges" in
+      recipe.replace("\r\n", "\n")
 
   test "fetch spec is the tarball variant with extractStrip = 1":
     # Tarball vs git-archive discriminant + the canonical
@@ -186,5 +262,13 @@ suite "expatSource — from-source recipe smoke test":
 
     test "configure action includes the declared text tools":
       let configure = configureAction()
-      for tool in ["awk", "cmp", "diff"]:
+      for tool in ["awk", "cmp", "diff", "git", "sha256sum", "grep"]:
         check tool in configure.toolIdentityRefs
+
+    test "configure applies the upstream fixes before ./configure":
+      let script = configureAction().configureScript()
+      let patchAt = script.find(ExpatUpstreamFixesPatch)
+      check patchAt >= 0
+      check patchAt < script.find("/configure ")
+      # srcPatches run under set -e, so a failing apply stops the step.
+      check script.startsWith("set -e; " & ExpatUpstreamFixesPatch & "; ")
