@@ -157,17 +157,26 @@
 ##     of unknown records in ns_sprintrrf" and
 ##     05dc6da0b4e12dbc60d3705e4961b823d3f7026d "resolv: Check for
 ##     inet_ntop failure in ns_sprintrrf". The last three only touch
-##     resolv/ns_print.c; f2f55eac is accepted as a declaration-only
-##     exception: it moves the two declarations from resolv/res_debug.c
-##     (-4 lines) to include/resolv.h (+5 lines). Upstream adds no test.
-##     It applies after the others; no other patch touches these files.
+##     resolv/ns_print.c; f2f55eac only moves two declarations, from
+##     resolv/res_debug.c (-4 lines) to include/resolv.h (+5 lines).
+##     Upstream's test for this code is carried with the next patch.
+##   * ``glibc-2.42-ns-sprintrrf-rdata.patch`` -- GLIBC-SA-2026-0012
+##     (CVE-2026-6238): ns_sprintrrf checks the RDATA length of A6 and LOC
+##     records. Commit cb4c62448047c043981deea84e5e01eccf8b36d4 (cherry-pick
+##     of master a7b60d23bbb56eaef59f4962e4140062e552600a), then upstream's
+##     test for this function, commit
+##     296fb7f4a2b35db13efef52609f8efc00291b2a8 (resolv/tst-ns_sprintrr.c,
+##     cherry-pick of master 4ba0b79b9596e5a4951cc9eaa1546a55e543e083),
+##     which its resolv/Makefile hunk registers (the recipe does not run
+##     glibc's test suite). Upstream pairs this fix with
+##     GLIBC-SA-2026-0011's: both change ns_sprintrrf.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
 ## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
-## GLIBC-SA-2026-0011 with its prerequisites, which touch files no other
-## patch touches. Each applies with full context (some at a line offset,
-## none with fuzz).
+## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
+## with its test, which touch files no other patch touches. Each applies
+## with full context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -252,8 +261,10 @@
 ##     followed by a long mode string, "w,ccs=" and "w,ccs=,"). This build
 ##     returns NULL with EINVAL for each; the unpatched library does not
 ##     complete.
-##   * ns_sprintrrf (GLIBC-SA-2026-0011): not checked at run time;
-##     upstream adds no test, so only the presence of the change is checked.
+##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
+##     upstream's test tst-ns_sprintrr is carried and registered but the
+##     recipe does not run glibc's test suite, so the build checks lines
+##     each fix adds or removes.
 ##   * tdelete (GLIBC-SA-2026-0018, the stack sizing in tdelete): not
 ##     checked at run time; upstream adds no test, so only the presence of
 ##     the fix is checked.
@@ -266,7 +277,8 @@
 ##
 ## For each patch the build checks the vendored file's sha256, applies it
 ## with ``git apply`` (all hunks or none, no fuzz), and then checks that a
-## line the patch adds is present in the source, so a hash mismatch, a
+## line the patch adds is present in the source (and, where a fix only
+## removes code, that a line it removes is gone), so a hash mismatch, a
 ## patch that does not apply, or a ``git apply`` that skipped the hunks
 ## stops the build.
 ##
@@ -356,10 +368,12 @@ type
   UpstreamPatch* = object
     ## A vendored upstream commit (see the header above): the recipe-relative
     ## patch file, its sha256, and lines the patch adds, each with the
-    ## source-relative file that must contain it once the patch applied.
+    ## source-relative file that must contain it once the patch applied;
+    ## ``removedLines`` are lines a fix removes, which must then be absent.
     file*: string
     sha256*: string
     addedLines*: seq[(string, string)]
+    removedLines*: seq[(string, string)]
 
 const
   UpstreamPatches* = [
@@ -447,7 +461,14 @@ const
         # The fix itself only removes code; git apply takes the patch as a
         # whole, so a line an earlier commit in it adds shows it applied.
         ("resolv/ns_print.c",
-         "addsym (const struct res_sym *syms, int number, const char *prefix,")]),
+         "addsym (const struct res_sym *syms, int number, const char *prefix,")],
+      # The fix's own change (299e1d25): the per-type TSIG formatting is gone.
+      removedLines: @[("resolv/ns_print.c", "case ns_t_tsig: {")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ns-sprintrrf-rdata.patch",
+      sha256: "b3d76f044ad143bc0d5798d8488d1032c44adde37ddadc400230554dada92dba",
+      addedLines: @[
+        ("resolv/ns_print.c", "unsigned int bytelen = sizeof(a) - pbyte;")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
@@ -474,6 +495,10 @@ proc upstreamPatchCommands*(): seq[string] =
       "git -C ./src apply -p1 --whitespace=nowarn \"$PWD\"/" & patch.file)
     for (file, line) in patch.addedLines:
       result.add("grep -qF -- " & shellSingleQuoted(line) & " ./src/" & file)
+    # `test` (not `! grep`): set -e ignores the status of a `!` command.
+    for (file, line) in patch.removedLines:
+      result.add("test \"$(grep -cF -- " & shellSingleQuoted(line) &
+        " ./src/" & file & ")\" = 0")
 
 # ---------------------------------------------------------------------------
 # Package declaration

@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 14
+    check UpstreamPatches.len == 15
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -355,6 +355,28 @@ suite "glibcSource — from-source recipe smoke test":
         "ca44a6609c29a683b03575fa035c6d17aa591e72"]:
       check commit in nsPrint
     check "diff --git a/include/resolv.h " in nsPrint
+    # The recipe's grep checks use lines the prerequisites add; check here
+    # that the fix's own section (the last of the ns_print.c diffs, from
+    # 299e1d25) is present: it removes the per-type TSIG formatting.
+    let fixSection = nsPrint.rfind("diff --git a/resolv/ns_print.c ")
+    require fixSection > 0
+    check nsPrint.count("diff --git a/resolv/ns_print.c ") == 4
+    check "\n-\tcase ns_t_tsig: {\n" in nsPrint[fixSection .. ^1]
+    # ...and the recipe checks that the line is gone after the patch.
+    check ("resolv/ns_print.c", "case ns_t_tsig: {") in
+      UpstreamPatches[13].removedLines
+    let rdata = readFile(recipeDir / UpstreamPatches[14].file)
+    check UpstreamPatches[14].file.endsWith(
+      "glibc-2.42-ns-sprintrrf-rdata.patch")
+    check "GLIBC-SA-2026-0012" in rdata
+    for commit in ["cb4c62448047c043981deea84e5e01eccf8b36d4",
+        "a7b60d23bbb56eaef59f4962e4140062e552600a",
+        "296fb7f4a2b35db13efef52609f8efc00291b2a8",
+        "4ba0b79b9596e5a4951cc9eaa1546a55e543e083"]:
+      check commit in rdata
+    check "diff --git a/resolv/tst-ns_sprintrr.c " in rdata
+    check "diff --git a/resolv/Makefile " in rdata
+    check "diff --git a/NEWS" notin rdata
     for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:
       check "diff --git a/NEWS" notin text
     check "+\t\tinptr = oldinptr;" in uhc
@@ -449,7 +471,8 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "stdio-common" / "tst-vfscanf-bz34008.c") and
         fileExists(root / "src" / "libio" / "tst-fopen-ccs-empty.c") and
         fileExists(root / "src" / "stdio-common" / "tst-wscanf-nul.c") and
-        fileExists(root / "src" / "elf" / "tst-origin-secure.c")
+        fileExists(root / "src" / "elf" / "tst-origin-secure.c") and
+        fileExists(root / "src" / "resolv" / "tst-ns_sprintrr.c")
 
     proc gitInit(dir: string) =
       createDir(dir)
@@ -465,6 +488,8 @@ suite "glibcSource — from-source recipe smoke test":
           patch.file & "; ") in prefix
         for (file, _) in patch.addedLines:
           check (" ./src/" & file & "; ") in prefix
+      check ("test \"$(grep -cF -- 'case ns_t_tsig: {' " &
+        "./src/resolv/ns_print.c)\" = 0; ") in prefix
       check "env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE " in prefix
       # Each patch command is `;`-terminated, never `&&`-joined, so
       # `set -e` stops the script at the first failing one.
