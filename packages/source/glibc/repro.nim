@@ -278,6 +278,12 @@
 ##     with its test resolv/tst-resolv-invalid-ptr.c, which its Makefile
 ##     hunks register; their context needs the GLIBC-SA-2026-0005 patch's
 ##     Makefile change.
+##   * ``glibc-2.42-ibm1390-pending.patch`` -- GLIBC-SA-2026-0007
+##     (CVE-2026-4046, glibc bug 33980): the IBM1390 and IBM1399 decoders
+##     keep a pending character in the conversion state. Commit
+##     f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a (cherry-pick of master
+##     d6f08d1cf027f4eb2ba289a6cc66853722d4badc), with its test
+##     iconvdata/tst-bug33980.c, which its Makefile hunks register.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -286,8 +292,8 @@
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
 ## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
-## -0002, -0005 and -0006). Each applies with full context (some at a line
-## offset, none with fuzz).
+## -0002, -0005, -0006 and -0007). Each applies with full context (some at a
+## line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -296,10 +302,6 @@
 ##
 ##   * GLIBC-SA-2026-0035 (CVE-2026-146837): upstream has published no fix
 ##     commit yet.
-##   * Fixed on release/2.42/master, not yet carried (tracked under
-##     SEC-830):
-##       - GLIBC-SA-2026-0007 (CVE-2026-4046): commit
-##         f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
 ##     fix commit e39d4ded3f28903fd2a504da8dfd136bcd285477) affects POWER8
 ##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42;
@@ -394,14 +396,15 @@
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
 ##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014, -0010,
-##     -0002, -0005 and -0006): after the build, outside the recipe,
+##     -0002, -0005, -0006 and -0007): after the build, outside the recipe,
 ##     upstream's tests for these fixes are run from the build tree one at a
 ##     time with glibc's ``make test t=<subdir>/<test>``:
 ##     posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
 ##     posix/tst-wordexp-reuse, posix/tst-wordexp-tilde,
 ##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
-##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section and
-##     resolv/tst-resolv-invalid-ptr. Each passes on this build.
+##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section,
+##     resolv/tst-resolv-invalid-ptr and iconvdata/tst-bug33980. Each passes
+##     on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -708,6 +711,12 @@ const
       sha256: "953131cc3b302f840baa8c836f505b98f0d148a88f04c87262ac80dd7e336fe2",
       addedLines: @[
         ("resolv/nss_dns/dns-host.c", "|| !__res_binary_hnok (name_buffer)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ibm1390-pending.patch",
+      sha256: "de0020dfa681afe6da6f4a1f1fd692dae1f3e1dda922adddbc76e968d9e18780",
+      addedLines: @[
+        ("iconvdata/ibm1364.c",
+         "uint32_t ch = data->__statep->__count >> 7;")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
