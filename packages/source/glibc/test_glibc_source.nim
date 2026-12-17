@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 22
+    check UpstreamPatches.len == 23
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -420,6 +420,23 @@ suite "glibcSource — from-source recipe smoke test":
     check "diff --git a/iconvdata/tst-jisx0213-progress.c " in jisTest
     check "Upstream adds no test" notin
       readFile(recipeDir / UpstreamPatches[17].file)
+    # Third batch, in apply order, each with its upstream test file.
+    const batch3 = [
+      ("glibc-2.42-regex-allocation-failure.patch", "GLIBC-SA-2026-0028",
+       "93816c09e29f356e0ad2871a487f0ae8e0582445",
+       "2a605083deb2c26e93b3be9943f5139e932c9f96",
+       "posix/tst-regcomp-bracket-free.c"),
+    ]
+    for i, entry in batch3:
+      let (name, advisory, release, master, testFile) = entry
+      let patch = UpstreamPatches[22 + i]
+      check patch.file.endsWith(name)
+      let text = readFile(recipeDir / patch.file)
+      check advisory in text
+      check release in text
+      check master in text
+      check ("diff --git a/" & testFile & " ") in text
+      check "diff --git a/NEWS" notin text
     check "Upstream adds no test" notin
       readFile(recipeDir / UpstreamPatches[13].file)
     for text in [strfmon, cp1255, iso, ibm, origin, nsPrint]:

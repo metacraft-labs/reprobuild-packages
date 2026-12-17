@@ -220,14 +220,21 @@
 ##     malloc instead of alloca. Commit
 ##     9ff7ecb4cd1c12c6b8b24653ecf44841fb866be5 (cherry-pick of master
 ##     cbf59b836645b6ac69ad8c47a560598bc4942ecc); upstream adds no test.
+##   * ``glibc-2.42-regex-allocation-failure.patch`` -- GLIBC-SA-2026-0028
+##     (CVE-2026-100290, glibc bug 34991): regcomp and regexec array
+##     handling when an allocation fails. Commit
+##     93816c09e29f356e0ad2871a487f0ae8e0582445 (cherry-pick of master
+##     2a605083deb2c26e93b3be9943f5139e932c9f96), with its extension of the
+##     registered test posix/tst-regcomp-bracket-free.c.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
 ## release/2.42/master, then the GLIBC-SA-2026-0022/-0023 fix, then
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
-## with its test, then the second batch in the order listed above
-## (GLIBC-SA-2026-0034, -0037, -0019, -0020 and their test, -0021, -0016).
-## Each applies with full context (some at a line offset, none with fuzz).
+## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
+## -0020 and their test, -0021, -0016), then the third batch in the order
+## listed above (GLIBC-SA-2026-0028). Each applies with full context (some
+## at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -254,8 +261,6 @@
 ##         7414631f8aec8b9cee1a8311506e1fdcd9b94c0d
 ##       - GLIBC-SA-2026-0014 (CVE-2026-6368): commit
 ##         8be3551ccb4e17e93ad82152de56d2c90de21f97
-##       - GLIBC-SA-2026-0028 (CVE-2026-100290): commit
-##         93816c09e29f356e0ad2871a487f0ae8e0582445
 ##       - GLIBC-SA-2026-0032 (CVE-2026-126765): commit
 ##         cf16a6933ca5cb55928fe39cd3d50530a7a7237f
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
@@ -351,6 +356,10 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
+##   * Third batch (GLIBC-SA-2026-0028): after the build, outside the
+##     recipe, upstream's tests for these fixes are run from the build tree
+##     one at a time with glibc's ``make test t=<subdir>/<test>``:
+##     posix/tst-regcomp-bracket-free. Each passes on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -604,6 +613,12 @@ const
       addedLines: @[
         ("nscd/aicache.c", "void *dataset_alloc = NULL;"),
         ("nscd/hstcache.c", "void *dataset_alloc = NULL;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-regex-allocation-failure.patch",
+      sha256: "fd3d2d5660e44c27857721de6fa2b216604dfa6f6ab98b8c0954cd3b4ff55951",
+      addedLines: @[
+        ("posix/regcomp.c", "if (new_array_start != NULL)"),
+        ("posix/regex_internal.c", "if (new_eclosures != NULL)")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
