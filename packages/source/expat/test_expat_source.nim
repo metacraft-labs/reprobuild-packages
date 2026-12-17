@@ -23,7 +23,7 @@
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
-import std/[os, strutils, unittest]
+import std/[os, osproc, strutils, unittest]
 
 when defined(reproProviderMode):
   import repro_core
@@ -56,6 +56,20 @@ const UpstreamFixPatches = [
    "c878885fe8fbee8b63ab2d7068be70c83cd7f1b4"),
   ("07-expat-pr1543-ed7fd9b9f5f6.patch",
    "ed7fd9b9f5f6c1cf6186e6a6b2e52b648f4e5c19"),
+  ("08-expat-pr1531-d1ad6236463e.patch",
+   "d1ad6236463e56f3ea594cb74418c920db6e85c1"),
+  ("09-expat-pr1558-c50efcc773af.patch",
+   "c50efcc773af493b39721dd8c05c61b6e7810f60"),
+  ("10-expat-pr1582-91590ace724e.patch",
+   "91590ace724e796cb177e1c14051ff937bc1c2ae"),
+  ("11-expat-pr1575-d2fde09e5503.patch",
+   "d2fde09e5503f8ff70750f92f37292be2748b15c"),
+  ("12-expat-pr1531-d1ad6236463e-tests.patch",
+   "d1ad6236463e56f3ea594cb74418c920db6e85c1"),
+  ("13-expat-pr1558-c50efcc773af-tests-reanchored.patch",
+   "c50efcc773af493b39721dd8c05c61b6e7810f60"),
+  ("14-expat-pr1575-d2fde09e5503-tests-reanchored.patch",
+   "d2fde09e5503f8ff70750f92f37292be2748b15c"),
 ]
 
 const ExpectedConfigureFlags = @[
@@ -65,6 +79,11 @@ const ExpectedConfigureFlags = @[
   "--without-tests",
   "--with-arc4random-buf",
 ]
+
+proc fileSha256(path: string): string =
+  let (output, code) = execCmdEx("sha256sum " & quoteShell(path))
+  doAssert code == 0, output
+  output.splitWhitespace()[0]
 
 suite "expatSource — from-source recipe smoke test":
 
@@ -125,8 +144,13 @@ suite "expatSource — from-source recipe smoke test":
       previous = position
     # The non-library hunks left out are named.
     check ".github/workflows/mingw-clang.yml" in recipe
-    # The advisory whose fix is not carried is named as such.
-    check "CVE-2026-154165 (GHSA-fc85-fwhq-fx96): not yet carried." in recipe
+    check "expat/doc/reference.html" in recipe
+    check "test_props_hash_salt_refused_after_parsing_finished" in recipe
+    # CVE-2026-154165 is carried now, with the ABI and behaviour notes.
+    check "not yet carried" notin recipe
+    check "CVE-2026-154165" in recipe
+    check "XML_ERROR_NOT_SAFE_TO_START" in recipe
+    check "``XML_ParserFree`` and ``XML_ParserReset`` refuse" in recipe
     # The patch files exist next to the recipe.
     const patchTexts = [
       staticRead("patches/01-expat-pr1534-e263ba0223b8.patch"),
@@ -136,6 +160,13 @@ suite "expatSource — from-source recipe smoke test":
       staticRead("patches/05-expat-pr1545-c878885fe8fb.patch"),
       staticRead("patches/06-expat-pr1545-c878885fe8fb-tests-reanchored.patch"),
       staticRead("patches/07-expat-pr1543-ed7fd9b9f5f6.patch"),
+      staticRead("patches/08-expat-pr1531-d1ad6236463e.patch"),
+      staticRead("patches/09-expat-pr1558-c50efcc773af.patch"),
+      staticRead("patches/10-expat-pr1582-91590ace724e.patch"),
+      staticRead("patches/11-expat-pr1575-d2fde09e5503.patch"),
+      staticRead("patches/12-expat-pr1531-d1ad6236463e-tests.patch"),
+      staticRead("patches/13-expat-pr1558-c50efcc773af-tests-reanchored.patch"),
+      staticRead("patches/14-expat-pr1575-d2fde09e5503-tests-reanchored.patch"),
     ]
     for text in patchTexts:
       check text.startsWith("diff --git a/expat/")
@@ -156,15 +187,16 @@ suite "expatSource — from-source recipe smoke test":
       if fields.len != 5: continue
       if names.len == 0 or names[^1] != fields[0]: names.add(fields[0])
       check fields[2] == "0"
-      check fields[3] == "1"
       let text = readFile(patches / fields[0])
-      check ("\n+" & fields[4] & "\n") in text
+      # The patched count is how often the patch adds the line.
+      check fields[3] == $text.count("\n+" & fields[4] & "\n")
+      check fields[3] != "0"
       check ("+++ b/expat/" & fields[1] & "\n") in text
     var expected: seq[string]
     for (name, _) in UpstreamFixPatches: expected.add(name)
     check names == expected
 
-  test "the fix hunks of 04 and 05 have their own post-checks":
+  test "the fix hunks have their own post-checks":
     let tsv = readFile(currentSourcePath.parentDir / "patches" /
       "post-checks.tsv")
     for line in [
@@ -173,10 +205,69 @@ suite "expatSource — from-source recipe smoke test":
         "05-expat-pr1545-c878885fe8fb.patch\tlib/xmlparse.c\t0\t1\t" &
           "          openEntity->entity->insideCdata = true;",
         "05-expat-pr1545-c878885fe8fb.patch\tlib/xmlparse.c\t0\t1\t" &
-          "      if (entity->insideCdata) {"]:
+          "      if (entity->insideCdata) {",
+        "10-expat-pr1582-91590ace724e.patch\tlib/xmlparse.c\t0\t1\t" &
+          "      || parser->m_subParsers)",
+        "10-expat-pr1582-91590ace724e.patch\tlib/xmlparse.c\t0\t1\t" &
+          "  if (isCalledFromInsideHandler(parser) || parser->m_subParsers)",
+        "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t3\t" &
+          "        if (dtd->scaffLevel == 0)",
+        "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t2\t" &
+          "      parser->m_errorCode = XML_ERROR_NOT_SAFE_TO_START;",
+        "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t3\t" &
+          "              = callExternalEntityRefHandler(parser, " &
+          "/*context=*/NULL, entity);",
+        "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t1\t" &
+          "            const int status = callExternalEntityRefHandler(",
+        "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t1\t" &
+          "      // NOTE: `<!ELEMENT ...>` does not nest",
+        "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t1\t" &
+          "          if (! handleDefault && dtd->scaffCount > 0) {"]:
       check line in tsv
+
+  test "every library hunk of 11 has a post-check line":
+    let patches = currentSourcePath.parentDir / "patches"
+    var lines: seq[string]
+    for row in readFile(patches / "post-checks.tsv").splitLines():
+      let fields = row.split('\t')
+      if fields.len == 5 and fields[0] == "11-expat-pr1575-d2fde09e5503.patch":
+        lines.add(fields[4])
+    var hunks: seq[seq[string]]
+    for line in readFile(patches / "11-expat-pr1575-d2fde09e5503.patch").
+        splitLines():
+      if line.startsWith("@@ "): hunks.add(@[])
+      elif hunks.len > 0 and line.startsWith("+") and
+          not line.startsWith("+++"):
+        hunks[^1].add(line[1 .. ^1])
+    check hunks.len == 16
+    for i, added in hunks:
+      var covered = false
+      for line in lines:
+        if line in added: covered = true
+      checkpoint("hunk " & $(i + 1))
+      check covered
     const script = staticRead("patches/apply-upstream-fixes.sh")
     check "post-checks.tsv" in script
+
+  test "each patch and the post-check list match their pins in the applier":
+    let patches = currentSourcePath.parentDir / "patches"
+    let script = readFile(patches / "apply-upstream-fixes.sh")
+    for (name, _) in UpstreamFixPatches:
+      var pin = ""
+      for line in script.splitLines():
+        let fields = line.splitWhitespace()
+        if fields.len == 2 and fields[1] == name:
+          pin = fields[0]
+      check pin.len == 64
+      check fileSha256(patches / name) == pin
+    check ("post_checks_sha=" & fileSha256(patches / "post-checks.tsv")) in
+      script
+
+  test "the build block refuses other versions through the guard":
+    const recipe = staticRead("repro.nim")
+    let build = recipe[recipe.find("\n  build:") .. ^1]
+    check "for version in registeredVersions(\"expatSource\"):" in build
+    check "checkUpstreamFixesBase(version.version)" in build
 
   test "the fixes apply only to the version they were made for":
     let vs = registeredVersions("expatSource")
@@ -186,7 +277,7 @@ suite "expatSource — from-source recipe smoke test":
     expect ValueError:
       checkUpstreamFixesBase("2.12.0")
     const recipe = staticRead("repro.nim")
-    check "at the first expat release that contains\n## all six merges" in
+    check "at the first expat release that contains\n## all ten merges" in
       recipe.replace("\r\n", "\n")
 
   test "fetch spec is the tarball variant with extractStrip = 1":

@@ -108,10 +108,14 @@
 ## ``2026-12-15-expat-2-11-0-advisories-fixed-upstream-unreleased.md``),
 ## together with libexpat PR 1543 (``XML_SetHashSalt(0)`` after a
 ## non-zero salt).
-## CVE-2026-154165 (GHSA-fc85-fwhq-fx96): not yet carried.
+## CVE-2026-154165 (GHSA-fc85-fwhq-fx96), also listed as affecting 2.11.0,
+## is carried as well: its fix, libexpat PR 1575 (merge d2fde09e),
+## together with the three merges that fix builds on, libexpat PR 1531
+## (d1ad6236), PR 1558 (c50efcc7) and PR 1582 (91590ace).
 ##
-## Each patch numbered 01-05 and 07 is ``git diff <merge>^1 <merge>`` of
-## the upstream merge commit, limited to the paths listed, byte for byte:
+## Each patch numbered 01-05, 07-11 and 12 is ``git diff <merge>^1
+## <merge>`` of the upstream merge commit, limited to the paths listed,
+## byte for byte:
 ##
 ##   * ``01-expat-pr1534-e263ba0223b8.patch``: libexpat PR 1534, merge
 ##     ``e263ba0223b802e24d2541f6140f667cef505e86``, ``expat/lib``
@@ -142,19 +146,62 @@
 ##   * ``07-expat-pr1543-ed7fd9b9f5f6.patch``: libexpat PR 1543, merge
 ##     ``ed7fd9b9f5f6c1cf6186e6a6b2e52b648f4e5c19``, ``expat/lib``. Nothing
 ##     left out (the PR has no tests).
+##   * ``08-expat-pr1531-d1ad6236463e.patch``: libexpat PR 1531, merge
+##     ``d1ad6236463e56f3ea594cb74418c920db6e85c1``, ``expat/lib`` (a
+##     comment in ``expat.h``, which libexpat PR 1575's ``expat.h`` hunk
+##     needs as context).
+##   * ``09-expat-pr1558-c50efcc773af.patch``: libexpat PR 1558, merge
+##     ``c50efcc773af493b39721dd8c05c61b6e7810f60``, ``expat/lib``.
+##     Behaviour change: subparsers register with their parent, and
+##     ``XML_ParserFree`` and ``XML_ParserReset`` refuse to act on a parser
+##     that still has subparsers (``XML_ParserFree`` then leaves the parser
+##     allocated; ``XML_ParserReset`` returns ``XML_FALSE``), so they no
+##     longer damage those subparsers.
+##   * ``10-expat-pr1582-91590ace724e.patch``: libexpat PR 1582, merge
+##     ``91590ace724e796cb177e1c14051ff937bc1c2ae``, ``expat/lib`` (parent
+##     parsers keep a list of their subparsers; the PR has no tests).
+##   * ``11-expat-pr1575-d2fde09e5503.patch``: libexpat PR 1575, merge
+##     ``d2fde09e5503f8ff70750f92f37292be2748b15c``, ``expat/lib``
+##     (CVE-2026-154165). Left out: ``expat/doc/reference.html``
+##     (documentation). Behaviour change: ``XML_Parse`` and
+##     ``XML_ParseBuffer`` fail with ``XML_ERROR_NOT_SAFE_TO_START`` when
+##     another parser sharing the DTD is busy; an external parameter-entity
+##     handler that leaves the shared DTD state changed yields
+##     ``XML_ERROR_EXTERNAL_ENTITY_HANDLING``; and a nested ``<!ELEMENT`` is
+##     a syntax error.
+##   * ``12-expat-pr1531-d1ad6236463e-tests.patch``: libexpat PR 1531's
+##     ``expat/tests`` hunks (a test of ``XML_ErrorString`` for every
+##     error code).
+##   * ``13-expat-pr1558-c50efcc773af-tests-reanchored.patch``: libexpat
+##     PR 1558's two new tests and their registrations, added lines as
+##     upstream's, context from this tree. Left out: upstream's hunks
+##     renaming ``test_props_hash_salt_refused_after_parsing_finished``, a
+##     test a later master commit added and 2.11.0 does not have.
+##   * ``14-expat-pr1575-d2fde09e5503-tests-reanchored.patch``: libexpat
+##     PR 1575's test hunks (the ``XML_ErrorString`` loop bound and three
+##     new tests), added and removed lines as upstream's; the registration
+##     hunk's context is this tree's (upstream's includes the test 13
+##     leaves out).
 ##
-## The library hunks of all six merges (01-05, 07) are byte-identical to
-## upstream and apply to 2.11.0 with exact context; only their line
+## The library hunks of all ten merges (01-05, 07-11) are byte-identical
+## to upstream and apply to 2.11.0 with exact context; only their line
 ## offsets differ, because the merges' parents are later master commits.
+##
+## ABI: 11 appends ``XML_ERROR_NOT_SAFE_TO_START`` to ``enum XML_Error``,
+## after ``XML_ERROR_NOT_STARTED``; the existing values are unchanged, so
+## the change is additive (upstream marks the value "Added in 2.12.0").
+## The soname stays ``libexpat.so.1``.
 ## The configure step runs ``patches/apply-upstream-fixes.sh`` before
 ## ``./configure``. It fails closed: each patch and
 ## ``patches/post-checks.tsv`` must match its pinned sha256; every file the
 ## patches touch must be byte-identical to 2.11.0 (or to the pinned
 ## patched result, when the step re-runs on a tree it already patched;
 ## then nothing is applied twice); each post-check line in
-## ``post-checks.tsv`` (lines the patches add, at least one per patch and
-## one in each library hunk that carries the fix itself, with their
-## counts in 2.11.0 and after patching) must occur exactly its 2.11.0
+## ``post-checks.tsv`` (lines the patches add, with their counts in
+## 2.11.0 and after patching: at least one per patch; the parsing
+## hunks of 04 (storeAtts and defineAttribute) and 05 (doContent and
+## internalEntityProcessor); the subparser refusals of 10; and one in
+## every library hunk of 11) must occur exactly its 2.11.0
 ## count beforehand; every hunk must apply (``git apply``, no fuzz, run
 ## without inherited git repository or configuration variables and with
 ## discovery stopped above the source tree); and after patching every
@@ -165,7 +212,7 @@
 ##
 ## Drop the whole set (``patches/``, the ``srcPatches`` entry and
 ## ``ExpatUpstreamFixesBase``) at the first expat release that contains
-## all six merges.
+## all ten merges.
 ##
 ## CVE-2026-137951 needs a build with both ``XML_UNICODE`` and
 ## ``XML_GE == 0``, and CVE-2026-139881 needs the ``/dev/urandom`` reader
