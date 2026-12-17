@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 23
+    check UpstreamPatches.len == 24
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -426,6 +426,10 @@ suite "glibcSource — from-source recipe smoke test":
        "93816c09e29f356e0ad2871a487f0ae8e0582445",
        "2a605083deb2c26e93b3be9943f5139e932c9f96",
        "posix/tst-regcomp-bracket-free.c"),
+      ("glibc-2.42-glob-allocation-failure.patch", "GLIBC-SA-2026-0032",
+       "cf16a6933ca5cb55928fe39cd3d50530a7a7237f",
+       "b21dfcc4121b9a1b46e6f3cdafa6994824ed6fb0",
+       "posix/tst-glob-nospace.c"),
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry
@@ -446,7 +450,8 @@ suite "glibcSource — from-source recipe smoke test":
     # Release-branch NEWS and Makefile context is not in the 2.42 tarball.
     check "diff --git a/NEWS" notin uhc
     check "diff --git a/iconvdata/Makefile" notin uhc
-    # Every post-check line is one the patch adds.
+    # Every post-check line is one the patch adds (or, for removedLines,
+    # one it removes).
     for patch in UpstreamPatches:
       let text = readFile(recipeDir / patch.file)
       for (file, line) in patch.addedLines:
@@ -456,6 +461,13 @@ suite "glibcSource — from-source recipe smoke test":
           if patchLine.startsWith("+") and line in patchLine:
             added = true
         check added
+      for (file, line) in patch.removedLines:
+        check ("diff --git a/" & file & " ") in text
+        var removed = false
+        for patchLine in text.splitLines():
+          if patchLine.startsWith("-") and line in patchLine:
+            removed = true
+        check removed
 
   when defined(reproProviderMode):
     proc patchPrefix(): string =
@@ -524,6 +536,9 @@ suite "glibcSource — from-source recipe smoke test":
         for (file, line) in patch.addedLines:
           if line notin readFile(root / "src" / file):
             return false
+        for (file, line) in patch.removedLines:
+          if line in readFile(root / "src" / file):
+            return false
       fileExists(root / "src" / "intl" / "tst-gettext-path-traversal.c") and
         fileExists(root / "src" / "intl" /
           "tst-gettext-output-charset-secure.c") and
@@ -537,7 +552,8 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "resolv" / "tst-ns_sprintrr.c") and
         fileExists(root / "src" / "posix" / "tst-regexec-regs-free.c") and
         fileExists(root / "src" / "resolv" / "tst-resolv-noaaaa-truncated.c") and
-        fileExists(root / "src" / "iconvdata" / "tst-jisx0213-progress.c")
+        fileExists(root / "src" / "iconvdata" / "tst-jisx0213-progress.c") and
+        fileExists(root / "src" / "posix" / "tst-glob-nospace.c")
 
     proc gitInit(dir: string) =
       createDir(dir)

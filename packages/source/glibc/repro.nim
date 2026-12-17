@@ -226,6 +226,12 @@
 ##     93816c09e29f356e0ad2871a487f0ae8e0582445 (cherry-pick of master
 ##     2a605083deb2c26e93b3be9943f5139e932c9f96), with its extension of the
 ##     registered test posix/tst-regcomp-bracket-free.c.
+##   * ``glibc-2.42-glob-allocation-failure.patch`` -- GLIBC-SA-2026-0032
+##     (CVE-2026-126765, glibc bug 34993): glob result handling when an
+##     allocation fails. Commit cf16a6933ca5cb55928fe39cd3d50530a7a7237f
+##     (cherry-pick of master b21dfcc4121b9a1b46e6f3cdafa6994824ed6fb0),
+##     with its test posix/tst-glob-nospace.c, which its Makefile hunk
+##     registers; its NEWS hunk is left out (release-branch context).
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -233,8 +239,8 @@
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
-## listed above (GLIBC-SA-2026-0028). Each applies with full context (some
-## at a line offset, none with fuzz).
+## listed above (GLIBC-SA-2026-0028 and -0032). Each applies with full
+## context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -261,16 +267,14 @@
 ##         7414631f8aec8b9cee1a8311506e1fdcd9b94c0d
 ##       - GLIBC-SA-2026-0014 (CVE-2026-6368): commit
 ##         8be3551ccb4e17e93ad82152de56d2c90de21f97
-##       - GLIBC-SA-2026-0032 (CVE-2026-126765): commit
-##         cf16a6933ca5cb55928fe39cd3d50530a7a7237f
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
 ##     fix commit e39d4ded3f28903fd2a504da8dfd136bcd285477) affects POWER8
 ##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42;
 ##     GLIBC-SA-2026-0008 (CVE-2026-5358) was rejected upstream.
 ##
 ## Each patch file keeps upstream's author and Signed-off-by, Reviewed-by,
-## Suggested-by, Reported-by, Co-authored-by and Assisted-by trailers in
-## its header.
+## Tested-by, Suggested-by, Reported-by, Co-authored-by and Assisted-by
+## trailers in its header.
 ##
 ## ## How the fixes were checked
 ##
@@ -356,10 +360,11 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch (GLIBC-SA-2026-0028): after the build, outside the
-##     recipe, upstream's tests for these fixes are run from the build tree
-##     one at a time with glibc's ``make test t=<subdir>/<test>``:
-##     posix/tst-regcomp-bracket-free. Each passes on this build.
+##   * Third batch (GLIBC-SA-2026-0028 and -0032): after the build, outside
+##     the recipe, upstream's tests for these fixes are run from the build
+##     tree one at a time with glibc's ``make test t=<subdir>/<test>``:
+##     posix/tst-regcomp-bracket-free and posix/tst-glob-nospace. Each
+##     passes on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -619,6 +624,13 @@ const
       addedLines: @[
         ("posix/regcomp.c", "if (new_array_start != NULL)"),
         ("posix/regex_internal.c", "if (new_eclosures != NULL)")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-glob-allocation-failure.patch",
+      sha256: "466476c6e5ef7efdc31ee2406458ad1f5c7a7417e2d3420c603c9ddb8d16b18d",
+      addedLines: @[
+        ("posix/glob.c",
+         "original ones after them, so the caller can free all of them with")],
+      removedLines: @[("posix/glob.c", "free (array[--i]);")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
