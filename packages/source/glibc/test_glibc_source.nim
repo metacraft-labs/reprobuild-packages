@@ -245,7 +245,7 @@ suite "glibcSource — from-source recipe smoke test":
       "postConfigureCommands = @[\"mkdir -p elf\"]")
 
   test "upstream patches are the recorded upstream fixes":
-    check UpstreamPatches.len == 27
+    check UpstreamPatches.len == 28
     for patch in UpstreamPatches:
       check fileSha256(recipeDir / patch.file) == patch.sha256
     let language = readFile(recipeDir / UpstreamPatches[0].file)
@@ -442,6 +442,10 @@ suite "glibcSource — from-source recipe smoke test":
        "8be3551ccb4e17e93ad82152de56d2c90de21f97",
        "e2cefe16c37a617df9f11407cb00a272a6098823",
        "posix/tst-wordexp-append.c"),
+      ("glibc-2.42-ungetwc-wide-stream.patch", "GLIBC-SA-2026-0010",
+       "b4bca35ab9e76890504c4dbdd5eaf15a93514580",
+       "ef3bfb5f910011f3780cb06aa47e730035f53285",
+       "libio/bug-wgenops-bz33998.c"),
     ]
     for i, entry in batch3:
       let (name, advisory, release, master, testFile) = entry
@@ -593,7 +597,8 @@ suite "glibcSource — from-source recipe smoke test":
         fileExists(root / "src" / "posix" / "tst-glob-nospace.c") and
         fileExists(root / "src" / "posix" / "tst-wordexp-reuse.c") and
         fileExists(root / "src" / "posix" / "tst-wordexp-tilde.c") and
-        fileExists(root / "src" / "posix" / "tst-wordexp-append.c")
+        fileExists(root / "src" / "posix" / "tst-wordexp-append.c") and
+        fileExists(root / "src" / "libio" / "bug-wgenops-bz33998.c")
 
     proc gitInit(dir: string) =
       createDir(dir)

@@ -254,6 +254,12 @@
 ##     posix/tst-wordexp-append.c, which its Makefile hunk registers. The
 ##     three wordexp patches apply in release-branch order; this one's
 ##     Makefile hunk needs the line the GLIBC-SA-2026-0003 patch adds.
+##   * ``glibc-2.42-ungetwc-wide-stream.patch`` -- GLIBC-SA-2026-0010
+##     (CVE-2026-5928, glibc bug 33998): ungetwc uses the wide-character
+##     read buffer. Commit b4bca35ab9e76890504c4dbdd5eaf15a93514580
+##     (cherry-pick of master ef3bfb5f910011f3780cb06aa47e730035f53285),
+##     with its test libio/bug-wgenops-bz33998.c, which its Makefile hunk
+##     registers.
 ##
 ## Apply order: the seven patches listed first, then GLIBC-SA-2026-0001,
 ## -0009, -0018, -0015 and -0027 in the order of their commits on
@@ -261,8 +267,8 @@
 ## GLIBC-SA-2026-0011 with its prerequisites and then GLIBC-SA-2026-0012
 ## with its test, then the second batch (GLIBC-SA-2026-0034, -0037, -0019,
 ## -0020 and their test, -0021, -0016), then the third batch in the order
-## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013 and -0014). Each
-## applies with full context (some at a line offset, none with fuzz).
+## listed above (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014 and -0010).
+## Each applies with full context (some at a line offset, none with fuzz).
 ##
 ## glibc's test suite does not run in this recipe, so none of the upstream
 ## tests above runs here.
@@ -281,8 +287,6 @@
 ##         426378547e6ddead92f28f5558a124eb0821d2f9
 ##       - GLIBC-SA-2026-0007 (CVE-2026-4046): commit
 ##         f13c1bb0f97fbc12a6ba1ab5669ce561ea32b80a
-##       - GLIBC-SA-2026-0010 (CVE-2026-5928): commit
-##         b4bca35ab9e76890504c4dbdd5eaf15a93514580
 ##   * Not applicable to this recipe: GLIBC-SA-2026-0024 (CVE-2026-97399,
 ##     fix commit e39d4ded3f28903fd2a504da8dfd136bcd285477) affects POWER8
 ##     only; GLIBC-SA-2026-0004 and -0026 do not affect glibc 2.42;
@@ -376,13 +380,13 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013 and -0014):
-##     after the build, outside the recipe, upstream's tests for these fixes
-##     are run from the build tree one at a time with glibc's ``make test
-##     t=<subdir>/<test>``: posix/tst-regcomp-bracket-free,
+##   * Third batch (GLIBC-SA-2026-0028, -0032, -0003, -0013, -0014 and
+##     -0010): after the build, outside the recipe, upstream's tests for
+##     these fixes are run from the build tree one at a time with glibc's
+##     ``make test t=<subdir>/<test>``: posix/tst-regcomp-bracket-free,
 ##     posix/tst-glob-nospace, posix/tst-wordexp-reuse,
-##     posix/tst-wordexp-tilde and posix/tst-wordexp-append. Each passes on
-##     this build.
+##     posix/tst-wordexp-tilde, posix/tst-wordexp-append and
+##     libio/bug-wgenops-bz33998. Each passes on this build.
 ##   * RES_NOAAAA (GLIBC-SA-2026-0037) and nscd (GLIBC-SA-2026-0016): not
 ##     checked at run time; the first needs a DNS server that sends
 ##     crafted responses (upstream's test uses glibc's resolver test
@@ -663,6 +667,12 @@ const
       file: "patches/glibc-2.42-wordexp-append.patch",
       sha256: "85a3b99a43ddc570450504dce232ae5e27edcb06931038be87e02ed747981be3",
       addedLines: @[("posix/wordexp.c", "char **saved_wordv = NULL;")]),
+    UpstreamPatch(
+      file: "patches/glibc-2.42-ungetwc-wide-stream.patch",
+      sha256: "7fbfb05fb6c07a9c0bf756e28c9bad0fe219ce1bbbdb950978fce3a85a04e961",
+      addedLines: @[
+        ("libio/wgenops.c",
+         "&& (wint_t) fp->_wide_data->_IO_read_ptr[-1] == c)")]),
   ]
 
 proc shellSingleQuoted(text: string): string =
