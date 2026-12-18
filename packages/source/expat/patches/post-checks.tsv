@@ -13,6 +13,7 @@
 10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	typedef struct parser_plus_links ParserPlusLinks;
 10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	      || parser->m_subParsers)
 10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	  if (isCalledFromInsideHandler(parser) || parser->m_subParsers)
+10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	    parserFree(parser, /*unregisterFromParent=*/! registrationFailed);
 11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	  const size_t scaffLevelBackup = parser->m_dtd->scaffLevel;
 11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	3	        if (dtd->scaffLevel == 0)
 11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	2	      parser->m_errorCode = XML_ERROR_NOT_SAFE_TO_START;

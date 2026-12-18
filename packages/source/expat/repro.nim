@@ -176,7 +176,8 @@
 ##     PR 1558's two new tests and their registrations, added lines as
 ##     upstream's, context from this tree. Left out: upstream's hunks
 ##     renaming ``test_props_hash_salt_refused_after_parsing_finished``, a
-##     test a later master commit added and 2.11.0 does not have.
+##     test libexpat PR 1555 (merge 33aca750) added and 2.11.0 does not
+##     have.
 ##   * ``14-expat-pr1575-d2fde09e5503-tests-reanchored.patch``: libexpat
 ##     PR 1575's test hunks (the ``XML_ErrorString`` loop bound and three
 ##     new tests), added and removed lines as upstream's; the registration
@@ -200,7 +201,8 @@
 ## ``post-checks.tsv`` (lines the patches add, with their counts in
 ## 2.11.0 and after patching: at least one per patch; the parsing
 ## hunks of 04 (storeAtts and defineAttribute) and 05 (doContent and
-## internalEntityProcessor); the subparser refusals of 10; and one in
+## internalEntityProcessor); the subparser refusals and the
+## out-of-memory ``parserFree`` call of 10; and one in
 ## every library hunk of 11) must occur exactly its 2.11.0
 ## count beforehand; every hunk must apply (``git apply``, no fuzz, run
 ## without inherited git repository or configuration variables and with

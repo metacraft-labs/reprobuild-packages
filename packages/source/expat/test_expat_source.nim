@@ -146,6 +146,9 @@ suite "expatSource — from-source recipe smoke test":
     check ".github/workflows/mingw-clang.yml" in recipe
     check "expat/doc/reference.html" in recipe
     check "test_props_hash_salt_refused_after_parsing_finished" in recipe
+    # The left-out rename names the libexpat PR that added that test.
+    check "test libexpat PR 1555 (merge 33aca750) added" in
+      recipe.replace("\r\n", "\n").replace("\n##     ", " ")
     # CVE-2026-154165 is carried now, with the ABI and behaviour notes.
     check "not yet carried" notin recipe
     check "CVE-2026-154165" in recipe
@@ -210,6 +213,8 @@ suite "expatSource — from-source recipe smoke test":
           "      || parser->m_subParsers)",
         "10-expat-pr1582-91590ace724e.patch\tlib/xmlparse.c\t0\t1\t" &
           "  if (isCalledFromInsideHandler(parser) || parser->m_subParsers)",
+        "10-expat-pr1582-91590ace724e.patch\tlib/xmlparse.c\t0\t1\t" &
+          "    parserFree(parser, /*unregisterFromParent=*/! registrationFailed);",
         "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t3\t" &
           "        if (dtd->scaffLevel == 0)",
         "11-expat-pr1575-d2fde09e5503.patch\tlib/xmlparse.c\t0\t2\t" &

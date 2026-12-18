@@ -47,7 +47,7 @@ ca165d55266fcd388ffb2834a2ab5f37c1bc29ea7c3f60ccf30ea7ba871f9de9  11-expat-pr157
 11d9721a73c7fda0a85256f715643234363686c4994e596ff9f8b95e2f9c166c  13-expat-pr1558-c50efcc773af-tests-reanchored.patch
 e19d87f6177ed4e08294653fd1cbfa4fea63dcd888e822b9ac902e0665b9ced9  14-expat-pr1575-d2fde09e5503-tests-reanchored.patch
 '
-post_checks_sha=c35c573bb5f5b683aed90625c913b3ef10cada8740b0e40c645355e8ecb8ebce
+post_checks_sha=9e5c47b57a31be232ab0bc8870e9333d3ced51ce059eb41a4bd3ec59d1d4fc86
 
 # Files the patches touch: expat 2.11.0 sha256, patched sha256, path.
 file_list='
