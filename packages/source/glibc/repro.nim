@@ -395,26 +395,26 @@
 ##     tst-resolv-res_init-skeleton cases (a 244-character entry after
 ##     example.com, and a 256-character first entry). This build returns
 ##     0; the unpatched library does not complete.
-##   * Third batch, RES_NOAAAA (GLIBC-SA-2026-0037), the JISX0213 decoders
-##     (GLIBC-SA-2026-0019, -0020), UHC (GLIBC-SA-2026-0029) and
-##     IBM1390/IBM1399 (GLIBC-SA-2026-0031): after the build, outside the
-##     recipe, upstream's tests for these fixes are run from the build tree
-##     one at a time with glibc's ``make test t=<subdir>/<test>``
-##     (tst-wordexp-tilde in glibc's test container, whose root is prepared
-##     first): posix/tst-regcomp-bracket-free, posix/tst-glob-nospace,
-##     posix/tst-wordexp-reuse, posix/tst-wordexp-tilde,
-##     posix/tst-wordexp-append, libio/bug-wgenops-bz33998,
-##     resolv/tst-resolv-network, resolv/tst-resolv-dns-section,
-##     resolv/tst-resolv-invalid-ptr, iconvdata/tst-bug33980,
-##     iconvdata/tst-jisx0213-progress, iconvdata/tst-iconv-ibm1390,
-##     iconvdata/tst-bug35016 and resolv/tst-resolv-noaaaa-truncated. Each
-##     passes on this build. The same test binaries run against an unpatched
-##     glibc 2.42 (nixpkgs 2.42-47; tst-wordexp-tilde again in the test
-##     container) all fail: tst-regcomp-bracket-free, tst-glob-nospace,
-##     tst-wordexp-reuse, tst-wordexp-tilde, tst-wordexp-append,
-##     tst-bug33980, tst-iconv-ibm1390 and tst-bug35016 stop with a signal
-##     (an abort or a segmentation fault), and the other six report failed
-##     checks.
+##   * Upstream tests for the third batch and for the RES_NOAAAA
+##     (GLIBC-SA-2026-0037), JISX0213 (GLIBC-SA-2026-0019, -0020), UHC
+##     (GLIBC-SA-2026-0029) and IBM1390/IBM1399 (GLIBC-SA-2026-0031) fixes:
+##     after the build, outside the recipe, upstream's tests for these fixes
+##     are run from the build tree one at a time with glibc's ``make test
+##     t=<subdir>/<test>`` (tst-wordexp-tilde in glibc's test container,
+##     whose root is prepared first): posix/tst-regcomp-bracket-free,
+##     posix/tst-glob-nospace, posix/tst-wordexp-reuse,
+##     posix/tst-wordexp-tilde, posix/tst-wordexp-append,
+##     libio/bug-wgenops-bz33998, resolv/tst-resolv-network,
+##     resolv/tst-resolv-dns-section, resolv/tst-resolv-invalid-ptr,
+##     iconvdata/tst-bug33980, iconvdata/tst-jisx0213-progress,
+##     iconvdata/tst-iconv-ibm1390, iconvdata/tst-bug35016 and
+##     resolv/tst-resolv-noaaaa-truncated. Each passes on this build. The
+##     same test binaries run against an unpatched glibc 2.42 (nixpkgs
+##     2.42-47; tst-wordexp-tilde again in the test container) all fail:
+##     tst-regcomp-bracket-free, tst-glob-nospace, tst-wordexp-reuse,
+##     tst-wordexp-tilde, tst-wordexp-append, tst-bug33980,
+##     tst-iconv-ibm1390 and tst-bug35016 stop with a signal (an abort or a
+##     segmentation fault), and the other six report failed checks.
 ##   * nscd (GLIBC-SA-2026-0016): not checked at run time; that needs a
 ##     running nscd, so only the presence of the fix is checked.
 ##   * ns_sprintrrf (GLIBC-SA-2026-0011, -0012): not checked at run time;
@@ -582,9 +582,7 @@ const
     UpstreamPatch(
       file: "patches/glibc-2.42-scanf-mc-allocation.patch",
       sha256: "bc9073cd72733aba5f8c0e566adc2d6096ec7f76a3275e3e9d014f64522541bd",
-      addedLines: @[
-        ("stdio-common/vfscanf-internal.c",
-         "= strsize + (strsize >= width ? width : strsize);")],
+      # The fix's line, in each of its three hunks.
       countedLines: @[
         ("stdio-common/vfscanf-internal.c",
          "= strsize + (strsize >= width ? width : strsize);", 3)]),
@@ -627,6 +625,8 @@ const
       sha256: "0c71be8b11bb2dee49a971dfa0cbbb43b7854e4b03448e6484311f324cf4b69a",
       addedLines: @[
         ("include/resolv.h", "extern const struct res_sym __p_class_syms[];"),
+        # 509d819c's last ns_print.c hunk (the RR format error comment).
+        ("resolv/ns_print.c", "comment = \" ; RR format error\";"),
         # The fix itself only removes code; git apply takes the patch as a
         # whole, so a line an earlier commit in it adds shows it applied.
         ("resolv/ns_print.c",
@@ -666,13 +666,17 @@ const
       sha256: "37920982888e5b51790035a57936e1bc21a683a43235be3984c2f5de4a0a800d",
       addedLines: @[
         ("iconvdata/shift_jisx0213.c",
-         "/* There was a pending character.  Clear it.  */")]),
+         "/* There was a pending character.  Clear it.  */")],
+      # The fix's own line also occurs twice before the patch.
+      countedLines: @[("iconvdata/shift_jisx0213.c", "*statep = 0;", 3)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-euc-jisx0213-pending.patch",
       sha256: "38c4b6e839ffea323e9cdc385fad13f5dbc2fb6f0c6704a53c90960097e58eb0",
       addedLines: @[
         ("iconvdata/euc-jisx0213.c",
-         "/* There was a pending character.  Clear it.  */")]),
+         "/* There was a pending character.  Clear it.  */")],
+      # The fix's own line also occurs twice before the patch.
+      countedLines: @[("iconvdata/euc-jisx0213.c", "*statep = 0;", 3)]),
     UpstreamPatch(
       file: "patches/glibc-2.42-resolv-search-truncation.patch",
       sha256: "d88db1fdb9c6ad8042c5ecfb58b6a654a69d6dd52deed85c2db34f3e94305167",
