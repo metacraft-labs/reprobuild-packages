@@ -1,9 +1,8 @@
 ## Focused interface and graph-shape tests for the GLib source recipe.
 
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 when defined(reproProviderMode):
-  import std/os
   import repro_core
 import repro_project_dsl
 
@@ -128,3 +127,21 @@ suite "glib2Source source recipe":
       check "\"" & usrLib & "/libglib\"-*" & libraryExtension in script
       check "\"" & usrLib64 & "/libglib\"-*" & libraryExtension in script
       check "no library candidate for libGlib2" in script
+
+  test "routes libffi to its source recipe":
+    let path = currentSourcePath.parentDir / "repro-tool-provisioning.toml"
+    check fileExists(path)
+    let config = readFile(path)
+    var table = ""
+    var entries: seq[string] = @[]
+    for raw in config.splitLines():
+      let line = raw.strip()
+      if line.len == 0 or line.startsWith("#"): continue
+      if line.startsWith("["):
+        table = line
+      else:
+        entries.add(table & " " & line)
+    # The engine refuses the file without its schema key.
+    check entries == @[
+      " schema = \"reprobuild.project.tool-provisioning.v1\"",
+      "[tool-provisioning.overrides] libffi = \"from-source\""]
