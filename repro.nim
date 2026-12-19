@@ -168,6 +168,14 @@ package reprobuildPackages:
       elif name == "test-python3-with-modules-source":
         appendRegisteredActionToolIdentityRefs(executed.id,
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
+      elif name == "test-gmp-source":
+        # Runs the configure fix against fixture scripts.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "sed", "grep"])
+      elif name == "test-glibc-source":
+        # Runs the upstream patch commands against fixture trees.
+        appendRegisteredActionToolIdentityRefs(executed.id,
+          ["sh", "sha256sum", "git", "env", "dirname", "grep"])
       elif name == "test-gobject-introspection-source":
         appendRegisteredActionToolIdentityRefs(executed.id, ["sh", "sed", "chmod"])
       elif integration:
@@ -259,6 +267,22 @@ package reprobuildPackages:
     let lintInterfacesTestRun = lintInterfacesTest.testBinary.run(
       actionId = "packages.test-lint-tool-interfaces",
       after = @[lintInterfacesTest.action],
+      registerImplicitName = false,
+      cacheable = false)
+
+    ## The file-transfer tools' release-archive slices (croc, miniserve,
+    ## dufs), held to one identity shape, and croc to a release with
+    ## upstream's fixes for received files.
+    let transferInterfacesTest = buildNimUnittest.build(
+      source = "tests/test_transfer_tool_interfaces.nim",
+      binary = "build" / "test-bin" / ("build-test-transfer-tool-interfaces" & ExeExt),
+      actionId = "packages.build.transfer-tool-interfaces",
+      defines = @["reproProviderMode"],
+      extraInputs = @["config.nims"])
+    appendRegisteredActionToolIdentityRefs(transferInterfacesTest.action.id, ["gcc"])
+    let transferInterfacesTestRun = transferInterfacesTest.testBinary.run(
+      actionId = "packages.test-transfer-tool-interfaces",
+      after = @[transferInterfacesTest.action],
       registerImplicitName = false,
       cacheable = false)
 
@@ -402,6 +426,7 @@ package reprobuildPackages:
     discard target("test-platform-coverage", coverageTestRun)
     discard target("test-everyday-coverage", everydayCoverageTestRun)
     discard target("test-lint-tool-interfaces", lintInterfacesTestRun)
+    discard target("test-transfer-tool-interfaces", transferInterfacesTestRun)
     discard target("test-macos-app-contributions", macosAppsTestRun)
     discard target("test-catalog-entries-place-completion",
       completionEntriesTestRun)
@@ -410,7 +435,8 @@ package reprobuildPackages:
     discard collect("test-source-integration", actions = integrationTests)
     discard collect("test", actions =
       @[catalogTests, ciWorkflowTests, inventoryTests, graphTestRun, tierTestRun,
-        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun, completionEntriesTestRun,
+        coverageTestRun, everydayCoverageTestRun, lintInterfacesTestRun,
+        transferInterfacesTestRun, completionEntriesTestRun,
         macosAppsTestRun, treeSitterTestRun, treeSitterGenerationTestRun, rustupTestRun,
         configNimsTestRun] & generatorTestRuns &
         sourceTests)

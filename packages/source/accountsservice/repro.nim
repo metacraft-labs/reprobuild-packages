@@ -40,6 +40,7 @@ package accountsserviceSource:
         "sed -i 's|^    VERSION_FROM_DIR_NAME=.*|    VERSION_FROM_DIR_NAME=23.13.9|' src/generate-version.sh",
         "mv src/data/org.freedesktop.accounts.policy.in src/data/org.freedesktop.accounts.policy",
         "sed -i \"s/input: policy + '.in'/input: policy/\" src/data/meson.build",
+        "sed -i \"/^subdir('tests')$/d\" src/meson.build",
       ]
       let pkg = meson_package(srcDir = "./src", configureOptions = @[
         "admin_group=wheel",

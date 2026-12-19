@@ -35,6 +35,9 @@ package p11KitSource:
         "nls=false",
         "test=false",
         "post_install_test=false",
+      ], srcPatches = @[
+        "cp src/subprojects/pkcs11-json/generated/pkcs11.json src/pkcs11.json",
+        "sed -i \"s|pkcs11_json_project = subproject('pkcs11-json')|# inlined pkcs11-json|; s|pkcs11_json_gen = pkcs11_json_project.get_variable('pkcs11_json_gen')|pkcs11_json_gen = generator(find_program('cp'), output: '@BASENAME@.json', arguments: [meson.project_source_root() / 'pkcs11.json', '@OUTPUT@'])|\" src/meson.build",
       ])
       discard pkg.library("libP11Kit")
     finally:

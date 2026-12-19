@@ -124,6 +124,7 @@ package gtk4Source:
     "meson >=1.2"
     "ninja >=1.10"
     "gcc >=11"
+    "pkg-config"
     ## python3 runs gtk4's meson build scripts + the icon-cache
     ## generator + the GResource bundler.
     "python3-with-modules"

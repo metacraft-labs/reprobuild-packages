@@ -1,4 +1,4 @@
-import std/[sequtils, strutils, unittest]
+import std/[os, sequtils, strutils, unittest]
 
 import repro_project_dsl
 
@@ -95,3 +95,21 @@ suite "glib2IntrospectionSource from-source recipe":
     check artifacts.allIt(it.kind == dakExecutable)
     check artifacts.anyIt(it.artifactName == "gio")
     check artifacts.anyIt(it.artifactName == "glib2Introspection")
+
+  test "routes libffi to its source recipe":
+    let path = currentSourcePath.parentDir / "repro-tool-provisioning.toml"
+    check fileExists(path)
+    let config = readFile(path)
+    var table = ""
+    var entries: seq[string] = @[]
+    for raw in config.splitLines():
+      let line = raw.strip()
+      if line.len == 0 or line.startsWith("#"): continue
+      if line.startsWith("["):
+        table = line
+      else:
+        entries.add(table & " " & line)
+    # The engine refuses the file without its schema key.
+    check entries == @[
+      " schema = \"reprobuild.project.tool-provisioning.v1\"",
+      "[tool-provisioning.overrides] libffi = \"from-source\""]

@@ -198,6 +198,7 @@ package mutterSource:
     ## gcc is the host C toolchain — mutter is C11 with light use of
     ## GLib-style autoconf macros via meson's gnome module.
     "gcc >=11"
+    "pkg-config"
     ## M9.R.15e.6 — gettext provides ``msgfmt`` (consumed by mutter's
     ## ``src/data/meson.build:1`` to compile the .po translation
     ## catalogs into .mo binaries). Without it meson setup short-fails:
@@ -440,6 +441,10 @@ package mutterSource:
           ("CPPFLAGS", cppFlags),
           ("GI_GIR_PATH", girPath),
           ("XDG_DATA_DIRS", dataDirs),
+        ],
+        srcPatches = @[
+          "cp -r src/subprojects/gvdb/gvdb src/gvdb",
+          "sed -i \"s|^gvdb_dep = dependency('gvdb')$|gvdb_dep = declare_dependency(sources: files('gvdb/gvdb-builder.c', 'gvdb/gvdb-reader.c'), include_directories: include_directories('.'))|\" src/meson.build",
         ])
       discard pkg.library("libMutter")
       discard pkg.executable("mutterBin")

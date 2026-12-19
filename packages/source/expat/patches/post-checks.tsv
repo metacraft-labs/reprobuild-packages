@@ -1,0 +1,31 @@
+01-expat-pr1534-e263ba0223b8.patch	lib/xmlparse.c	0	1	  const XML_Char entity_end[] = {ASCII_SEMI, '\0'};
+02-expat-pr1537-ae1ada35c871.patch	lib/xmlparse.c	0	1	  if (isId && ! type->idAtt && ! attId->xmlns)
+03-expat-pr1542-506dc1424afc.patch	lib/random_dev_urandom.c	0	1	  } while (! success && (bytesWrittenMore > 0 || errno == EINTR));
+04-expat-pr1535-d6febd894fd9.patch	lib/xmlparse.c	0	1	    type->valueDefaultIndex[type->nValueDefaultIndex++] = type->nDefaultAtts;
+04-expat-pr1535-d6febd894fd9.patch	lib/xmlparse.c	0	1	  for (size_t i = 0; i < elementType->nValueDefaultIndex; i++) {
+05-expat-pr1545-c878885fe8fb.patch	lib/entities.h	0	1	  bool insideCdata;
+05-expat-pr1545-c878885fe8fb.patch	lib/xmlparse.c	0	1	          openEntity->entity->insideCdata = true;
+05-expat-pr1545-c878885fe8fb.patch	lib/xmlparse.c	0	1	      if (entity->insideCdata) {
+06-expat-pr1545-c878885fe8fb-tests-reanchored.patch	tests/misc_tests.c	0	1	START_TEST(test_misc_cdata_entity_suspend_wellformed) {
+07-expat-pr1543-ed7fd9b9f5f6.patch	lib/xmlparse.c	0	1	  const bool usableSalt = (hash_salt != 0); // to remain backwards compatible
+08-expat-pr1531-d1ad6236463e.patch	lib/expat.h	0	1	   * test `test_misc_error_string_known_codes` in sync. */
+09-expat-pr1558-c50efcc773af.patch	lib/xmlparse.c	0	1	    // Prevent a crash at the cost of leaking memory (by not freeing the
+10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	typedef struct parser_plus_links ParserPlusLinks;
+10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	      || parser->m_subParsers)
+10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	  if (isCalledFromInsideHandler(parser) || parser->m_subParsers)
+10-expat-pr1582-91590ace724e.patch	lib/xmlparse.c	0	1	    parserFree(parser, /*unregisterFromParent=*/! registrationFailed);
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	  const size_t scaffLevelBackup = parser->m_dtd->scaffLevel;
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	3	        if (dtd->scaffLevel == 0)
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	2	      parser->m_errorCode = XML_ERROR_NOT_SAFE_TO_START;
+11-expat-pr1575-d2fde09e5503.patch	lib/expat.h	0	1	  XML_ERROR_NOT_SAFE_TO_START,
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	isAnyParserSharingTheDtdBusy(XML_Parser givenParser) {
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	    return XML_L("parser not safe to start");
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	            = callExternalEntityRefHandler(parser, context, entity);
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	3	              = callExternalEntityRefHandler(parser, /*context=*/NULL, entity);
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	      // NOTE: `<!ELEMENT ...>` does not nest
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	          if (! handleDefault && dtd->scaffCount > 0) {
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	            const int status = callExternalEntityRefHandler(
+11-expat-pr1575-d2fde09e5503.patch	lib/xmlparse.c	0	1	  assert(dtd->scaffCount > 0);
+12-expat-pr1531-d1ad6236463e-tests.patch	tests/misc_tests.c	0	1	START_TEST(test_misc_error_string_known_codes) {
+13-expat-pr1558-c50efcc773af-tests-reanchored.patch	tests/misc_tests.c	0	1	START_TEST(test_misc_reset_parent_with_subparsers) {
+14-expat-pr1575-d2fde09e5503-tests-reanchored.patch	tests/misc_tests.c	0	1	  tcase_add_test(tc_misc, test_misc_shared_dtd_robustness_linear);

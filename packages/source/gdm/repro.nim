@@ -194,6 +194,7 @@ package gdmSource:
     "meson >=1.0"
     "ninja >=1.10"
     "gcc >=11"
+    "pkg-config"
     ## gettext provides ``msgfmt`` for the .po -> .mo catalog
     ## compilation (same idiom as mutter / gtk4 / glib2).
     "gettext"

@@ -19,6 +19,7 @@ package gsettingsDesktopSchemasSource:
   nativeBuildDeps:
     "meson >=1.0"
     "ninja >=1.10"
+    "gcc >=11"
     "pkg-config"
     "glib2 >=2.70"
     "gobject-introspection"

@@ -9,10 +9,13 @@
 ## python3-async-timeout python3-certifi python3-cloudscraper python3-isodate
 ## python3-jinja2 python3-markdown-it python3-pygments python3-dateutil
 ## python3-yaml python3-sniffio python3-typer python3-typing-extensions
-## python3-whitenoise` over `/usr` and runs `/usr/bin/python3 -m searx.webapp`
+## python3-whitenoise` over `/usr` and runs `/usr/bin/python3 -P -m searx.webapp`
 ## with this prefix's `lib/python3.13/site-packages` on `PYTHONPATH`
 ## (reprobuild-pm ReproOS-Add-On-Mode.md §8.3). Verified on a Raspberry Pi 2
 ## (Raspberry Pi OS trixie armhf) against Debian trixie's packages.
+## The launcher, `bin/searxng`, runs that interpreter as `python3 -P`, so it
+## requires Python 3.11 or newer and exits non-zero on an older one; it finds
+## this prefix from its own resolved path (see `SearxngLauncherLines`).
 ##
 ## What this prefix holds is what those distributions lack: the `searx`
 ## package itself (no distribution packages SearXNG), and the three
@@ -34,6 +37,8 @@
 ## import time and this is a tarball. Bump the commit, the date and the
 ## tarball hash together.
 
+import std/[sequtils, strutils]
+
 import repro_project_dsl
 
 const
@@ -44,6 +49,33 @@ const
   SearxngSourceSha256 =
     "bdf08984b48d9e6fd7e3eecf8a272aad7bd4ba911cee34e39b677c0ea1595154"
   SitePackages = "lib/python3.13/site-packages"
+  SearxngLauncherLines* = [
+    ## The lines of `bin/searxng`; none holds a single quote, as the install
+    ## action quotes each with them. The launcher resolves its own path with
+    ## `readlink -f`, through any symbolic links, and uses the prefix above
+    ## the `bin` directory it is installed in. It exits with status 127 when
+    ## it was started by a name without a `/`, when it does not resolve to a
+    ## file named `bin/searxng`, when the prefix is not an absolute path
+    ## free of `:`, or when it holds no `searx`. `PYTHONPATH` is the prefix's
+    ## site-packages followed by the caller's non-empty entries. The
+    ## launcher runs `python3 -P -m`, so it requires Python 3.11 or newer
+    ## (the add-on host's is CPython 3.13); an older interpreter rejects
+    ## `-P` and the launcher exits non-zero.
+    "#!/bin/sh",
+    "case $0 in */*) ;; *) exit 127 ;; esac",
+    "SEARXNG_SELF=$(readlink -f -- \"$0\") || exit 127",
+    "[ -f \"$SEARXNG_SELF\" ] || exit 127",
+    "case $SEARXNG_SELF in */bin/searxng) ;; *) exit 127 ;; esac",
+    "PREFIX=${SEARXNG_SELF%/bin/searxng}",
+    "case $PREFIX in *:*) exit 127 ;; /*) ;; *) exit 127 ;; esac",
+    "[ -d \"$PREFIX/" & SitePackages & "/searx\" ] || exit 127",
+    "[ \"$PREFIX/bin/searxng\" -ef \"$SEARXNG_SELF\" ] || exit 127",
+    "CALLER_PYTHONPATH=$(IFS=:; set -f; for e in ${PYTHONPATH-}; " &
+      "do [ -z \"$e\" ] || printf \":%s\" \"$e\"; done)",
+    "SEARXNG_PYTHONPATH=$PREFIX/" & SitePackages & "$CALLER_PYTHONPATH",
+    "case $SEARXNG_PYTHONPATH in \"\"|:*|*:|*::*) exit 127 ;; esac",
+    "PYTHONPATH=\"$SEARXNG_PYTHONPATH\" exec /usr/bin/python3 -P -m searx.webapp \"$@\"",
+  ]
 
 package searxngSource:
   versions:
@@ -80,10 +112,11 @@ package searxngSource:
       shell "test -f $out/" & SitePackages & "/msgspec/_core.cpython-313-arm-linux-gnueabihf.so"
       # The launcher runs the host's interpreter (inside an add-on unit that
       # is the bound closure's /usr/bin/python3) with this tree first on the
-      # path. Arguments pass through to `searx.webapp`.
-      shell "printf '#!/bin/sh\\nPREFIX=$(CDPATH= cd -- \"$(dirname -- \"$0\")/..\" && pwd)\\n" &
-        "PYTHONPATH=\"$PREFIX/" & SitePackages & "${PYTHONPATH:+:$PYTHONPATH}\" " &
-        "exec /usr/bin/python3 -m searx.webapp \"$@\"\\n' > $out/bin/searxng"
+      # path. Arguments pass through to `searx.webapp`. See
+      # `SearxngLauncherLines` for how it finds the tree.
+      shell "printf '%s\\n' " &
+        SearxngLauncherLines.mapIt("'" & it & "'").join(" ") &
+        " > $out/bin/searxng"
       shell "chmod +x $out/bin/searxng"
 
   runtimeDeps:
@@ -93,4 +126,5 @@ package searxngSource:
     # for CPython 3.13 on armv7l only (msgspec's `.so`). Nothing here can
     # name that closure, so the requirement is stated in the header and
     # enforced by the unit that binds the closure (ReproOS-Add-On-Mode §8.3).
-    discard
+    # The launcher also runs `readlink`.
+    "readlink"

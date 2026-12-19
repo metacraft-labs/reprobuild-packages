@@ -1,0 +1,13 @@
+diff --git a/expat/lib/expat.h b/expat/lib/expat.h
+index 4a7260d35b369d6989083c12c908e2833412b7c6..c008970a960ae75922358186457b84fc6ce24593 100644
+--- a/expat/lib/expat.h
++++ b/expat/lib/expat.h
+@@ -139,6 +139,8 @@ enum XML_Error {
+   XML_ERROR_AMPLIFICATION_LIMIT_BREACH,
+   /* Added in 2.6.4. */
+   XML_ERROR_NOT_STARTED,
++  /* When adding new codes here, please keep
++   * test `test_misc_error_string_known_codes` in sync. */
+ };
+ 
+ /* Added in 2.9.0. */

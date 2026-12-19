@@ -21,6 +21,7 @@ package libicalSource:
     "ninja >=1.10"
     "gcc >=11"
     "pkg-config"
+    "perl"
 
   buildDeps:
     "glib2 >=2.70"

@@ -1,0 +1,124 @@
+libio: reject an empty ccs= value in the fopen mode (BZ #34574)
+(GLIBC-SA-2026-0015, CVE-2026-18374; tracked as SEC-830)
+
+Upstream: https://sourceware.org/git/glibc.git, release/2.42/master
+  commit 2ba6f4c063e9b2d451e25e758d704f33b5d958a6 (cherry-pick of master
+    commit 9765a538ebf8661a6e5578e01e35a3dd30db7eb4)
+    Author: Dongkyun Son <dongkyun.s@samsung.com>, 2026-09-04 (the fix)
+    Reported-by: AISLE in partnership with Red Hat
+    Signed-off-by: Dongkyun Son <dongkyun.s@samsung.com>
+    Reviewed-by: Florian Weimer <fweimer@redhat.com>
+  commit 552849c43c8f14b35af3c0496502748b9c549a2a (cherry-pick of master
+    commit cca93e5d88d3d4ed073c03100467696f652269e7)
+    Author: Shamil Abdulaev <ashamil435@gmail.com>, 2026-09-03 (its test)
+    Signed-off-by: Shamil Abdulaev <ashamil435@gmail.com>
+    Reviewed-by: Florian Weimer <fweimer@redhat.com>
+
+The hunks below are upstream's, byte for byte, the fix first and then
+its test, libio/tst-fopen-ccs-empty.c, which the libio/Makefile hunk
+registers (the recipe does not run glibc's test suite).
+
+diff --git a/libio/fileops.c b/libio/fileops.c
+index 0cce828859..3e2ac36d48 100644
+--- a/libio/fileops.c
++++ b/libio/fileops.c
+@@ -339,12 +339,14 @@ _IO_new_file_fopen (FILE *fp, const char *filename, const char *mode,
+ 	  *((char *) __mempcpy (ccs, cs + 5, endp - (cs + 5))) = '\0';
+ 	  strip (ccs, ccs);
+ 
+-	  if (__wcsmbs_named_conv (&fcts, ccs[2] == '\0'
+-				   ? upstr (ccs, cs + 5) : ccs) != 0)
++	  /* After stripping, ccs[2] == '\0' means the charset name is empty.
++	     This is not a valid charset and would cause problems downstream.
++	     Reject it with EINVAL (BZ #34574, CVE-2026-18374).  */
++	  if (ccs[2] == '\0' || __wcsmbs_named_conv (&fcts, ccs) != 0)
+ 	    {
+-	      /* Something went wrong, we cannot load the conversion modules.
+-		 This means we cannot proceed since the user explicitly asked
+-		 for these.  */
++	      /* Either the charset name is empty after strip(), or conversion
++		 modules cannot be loaded.  This means we cannot proceed since
++		 the user explicitly asked for character conversion.  */
+ 	      (void) _IO_file_close_it (fp);
+ 	      free (ccs);
+ 	      __set_errno (EINVAL);
+diff --git a/libio/Makefile b/libio/Makefile
+index fa2b8ae791..c6728d8552 100644
+--- a/libio/Makefile
++++ b/libio/Makefile
+@@ -107,6 +107,7 @@ tests = \
+   tst-fgetc-after-eof \
+   tst-fgetwc \
+   tst-fgetws \
++  tst-fopen-ccs-empty \
+   tst-fopenloc2 \
+   tst-fputws \
+   tst-freopen \
+diff --git a/libio/tst-fopen-ccs-empty.c b/libio/tst-fopen-ccs-empty.c
+new file mode 100644
+index 0000000000..64723965e1
+--- /dev/null
++++ b/libio/tst-fopen-ccs-empty.c
+@@ -0,0 +1,62 @@
++/* Test fopen with an empty ",ccs=" value in the mode string (bug 34574).
++   Copyright (C) 2026 Free Software Foundation, Inc.
++   This file is part of the GNU C Library.
++
++   The GNU C Library is free software; you can redistribute it and/or
++   modify it under the terms of the GNU Lesser General Public
++   License as published by the Free Software Foundation; either
++   version 2.1 of the License, or (at your option) any later version.
++
++   The GNU C Library is distributed in the hope that it will be useful,
++   but WITHOUT ANY WARRANTY; without even the implied warranty of
++   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++   Lesser General Public License for more details.
++
++   You should have received a copy of the GNU Lesser General Public
++   License along with the GNU C Library; if not, see
++   <https://www.gnu.org/licenses/>.  */
++
++#include <errno.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <support/check.h>
++#include <support/support.h>
++#include <support/temp_file.h>
++#include <support/xunistd.h>
++
++static void
++check_fopen_fails (const char *path, const char *mode)
++{
++  errno = 0;
++  FILE *fp = fopen (path, mode);
++  TEST_VERIFY (fp == NULL);
++  TEST_COMPARE (errno, EINVAL);
++  if (fp != NULL)
++    fclose (fp);
++}
++
++static int
++do_test (void)
++{
++  char *path;
++  xclose (create_temp_file ("tst-fopen-ccs-empty", &path));
++
++  /* The value is blank and the mode string continues well past it.  */
++  enum { size = 1024 * 1024 };
++  char *mode = xmalloc (size);
++  memset (mode, 'X', size);
++  mode[size - 1] = '\0';
++  static const char prefix[] = "w,ccs=                     ,";
++  memcpy (mode, prefix, sizeof (prefix) - 1);
++  check_fopen_fails (path, mode);
++  free (mode);
++
++  check_fopen_fails (path, "w,ccs=");
++  check_fopen_fails (path, "w,ccs=,");
++
++  free (path);
++  return 0;
++}
++
++#include <support/test-driver.c>
