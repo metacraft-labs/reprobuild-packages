@@ -26,7 +26,7 @@
 ##   * ``versions:`` block round-trip (M2) — upstream tag + URL +
 ##     repository for ``repro update-source``.
 
-import std/[os, unittest, strutils]
+import std/[os, osproc, streams, unittest, strutils]
 
 import repro_project_dsl
 
@@ -36,6 +36,7 @@ import repro_project_dsl
 import repro_dsl_stdlib/adapters/cross_zig
 import repro_dsl_stdlib/adapters/native_cross_target
 import repro_dsl_stdlib/operations/zig_c
+import repro_core/target_object_check
 import ./repro
 
 const ExpectedUrl =
@@ -171,7 +172,7 @@ suite "opensslSource — target-parameterised (ReproOS-Add-On-Mode A15)":
     # bare name, the prefix the convention's `/usr`, the stub relative.
     for opt in plan.configureOptions: check "/home/" notin opt
     for (_, v) in plan.extraEnv: check "/home/" notin v
-    check plan.postConfigureCommands.len == 1
+    check plan.postConfigureCommands.len == 2
     check "zig ar rc" in plan.postConfigureCommands[0]
     check "/b/stub/libatomic.a" in plan.postConfigureCommands[0]
 
@@ -217,3 +218,157 @@ suite "opensslSource — target-parameterised (ReproOS-Add-On-Mode A15)":
     for dep in registeredNativeBuildDeps("opensslSource"):
       if dep.startsWith("zig"): zig = true
     check zig
+
+# ---------------------------------------------------------------------------
+# The hard-float PCS attribute of the 32-bit ARM assembly objects. Zig 0.14
+# (LLVM 19) gives OpenSSL's `linux-armv4` perlasm objects `Tag_FP_arch` but no
+# `Tag_ABI_VFP_args`, and the build's object check refuses all 15 of them
+# under a hard-float triple; the plan includes a header that declares the
+# attribute (repro.nim, the module header).
+# ---------------------------------------------------------------------------
+
+proc envOf(plan: OpensslBuildPlan; key: string): string =
+  for (k, v) in plan.extraEnv:
+    if k == key: return v
+
+proc hfPlan(triple: string): OpensslBuildPlan =
+  opensslBuildPlan(crossZigTarget(triple), atomicStubDir = "stub",
+    wrapperDir = "../w")
+
+const
+  HardFloatTriples = ["armv7-unknown-linux-musleabihf",
+                      "armv7-unknown-linux-gnueabihf"]
+  HeaderCommand = "printf '%s' " & quoteShell(OpensslArmHardFloatPcsHeaderText) &
+    " > " & quoteShell(OpensslArmHardFloatPcsHeader)
+
+suite "opensslSource — the hard-float PCS of the ARM assembly objects":
+
+  test "the header declares Tag_ABI_VFP_args for hard-float assembly only":
+    let lines = OpensslArmHardFloatPcsHeaderText.strip.splitLines
+    check lines.len == 3
+    check lines[1] == ".eabi_attribute 28, 1"
+    for guard in ["defined(__ASSEMBLER__)", "defined(__arm__)",
+                  "defined(__ARM_PCS_VFP)"]:
+      check guard in lines[0]
+    check lines[0].startsWith("#if ")
+    check lines[2] == "#endif"
+    check not OpensslArmHardFloatPcsHeader.isAbsolute
+
+  test "both hard-float ARM rows include the header the plan writes":
+    for triple in HardFloatTriples:
+      let plan = hfPlan(triple)
+      check plan.envOf("CPPFLAGS") == "-include " & OpensslArmHardFloatPcsHeader
+      # The file `-include` names is the file the post-configure step
+      # writes, relative to the same (build) directory.
+      check HeaderCommand in plan.postConfigureCommands
+      # `CC` is untouched; `buildinf.h` records `CPPFLAGS` as well as `CC`,
+      # and both name files relative to the build directory.
+      check plan.envOf("CC") == zigCrossCc("../w") & " -g0"
+      check '/' notin plan.envOf("CPPFLAGS")
+
+  test "no other target gets the header":
+    check opensslBuildPlan(nativeCrossTarget()).envOf("CPPFLAGS") == ""
+    for triple in ["aarch64-unknown-linux-musl", "x86_64-unknown-linux-musl"]:
+      let plan = hfPlan(triple)
+      check plan.envOf("CPPFLAGS") == ""
+      check HeaderCommand notin plan.postConfigureCommands
+      check plan.postConfigureCommands.len == 1
+
+  test "the row predicate: hard-float ARM only, never soft-float or aarch64":
+    for t in ZigCrossTargets:
+      check opensslArmHardFloatTarget(t) == (t.rustTriple in HardFloatTriples)
+    # Negative controls: rows the adapter does not have today. A soft-float
+    # ARM row must not declare hard-float argument passing.
+    check not opensslArmHardFloatTarget(ZigCrossTarget(
+      rustTriple: "armv7-unknown-linux-musleabi", zigTarget: "arm-linux-musleabi",
+      mcpu: "generic+v7a+vfp3d16+thumb2", opensslTarget: "linux-armv4"))
+    check not opensslArmHardFloatTarget(ZigCrossTarget(
+      rustTriple: "armv7-unknown-linux-gnueabi",
+      zigTarget: "arm-linux-gnueabi.2.38", opensslTarget: "linux-armv4"))
+    check opensslArmHardFloatTarget(ZigCrossTarget(
+      rustTriple: "armv7-unknown-linux-gnueabihf",
+      zigTarget: "arm-linux-gnueabihf.2.38", opensslTarget: "linux-armv4"))
+    check not opensslArmHardFloatTarget(ZigCrossTarget(
+      rustTriple: "aarch64-unknown-linux-musl", zigTarget: "aarch64-linux-musl",
+      opensslTarget: "linux-aarch64"))
+
+  test "real objects: the build's object check passes them only with the header":
+    # Compiles with the zig on PATH and judges each object with the object
+    # check the build runs (`repro_core/target_object_check`). The assembly
+    # declares an FPU (`.fpu neon`), as the perlasm files do, so the object
+    # carries `Tag_FP_arch` under zig 0.13 as well as 0.14.
+    let zig = findExe("zig")
+    if zig.len == 0:
+      echo "    zig is not on PATH; the object checks need it"
+      skip()
+    else:
+      let dir = getTempDir() / ("openssl-arm-pcs-" & $getCurrentProcessId())
+      createDir(dir)
+      let savedCaches = [getEnv("ZIG_GLOBAL_CACHE_DIR"),
+                         getEnv("ZIG_LOCAL_CACHE_DIR")]
+      try:
+        writeFile(dir / "fpu.S", ".syntax unified\n.text\n.globl f\n" &
+          ".fpu neon\nf: vadd.i32 q0, q0, q0\n bx lr\n")
+        writeFile(dir / "f.c", "int f(int a) { return a + 1; }\n")
+        writeFile(dir / OpensslArmHardFloatPcsHeader,
+          OpensslArmHardFloatPcsHeaderText)
+        # The mutant: the same directive with its guards stripped.
+        writeFile(dir / "unguarded.h", ".eabi_attribute 28, 1\n")
+        putEnv("ZIG_GLOBAL_CACHE_DIR", dir / "zig-cache")
+        putEnv("ZIG_LOCAL_CACHE_DIR", dir / "zig-cache")
+
+        # The armv7 rows' own `-mcpu` (the soft-float controls use it too).
+        let armMcpu = zigCrossTarget(HardFloatTriples[0]).mcpu
+        proc compile(zigTarget, src, obj: string; extra: seq[string]): bool =
+          let p = startProcess(zig, workingDir = dir,
+            args = @["cc", "-target", zigTarget, "-mcpu=" & armMcpu, "-g0"] &
+                   extra &
+                   @["-c", src, "-o", obj],
+            options = {poStdErrToStdOut})
+          let output = p.outputStream.readAll
+          result = p.waitForExit == 0
+          p.close
+          if not result: echo output
+
+        proc refusals(obj, triple: string): seq[string] =
+          targetObjectMismatchesInFile(dir / obj, targetObjectRuleFor(triple))
+
+        for triple in HardFloatTriples:
+          let t = zigCrossTarget(triple)
+          let flags = hfPlan(triple).envOf("CPPFLAGS").splitWhitespace
+          check flags.len == 2
+          # With the plan's CPPFLAGS: accepted.
+          check compile(t.zigTarget, "fpu.S", "with.o", flags)
+          check refusals("with.o", triple).len == 0
+          # Negative control (vacuity guard): without them the same object is
+          # refused, as a base-PCS object compiled for an FPU.
+          check compile(t.zigTarget, "fpu.S", "without.o", @[])
+          let bare = refusals("without.o", triple)
+          check bare.len == 1
+          if bare.len == 1:
+            check "Tag_ABI_VFP_args absent" in bare[0]
+          # C objects are untouched: byte-identical with and without.
+          check compile(t.zigTarget, "f.c", "c-with.o", flags)
+          check compile(t.zigTarget, "f.c", "c-without.o", @[])
+          check readFile(dir / "c-with.o") == readFile(dir / "c-without.o")
+
+        # A soft-float compile of the same header declares nothing (the
+        # `__ARM_PCS_VFP` guard)...
+        const Soft = "armv7-unknown-linux-musleabi"
+        let inc = @["-include", OpensslArmHardFloatPcsHeader]
+        check compile("arm-linux-musleabi", "fpu.S", "soft.o", inc)
+        check refusals("soft.o", Soft).len == 0
+        # ...and the unguarded mutant would declare hard-float argument
+        # passing in it, which the check refuses under a soft-float triple.
+        check compile("arm-linux-musleabi", "fpu.S", "soft-mutant.o",
+          @["-include", "unguarded.h"])
+        let mutant = refusals("soft-mutant.o", Soft)
+        check mutant.len == 1
+        if mutant.len == 1:
+          check "the triple is soft-float" in mutant[0]
+
+      finally:
+        removeDir(dir)
+        for i, name in ["ZIG_GLOBAL_CACHE_DIR", "ZIG_LOCAL_CACHE_DIR"]:
+          if savedCaches[i].len > 0: putEnv(name, savedCaches[i])
+          else: delEnv(name)

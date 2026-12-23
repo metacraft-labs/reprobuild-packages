@@ -132,7 +132,7 @@
 ## ``enable-fips`` for FedRAMP bundles, or a no-deprecated variant that
 ## adds ``no-deprecated`` to drop 1.x-era compatibility shims).
 
-import std/os
+import std/[os, strutils]
 
 import repro_project_dsl
 import repro_dsl_stdlib/active_context
@@ -175,6 +175,27 @@ import repro_dsl_stdlib/types/package_result
 # A target no adapter claims is refused by name: a `--target` for which the
 # catalog has no C toolchain must not produce a host build under a cross
 # build's identity.
+#
+# On a 32-bit ARM hard-float row every assembly object must declare the
+# hard-float procedure call standard, or the build's object check refuses it
+# (`Tag_FP_arch` present, `Tag_ABI_VFP_args` absent: a base-PCS object
+# compiled for an FPU). The compiler writes that build attribute into the
+# objects it compiles from C, but LLVM's integrated assembler does not
+# write it for an assembly file, whatever `-mfloat-abi` says. Zig 0.13
+# (LLVM 18) wrote no `Tag_FP_arch` for OpenSSL's `linux-armv4` perlasm
+# objects, so the check passed them; zig 0.14 (LLVM 19) writes
+# `Tag_FP_arch: VFPv3` for all 15 of them, and the check refuses every one.
+# Their code follows the hard-float PCS (it passes no floating-point
+# arguments), so the attribute states a fact. The plan supplies it: a header
+# in the build directory holding `.eabi_attribute 28, 1` (`Tag_ABI_VFP_args`:
+# VFP registers), guarded by `__ASSEMBLER__`, `__arm__` and
+# `__ARM_PCS_VFP` so that C sources, aarch64 and a soft-float compiler see
+# nothing, and `CPPFLAGS=-include <header>`, which OpenSSL passes to every
+# compile, `.S` files included. `Configure` takes `CPPFLAGS` from the
+# environment and records it in `buildinf.h`, so the `compiler:` string of
+# `libcrypto.a` names the header -- by the relative name, like the `cc`
+# wrapper, so nothing in it names the checkout. It must reach `Configure`:
+# the Makefile's own `CPPFLAGS=` line overrides one set for `make` alone.
 # ---------------------------------------------------------------------------
 
 type
@@ -201,6 +222,26 @@ proc opensslZigWrapperDir*(projectRoot, rustTriple: string): string =
   ## reach the `cc` wrapper by, and that `libcrypto.a` records.
   relativePath(zigCrossWrapperDir(projectRoot, rustTriple),
     projectRoot / targetKeyedDir(OpensslBuildDir))
+
+const
+  OpensslArmHardFloatPcsHeader* = "repro-arm-hard-float-pcs.h"
+    ## The header a 32-bit ARM hard-float build includes into every compile,
+    ## written into the build directory and named relative to it (`make`
+    ## runs every compile there).
+  OpensslArmHardFloatPcsHeaderText* =
+    "#if defined(__ASSEMBLER__) && defined(__arm__) && defined(__ARM_PCS_VFP)\n" &
+    ".eabi_attribute 28, 1\n" &
+    "#endif\n"
+    ## Its text: `Tag_ABI_VFP_args` = 1 (VFP registers) for an assembly
+    ## file compiled for the hard-float PCS, nothing for anything else.
+
+proc opensslArmHardFloatTarget*(t: ZigCrossTarget): bool =
+  ## Whether `t` is a 32-bit ARM row with the hard-float PCS: OpenSSL's
+  ## `linux-armv4` and a zig ABI of `eabihf` (`gnueabihf.2.38` counts; the
+  ## part after the dot is the glibc version).
+  let parts = t.zigTarget.split('-')
+  t.opensslTarget == "linux-armv4" and parts.len >= 3 and
+    parts[2].split('.')[0].endsWith("eabihf")
 
 proc opensslBuildPlan*(ct: CrossTarget; atomicStubDir = "";
                         wrapperDir = ""): OpensslBuildPlan =
@@ -279,9 +320,17 @@ proc opensslBuildPlan*(ct: CrossTarget; atomicStubDir = "";
     ldflags = "-L" & atomicStubDir & " " & ldflags
   result.extraEnv.add(("LDFLAGS", ldflags))
   if atomicStubDir.len > 0:
-    result.postConfigureCommands = @[
+    result.postConfigureCommands.add(
       "mkdir -p " & quoteShell(atomicStubDir) & " && zig ar rc " &
-        quoteShell(atomicStubDir / "libatomic.a")]
+        quoteShell(atomicStubDir / "libatomic.a"))
+  if opensslArmHardFloatTarget(t):
+    # The hard-float PCS attribute of the assembly objects (module header).
+    # Written after `Configure`, whose compiler runs (the predefined macros,
+    # its probes) take `CC` alone, never `CPPFLAGS`, and before `make`.
+    result.extraEnv.add(("CPPFLAGS", "-include " & OpensslArmHardFloatPcsHeader))
+    result.postConfigureCommands.add(
+      "printf '%s' " & quoteShell(OpensslArmHardFloatPcsHeaderText) & " > " &
+        quoteShell(OpensslArmHardFloatPcsHeader))
 
 # ---------------------------------------------------------------------------
 # Package declaration
