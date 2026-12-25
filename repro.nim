@@ -170,9 +170,10 @@ package reprobuildPackages:
           ["sh", "mkdir", "find", "rm", "cp", "chmod", "ln"])
       elif name == "test-python3-source":
         # Runs the recipe's post-install script against fixture installs,
-        # and the interpreter-side expat report against a fixture memory map.
+        # the interpreter-side expat report against a fixture memory map, and
+        # the libb2 edit and its guard against a fixture configure script.
         appendRegisteredActionToolIdentityRefs(executed.id,
-          ["sh", "find", "python3"])
+          ["sh", "find", "python3", "sed", "grep"])
       elif name == "test-gmp-source":
         # Runs the configure fix against fixture scripts.
         appendRegisteredActionToolIdentityRefs(executed.id,

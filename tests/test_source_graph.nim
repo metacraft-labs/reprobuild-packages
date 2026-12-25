@@ -70,6 +70,11 @@ suite "source recipe test graph":
     for tool in ["sh", "find", "awk", "cmp", "mv", "rm", "sort", "grep"]:
       check tool in executed.toolIdentityRefs
 
+  test "Python script tools are declared on its execute edge":
+    let executed = action("packages.run.test-python3-source")
+    for tool in ["sh", "find", "python3", "sed", "grep"]:
+      check tool in executed.toolIdentityRefs
+
   test "lint does not compile or execute source recipe tests":
     check targetDef("lint").actions ==
       @["packages.check-catalog", "packages.check-source-tests"]
