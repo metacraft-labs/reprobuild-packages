@@ -41,11 +41,14 @@ suite "source recipe test graph":
       check compiled.id in executed.deps
       check not executed.cacheable
       check targetDef(name).actions == @[executed.id]
-      require compiled.outputs.len == 1
-      check compiled.outputs[0] in executed.inputs
-      check compiled.outputs[0] == "build" / "test-bin" / ("build-" & name & ExeExt)
-      check compiled.outputs[0] notin outputs
-      outputs.incl(compiled.outputs[0])
+      let binary = "build" / "test-bin" / ("build-" & name & ExeExt)
+      check binary in compiled.outputs
+      check binary in executed.inputs
+      # The compile also declares its nimcache directory; no two compiles may
+      # share an output of either kind.
+      for output in compiled.outputs:
+        check output notin outputs
+        outputs.incl(output)
 
   test "source unit tests do not run the real kernel configuration gate":
     let unitTests = targetDef("test-source-recipes")
