@@ -98,21 +98,35 @@ proc atFixture(script, fixtureRoot: string): tuple[script, installRoot: string] 
 var fixtureNumber = 0
 
 const FixtureExpatRoot = "/catalog/packages/source/expat/.repro/output/install"
+const FixtureLibffiRoot = "/catalog/packages/source/libffi/.repro/output/install"
+
+const GoodLibffiFacts = "\nlibffi-expected " & FixtureLibffiRoot &
+  "\nlibffi-loaded " & FixtureLibffiRoot & "/usr/lib/libffi.so.8.1.4"
 
 proc goodFacts(): string =
-  ## What the staged interpreter reports when pyexpat uses the catalog's
-  ## expat build.
+  ## What the staged interpreter reports when pyexpat and _ctypes use the
+  ## catalog's expat and libffi builds.
   "expat_" & ExpatRecipeVersion & "\n" &
     "expected " & FixtureExpatRoot & "\n" &
-    "loaded " & FixtureExpatRoot & "/usr/lib/libexpat.so.1.10.0"
+    "loaded " & FixtureExpatRoot & "/usr/lib/libexpat.so.1.10.0" &
+    GoodLibffiFacts
 
 proc emittedExpatRoot(script: string): string =
   ## The expat install directory the emitted check hands the interpreter.
   const Before = "' \"$root\" "
-  const After = " /proc/self/maps)"
+  const After = " /proc/self/maps "
   let start = script.find(Before)
   doAssert start >= 0, "the expat check passes no install directory"
   let stop = script.find(After, start)
+  doAssert stop > start
+  script[start + Before.len ..< stop]
+
+proc emittedLibffiRoot(script: string): string =
+  ## The libffi install directory the emitted check hands the interpreter.
+  const Before = " /proc/self/maps "
+  let start = script.find(Before)
+  doAssert start >= 0, "the library check passes no libffi directory"
+  let stop = script.find(" /nix/store) || ", start)
   doAssert stop > start
   script[start + Before.len ..< stop]
 
@@ -292,17 +306,18 @@ suite "python3Source expat":
 
   test "the install step runs the expat check":
     let argv = postInstallArgv()
-    check Python3ExpatCheckScript in argv[2]
+    check Python3LibraryReportScript in argv[2]
     check ("\"expat_" & ExpatRecipeVersion & "\" ]") in argv[2]
     # The interpreter is told where the expat recipe installs: its source
     # recipe's install directory.
     let expatRoot = emittedExpatRoot(argv[2])
     check expatRoot.isAbsolute
     check "/expat/" in expatRoot
-    check python3ExpatCheck(expatRoot) in argv[2]
+    let libraryCheck = python3LibraryCheck(expatRoot, emittedLibffiRoot(argv[2]))
+    check libraryCheck in argv[2]
     # After the module check, under the same `set -e` script.
     check argv[2].find(Python3RequiredModulesCheck) <
-      argv[2].find(python3ExpatCheck(expatRoot))
+      argv[2].find(libraryCheck)
 
   test "pyexpat on the recipe's expat passes":
     let run = runCheck(Python3RequiredModules)
@@ -377,8 +392,10 @@ suite "python3Source expat":
     doAssert python.len > 0, "the test needs python3"
     let root = getTempDir() / ("repro-python3-maps-" & $getCurrentProcessId())
     createDir(root / "real expat/usr/lib")
+    createDir(root / "real libffi/usr/lib")
     defer: removeDir(root)
     createSymlink(root / "real expat", root / "expat link")
+    createSymlink(root / "real libffi", root / "libffi link")
     let maps = root / "maps"
     writeFile(maps,
       "7f0000000000-7f0000001000 r-xp 00000000 08:01 1234    " &
@@ -386,10 +403,13 @@ suite "python3Source expat":
       "7f0000002000-7f0000003000 r--p 00000000 08:01 1235    " &
         "/old place/libexpat.so.1 (deleted)\n" &
       "7f0000004000-7f0000005000 r-xp 00000000 08:01 1236    /usr/lib/libc.so.6\n" &
+      "7f0000006000-7f0000007000 r-xp 00000000 08:01 1237    " &
+        root / "libffi link/usr/lib/libffi.so.8.1.4" & "\n" &
       "7ffc00000000-7ffc00021000 rw-p 00000000 00:00 0       [stack]\n")
     let (output, code) = uncontrolledExecCmdEx(quoteShellCommand(
-      [python, "-B", "-S", "-c", Python3ExpatCheckScript, root,
-       root / "expat link", maps]), options = {poUsePath})
+      [python, "-B", "-S", "-c", Python3LibraryReportScript, root,
+       root / "expat link", maps, root / "libffi link", root / "store"]),
+      options = {poUsePath})
     checkpoint(output)
     check code == 0
     let lines = output.splitLines()
@@ -399,12 +419,92 @@ suite "python3Source expat":
     check ("loaded " & realExpat / "usr/lib/libexpat.so.1.10.0") in lines
     check "loaded /old place/libexpat.so.1" in lines
     check lines.countIt(it.startsWith("loaded ")) == 2
+    let realLibffi = expandFilename(root / "real libffi")
+    check ("libffi-expected " & realLibffi) in lines
+    check lines.filterIt(it.startsWith("libffi-loaded ")) ==
+      @["libffi-loaded " & realLibffi / "usr/lib/libffi.so.8.1.4"]
+
+  test "the interpreter's report names every embedded store path with an expat":
+    # Run by this host's Python against a fixture store and fixture binaries
+    # standing in for the interpreter, pyexpat and libpython. libpython's
+    # RUNPATH names four store paths: an expat package that is no longer in
+    # the store, a package of another name whose lib directory holds a
+    # libexpat, the same through a symlink, and one without.
+    let python = uncontrolledFindExe("python3")
+    doAssert python.len > 0, "the test needs python3"
+    let root = getTempDir() / ("repro-python3-embedded-" & $getCurrentProcessId())
+    let store = root / "store"
+    let expat = store / repeat('a', 32) & "-expat-2.7.3/lib"
+    let bundle = store / repeat('b', 32) & "-runtime-libs-1.0/lib"
+    let linked = store / repeat('c', 32) & "-profile/lib"
+    let clean = store / repeat('d', 32) & "-zlib-1.3.1/lib"
+    createDir(root / "out/usr/lib")
+    defer: removeDir(root)
+    for dir in [bundle, linked.parentDir, clean]:
+      createDir(dir)
+    writeFile(bundle / "libexpat.so.1", "")
+    writeFile(clean / "libz.so.1", "")
+    createSymlink(bundle, linked)
+    writeFile(root / "maps", "")
+    let libpython = root / "out/usr/lib/libpython3.13.so.1.0"
+    writeFile(libpython, "\x7fELF\0$ORIGIN:" &
+      [expat, bundle, linked, clean].join(":") & "\0.dynstr\0")
+    writeFile(root / "python3", "\x7fELF\0" & bundle & "\0")
+    writeFile(root / "pyexpat.so", "\x7fELF\0" & expat & "\0")
+    let standIns = "import sys, types\n" &
+      "sys.executable = sys.argv[4] + \"/python3\"\n" &
+      "sys.modules[\"pyexpat\"] = types.SimpleNamespace(" &
+      "EXPAT_VERSION=\"expat_0\", __file__=sys.argv[4] + \"/pyexpat.so\")\n"
+    let (output, code) = uncontrolledExecCmdEx(quoteShellCommand(
+      [python, "-B", "-S", "-c", standIns & Python3LibraryReportScript,
+       root / "out", root, root / "maps", root, store]), options = {poUsePath})
+    checkpoint(output)
+    check code == 0
+    check output.splitLines().filterIt(it.startsWith("embedded ")) == @[
+      "embedded " & root / "python3" & " " & bundle,
+      "embedded " & root / "pyexpat.so" & " " & expat,
+      "embedded " & libpython & " " & expat,
+      "embedded " & libpython & " " & bundle,
+      "embedded " & libpython & " " & linked]
 
   test "an interpreter that cannot import pyexpat fails the build":
     let run = runCheck(Python3RequiredModules, facts = "", interpreterExit = 1)
     check run.code != 0
     check not run.stamped
-    check "could not import pyexpat" in run.output
+    check "could not import pyexpat and _ctypes" in run.output
+
+suite "python3Source libffi":
+  test "the install step hands the interpreter the libffi recipe's directory":
+    let libffiRoot = emittedLibffiRoot(postInstallArgv()[2])
+    check libffiRoot.isAbsolute
+    check "/libffi/" in libffiRoot
+
+  test "a libffi from anywhere else fails the build":
+    for loaded in ["/nix/store/" & repeat('a', 32) &
+          "-libffi-3.5.2/lib/libffi.so.8", "/usr/lib/libffi.so.8",
+        FixtureLibffiRoot & "-other/usr/lib/libffi.so.8"]:
+      checkpoint(loaded)
+      let run = runCheck(Python3RequiredModules,
+        facts = goodFacts() & "\nlibffi-loaded " & loaded)
+      check run.code != 0
+      check not run.stamped
+      check ("_ctypes loaded a libffi outside the libffi recipe's install " &
+        "directory " & FixtureLibffiRoot & ": " & loaded) in run.output
+
+  test "no libffi loaded fails the build":
+    let run = runCheck(Python3RequiredModules, facts =
+      goodFacts().replace(GoodLibffiFacts, "\nlibffi-expected " &
+        FixtureLibffiRoot))
+    check run.code != 0
+    check not run.stamped
+    check "_ctypes loaded no libffi" in run.output
+
+  test "a report without the libffi recipe's directory fails the build":
+    let run = runCheck(Python3RequiredModules, facts =
+      goodFacts().replace(GoodLibffiFacts, ""))
+    check run.code != 0
+    check not run.stamped
+    check "did not report the libffi recipe's install directory" in run.output
 
 suite "python3Source required extension modules":
   test "the required set names the modules the recipe provides for":

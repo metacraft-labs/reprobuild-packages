@@ -99,18 +99,23 @@ const
     # Read from the expat recipe rather than written here, so the check below
     # follows that recipe when its version changes.
 
-  Python3ExpatCheckScript* =
+  Python3LibraryReportScript* =
     # Run by the staged interpreter with the staged install root, the expat
-    # recipe's install directory and its own memory map as arguments. Reports
-    # the expat version pyexpat sees, the expat recipe's install directory
-    # and every libexpat the process loaded (both resolved through symlinks;
-    # a map path is the sixth field, kept whole when it holds spaces, with a
-    # trailing " (deleted)" dropped), and every Nix-store expat path embedded
-    # in the interpreter, libpython or pyexpat (an RPATH/RUNPATH).
-    "import glob, os, pyexpat, re, sys\n" &
+    # recipe's install directory, its own memory map, the libffi recipe's
+    # install directory and the Nix store as arguments. Reports the expat
+    # version pyexpat sees, the install directories of the two recipes and
+    # every libexpat and libffi the process loaded (all resolved through
+    # symlinks; a map path is the sixth field, kept whole when it holds
+    # spaces, with a trailing " (deleted)" dropped), and every Nix-store path
+    # embedded in the interpreter, libpython or pyexpat (an RPATH/RUNPATH)
+    # that is an expat package by its name or holds a libexpat, whatever the
+    # package is called.
+    "import _ctypes, glob, os, pyexpat, re, sys\n" &
     "print(pyexpat.EXPAT_VERSION)\n" &
     "print(\"expected \" + os.path.realpath(sys.argv[2]))\n" &
+    "print(\"libffi-expected \" + os.path.realpath(sys.argv[4]))\n" &
     "loaded = set()\n" &
+    "libffi = set()\n" &
     "for raw in open(sys.argv[3], \"rb\"):\n" &
     "    fields = raw.decode(\"utf-8\", \"surrogateescape\").rstrip(\"\\n\").split(None, 5)\n" &
     "    if len(fields) < 6:\n" &
@@ -120,15 +125,25 @@ const
     "        path = path[:-len(\" (deleted)\")]\n" &
     "    if os.path.basename(path).startswith(\"libexpat\"):\n" &
     "        loaded.add(os.path.realpath(path))\n" &
+    "    if os.path.basename(path).startswith(\"libffi\"):\n" &
+    "        libffi.add(os.path.realpath(path))\n" &
     "for path in sorted(loaded):\n" &
     "    print(\"loaded \" + path)\n" &
-    "pattern = re.compile(rb\"/nix/store/[0-9a-z]{32}-expat-[^\\x00:]*\")\n" &
+    "for path in sorted(libffi):\n" &
+    "    print(\"libffi-loaded \" + path)\n" &
+    "store = os.fsencode(sys.argv[5])\n" &
+    "pattern = re.compile(re.escape(store) + rb\"/[0-9a-z]{32}-[^\\x00:\\s]*\")\n" &
+    "def is_expat(path):\n" &
+    "    package = path[len(store) + 34:]\n" &
+    "    names = [os.path.basename(path)] + (os.listdir(path) if os.path.isdir(path) else [])\n" &
+    "    return package.startswith(b\"expat-\") or any(name.startswith(b\"libexpat\") for name in names)\n" &
     "paths = [p for p in [sys.executable, getattr(pyexpat, \"__file__\", None)] if p] + glob.glob(sys.argv[1] + \"/usr/lib/libpython3*.so*\")\n" &
     "for path in paths:\n" &
     "    for found in sorted(set(pattern.findall(open(path, \"rb\").read()))):\n" &
-    "        print(\"embedded \" + path + \" \" + found.decode())\n"
+    "        if is_expat(found):\n" &
+    "            print(\"embedded \" + path + \" \" + os.fsdecode(found))\n"
 
-proc python3ExpatCheck*(expatInstallRoot: string): string =
+proc python3LibraryCheck*(expatInstallRoot, libffiInstallRoot: string): string =
   ## pyexpat must use the catalog's expat source build (`--with-system-expat`
   ## with expat routed to its source recipe by `repro-tool-provisioning.toml`
   ## beside this recipe), not CPython's bundled copy and not a Nix-provided
@@ -141,29 +156,41 @@ proc python3ExpatCheck*(expatInstallRoot: string): string =
   ## loaded lies under `expatInstallRoot` (the expat recipe's install
   ## directory, `sourcePackageInstallRoot("expat")`, compared after both are
   ## resolved through symlinks), at least one was loaded, none comes from the
-  ## Nix store, and no Nix-store expat is embedded in the interpreter,
-  ## libpython or pyexpat. The verdict is the last command, so it fails the
-  ## `set -e` script it runs in.
+  ## Nix store, and no Nix-store path holding an expat is embedded in the
+  ## interpreter, libpython or pyexpat.
+  ##
+  ## `_ctypes` must likewise use the libffi recipe's build: every libffi the
+  ## process loaded lies under `libffiInstallRoot` and at least one was
+  ## loaded. The engine reads the provisioning file only when this directory
+  ## is the project being built, so when python3 is another project's
+  ## dependency this check is what refuses a substitute. The verdict is the
+  ## last command, so it fails the `set -e` script it runs in.
   "root=$REPRO_AUTOTOOLS_INSTALL_ROOT; " &
     "facts=$(PYTHONPATH= PYTHONHOME=\"$root/usr\" " &
     "LD_LIBRARY_PATH=\"$root/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\" " &
-    "\"$root/usr/bin/python3\" -B -S -c '" & Python3ExpatCheckScript &
-    "' \"$root\" " & quoteShell(expatInstallRoot) & " /proc/self/maps) || " &
-    "{ echo \"python3: the staged interpreter could not import pyexpat\" >&2; exit 1; }; " &
+    "\"$root/usr/bin/python3\" -B -S -c '" & Python3LibraryReportScript &
+    "' \"$root\" " & quoteShell(expatInstallRoot) & " /proc/self/maps " &
+    quoteShell(libffiInstallRoot) & " /nix/store) || " &
+    "{ echo \"python3: the staged interpreter could not import pyexpat and _ctypes\" >&2; exit 1; }; " &
     "version=${facts%%\"\n\"*}; " &
     "if [ \"$version\" != \"expat_" & ExpatRecipeVersion & "\" ]; then " &
     "echo \"python3: pyexpat reports $version, the expat recipe builds " &
     ExpatRecipeVersion & "\" >&2; exit 1; fi; " &
-    "set -f; IFS='\n'; expected=; loaded=; " &
-    "for line in $facts; do case $line in \"expected \"*) expected=${line#expected };; esac; done; " &
+    "set -f; IFS='\n'; expected=; loaded=; ffiexpected=; ffiloaded=; " &
+    "for line in $facts; do case $line in \"expected \"*) expected=${line#expected };; " &
+    "\"libffi-expected \"*) ffiexpected=${line#libffi-expected };; esac; done; " &
     "if [ -z \"$expected\" ]; then echo \"python3: the staged interpreter did not report the expat recipe's install directory\" >&2; exit 1; fi; " &
     "for line in $facts; do case $line in " &
     "\"loaded /nix/store/\"*) echo \"python3: a Nix-provided libexpat is in python3's closure: ${line#loaded }\" >&2; exit 1;; " &
     "\"loaded $expected/\"*) loaded=1;; " &
     "\"loaded \"*) echo \"python3: pyexpat loaded a libexpat outside the expat recipe's install directory $expected: ${line#loaded }\" >&2; exit 1;; " &
     "\"embedded \"*) echo \"python3: a Nix-provided expat is in python3's closure: ${line#embedded }\" >&2; exit 1;; " &
+    "\"libffi-loaded $ffiexpected/\"*) ffiloaded=1;; " &
+    "\"libffi-loaded \"*) echo \"python3: _ctypes loaded a libffi outside the libffi recipe's install directory $ffiexpected: ${line#libffi-loaded }\" >&2; exit 1;; " &
     "esac; done; " &
-    "if [ -z \"$loaded\" ]; then echo \"python3: pyexpat loaded no libexpat (CPython's bundled expat?)\" >&2; exit 1; fi"
+    "if [ -z \"$loaded\" ]; then echo \"python3: pyexpat loaded no libexpat (CPython's bundled expat?)\" >&2; exit 1; fi; " &
+    "if [ -z \"$ffiexpected\" ]; then echo \"python3: the staged interpreter did not report the libffi recipe's install directory\" >&2; exit 1; fi; " &
+    "if [ -z \"$ffiloaded\" ]; then echo \"python3: _ctypes loaded no libffi\" >&2; exit 1; fi"
 
 package python3Source:
   versions:
@@ -265,7 +292,8 @@ package python3Source:
         extraEnv = pythonBuildEnv,
         srcPatches = pythonSourcePatches,
         postInstallCommands = @[Python3RequiredModulesCheck,
-          python3ExpatCheck(sourcePackageInstallRoot("expat"))])
+          python3LibraryCheck(sourcePackageInstallRoot("expat"),
+            sourcePackageInstallRoot("libffi"))])
       discard pkg.executable("python3")
       pkg.installTreeMirror()
     finally:
