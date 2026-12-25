@@ -24,6 +24,17 @@ suite "llm-api-proxy source recipe":
     # The tree id is git-version independent; the archive hash is not.
     check AgentHarborTreeId.len == 40
 
+  test "fetches the public repository over https and needs no ssh":
+    # The fetch edge accepts only http and https URLs, and the source is a
+    # public repository: an ssh URL, or an ssh build dependency, would make
+    # the fetch need an agent the build host should not have to bring.
+    let spec = registeredFetchSpec("llmApiProxySource")
+    check spec.url == "https://github.com/agent-harbor/agent-harbor"
+    check spec.url.startsWith("https://")
+    for dep in registeredNativeBuildDeps("llmApiProxySource"):
+      check dep.split(' ')[0] != "ssh"
+      check not dep.startsWith("openssh")
+
   test "declares the cross toolchain and the OpenSSL it links":
     let deps = registeredNativeBuildDeps("llmApiProxySource")
     # The library the binary links is a buildDeps: entry, and it is the

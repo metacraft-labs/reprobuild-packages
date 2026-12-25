@@ -14,11 +14,10 @@
 ##
 ## agent-harbor commit `23960db5e22b46357ffb93c71db141e3414bbd63`, the one
 ## infra's flake pins. The crate's own version is 0.2.0 (`version.workspace`),
-## and the installed binary is `bin/llm-api-proxy`. The repository is
-## private, so the source is a `git archive` of that commit rather than a
-## release tarball, fetched over ssh with the build host's agent (read
-## access to the repository is the one thing the build host must bring);
-## the archive is verified against the SHA-256 recorded here.
+## and the installed binary is `bin/llm-api-proxy`. The source is a
+## `git archive` of that commit, fetched anonymously over https from the
+## public repository, and the archive is verified against the SHA-256
+## recorded here.
 ##
 ## ## The dependency closure
 ##
@@ -84,10 +83,8 @@ const
   LlmApiProxyVersion* = "0.2.0"
   AgentHarborCommit* = "23960db5e22b46357ffb93c71db141e3414bbd63"
   AgentHarborGitUrl* = "https://github.com/agent-harbor/agent-harbor"
-  AgentHarborFetchUrl* = "git@github.com:agent-harbor/agent-harbor.git"
-    ## Over ssh: the repository is private, an https remote would need a
-    ## credential helper the fetch edge cannot run, and the build host's
-    ## ssh agent is what authorises it.
+    ## The repository's public https URL: the recipe's source URL, and the
+    ## URL the fetch edge clones the commit from, without credentials.
   AgentHarborArchiveSha256* =
     "f36aacc95d23cd8cd8205ed200901aec82e730c1a552d74d1b6d8961f1a5fdb1"
     ## `git archive --format=tar <commit> | sha256sum`, taken with git
@@ -147,7 +144,7 @@ package llmApiProxySource:
       sourceRepository = AgentHarborGitUrl
 
   fetch:
-    gitUrl: AgentHarborFetchUrl
+    gitUrl: AgentHarborGitUrl
     gitRevision: AgentHarborCommit
     sha256: AgentHarborArchiveSha256
     # `git archive` has no top-level directory (a release tarball has one,
@@ -173,9 +170,7 @@ package llmApiProxySource:
     "tar"
     "gzip"
     "git"
-    # git fetches the private source over ssh with the build host's agent;
-    # the rust-std sysroot merge checks `rustc --print sysroot` with grep.
-    "ssh"
+    # The rust-std sysroot merge checks `rustc --print sysroot` with grep.
     "grep"
 
   buildDeps:
