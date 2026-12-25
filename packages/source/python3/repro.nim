@@ -281,6 +281,13 @@ package python3Source:
         # build dependency, so mark the module not available rather than let
         # the host decide; `uuid` then uses its pure-Python implementation.
         ("py_cv_module__uuid", "n/a"),
+        # Configure runs a program that calls getaddrinfo for port 54321, and
+        # glibc connects a UDP socket to each address it returns in order to
+        # sort them. No packet is sent, but the build step declares no network
+        # access and the engine refuses the connect. The program looks for a
+        # defect that glibc's getaddrinfo does not have, so give configure the
+        # answer it finds when the program runs.
+        ("ac_cv_buggy_getaddrinfo", "no"),
       ]
       # CPython invokes its bootstrap interpreter with -E, so the environment
       # cannot prevent bytecode writes. Add -B to both build-time interpreters

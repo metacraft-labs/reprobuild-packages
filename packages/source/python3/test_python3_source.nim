@@ -229,6 +229,11 @@ suite "python3Source host-independent configure":
       # Why `disabled` is not enough.
       check stateAfterConfigure(module, "disabled") == "yes"
 
+  test "configure does not run its getaddrinfo program":
+    # The program makes glibc connect a UDP socket to a loopback port nothing
+    # listens on, which the engine refuses in a step without network access.
+    check ("ac_cv_buggy_getaddrinfo", "no") in configureEnv()
+
   test "the configure step clears a LIBB2_CFLAGS/LIBB2_LIBS override":
     let script = configureScript()
     check "unset LIBB2_CFLAGS LIBB2_LIBS" in script
