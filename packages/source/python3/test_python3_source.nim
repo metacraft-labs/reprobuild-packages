@@ -460,6 +460,7 @@ suite "python3Source expat":
        root / "out", root, root / "maps", root, store]), options = {poUsePath})
     checkpoint(output)
     check code == 0
+    check output.splitLines()[0] == "expat_0"
     check output.splitLines().filterIt(it.startsWith("embedded ")) == @[
       "embedded " & root / "python3" & " " & bundle,
       "embedded " & root / "pyexpat.so" & " " & expat,
@@ -567,6 +568,52 @@ suite "python3Source build dependencies routed to their source recipes":
     check "expat" in deps
     check "libffi" in deps
     check "gawk" in registeredNativeBuildDeps("python3Source")
+    # Another awk provider would come before gawk's own `awk` on PATH.
+    check "awk" notin registeredNativeBuildDeps("python3Source")
+
+  test "the configure step accepts only the gawk recipe's awk":
+    let script = configureScript()
+    const Before = "expected=$(cd -P "
+    let start = script.find(Before)
+    check start >= 0
+    let gawkRoot = script[start + Before.len ..< script.find(" && pwd -P)", start)]
+    check gawkRoot.isAbsolute
+    check "/gawk/" in gawkRoot
+    check script.find("set -e; ") < start
+    check start < script.find("--with-system-expat")
+    let shellPath = uncontrolledFindExe("sh")
+    doAssert shellPath.len > 0
+    let root = getTempDir() / ("repro-python3-awk-" & $getCurrentProcessId())
+    for dir in ["gawk/usr/bin", "gawk-other/bin", "empty"]:
+      createDir(root / dir)
+    defer: removeDir(root)
+    createSymlink(root / "gawk", root / "gawk link")
+    for dir in ["gawk/usr/bin", "gawk-other/bin"]:
+      writeFile(root / dir / "awk", "#!" & shellPath & "\n")
+      setFilePermissions(root / dir / "awk",
+        {fpUserRead, fpUserWrite, fpUserExec})
+    proc runAwkCheck(path, gawkRoot: string): (string, int) =
+      let (output, code) = uncontrolledExecCmdEx(quoteShellCommand([shellPath,
+        "-c", "PATH=$1; AWK=/other/awk; export AWK; set -e; " &
+        python3AwkCheck(gawkRoot) & "; echo \"passed${AWK-}\"", "sh", path]))
+      (output.strip(), code)
+    let ours = root / "gawk/usr/bin"
+    let other = root / "gawk-other/bin"
+    # Accepted when it is first, also through a symlink on either side. AWK,
+    # which would win over PATH, is cleared.
+    check runAwkCheck(ours & ":" & other, root / "gawk") == ("passed", 0)
+    check runAwkCheck(ours, root / "gawk link") == ("passed", 0)
+    check runAwkCheck(root / "gawk link/usr/bin", root / "gawk") == ("passed", 0)
+    for (path, recipeRoot, message) in [
+        (other & ":" & ours, root / "gawk", "awk is not the gawk recipe's: "),
+        (root / "empty", root / "gawk", "no awk on PATH"),
+        (ours, root / "absent",
+          "the gawk recipe's install directory is missing")]:
+      checkpoint(message)
+      let (output, code) = runAwkCheck(path, recipeRoot)
+      check code != 0
+      check message in output
+      check "passed" notin output
 
   test "python3 routes expat, libffi and gawk to their source recipes":
     let config = readFile(currentSourcePath.parentDir /

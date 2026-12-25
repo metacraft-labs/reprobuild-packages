@@ -192,6 +192,19 @@ proc python3LibraryCheck*(expatInstallRoot, libffiInstallRoot: string): string =
     "if [ -z \"$ffiexpected\" ]; then echo \"python3: the staged interpreter did not report the libffi recipe's install directory\" >&2; exit 1; fi; " &
     "if [ -z \"$ffiloaded\" ]; then echo \"python3: _ctypes loaded no libffi\" >&2; exit 1; fi"
 
+proc python3AwkCheck*(gawkInstallRoot: string): string =
+  ## The configure step must run the gawk recipe's awk. `config.status` runs
+  ## $AWK when that is set and otherwise the first `awk` on PATH, so this
+  ## clears AWK, compares the directory of that `awk` with the gawk recipe's
+  ## install directory, both resolved through symlinks, and fails the
+  ## `set -e` script it runs in when they differ.
+  "unset AWK; expected=$(cd -P " & quoteShell(gawkInstallRoot) & " && pwd -P) || " &
+    "{ echo \"python3: the gawk recipe's install directory is missing\" >&2; exit 1; }; " &
+    "awk=$(command -v awk) || { echo \"python3: no awk on PATH\" >&2; exit 1; }; " &
+    "awk=$(cd -P \"${awk%/*}\" && pwd -P)/awk; " &
+    "case $awk in \"$expected\"/*) ;; *) " &
+    "echo \"python3: awk is not the gawk recipe's: $awk\" >&2; exit 1;; esac"
+
 package python3Source:
   versions:
     "3.13.12":
@@ -205,7 +218,6 @@ package python3Source:
     extractStrip: 1
 
   nativeBuildDeps:
-    "awk"
     "diff"
     "autoconf"
     "make"
@@ -215,7 +227,9 @@ package python3Source:
     # found relative to the relocated source prefix.
     "patchelf"
     ## Configure generates Makefile.pre through awk while source Readline is
-    ## on the library path. Keep the helper on the source toolchain runtime.
+    ## on the library path. Keep the helper on the source toolchain runtime:
+    ## gawk installs `awk` too. Do not also declare "awk", which would put
+    ## another awk ahead of it on PATH.
     "gawk"
 
   buildDeps:
@@ -272,6 +286,7 @@ package python3Source:
       # cannot prevent bytecode writes. Add -B to both build-time interpreters
       # before configure generates the Makefile.
       let pythonSourcePatches = @[
+        python3AwkCheck(sourcePackageInstallRoot("gawk")),
         "sed -i 's|^PYTHON_FOR_REGEN?=@PYTHON_FOR_REGEN@$|PYTHON_FOR_REGEN?=@PYTHON_FOR_REGEN@ -B|' src/Makefile.pre.in",
         "sed -i 's|^PYTHON_FOR_BUILD=@PYTHON_FOR_BUILD@$|PYTHON_FOR_BUILD=@PYTHON_FOR_BUILD@ -B|' src/Makefile.pre.in",
         "sed -i 's|^PYTHON_FOR_FREEZE=@PYTHON_FOR_FREEZE@$|PYTHON_FOR_FREEZE=@PYTHON_FOR_FREEZE@ -B|' src/Makefile.pre.in",

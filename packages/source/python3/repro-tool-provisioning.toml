@@ -1,5 +1,7 @@
-# Build dependencies python3 takes from this catalog's source recipes under
-# every provisioning mode.
+# Build dependencies python3 takes from this catalog's source recipes,
+# whichever provisioning mode the build runs in. A stronger per-tool override
+# (--tool-provisioning-for, REPRO_TOOL_PROVISIONING_OVERRIDES, a workspace's
+# local settings) still wins over this file.
 #
 # expat: a library with a security history whose nixpkgs version is older
 # than the release our source recipe builds is not taken from Nix; it uses
@@ -13,9 +15,9 @@
 # what realizes it.
 #
 # The engine reads this file only when this directory is the project being
-# built, not when python3 is another project's dependency. The recipe's
-# post-install check therefore verifies expat and libffi itself; it does not
-# verify gawk, which runs only during the build.
+# built, not when python3 is another project's dependency. The recipe
+# therefore verifies all three itself: gawk before configure, expat and libffi
+# after the install.
 schema = "reprobuild.project.tool-provisioning.v1"
 
 [tool-provisioning.overrides]

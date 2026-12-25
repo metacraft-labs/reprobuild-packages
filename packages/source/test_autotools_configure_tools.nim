@@ -181,7 +181,7 @@ checkRecipe("libbsd", "libbsdSource", buildLibbsdSourcePackage())
 checkRecipe("bash", "bashSource", buildBashSourcePackage(), ["diff"])
 checkRecipe("gawk", "gawkSource", buildGawkSourcePackage(), ["awk", "diff"])
 checkRecipe("grep", "grepSource", buildGrepSourcePackage(), ["diff"])
-checkRecipe("python3", "python3Source", buildPython3SourcePackage(), ["awk", "diff"])
+checkRecipe("python3", "python3Source", buildPython3SourcePackage(), ["gawk", "diff"])
 checkRecipe("grub", "grubSource", buildGrubSourcePackage(),
   ["awk", "cmp", "diff"], ["build-grub-bios", "build-grub-efi"])
 checkRecipe("libxcrypt", "libxcryptSource", buildLibxcryptSourcePackage())
